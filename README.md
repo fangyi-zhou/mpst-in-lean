@@ -22,7 +22,9 @@ ASTs. It specifies the productions independently of the executable parser,
 including the source positions attached to identifiers.
 `Mpst.Scribble.parseTokens_sound` proves that successful parses consume the
 whole token stream and derive the returned AST, assuming well-formed word
-tokens. The source lexer specification and proof are tracked in `TODO.md`.
+tokens. `Mpst.Scribble.LexicalGrammar.Scan` specifies the source-to-token
+relation, including comments, string escapes, and positions. The executable
+lexer proof is tracked in `TODO.md`.
 
 Desugaring covers single-receiver transfers and choices whose branches
 immediately send distinct labels from the chooser to the same receiver. Choice
