@@ -29,7 +29,7 @@ abbrev Global (Role Label SortName : Type) := Term (Channel Role) Label SortName
 
 variable {Guard Label SortName : Type} {source target : Nat}
 
-private def liftRenaming (f : Fin source → Fin target) : Fin (source + 1) → Fin (target + 1) :=
+def liftRenaming (f : Fin source → Fin target) : Fin (source + 1) → Fin (target + 1) :=
   Fin.cases 0 (fun index => (f index).succ)
 
 mutual
@@ -48,7 +48,7 @@ mutual
     | _, _, f, .cons label sorts next rest => .cons label sorts (next.rename f) (rest.rename f)
 end
 
-private def liftSubstitution (f : Fin source → Term Guard Label SortName target) :
+def liftSubstitution (f : Fin source → Term Guard Label SortName target) :
     Fin (source + 1) → Term Guard Label SortName (target + 1) :=
   Fin.cases (.var 0) (fun index => (f index).rename Fin.succ)
 

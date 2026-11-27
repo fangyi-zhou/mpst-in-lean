@@ -29,11 +29,11 @@
 25. Store the reproducible TwoBuyer walkthrough and stage outputs.
 26. Add a recursive Quote walkthrough covering unfolding and finite-state back edges.
 27. Add intrinsically scoped session syntax and typed substitution.
-
 28. Resolve Scribble directly into scoped control and expose a closed scoped global type.
 29. Connect scoped global types to the existing projection and trace theorems.
 30. Expose scoped local types at the CFSM compiler and update the walkthroughs.
+31. Prove renaming, substitution composition, and unfolding laws on the scoped syntax.
 
 ## To do
 
-None.
+32. Define scoped synchronous reduction and prove it stable under substitution.
