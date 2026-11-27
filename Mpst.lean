@@ -4,6 +4,7 @@ import Mpst.Scoped.Substitution
 import Mpst.Scoped.Reduction
 import Mpst.Scoped.Async
 import Mpst.Scoped.AsyncLocal
+import Mpst.Scoped.AsyncQueueProjection
 import Mpst.Scoped.FifoBisimulation
 import Mpst.Scoped.Projection
 import Mpst.Scribble.Grammar

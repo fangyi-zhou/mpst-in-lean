@@ -66,6 +66,12 @@ directed FIFO queues. An event advances only its subject's type and updates
 its channel. Both the global and the local semantics define traces as finite
 execution prefixes.
 
+`Mpst.Scoped.Async.QueueProjection` relates residual global terms to FIFO
+queues. The projection is unique wherever it exists. Every global run
+from an initial type starts with empty queues and projects to the same
+queue operations along its trace. The invariant follows
+[Zooid, Definition 3.8](https://arxiv.org/abs/2103.10269).
+
 `Mpst.Scoped.Async.fifo_traces_iff` lifts per-endpoint bisimulations to
 equivalence of finite traces in the FIFO product. The proof gives matching
 residual controls and identical queues after each trace.
