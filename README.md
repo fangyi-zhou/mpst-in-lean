@@ -39,6 +39,10 @@ A communication selects an alternative on its channel. A disjoint
 communication may pass a choice when it can step in every alternative.
 The module proves that the Agda fragment embeds into this reduction.
 
+`Mpst.Global.project` projects acyclic global types with distinct labels.
+It uses plain merge for a role outside the choice channel and checks that
+this role sees identical local continuations in every branch.
+
 `Mpst.Theory.Linear` ports the recursion-free synchronous fragment of
 `mpst-in-agda`. Lean checks both directions of the one-step correspondence
 between global reduction and the configuration of projected local types. The

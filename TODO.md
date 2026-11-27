@@ -13,6 +13,7 @@
 <!-- Keep the task number when moving it between lists. -->
 
 9. Define synchronous reduction for labelled branching in the MPST core.
+10. Define projection and merge for that branching fragment.
 
 <!-- Keep the task number when moving it between lists. -->
 
@@ -30,7 +31,6 @@
 
 <!-- Keep the task number when moving it between lists. -->
 
-10. Define projection and merge for that branching fragment.
 11. Prove the synchronous projection correspondence for branching.
 12. Extend the core semantics and endpoint automata to guarded recursion.
 13. Add FIFO channels to the endpoint product and define asynchronous steps.

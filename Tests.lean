@@ -1,6 +1,7 @@
 import Mpst.Scribble.Grammar
 import Mpst.Scribble.Parser
 import Mpst.Scribble.Lower
+import Mpst.Theory.Projection
 
 open Mpst.Scribble
 
@@ -119,11 +120,41 @@ private def lexSource : IO Unit := do
   expectError (tokenize "\"a") "unterminated quoted string"
   expectError (tokenize "\"a\\n\"") "expected an escaped quote or backslash"
 
+private def projectChoices : IO Unit := do
+  let uniform ← lowerOne "
+    protocol P(role A, role B, role C) {
+      choice at A {
+        yes() from A to B;
+        notify(Int) from B to C;
+      } or {
+        no() from A to B;
+        notify(Int) from B to C;
+      }
+    }"
+  let some (.branch .send "B" ("yes", [], .end) [("no", [], .end)]) :=
+    Mpst.Global.project "A" uniform
+    | throw (IO.userError "expected a two-label selection")
+  let some (.branch .receive "B" ("notify", ["Int"], .end) []) :=
+    Mpst.Global.project "C" uniform
+    | throw (IO.userError "expected identical continuation to merge")
+  let differing ← lowerOne "
+    protocol P(role A, role B, role C) {
+      choice at A {
+        yes() from A to B;
+        accept() from B to C;
+      } or {
+        no() from A to B;
+        decline() from B to C;
+      }
+    }"
+  check ((Mpst.Global.project "C" differing).isNone) "plain merge accepted different continuations"
+
 def main : IO Unit := do
   lexSource
   parseDocument
   lowerSuffix
   lowerBinders
+  projectChoices
   expectLowerError "msg() from A to B, C;" "single receiver"
   expectLowerError "msg() from A to A;" "must be distinct"
   expectLowerError "msg() from A to Unknown;" "undeclared role"
@@ -142,4 +173,4 @@ def main : IO Unit := do
   | .error diagnostic =>
     check (diagnostic.pos == ⟨3, 1⟩ && diagnostic.message == "expected ';'") (toString diagnostic)
   | .ok _ => throw (IO.userError "missing semicolon was accepted")
-  IO.println "Scribble parser and lowering tests passed"
+  IO.println "Scribble frontend and MPST projection tests passed"
