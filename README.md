@@ -66,6 +66,10 @@ directed FIFO queues. An event advances only its subject's type and updates
 its channel. Both the global and the local semantics define traces as finite
 execution prefixes.
 
+`Mpst.Scoped.Async.fifo_traces_iff` lifts per-endpoint bisimulations to
+equivalence of finite traces in the FIFO product. The proof gives matching
+residual controls and identical queues after each trace.
+
 `Mpst.Scoped.Global.project` returns scoped local types for labelled branching
 and guarded recursion. Plain merge requires identical local continuations
 across branches for a role outside the choice channel. A loop that offers
