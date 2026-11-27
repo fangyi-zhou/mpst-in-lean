@@ -33,3 +33,12 @@ separate proof obligations.
 
 Grammar references are the [Scribble-Java tutorial](https://www.doc.ic.ac.uk/~rhu/scribble/tutorial/)
 and [Featherweight Scribble](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf).
+
+`Mpst.Theory.Cfsm` compiles those linear local types to finite endpoint
+automata. `Mpst.Linear.Cfsm.trace_iff` proves finite trace correspondence
+between global reductions and synchronized runs of the projected machines,
+including agreement on the residual local types. The product uses atomic
+rendezvous. The FIFO semantics and multiparty compatibility characterization in
+[Deniélou and Yoshida, ICALP 2013](https://arxiv.org/abs/1304.1902) are separate
+extensions. Finite control states can also represent recursive back edges,
+with queue contents supplied by the asynchronous system semantics.
