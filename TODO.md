@@ -39,9 +39,10 @@
 35. Project guarded recursive global types and compile the projected Quote endpoints.
 36. Define scoped asynchronous global reduction with in-flight selections and test ordering.
 
+37. Define the asynchronous transition system of projected local types.
+
 ## To do
 
-37. Define the asynchronous transition system of projected local types.
 38. Lift endpoint simulations to finite traces of the buffered machine product.
 39. Prove that compilation of guarded local types preserves and reflects endpoint transitions.
 40. Prove trace correspondence between asynchronous global reduction and projected local configurations.

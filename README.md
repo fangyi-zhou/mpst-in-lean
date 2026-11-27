@@ -61,6 +61,11 @@ each alternative permits the event. Once a selection is pending, the selected
 continuation can advance while the receiver waits. The rules follow
 [Deniélou and Yoshida, Definition 3.2](https://arxiv.org/abs/1304.1902).
 
+`Mpst.Scoped.Async.Configuration.step` combines scoped local types with
+directed FIFO queues. An event advances only its subject's type and updates
+its channel. Both the global and the local semantics define traces as finite
+execution prefixes.
+
 `Mpst.Scoped.Global.project` returns scoped local types for labelled branching
 and guarded recursion. Plain merge requires identical local continuations
 across branches for a role outside the choice channel. A loop that offers
