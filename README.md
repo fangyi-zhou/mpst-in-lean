@@ -39,9 +39,10 @@ calls, multicast, and other choice shapes are outside the desugaring fragment.
 `normalizeProtocol` resolves names and threads the continuation through
 Scribble blocks. The resulting control syntax retains the distinction between
 ordinary transfers and choice. It has its own synchronous reduction.
-`Mpst.Scribble.lowerProtocol_trace_iff` proves that successful desugaring
-preserves and reflects finite traces between this resolved source and the
-encoded core, including guarded recursion and branch selection.
+`Mpst.Scribble.lowerProtocol_scoped_trace_iff` proves that successful desugaring
+preserves and reflects finite synchronous traces directly between scoped
+source and core terms. Their residuals are closed, and recursion uses
+`ScopedControl.encode_unfold` to connect the two scoped unfoldings.
 
 `Mpst.Theory.Synchronous` defines reduction for labelled global choices.
 A communication selects an alternative on its channel. A disjoint

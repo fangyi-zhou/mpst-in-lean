@@ -35,7 +35,8 @@
 31. Prove renaming, substitution composition, and unfolding laws on the scoped syntax.
 32. Define scoped synchronous reduction and prove it stable under substitution.
 33. Prove the scoped Scribble encoding commutes with substitution.
+34. Prove desugaring trace correspondence directly on scoped source and core terms.
 
 ## To do
 
-34. Prove desugaring trace correspondence directly on scoped source and core terms.
+None.
