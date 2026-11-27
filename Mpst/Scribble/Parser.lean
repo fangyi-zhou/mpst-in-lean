@@ -178,25 +178,36 @@ private def continuationBody : Parser Interaction := do
   symbol ";"
   pure (.continue binder)
 
+private def choiceBody (nested : Parser (List Interaction)) : Parser Interaction := do
+  word "at"
+  let chooser ← identifier
+  let first ← nested
+  let others ← repeatWhile (accept (.word "or")) nested
+  return .choice chooser (first :: others)
+
+private def recursionBody (nested : Parser (List Interaction)) : Parser Interaction := do
+  return .recursion (← identifier) (← nested)
+
+private def interaction (nested : Parser (List Interaction)) : Parser Interaction := do
+  if ← accept (.word "choice") then
+    choiceBody nested
+  else if ← accept (.word "rec") then
+    recursionBody nested
+  else if ← accept (.word "continue") then
+    continuationBody
+  else if ← accept (.word "do") then
+    callBody
+  else
+    transfer
+
+private def blockHasNext : Parser Bool :=
+  (fun cursor : Cursor => cursor.current.any (·.kind != .symbol "}")) <$> get
+
 private def block : Nat → Parser (List Interaction)
   | 0 => reject "parser ran out of block nesting budget"
   | fuel + 1 => do
     symbol "{"
-    let body ← repeatWhile (return (← peek).isSome && !(← nextIs (.symbol "}"))) do
-      if ← accept (.word "choice") then
-        word "at"
-        let chooser ← identifier
-        let first ← block fuel
-        let others ← repeatWhile (accept (.word "or")) (block fuel)
-        return .choice chooser (first :: others)
-      else if ← accept (.word "rec") then
-        return .recursion (← identifier) (← block fuel)
-      else if ← accept (.word "continue") then
-        continuationBody
-      else if ← accept (.word "do") then
-        callBody
-      else
-        transfer
+    let body ← repeatWhile blockHasNext (interaction (block fuel))
     symbol "}"
     pure body
 
@@ -632,5 +643,129 @@ private theorem externalDecl_sound : externalDecl.Sound Grammar.externalDecl :=
 private theorem moduleHeader_sound : moduleHeader.Sound Grammar.moduleHeader :=
   acceptedBranch_sound ((qualified_sound.seqLeft (symbol_sound ";")).map some)
     (Parser.Sound.pure none)
+
+private theorem many_mono {smaller larger : Grammar α} {tokens : List Token} {values : List α}
+    (map : ∀ ts x, smaller ts x → larger ts x) (derivation : Grammar.Many smaller tokens values) :
+    Grammar.Many larger tokens values := by
+  induction derivation with
+  | nil => exact .nil
+  | cons head _ ih => exact .cons (map _ _ head) ih
+
+private theorem repeatLookahead_sound {test : Parser Bool} {item : Parser α} {g : Grammar α}
+    (check : test.Sound (fun ts _ => ts = [])) (itemSound : item.Sound g) :
+    (repeatWhile test item).Sound (Grammar.Many g) := by
+  have testSound : test.Sound (TestGrammar (pure ())) :=
+    check.weaken fun _ found empty => by
+      cases found
+      · exact empty
+      · exact ⟨empty, rfl⟩
+  refine (repeatWhile_sound testSound itemSound).weaken (fun _ _ => many_mono ?_)
+  intro tokens value step
+  obtain ⟨prefixTokens, suffixTokens, _, rfl, empty, derivation⟩ := step
+  have : prefixTokens = [] := empty.1
+  subst prefixTokens
+  exact derivation
+
+private theorem branches_of_many {firstTokens tokens : List Token} {first : List Interaction}
+    {others : List (List Interaction)} (head : Grammar.Block firstTokens first)
+    (tail : Grammar.Many (Grammar.keyword "or" *> Grammar.Block) tokens others) :
+    Grammar.Branches (firstTokens ++ tokens) (first :: others) := by
+  induction tail generalizing firstTokens first with
+  | nil =>
+    simpa only [List.append_nil] using Grammar.Branches.single head
+  | cons step _ ih =>
+    obtain ⟨orTokens, nextTokens, _, rfl, ⟨orPos, rfl⟩, next⟩ := step
+    rw [List.append_assoc]
+    exact .cons (pos := orPos) head (ih next)
+
+private def choiceDerivation : Grammar Interaction := do
+  Grammar.keyword "at"
+  let chooser ← Grammar.simpleName
+  let first ← Grammar.Block
+  let others ← Grammar.Many (Grammar.keyword "or" *> Grammar.Block)
+  pure (.choice chooser (first :: others))
+
+private theorem choiceBody_sound {nested : Parser (List Interaction)}
+    (inner : nested.Sound Grammar.Block) :
+    (choiceBody nested).Sound choiceDerivation :=
+  (word_sound "at").seqRight
+    (Parser.Sound.bind identifier_sound fun chooser =>
+      Parser.Sound.bind inner fun first =>
+        (repeatWhile_sound (accept_sound (.word "or")) inner).map
+          fun others => Interaction.choice chooser (first :: others))
+
+private theorem choice_derives (tokens : List Token) (value : Interaction)
+    (derivation : (Grammar.keyword "choice" *> choiceDerivation) tokens value) :
+    Grammar.Interaction tokens value := by
+  obtain ⟨choiceTokens, tailTokens, _, rfl, ⟨choicePos, rfl⟩, tail⟩ := derivation
+  obtain ⟨atTokens, tailTokens, _, rfl, ⟨atPos, rfl⟩, tail⟩ := tail
+  obtain ⟨nameTokens, tailTokens, chooser, rfl, name, tail⟩ := tail
+  obtain ⟨firstTokens, tailTokens, first, rfl, head, tail⟩ := tail
+  obtain ⟨restTokens, endTokens, others, rfl, rest, empty, rfl⟩ := tail
+  subst endTokens
+  simp only [List.append_nil]
+  change Grammar.Interaction (⟨.word "choice", choicePos⟩ :: ⟨.word "at", atPos⟩ ::
+    (nameTokens ++ (firstTokens ++ restTokens))) (.choice chooser (first :: others))
+  exact .choice name (branches_of_many head rest)
+
+private def recursionDerivation : Grammar Interaction := do
+  let binder ← Grammar.simpleName
+  let body ← Grammar.Block
+  pure (.recursion binder body)
+
+private theorem recursionBody_sound {nested : Parser (List Interaction)}
+    (inner : nested.Sound Grammar.Block) :
+    (recursionBody nested).Sound recursionDerivation :=
+  Parser.Sound.bind identifier_sound fun binder =>
+    inner.map (Interaction.recursion binder)
+
+private theorem recursion_derives (tokens : List Token) (value : Interaction)
+    (derivation : (Grammar.keyword "rec" *> recursionDerivation) tokens value) :
+    Grammar.Interaction tokens value := by
+  obtain ⟨recTokens, tailTokens, _, rfl, ⟨recPos, rfl⟩, tail⟩ := derivation
+  obtain ⟨nameTokens, tailTokens, binder, rfl, name, tail⟩ := tail
+  obtain ⟨bodyTokens, endTokens, body, rfl, bodyRule, empty, rfl⟩ := tail
+  subst endTokens
+  simp only [List.append_nil]
+  exact Grammar.Interaction.recursion (pos := recPos) (nameTokens := nameTokens) name bodyRule
+
+private theorem acceptedProduction_sound {kind : TokenKind} {yes no : Parser α}
+    {left full : Grammar α} (yesSound : yes.Sound left) (noSound : no.Sound full)
+    (derives : ∀ ts x, (Grammar.terminal kind *> left) ts x → full ts x) :
+    (do if ← accept kind then yes else no : Parser α).Sound full :=
+  (acceptedBranch_sound yesSound noSound).weaken fun ts x derivation => derivation.elim (derives ts x) id
+
+private theorem interaction_sound {nested : Parser (List Interaction)}
+    (inner : nested.Sound Grammar.Block) : (interaction nested).Sound Grammar.Interaction := by
+  unfold interaction
+  apply acceptedProduction_sound (choiceBody_sound inner) _ choice_derives
+  apply acceptedProduction_sound (recursionBody_sound inner) _ recursion_derives
+  apply acceptedProduction_sound continuationBody_sound _ (fun _ _ => Grammar.Interaction.continuation)
+  apply acceptedProduction_sound callBody_sound _ (fun _ _ => Grammar.Interaction.call)
+  exact transfer_sound.weaken (fun _ _ => Grammar.Interaction.transfer)
+
+private theorem sequence_of_many {tokens : List Token} {values : List Interaction}
+    (many : Grammar.Many Grammar.Interaction tokens values) :
+    Grammar.Sequence tokens values := by
+  induction many with
+  | nil => exact .nil
+  | cons head _ ih => exact .cons head ih
+
+private theorem block_sound (fuel : Nat) : (block fuel).Sound Grammar.Block := by
+  induction fuel with
+  | zero => exact Parser.Sound.reject _ _
+  | succ fuel ih =>
+    rw [block]
+    have check : blockHasNext.Sound (fun ts _ => ts = []) :=
+      Parser.Sound.inspect (fun (cursor : Cursor) => cursor.current.any
+        (fun token : Token => token.kind != .symbol "}"))
+    let body := repeatLookahead_sound check (interaction_sound ih)
+    refine ((symbol_sound "{").seqRight (body.seqLeft (symbol_sound "}"))).weaken ?_
+    intro tokens result derivation
+    obtain ⟨openTokens, tailTokens, _, rfl, ⟨openPos, rfl⟩, tail⟩ := derivation
+    obtain ⟨bodyTokens, tailTokens, body, rfl, many, tail⟩ := tail
+    obtain ⟨closeTokens, endTokens, _, rfl, ⟨closePos, rfl⟩, empty, rfl⟩ := tail
+    subst endTokens
+    exact .braced (openPos := openPos) (closePos := closePos) (sequence_of_many many)
 
 end Mpst.Scribble
