@@ -62,4 +62,10 @@ rendezvous. The FIFO semantics and multiparty compatibility characterization in
 extensions. Finite control states can also represent recursive back edges,
 with queue contents supplied by the asynchronous system semantics.
 
+`Mpst.Theory.AsyncCfsm` defines finite endpoint machines and their product
+with directed FIFO channels. A send updates only its sender and enqueues a
+message. A receive updates only its receiver and requires a matching queue
+head. Lean checks that a matching pair of control transitions runs with one
+message in flight and leaves the channels empty.
+
 Run the parser and lowering regression tests with `lake exe mpst-tests`.

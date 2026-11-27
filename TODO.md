@@ -17,6 +17,10 @@
 
 <!-- Keep the task number when moving it between lists. -->
 
+13. Add FIFO channels to the endpoint product and define asynchronous steps.
+
+<!-- Keep the task number when moving it between lists. -->
+
 15. Specify how source characters produce tokens and positions, including trivia.
 16. Prove the lexer sound for the source-to-token relation.
 
@@ -33,5 +37,7 @@
 
 11. Prove the synchronous projection correspondence for branching.
 12. Extend the core semantics and endpoint automata to guarded recursion.
-13. Add FIFO channels to the endpoint product and define asynchronous steps.
+
+<!-- Keep the task number when moving it between lists. -->
+
 14. Formalize basic CFSMs and multiparty compatibility from ICALP 2013.

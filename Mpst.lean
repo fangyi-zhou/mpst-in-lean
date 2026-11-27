@@ -7,3 +7,4 @@ import Mpst.Theory.Linear
 import Mpst.Theory.Cfsm
 import Mpst.Theory.Synchronous
 import Mpst.Theory.Projection
+import Mpst.Theory.AsyncCfsm
