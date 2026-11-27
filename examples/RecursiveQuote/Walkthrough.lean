@@ -2,6 +2,20 @@ import Mpst
 
 open Mpst Mpst.Scribble
 
+private def request : Action := ⟨"Buyer", "Seller", by decide, "Request", ["Int"]⟩
+private def offer : Action := ⟨"Seller", "Buyer", by decide, "Offer", ["Int"]⟩
+private def leave : Action := ⟨"Buyer", "Seller", by decide, "Leave", []⟩
+
+private def quote : ScopedGlobalType 0 :=
+  .mu (.branch (Scoped.Global.channel request) "Request" ["Int"]
+    (Scoped.Global.message offer (.var 0)) (.cons "Leave" [] .end .nil))
+
+example : Run Scoped.Global.Step [request, offer] quote quote :=
+  .cons (.unfold .selectHead) (.cons .selectHead .empty)
+
+example : Scoped.Global.Step leave quote .end :=
+  .unfold (.selectTail .here)
+
 private def buyer : Scoped.Local (Fin 2) String String 0 :=
   .mu (.branch (.send, 1) "Request" ["Int"]
     (.branch (.receive, 1) "Offer" ["Int"] (.var 0) .nil)

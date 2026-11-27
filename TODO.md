@@ -33,7 +33,9 @@
 29. Connect scoped global types to the existing projection and trace theorems.
 30. Expose scoped local types at the CFSM compiler and update the walkthroughs.
 31. Prove renaming, substitution composition, and unfolding laws on the scoped syntax.
+32. Define scoped synchronous reduction and prove it stable under substitution.
 
 ## To do
 
-32. Define scoped synchronous reduction and prove it stable under substitution.
+33. Prove the scoped Scribble encoding commutes with substitution.
+34. Prove desugaring trace correspondence directly on scoped source and core terms.

@@ -48,6 +48,11 @@ A communication selects an alternative on its channel. A disjoint
 communication may pass a choice when it can step in every alternative.
 The module proves that the Agda fragment embeds into this reduction.
 
+`Mpst.Scoped.Global.Step` gives native synchronous reduction on indexed terms.
+It uses typed unfolding directly. Lean proves that renaming and substitution
+preserve steps and that substitution preserves finite runs. The recursive Quote
+walkthrough includes proofs of the Request–Offer loop and the Leave exit.
+
 `Mpst.Scoped.Global.project` projects acyclic global types with distinct labels
 and returns scoped local types.
 It uses plain merge for a role outside the choice channel and checks that
