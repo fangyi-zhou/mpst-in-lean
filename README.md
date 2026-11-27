@@ -17,6 +17,11 @@ declarations, global protocols, message transfers, choices, recursion, and
 simple subprotocol calls. It accepts the `protocol` and `global` header shorthands
 from νScr. It reports line and column for syntax errors.
 
+`Mpst.Scribble.Grammar.document` relates complete token streams to surface
+ASTs. It specifies the productions independently of the executable parser,
+including the source positions attached to identifiers. Token parser soundness
+and the specification for lexing raw source are tracked in `TODO.md`.
+
 Desugaring covers single-receiver transfers and choices whose branches
 immediately send distinct labels from the chooser to the same receiver. Choice
 suffixes are shared by branches that reach the end of their block. Recursive

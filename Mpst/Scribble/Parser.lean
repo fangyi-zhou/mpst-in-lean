@@ -1,28 +1,12 @@
-import Mpst.Scribble.Syntax
+import Mpst.Scribble.Token
 
 namespace Mpst.Scribble
-
-private inductive TokenKind where
-  | word (text : String)
-  | symbol (text : String)
-  | quoted (text : String)
-  deriving BEq
-
-private structure Token where
-  kind : TokenKind
-  pos : Position
 
 private def advance (pos : Position) (c : Char) : Position :=
   if c == '\n' then ⟨pos.line + 1, 1⟩ else ⟨pos.line, pos.column + 1⟩
 
 private def advanceAll (pos : Position) (chars : List Char) : Position :=
   chars.foldl advance pos
-
-private def identifierStart (c : Char) : Bool :=
-  c.isAlpha || c == '_'
-
-private def identifierRest (c : Char) : Bool :=
-  identifierStart c || c.isDigit || c == '\''
 
 private def skipComment (starter : Char) (start : Position) :
     List Char → Position → Nat → Except Diagnostic (List Char × Position)
@@ -111,14 +95,9 @@ private def expect (kind : TokenKind) (text : String) : Parser Unit := do
 private def word (text : String) : Parser Unit := expect (.word text) text
 private def symbol (text : String) : Parser Unit := expect (.symbol text) text
 
-private def reserved : List String :=
-  ["module", "import", "as", "type", "sig", "global", "local", "protocol", "role",
-   "from", "to", "choice", "at", "or", "rec", "continue", "do", "aux", "explicit",
-   "connect", "disconnect", "wrap", "interruptible", "par"]
-
 private def identifier : Parser Identifier := do
   if let some ⟨.word text, pos⟩ := ← peek then
-    unless reserved.contains text do
+    unless reservedWords.contains text do
       consume
       return ⟨text, pos⟩
   reject "expected an identifier"

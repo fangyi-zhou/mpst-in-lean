@@ -1,7 +1,21 @@
+import Mpst.Scribble.Grammar
 import Mpst.Scribble.Parser
 import Mpst.Scribble.Lower
 
 open Mpst.Scribble
+
+example :
+    Grammar.Block
+      [⟨.symbol "{", ⟨1, 1⟩⟩, ⟨.word "rec", ⟨1, 3⟩⟩, ⟨.word "X", ⟨1, 7⟩⟩,
+        ⟨.symbol "{", ⟨1, 9⟩⟩, ⟨.symbol "}", ⟨1, 10⟩⟩, ⟨.symbol "}", ⟨1, 12⟩⟩]
+      [.recursion ⟨"X", ⟨1, 7⟩⟩ []] :=
+  .braced (.cons (.recursion
+    (show Grammar.simpleName [⟨.word "X", ⟨1, 7⟩⟩] ⟨"X", ⟨1, 7⟩⟩ from
+      ⟨rfl, by decide, 'X', [], rfl, rfl, rfl⟩)
+    (.braced .nil)) .nil)
+
+example : ¬ Grammar.simpleName [⟨.word "choice", {}⟩] ⟨"choice", {}⟩ := by
+  simp [Grammar.simpleName, reservedWords]
 
 private def check (condition : Bool) (message : String) : IO Unit :=
   unless condition do throw (IO.userError message)
