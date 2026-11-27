@@ -1,0 +1,50 @@
+{ name := some { text := "TwoBuyer", pos := { line := 1, column := 8 } },
+  imports := [],
+  externals := [],
+  protocols := [{ name := { text := "TwoBuyer", pos := { line := 3, column := 17 } },
+                  roles := [{ text := "Buyer1", pos := { line := 3, column := 31 } },
+                            { text := "Buyer2", pos := { line := 3, column := 44 } },
+                            { text := "Seller", pos := { line := 3, column := 57 } }],
+                  body := [Mpst.Scribble.Interaction.transfer
+                             { text := "Title", pos := { line := 4, column := 3 } }
+                             [{ name := some { text := "book", pos := { line := 4, column := 9 } },
+                                sort := { text := "String", pos := { line := 4, column := 15 } } }]
+                             { text := "Buyer1", pos := { line := 4, column := 28 } }
+                             [{ text := "Seller", pos := { line := 4, column := 38 } }],
+                           Mpst.Scribble.Interaction.transfer
+                             { text := "Quote", pos := { line := 5, column := 3 } }
+                             [{ name := some { text := "price", pos := { line := 5, column := 9 } },
+                                sort := { text := "Int", pos := { line := 5, column := 16 } } }]
+                             { text := "Seller", pos := { line := 5, column := 26 } }
+                             [{ text := "Buyer1", pos := { line := 5, column := 36 } }],
+                           Mpst.Scribble.Interaction.transfer
+                             { text := "Quote", pos := { line := 6, column := 3 } }
+                             [{ name := some { text := "price", pos := { line := 6, column := 9 } },
+                                sort := { text := "Int", pos := { line := 6, column := 16 } } }]
+                             { text := "Seller", pos := { line := 6, column := 26 } }
+                             [{ text := "Buyer2", pos := { line := 6, column := 36 } }],
+                           Mpst.Scribble.Interaction.transfer
+                             { text := "Share", pos := { line := 7, column := 3 } }
+                             [{ name := some { text := "contribution", pos := { line := 7, column := 9 } },
+                                sort := { text := "Int", pos := { line := 7, column := 23 } } }]
+                             { text := "Buyer1", pos := { line := 7, column := 33 } }
+                             [{ text := "Buyer2", pos := { line := 7, column := 43 } }],
+                           Mpst.Scribble.Interaction.choice
+                             { text := "Buyer2", pos := { line := 9, column := 13 } }
+                             [[Mpst.Scribble.Interaction.transfer
+                                 { text := "Accept", pos := { line := 10, column := 5 } }
+                                 [{ name := some { text := "address", pos := { line := 10, column := 12 } },
+                                    sort := { text := "String", pos := { line := 10, column := 21 } } }]
+                                 { text := "Buyer2", pos := { line := 10, column := 34 } }
+                                 [{ text := "Seller", pos := { line := 10, column := 44 } }],
+                               Mpst.Scribble.Interaction.transfer
+                                 { text := "Delivery", pos := { line := 11, column := 5 } }
+                                 [{ name := some { text := "date", pos := { line := 11, column := 14 } },
+                                    sort := { text := "String", pos := { line := 11, column := 20 } } }]
+                                 { text := "Seller", pos := { line := 11, column := 33 } }
+                                 [{ text := "Buyer2", pos := { line := 11, column := 43 } }]],
+                              [Mpst.Scribble.Interaction.transfer
+                                 { text := "Reject", pos := { line := 13, column := 5 } }
+                                 []
+                                 { text := "Buyer2", pos := { line := 13, column := 19 } }
+                                 [{ text := "Seller", pos := { line := 13, column := 29 } }]]]] }] }

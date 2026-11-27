@@ -1,0 +1,15 @@
+module TwoBuyer;
+
+global protocol TwoBuyer(role Buyer1, role Buyer2, role Seller) {
+  Title(book: String) from Buyer1 to Seller;
+  Quote(price: Int) from Seller to Buyer1;
+  Quote(price: Int) from Seller to Buyer2;
+  Share(contribution: Int) from Buyer1 to Buyer2;
+
+  choice at Buyer2 {
+    Accept(address: String) from Buyer2 to Seller;
+    Delivery(date: String) from Seller to Buyer2;
+  } or {
+    Reject() from Buyer2 to Seller;
+  }
+}

@@ -26,6 +26,7 @@
 22. Prove global steps preserve acyclic projectability and simulate local rendezvous.
 23. Separate resolved Scribble control from the encoding into the MPST core.
 24. Specify synchronous Scribble steps and prove that encoding commutes with recursion unfolding.
+25. Store the reproducible TwoBuyer walkthrough and stage outputs.
 
 ## To do
 

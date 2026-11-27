@@ -1,0 +1,38 @@
+[{ name := "TwoBuyer",
+   roles := ["Buyer1", "Buyer2", "Seller"],
+   type := Mpst.Global.comm
+             "Buyer1"
+             "Seller"
+             _
+             ("Title",
+              ["String"],
+              Mpst.Global.comm
+                "Seller"
+                "Buyer1"
+                _
+                ("Quote",
+                 ["Int"],
+                 Mpst.Global.comm
+                   "Seller"
+                   "Buyer2"
+                   _
+                   ("Quote",
+                    ["Int"],
+                    Mpst.Global.comm
+                      "Buyer1"
+                      "Buyer2"
+                      _
+                      ("Share",
+                       ["Int"],
+                       Mpst.Global.comm
+                         "Buyer2"
+                         "Seller"
+                         _
+                         ("Accept",
+                          ["String"],
+                          Mpst.Global.comm "Seller" "Buyer2" _ ("Delivery", ["String"], Mpst.Global.end) [])
+                         [("Reject", [], Mpst.Global.end)])
+                      [])
+                   [])
+                [])
+             [] }]

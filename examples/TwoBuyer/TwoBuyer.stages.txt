@@ -1,0 +1,118 @@
+TOKENS 100, EOF 16:1
+AST NAME TwoBuyer, BODY 5
+({ text := "Title", pos := { line := 4, column := 3 } },
+ [{ name := some { text := "book", pos := { line := 4, column := 9 } },
+    sort := { text := "String", pos := { line := 4, column := 15 } } }],
+ { text := "Buyer1", pos := { line := 4, column := 28 } },
+ [{ text := "Seller", pos := { line := 4, column := 38 } }])
+Buyer1 → Seller: Title(String)
+Seller → Buyer1: Quote(Int)
+Seller → Buyer2: Quote(Int)
+Buyer1 → Buyer2: Share(Int)
+choice at Buyer2 toward Seller, labels ["Accept", "Reject"]
+Mpst.Global.comm
+  "Buyer1"
+  "Seller"
+  _
+  ("Title",
+   ["String"],
+   Mpst.Global.comm
+     "Seller"
+     "Buyer1"
+     _
+     ("Quote",
+      ["Int"],
+      Mpst.Global.comm
+        "Seller"
+        "Buyer2"
+        _
+        ("Quote",
+         ["Int"],
+         Mpst.Global.comm
+           "Buyer1"
+           "Buyer2"
+           _
+           ("Share",
+            ["Int"],
+            Mpst.Global.comm
+              "Buyer2"
+              "Seller"
+              _
+              ("Accept", ["String"], Mpst.Global.comm "Seller" "Buyer2" _ ("Delivery", ["String"], Mpst.Global.end) [])
+              [("Reject", [], Mpst.Global.end)])
+           [])
+        [])
+     [])
+  []
+PROJECT Buyer1 Mpst.Local.branch
+  (Mpst.Direction.send)
+  "Seller"
+  ("Title",
+   ["String"],
+   Mpst.Local.branch
+     (Mpst.Direction.receive)
+     "Seller"
+     ("Quote", ["Int"], Mpst.Local.branch (Mpst.Direction.send) "Buyer2" ("Share", ["Int"], Mpst.Local.end) [])
+     [])
+  []
+CFSM Buyer1 states 4, start 0
+2 -- !Buyer2 Share(Int) --> 3
+1 -- ?Seller Quote(Int) --> 2
+0 -- !Seller Title(String) --> 1
+PROJECT Buyer2 Mpst.Local.branch
+  (Mpst.Direction.receive)
+  "Seller"
+  ("Quote",
+   ["Int"],
+   Mpst.Local.branch
+     (Mpst.Direction.receive)
+     "Buyer1"
+     ("Share",
+      ["Int"],
+      Mpst.Local.branch
+        (Mpst.Direction.send)
+        "Seller"
+        ("Accept",
+         ["String"],
+         Mpst.Local.branch (Mpst.Direction.receive) "Seller" ("Delivery", ["String"], Mpst.Local.end) [])
+        [("Reject", [], Mpst.Local.end)])
+     [])
+  []
+CFSM Buyer2 states 6, start 0
+3 -- ?Seller Delivery(String) --> 4
+2 -- !Seller Accept(String) --> 3
+2 -- !Seller Reject() --> 5
+1 -- ?Buyer1 Share(Int) --> 2
+0 -- ?Seller Quote(Int) --> 1
+PROJECT Seller Mpst.Local.branch
+  (Mpst.Direction.receive)
+  "Buyer1"
+  ("Title",
+   ["String"],
+   Mpst.Local.branch
+     (Mpst.Direction.send)
+     "Buyer1"
+     ("Quote",
+      ["Int"],
+      Mpst.Local.branch
+        (Mpst.Direction.send)
+        "Buyer2"
+        ("Quote",
+         ["Int"],
+         Mpst.Local.branch
+           (Mpst.Direction.receive)
+           "Buyer2"
+           ("Accept",
+            ["String"],
+            Mpst.Local.branch (Mpst.Direction.send) "Buyer2" ("Delivery", ["String"], Mpst.Local.end) [])
+           [("Reject", [], Mpst.Local.end)])
+        [])
+     [])
+  []
+CFSM Seller states 7, start 0
+4 -- !Buyer2 Delivery(String) --> 5
+3 -- ?Buyer2 Accept(String) --> 4
+3 -- ?Buyer2 Reject() --> 6
+2 -- !Buyer2 Quote(Int) --> 3
+1 -- !Buyer1 Quote(Int) --> 2
+0 -- ?Buyer1 Title(String) --> 1
