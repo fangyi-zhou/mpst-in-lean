@@ -24,5 +24,12 @@ blocks must be in tail position, and a `continue` must end its block and refer t
 a guarded binder. Payload sorts are opaque names. Imports, external signatures,
 calls, multicast, and other choice shapes are outside the desugaring fragment.
 
+`Mpst.Theory.Linear` ports the recursion-free synchronous fragment of
+`mpst-in-agda`. Lean checks both directions of the one-step correspondence
+between global reduction and the configuration of projected local types. The
+proof covers singleton-message prefixes and commutation of disjoint
+communications. Branching, recursion, and the surface-to-core translation have
+separate proof obligations.
+
 Grammar references are the [Scribble-Java tutorial](https://www.doc.ic.ac.uk/~rhu/scribble/tutorial/)
 and [Featherweight Scribble](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf).
