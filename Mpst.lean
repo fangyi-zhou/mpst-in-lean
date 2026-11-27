@@ -12,3 +12,4 @@ import Mpst.Theory.Compatibility
 import Mpst.Theory.CompileCfsm
 import Mpst.Theory.ProjectionFacts
 import Mpst.Theory.Correspondence
+import Mpst.Scribble.Reduction

@@ -28,7 +28,7 @@ abbrev Alternative (Role Label SortName : Type) :=
   Label × List SortName × Global Role Label SortName
 
 mutual
-  private def mapVariables (replace : Nat → Nat → Global Role Label SortName) (depth : Nat) :
+  def mapVariables (replace : Nat → Nat → Global Role Label SortName) (depth : Nat) :
       Global Role Label SortName → Global Role Label SortName
     | .end => .end
     | .var index => replace depth index
@@ -36,11 +36,11 @@ mutual
     | .comm p q distinct first rest =>
       .comm p q distinct (mapVariableAlt replace depth first) (mapVariableAlts replace depth rest)
 
-  private def mapVariableAlt (replace : Nat → Nat → Global Role Label SortName) (depth : Nat) :
+  def mapVariableAlt (replace : Nat → Nat → Global Role Label SortName) (depth : Nat) :
       Alternative Role Label SortName → Alternative Role Label SortName
     | (label, sorts, next) => (label, sorts, mapVariables replace depth next)
 
-  private def mapVariableAlts (replace : Nat → Nat → Global Role Label SortName) (depth : Nat) :
+  def mapVariableAlts (replace : Nat → Nat → Global Role Label SortName) (depth : Nat) :
       List (Alternative Role Label SortName) → List (Alternative Role Label SortName)
     | [] => []
     | first :: rest => mapVariableAlt replace depth first :: mapVariableAlts replace depth rest

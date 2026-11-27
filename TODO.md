@@ -27,6 +27,7 @@
 21. Invert executable choice projection and define deterministic local rendezvous steps.
 22. Prove global steps preserve acyclic projectability and simulate local rendezvous.
 23. Separate resolved Scribble control from the encoding into the MPST core.
+24. Specify synchronous Scribble steps and prove that encoding commutes with recursion unfolding.
 
 ## To do
 
