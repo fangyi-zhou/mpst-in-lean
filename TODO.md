@@ -13,8 +13,7 @@
 <!-- Keep the task number when moving it between lists. -->
 
 15. Specify how source characters produce tokens and positions, including trivia.
-
-<!-- Keep the task number when moving it between lists. -->
+16. Prove the lexer sound for the source-to-token relation.
 
 17. Prove token consumption and parser sequencing sound.
 18. Prove repetition and delimited lists sound.
@@ -30,7 +29,3 @@
 12. Extend the core semantics and endpoint automata to guarded recursion.
 13. Add FIFO channels to the endpoint product and define asynchronous steps.
 14. Formalize basic CFSMs and multiparty compatibility from ICALP 2013.
-
-<!-- Keep the task number when moving it between lists. -->
-
-16. Prove the lexer sound for the source-to-token relation.

@@ -1,68 +1,7 @@
 import Mpst.Scribble.Grammar
+import Mpst.Scribble.Lexer
 
 namespace Mpst.Scribble
-
-private def advance (pos : Position) (c : Char) : Position :=
-  if c == '\n' then ⟨pos.line + 1, 1⟩ else ⟨pos.line, pos.column + 1⟩
-
-private def advanceAll (pos : Position) (chars : List Char) : Position :=
-  chars.foldl advance pos
-
-private def skipComment (starter : Char) (start : Position) :
-    List Char → Position → Nat → Except Diagnostic (List Char × Position)
-  | [], _, _ => .error ⟨start, "unterminated block comment"⟩
-  | c :: d :: rest, pos, depth =>
-      let next := advance (advance pos c) d
-      if c == starter && d == '*' then
-        skipComment starter start rest next (depth + 1)
-      else if c == '*' && d == (if starter == '/' then '/' else ')') then
-        match depth with
-        | 0 => .ok (rest, next)
-        | n + 1 => skipComment starter start rest next n
-      else
-        skipComment starter start (d :: rest) (advance pos c) depth
-  | [_], _, _ => .error ⟨start, "unterminated block comment"⟩
-
-private def readQuoted (start : Position) :
-    List Char → Position → List Char → Except Diagnostic (String × List Char × Position)
-  | [], _, _ => .error ⟨start, "unterminated quoted string"⟩
-  | '"' :: rest, pos, acc => .ok (String.ofList acc.reverse, rest, advance pos '"')
-  | '\\' :: c :: rest, pos, acc =>
-      if c == '"' || c == '\\' then
-        readQuoted start rest (advance (advance pos '\\') c) (c :: acc)
-      else .error ⟨pos, "expected an escaped quote or backslash"⟩
-  | c :: rest, pos, acc =>
-      if c == '\n' || c == '\r' then .error ⟨start, "unterminated quoted string"⟩
-      else readQuoted start rest (advance pos c) (c :: acc)
-
--- Each recursive call consumes at least one character. The caller supplies input length as fuel.
-private def lex : Nat → List Char → Position → Array Token →
-    Except Diagnostic (Array Token × Position)
-  | _, [], pos, tokens => .ok (tokens, pos)
-  | 0, _ :: _, pos, _ => .error ⟨pos, "lexer ran out of input budget"⟩
-  | fuel + 1, '/' :: '/' :: rest, pos, tokens =>
-      let (comment, remaining) := rest.span (· != '\n')
-      lex fuel remaining (advanceAll (advance (advance pos '/') '/') comment) tokens
-  | fuel + 1, '/' :: '*' :: rest, pos, tokens => do
-      let (remaining, next) ← skipComment '/' pos rest (advance (advance pos '/') '*') 0
-      lex fuel remaining next tokens
-  | fuel + 1, '(' :: '*' :: rest, pos, tokens => do
-      let (remaining, next) ← skipComment '(' pos rest (advance (advance pos '(') '*') 0
-      lex fuel remaining next tokens
-  | fuel + 1, '"' :: rest, pos, tokens => do
-      let (value, remaining, next) ← readQuoted pos rest (advance pos '"') []
-      lex fuel remaining next (tokens.push ⟨.quoted value, pos⟩)
-  | fuel + 1, c :: rest, pos, tokens =>
-      if c.isWhitespace then
-        lex fuel rest (advance pos c) tokens
-      else if identifierStart c then
-        let (word, remaining) := rest.span identifierRest
-        let kind := TokenKind.word (String.ofList (c :: word))
-        lex fuel remaining (advanceAll (advance pos c) word) (tokens.push ⟨kind, pos⟩)
-      else if "(){};,.:<>@[]".contains c then
-        lex fuel rest (advance pos c) (tokens.push ⟨.symbol (String.singleton c), pos⟩)
-      else
-        .error ⟨pos, s!"unexpected character '{c}'"⟩
 
 private structure Cursor where
   tokens : Array Token
@@ -275,8 +214,7 @@ def parseTokens (tokens : Array Token) (endPos : Position) : Except Diagnostic D
 
 /-- Parse an entire Scribble source file into the surface syntax. -/
 def parse (source : String) : Except Diagnostic Document := do
-  let chars := source.toList
-  let (tokens, endPos) ← lex (chars.length + 1) chars {} #[]
+  let (tokens, endPos) ← tokenize source
   parseTokens tokens endPos
 
 private def Cursor.unread (cursor : Cursor) : List Token :=
@@ -834,5 +772,16 @@ theorem parseTokens_sound {tokens : Array Token} {endPos : Position} {result : D
       rw [Cursor.unread_empty current, List.append_nil] at partition
       have all : tokens.toList = used := by simpa [first, Cursor.unread] using partition
       rwa [all]
+
+/-- Every successful source parse derives its AST from the complete Scribble input. -/
+theorem parse_sound {source : String} {result : Document} (parsed : parse source = .ok result) :
+    Grammar.source source result := by
+  cases lexed : tokenize source with
+  | error err => simp [parse, lexed] at parsed
+  | ok pair =>
+    obtain ⟨tokens, eof⟩ := pair
+    have scan := tokenize_sound lexed
+    exact ⟨tokens.toList, eof, scan,
+      parseTokens_sound scan.wordsWellFormed (by simpa [parse, lexed] using parsed)⟩
 
 end Mpst.Scribble

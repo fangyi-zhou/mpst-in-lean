@@ -110,7 +110,17 @@ private def lowerBinders : IO Unit := do
     | throw (IO.userError s!"unexpected de Bruijn indices {repr type}")
   pure ()
 
+private def lexSource : IO Unit := do
+  let (tokens, eof) ← checked (tokenize "/* outer /* inner */ */\n\"a\\\"b\\\\c\"")
+  let [⟨.quoted decoded, pos⟩] := tokens.toList
+    | throw (IO.userError "expected one quoted token")
+  check (decoded == "a\"b\\c") "decoded quote and backslash"
+  check (pos == ⟨2, 1⟩ && eof == ⟨2, 10⟩) "quoted token and end positions"
+  expectError (tokenize "\"a") "unterminated quoted string"
+  expectError (tokenize "\"a\\n\"") "expected an escaped quote or backslash"
+
 def main : IO Unit := do
+  lexSource
   parseDocument
   lowerSuffix
   lowerBinders

@@ -1,4 +1,4 @@
-import Mpst.Scribble.Token
+import Mpst.Scribble.LexicalGrammar
 
 namespace Mpst.Scribble
 
@@ -165,6 +165,10 @@ def document : Grammar Document := do
   let externals ← Many externalDecl
   let protocols ← Many protocol
   pure ⟨name, imports, externals, protocols⟩
+
+/-- A complete source document derives its AST through the lexical and token grammars. -/
+def source (text : String) (result : Document) : Prop :=
+  ∃ tokens eof, LexicalGrammar.Scan text.toList {} tokens eof ∧ document tokens result
 
 end Grammar
 
