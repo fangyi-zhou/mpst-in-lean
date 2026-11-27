@@ -9,3 +9,4 @@ import Mpst.Theory.Synchronous
 import Mpst.Theory.Projection
 import Mpst.Theory.AsyncCfsm
 import Mpst.Theory.Compatibility
+import Mpst.Theory.CompileCfsm

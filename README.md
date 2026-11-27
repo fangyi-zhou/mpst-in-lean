@@ -65,6 +65,11 @@ message. A receive updates only its receiver and requires a matching queue
 head. Lean checks that a matching pair of control transitions runs with one
 message in flight and leaves the channels empty.
 
+The global reduction unfolds recursion by capture-avoiding substitution.
+`Mpst.Cfsm.compileLocal` compiles closed, guarded local types to the same finite
+machines, using back edges and no silent transitions. The current executable
+global projector accepts acyclic types.
+
 `Mpst.Theory.Compatibility` formalizes basic machines and multiparty
 compatibility as the dual-path property from stable 1-bounded reachable
 states. Internal alternations have verified FIFO executions from empty queues.

@@ -17,6 +17,7 @@
 
 <!-- Keep the task number when moving it between lists. -->
 
+12. Extend the core semantics and endpoint automata to guarded recursion.
 13. Add FIFO channels to the endpoint product and define asynchronous steps.
 14. Formalize basic CFSMs and multiparty compatibility from ICALP 2013.
 15. Specify how source characters produce tokens and positions, including trivia.
@@ -34,4 +35,3 @@
 <!-- Keep the task number when moving it between lists. -->
 
 11. Prove the synchronous projection correspondence for branching.
-12. Extend the core semantics and endpoint automata to guarded recursion.

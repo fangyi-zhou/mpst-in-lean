@@ -28,6 +28,35 @@ abbrev Alternative (Role Label SortName : Type) :=
   Label × List SortName × Global Role Label SortName
 
 mutual
+  private def mapVariables (replace : Nat → Nat → Global Role Label SortName) (depth : Nat) :
+      Global Role Label SortName → Global Role Label SortName
+    | .end => .end
+    | .var index => replace depth index
+    | .mu body => .mu (mapVariables replace (depth + 1) body)
+    | .comm p q distinct first rest =>
+      .comm p q distinct (mapVariableAlt replace depth first) (mapVariableAlts replace depth rest)
+
+  private def mapVariableAlt (replace : Nat → Nat → Global Role Label SortName) (depth : Nat) :
+      Alternative Role Label SortName → Alternative Role Label SortName
+    | (label, sorts, next) => (label, sorts, mapVariables replace depth next)
+
+  private def mapVariableAlts (replace : Nat → Nat → Global Role Label SortName) (depth : Nat) :
+      List (Alternative Role Label SortName) → List (Alternative Role Label SortName)
+    | [] => []
+    | first :: rest => mapVariableAlt replace depth first :: mapVariableAlts replace depth rest
+end
+
+/-- Shift indices referring outside a term when placing it beneath new binders. -/
+def shiftFree (amount : Nat) (type : Global Role Label SortName) : Global Role Label SortName :=
+  mapVariables (fun depth index => .var (if index < depth then index else index + amount)) 0 type
+
+/-- Unfold the outer recursion binder with capture-avoiding substitution. -/
+def unfold (body : Global Role Label SortName) : Global Role Label SortName :=
+  mapVariables (fun depth index =>
+    if index = depth then shiftFree depth (.mu body)
+    else .var (if depth < index then index - 1 else index)) 0 body
+
+mutual
   /-- Atomic synchronous reduction. A disjoint action may overtake a choice
   when it is available in every alternative. -/
   inductive Step (action : Communication Role Label SortName) :
@@ -35,6 +64,9 @@ mutual
     | select :
         (action.label, action.payloads, next) ∈ first :: rest →
         Step action (.comm action.sender action.receiver action.distinct first rest) next
+    | unfold :
+        Step action (Global.unfold body) after →
+        Step action (.mu body) after
     | commute :
         action.Disjoint sender receiver →
         Step action first nextFirst →
@@ -67,6 +99,12 @@ theorem Step.commute_prefix {action guard : Communication Role Label SortName}
     (independent : action.Disjoint guard.sender guard.receiver) (reduces : Step action before after) :
     Step action (message guard before) (message guard after) :=
   .commute independent reduces .nil
+
+theorem Step.guarded_loop (action : Communication Role Label SortName) :
+    let g := .mu (message action (.var 0))
+    Step action g g := by
+  apply Step.unfold
+  exact Step.prefix_step action _
 
 end Global
 

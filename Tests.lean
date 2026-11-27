@@ -1,7 +1,7 @@
 import Mpst.Scribble.Grammar
 import Mpst.Scribble.Parser
 import Mpst.Scribble.Lower
-import Mpst.Theory.Projection
+import Mpst.Theory.CompileCfsm
 
 open Mpst.Scribble
 
@@ -149,12 +149,34 @@ private def projectChoices : IO Unit := do
     }"
   check ((Mpst.Global.project "C" differing).isNone) "plain merge accepted different continuations"
 
+private def compileRecursiveEndpoint : IO Unit := do
+  let localType : Mpst.Local (Fin 2) String String :=
+    .mu (.branch .send 1 ("start", [], .mu (.branch .receive 1 ("ack", ["Int"], .var 1) [])) [])
+  let .ok machine := Mpst.Cfsm.compileLocal 0 localType
+    | throw (IO.userError "guarded local type failed to compile")
+  let some (start, send, next) := machine.edges.find? (fun edge => edge.2.1.message.1 == "start")
+    | throw (IO.userError "expected a start edge")
+  let some (returned, receive, back) := machine.edges.find? (fun edge => edge.2.1.message.1 == "ack")
+    | throw (IO.userError "expected an ack edge")
+  check (machine.edges.length == 2) "expected exactly two finite control edges"
+  check (machine.size == 2 && machine.start.val == 0) "unexpected control states"
+  check (start.val == 0 && next.val == 1 && returned.val == 1 && back.val == 0) "missing back edge"
+  check (decide (send.direction = .send ∧ receive.direction = .receive)) "wrong event directions"
+  check (send.message == ("start", []) && receive.message == ("ack", ["Int"])) "lost messages"
+  let openType : Mpst.Local (Fin 2) String String := .var 0
+  let .error (.unboundVariable 0) := Mpst.Cfsm.compileLocal 0 openType
+    | throw (IO.userError "expected an unbound variable error")
+  let .error (.unguardedVariable 0) := Mpst.Cfsm.compileLocal 0 (.mu openType)
+    | throw (IO.userError "expected an unguarded variable error")
+  pure ()
+
 def main : IO Unit := do
   lexSource
   parseDocument
   lowerSuffix
   lowerBinders
   projectChoices
+  compileRecursiveEndpoint
   expectLowerError "msg() from A to B, C;" "single receiver"
   expectLowerError "msg() from A to A;" "must be distinct"
   expectLowerError "msg() from A to Unknown;" "undeclared role"
