@@ -1,4 +1,5 @@
 import Mpst.Theory.Projection
+import Mpst.Trace
 
 namespace Mpst.Cfsm
 
@@ -86,12 +87,6 @@ def Bounded {system : Network n Message} (capacity : Nat)
 def BoundedStep {system : Network n Message} (capacity : Nat) (event : Event n Message)
     (before after : Configuration system) : Prop :=
   Step event before after ∧ Bounded capacity before ∧ Bounded capacity after
-
-inductive Run {Action State : Type} (step : Action → State → State → Prop) :
-    List Action → State → State → Prop where
-  | empty : Run step [] start start
-  | cons : step event start middle → Run step remaining middle finish →
-      Run step (event :: remaining) start finish
 
 /-- A stable state reached by an execution that never exceeds one message per channel. -/
 def OneBoundedStable {system : Network n Message} (state : Configuration system) : Prop :=

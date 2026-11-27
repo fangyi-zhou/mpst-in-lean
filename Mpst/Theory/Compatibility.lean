@@ -64,14 +64,6 @@ def MultipartyCompatible (system : Network n Message) : Prop :=
     ∀ owner trace localEnd, Run (system owner).Step trace (state.controls owner) localEnd →
       ∃ controls, Matches owner trace state.controls controls
 
-theorem Run.append {Action State : Type} {step : Action → State → State → Prop}
-    {before middle after : State} {prefixTrace suffixTrace : List Action}
-    (first : Run step prefixTrace before middle) (rest : Run step suffixTrace middle after) :
-    Run step (prefixTrace ++ suffixTrace) before after := by
-  induction first with
-  | empty => exact rest
-  | cons head _ ih => exact .cons head (ih rest)
-
 /-- The internal alternations used in compatibility can run with FIFO queues
 under bound one, starting and ending with empty channels. -/
 theorem Alternation.oneBoundedRun {system : Network n Message} {owner : Fin n}

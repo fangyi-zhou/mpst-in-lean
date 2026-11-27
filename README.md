@@ -34,6 +34,13 @@ blocks must be in tail position, and a `continue` must end its block and refer t
 a guarded binder. Payload sorts are opaque names. Imports, external signatures,
 calls, multicast, and other choice shapes are outside the desugaring fragment.
 
+`normalizeProtocol` resolves names and threads the continuation through
+Scribble blocks. The resulting control syntax retains the distinction between
+ordinary transfers and choice. It has its own synchronous reduction.
+`Mpst.Scribble.lowerProtocol_trace_iff` proves that successful desugaring
+preserves and reflects finite traces between this resolved source and the
+encoded core, including guarded recursion and branch selection.
+
 `Mpst.Theory.Synchronous` defines reduction for labelled global choices.
 A communication selects an alternative on its channel. A disjoint
 communication may pass a choice when it can step in every alternative.
@@ -50,8 +57,7 @@ projectable fragment.
 `mpst-in-agda`. Lean checks both directions of the one-step correspondence
 between global reduction and the configuration of projected local types. The
 proof covers singleton-message prefixes and commutation of disjoint
-communications. Branching, recursion, and the surface-to-core translation have
-separate proof obligations.
+communications.
 
 Grammar references are the [Scribble-Java tutorial](https://www.doc.ic.ac.uk/~rhu/scribble/tutorial/)
 and [Featherweight Scribble](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf).
@@ -79,4 +85,4 @@ states. Internal alternations have verified FIFO executions from empty queues.
 The definitions follow [Deniélou and Yoshida, ICALP 2013](https://arxiv.org/abs/1304.1902).
 The paper’s synthesis and characterization theorems remain outside this development.
 
-Run the parser and lowering regression tests with `lake exe mpst-tests`.
+Run the regression tests with `lake exe mpst-tests`.

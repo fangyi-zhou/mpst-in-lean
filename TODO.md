@@ -9,9 +9,7 @@
 5. Add parser and lowering regression tests.
 6. Specify the token-level Scribble grammar independently of the parser.
 7. Prove document parsing sound for the Scribble grammar, including end of input.
-
-<!-- Keep the task number when moving it between lists. -->
-
+8. Specify the supported Scribble reductions and prove the desugaring correspondence.
 9. Define synchronous reduction for labelled branching in the MPST core.
 10. Define projection and merge for that branching fragment.
 11. Prove the synchronous projection correspondence for branching.
@@ -31,4 +29,4 @@
 
 ## To do
 
-8. Specify the supported Scribble reductions and prove the desugaring correspondence.
+None.

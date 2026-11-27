@@ -1,0 +1,18 @@
+namespace Mpst
+
+/-- A finite path labelled by the actions of a transition system. -/
+inductive Run {Action State : Type} (step : Action → State → State → Prop) :
+    List Action → State → State → Prop where
+  | empty : Run step [] start start
+  | cons : step event start middle → Run step remaining middle finish →
+      Run step (event :: remaining) start finish
+
+theorem Run.append {Action State : Type} {step : Action → State → State → Prop}
+    {before middle after : State} {prefixTrace suffixTrace : List Action}
+    (first : Run step prefixTrace before middle) (rest : Run step suffixTrace middle after) :
+    Run step (prefixTrace ++ suffixTrace) before after := by
+  induction first with
+  | empty => exact rest
+  | cons head _ ih => exact .cons head (ih rest)
+
+end Mpst
