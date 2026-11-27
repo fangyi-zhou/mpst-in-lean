@@ -41,9 +41,7 @@ def parens (inner : Grammar α) : Grammar α :=
 
 def simpleName : Grammar Identifier := fun tokens name =>
   tokens = [⟨.word name.text, name.pos⟩] ∧
-  name.text ∉ reservedWords ∧
-  ∃ initial rest, name.text.toList = initial :: rest ∧
-    identifierStart initial = true ∧ rest.all identifierRest = true
+  name.text ∉ reservedWords ∧ IsWord name.text
 
 def qualifiedName : Grammar Identifier := do
   let first ← simpleName
@@ -77,11 +75,13 @@ def call : Grammar Scribble.Interaction := do
   symbol ";"
   pure (.call target roles)
 
-def continuation : Grammar Scribble.Interaction := do
-  keyword "continue"
+def continuationBody : Grammar Scribble.Interaction := do
   let binder ← simpleName
   symbol ";"
   pure (.continue binder)
+
+def continuation : Grammar Scribble.Interaction :=
+  keyword "continue" *> continuationBody
 
 private abbrev wordAt (text : String) (pos : Position) : Token := ⟨.word text, pos⟩
 private abbrev symbolAt (text : String) (pos : Position) : Token := ⟨.symbol text, pos⟩

@@ -1,4 +1,4 @@
-import Mpst.Scribble.Token
+import Mpst.Scribble.Grammar
 
 namespace Mpst.Scribble
 
@@ -69,17 +69,21 @@ private structure Cursor where
   endPos : Position
   index : Nat := 0
 
+private def Cursor.current (cursor : Cursor) : Option Token :=
+  cursor.tokens[cursor.index]?
+
+private def Cursor.advance (cursor : Cursor) : Cursor :=
+  { cursor with index := cursor.index + 1 }
+
 private abbrev Parser := StateT Cursor (Except Diagnostic)
 
-private def peek : Parser (Option Token) := do
-  let cursor ← get
-  pure cursor.tokens[cursor.index]?
+private def peek : Parser (Option Token) := Cursor.current <$> get
 
 private def reject (message : String) : Parser α := do
   let pos := (← peek).map Token.pos |>.getD (← get).endPos
   throw ⟨pos, message⟩
 
-private def consume : Parser Unit := modify fun cursor => { cursor with index := cursor.index + 1 }
+private def consume : Parser Unit := modify Cursor.advance
 
 private def nextIs (kind : TokenKind) : Parser Bool := do
   pure ((← peek).any (·.kind == kind))
@@ -157,6 +161,11 @@ private def transfer : Parser Interaction := do
   symbol ";"
   return .transfer label payloads sender receivers
 
+private def continuationBody : Parser Interaction := do
+  let binder ← identifier
+  symbol ";"
+  pure (.continue binder)
+
 private def block : Nat → Parser (List Interaction)
   | 0 => reject "parser ran out of block nesting budget"
   | fuel + 1 => do
@@ -171,9 +180,7 @@ private def block : Nat → Parser (List Interaction)
       else if ← accept (.word "rec") then
         return .recursion (← identifier) (← block fuel)
       else if ← accept (.word "continue") then
-        let binder ← identifier
-        symbol ";"
-        return .continue binder
+        continuationBody
       else if ← accept (.word "do") then
         let name ← qualified
         let roles ← parentheses (nonempty identifier)
@@ -231,5 +238,155 @@ def parse (source : String) : Except Diagnostic Document := do
   let chars := source.toList
   let (tokens, endPos) ← lex (chars.length + 1) chars {} #[]
   return (← document.run { tokens, endPos }).1
+
+private def Cursor.unread (cursor : Cursor) : List Token :=
+  cursor.tokens.toList.drop cursor.index
+
+private theorem Cursor.unread_advance {cursor : Cursor} {token : Token}
+    (head : cursor.current = some token) :
+    cursor.unread = token :: cursor.advance.unread := by
+  simp only [Cursor.current] at head
+  calc
+    cursor.unread = cursor.tokens.toList[cursor.index]?.toList ++ cursor.advance.unread :=
+      List.drop_eq_getElem?_toList_append
+    _ = token :: cursor.advance.unread := by rw [Array.getElem?_toList, head]; rfl
+
+private def Cursor.WordsWellFormed (cursor : Cursor) : Prop :=
+  ∀ text pos, (⟨.word text, pos⟩ : Token) ∈ cursor.unread → IsWord text
+
+/-- Successful runs consume a prefix described by the production, preserving the
+remaining input for the next production. Word shape is supplied by the lexer. -/
+private def Parser.Sound (parser : Parser α) (rule : Grammar α) : Prop :=
+  ∀ before value after, before.WordsWellFormed → parser.run before = .ok (value, after) →
+    ∃ consumed, before.unread = consumed ++ after.unread ∧ rule consumed value
+
+private theorem Parser.Sound.pure (value : α) :
+    Parser.Sound (pure value) (pure value) := by
+  intro before result after _ run
+  change Except.ok (value, before) = Except.ok (result, after) at run
+  cases run
+  exact ⟨[], rfl, rfl, rfl⟩
+
+@[simp] private theorem pure_ok (value : α) :
+    (pure value : Except Diagnostic α) = .ok value := rfl
+
+@[simp] private theorem bind_ok (value : α) (next : α → Except Diagnostic β) :
+    (Except.ok value >>= next) = next value := rfl
+
+@[simp] private theorem bind_error (err : Diagnostic) (next : α → Except Diagnostic β) :
+    (Except.error err >>= next) = .error err := rfl
+
+@[simp] private theorem map_ok (value : α) (f : α → β) :
+    (f <$> (Except.ok value : Except Diagnostic α)) = .ok (f value) := rfl
+
+private theorem Parser.Sound.bind {p : Parser α} {g : Grammar α}
+    {next : α → Parser β} {rule : α → Grammar β}
+    (firstSound : p.Sound g) (nextSound : ∀ a, (next a).Sound (rule a)) :
+    (p >>= next).Sound (g >>= rule) := by
+  intro before result after words run
+  rw [StateT.run_bind] at run
+  cases first : p.run before with
+  | error d => simp [first] at run
+  | ok pair =>
+    obtain ⟨value, middle⟩ := pair
+    obtain ⟨left, leftSplit, leftRule⟩ := firstSound before value middle words first
+    have middleWords : middle.WordsWellFormed := by
+      intro text pos mem
+      exact words text pos (by rw [leftSplit]; exact List.mem_append_right _ mem)
+    have nextRun : (next value).run middle = .ok (result, after) := by
+      simpa only [first, bind_ok] using run
+    obtain ⟨right, rightSplit, rightRule⟩ := nextSound value middle result after middleWords nextRun
+    exact ⟨left ++ right, by simp [leftSplit, rightSplit, List.append_assoc],
+      left, right, value, rfl, leftRule, rightRule⟩
+
+@[simp] private theorem run_peek (cursor : Cursor) :
+    peek.run cursor = .ok (cursor.current, cursor) := rfl
+
+@[simp] private theorem run_consume (cursor : Cursor) :
+    consume.run cursor = .ok ((), cursor.advance) := rfl
+
+@[simp] private theorem run_reject (cursor : Cursor) (message : String) :
+    (reject message : Parser α).run cursor =
+    .error ⟨(cursor.current.map Token.pos).getD cursor.endPos, message⟩ := rfl
+
+@[simp] private theorem run_accept (kind : TokenKind) (cursor : Cursor) :
+    (accept kind).run cursor =
+    if cursor.current.any (·.kind == kind) then .ok (true, cursor.advance) else .ok (false, cursor) := by
+  cases h : cursor.current.any (·.kind == kind) <;> simp [accept, nextIs, h]
+
+private theorem accept_sound (kind : TokenKind) :
+    (accept kind).Sound (fun tokens found =>
+      if found then Grammar.terminal kind tokens () else tokens = []) := by
+  intro before result after _ run
+  cases current : before.current with
+  | none =>
+    obtain ⟨rfl, rfl⟩ : false = result ∧ before = after := by simpa [current] using run
+    exact ⟨[], rfl, rfl⟩
+  | some token =>
+    by_cases matchesKind : token.kind = kind
+    · obtain ⟨rfl, rfl⟩ : true = result ∧ before.advance = after := by
+        simpa [current, matchesKind] using run
+      refine ⟨[token], before.unread_advance current, token.pos, ?_⟩
+      cases token
+      cases matchesKind
+      rfl
+    · obtain ⟨rfl, rfl⟩ : false = result ∧ before = after := by
+        simpa [current, matchesKind] using run
+      exact ⟨[], rfl, rfl⟩
+
+private theorem expect_sound (kind : TokenKind) (text : String) :
+    (expect kind text).Sound (Grammar.terminal kind) := by
+  intro before result after words run
+  rw [expect, StateT.run_bind] at run
+  cases accepted : (accept kind).run before with
+  | error err => simp [accepted] at run
+  | ok pair =>
+    obtain ⟨found, middle⟩ := pair
+    cases found with
+    | false => simp [accepted] at run
+    | true =>
+      cases result
+      have eq : middle = after := by simpa [accepted] using run
+      subst after
+      simpa using accept_sound kind before true middle words accepted
+
+private theorem identifier_sound : identifier.Sound Grammar.simpleName := by
+  intro before result after words run
+  cases current : before.current with
+  | none => simp [identifier, current] at run
+  | some token =>
+    obtain ⟨kind, pos⟩ := token
+    cases kind with
+    | symbol text => simp [identifier, current] at run
+    | quoted text => simp [identifier, current] at run
+    | word text =>
+      by_cases reserved : text ∈ reservedWords
+      · simp [identifier, current, reserved] at run
+      · have eq : (⟨text, pos⟩ : Identifier) = result ∧ before.advance = after := by
+          simpa [identifier, current, reserved] using run
+        obtain ⟨rfl, rfl⟩ := eq
+        have split := before.unread_advance current
+        refine ⟨[⟨.word text, pos⟩], split, rfl, reserved, words text pos ?_⟩
+        rw [split]
+        simp
+
+private theorem quoted_sound : quoted.Sound Grammar.quoted := by
+  intro before result after _ run
+  cases current : before.current with
+  | none => simp [quoted, current] at run
+  | some token =>
+    obtain ⟨kind, pos⟩ := token
+    cases kind with
+    | word text => simp [quoted, current] at run
+    | symbol text => simp [quoted, current] at run
+    | quoted text =>
+      have eq : text = result ∧ before.advance = after := by simpa [quoted, current] using run
+      obtain ⟨rfl, rfl⟩ := eq
+      exact ⟨[⟨.quoted text, pos⟩], before.unread_advance current, pos, rfl⟩
+
+private theorem continuationBody_sound : continuationBody.Sound Grammar.continuationBody :=
+  Parser.Sound.bind identifier_sound fun binder =>
+    Parser.Sound.bind (expect_sound (.symbol ";") ";") fun _ =>
+      Parser.Sound.pure (Interaction.continue binder)
 
 end Mpst.Scribble

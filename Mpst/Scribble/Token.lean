@@ -6,7 +6,7 @@ inductive TokenKind where
   | word (text : String)
   | symbol (text : String)
   | quoted (text : String)
-  deriving BEq, DecidableEq
+  deriving BEq, DecidableEq, ReflBEq, LawfulBEq
 
 structure Token where
   kind : TokenKind
@@ -17,6 +17,10 @@ def identifierStart (c : Char) : Bool :=
 
 def identifierRest (c : Char) : Bool :=
   identifierStart c || c.isDigit || c == '\''
+
+def IsWord (text : String) : Prop :=
+  ∃ first rest, text.toList = first :: rest ∧
+    identifierStart first = true ∧ rest.all identifierRest = true
 
 def reservedWords : List String :=
   ["module", "import", "as", "type", "sig", "global", "local", "protocol", "role",

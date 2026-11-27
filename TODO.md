@@ -9,9 +9,13 @@
 5. Add parser and lowering regression tests.
 6. Specify the token-level Scribble grammar independently of the parser.
 
+<!-- Keep the task number when moving it between lists. -->
+
+17. Prove token consumption and parser sequencing sound.
+
 ## To do
 
-7. Prove the token parser sound for the Scribble grammar.
+7. Prove document parsing sound for the Scribble grammar, including end of input.
 8. Specify the supported Scribble reductions and prove the desugaring correspondence.
 9. Define synchronous reduction for labelled branching in the MPST core.
 10. Define projection and merge for that branching fragment.
@@ -21,3 +25,8 @@
 14. Formalize basic CFSMs and multiparty compatibility from ICALP 2013.
 15. Specify how source characters produce tokens and positions, including trivia.
 16. Prove the lexer sound for the source-to-token relation.
+<!-- Task 17 is complete. -->
+
+18. Prove repetition and delimited lists sound.
+19. Prove the remaining nonrecursive Scribble productions sound.
+20. Prove the mutually recursive interaction and block productions sound.
