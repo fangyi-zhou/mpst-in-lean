@@ -28,6 +28,7 @@
 19. Prove the remaining nonrecursive Scribble productions sound.
 20. Prove the mutually recursive interaction and block productions sound.
 21. Invert executable choice projection and define deterministic local rendezvous steps.
+22. Prove global steps preserve acyclic projectability and simulate local rendezvous.
 
 ## To do
 
