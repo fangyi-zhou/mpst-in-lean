@@ -1,3 +1,4 @@
+import Mpst.Scoped
 import Mpst.Scribble.Grammar
 import Mpst.Scribble.Parser
 import Mpst.Scribble.Lower
@@ -17,6 +18,14 @@ example :
 
 example : ¬ Grammar.simpleName [⟨.word "choice", {}⟩] ⟨"choice", {}⟩ := by
   simp [Grammar.simpleName, reservedWords]
+
+example :
+    Mpst.Scoped.Term.rename Fin.succ (.mu (.var 1) : Mpst.Scoped.Term Unit Unit Unit 1) =
+      (.mu (.var 2) : Mpst.Scoped.Term Unit Unit Unit 2) := rfl
+
+example :
+    Mpst.Scoped.Term.unfold (.var 0 : Mpst.Scoped.Term Unit Unit Unit 1) =
+      (.mu (.var 0) : Mpst.Scoped.Term Unit Unit Unit 0) := rfl
 
 private def check (condition : Bool) (message : String) : IO Unit :=
   unless condition do throw (IO.userError message)

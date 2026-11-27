@@ -28,7 +28,10 @@
 24. Specify synchronous Scribble steps and prove that encoding commutes with recursion unfolding.
 25. Store the reproducible TwoBuyer walkthrough and stage outputs.
 26. Add a recursive Quote walkthrough covering unfolding and finite-state back edges.
+27. Add intrinsically scoped session syntax and typed substitution.
 
 ## To do
 
-None.
+28. Resolve Scribble directly into scoped control and expose a closed scoped global type.
+29. Connect scoped global types to the existing projection and trace theorems.
+30. Expose scoped local types at the CFSM compiler and update the walkthroughs.
