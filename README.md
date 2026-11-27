@@ -57,15 +57,18 @@ and [Featherweight Scribble](https://mrg.cs.ox.ac.uk/publications/featherweight-
 automata. `Mpst.Linear.Cfsm.trace_iff` proves finite trace correspondence
 between global reductions and synchronized runs of the projected machines,
 including agreement on the residual local types. The product uses atomic
-rendezvous. The FIFO semantics and multiparty compatibility characterization in
-[Deniélou and Yoshida, ICALP 2013](https://arxiv.org/abs/1304.1902) are separate
-extensions. Finite control states can also represent recursive back edges,
-with queue contents supplied by the asynchronous system semantics.
+rendezvous.
 
 `Mpst.Theory.AsyncCfsm` defines finite endpoint machines and their product
 with directed FIFO channels. A send updates only its sender and enqueues a
 message. A receive updates only its receiver and requires a matching queue
 head. Lean checks that a matching pair of control transitions runs with one
 message in flight and leaves the channels empty.
+
+`Mpst.Theory.Compatibility` formalizes basic machines and multiparty
+compatibility as the dual-path property from stable 1-bounded reachable
+states. Internal alternations have verified FIFO executions from empty queues.
+The definitions follow [Deniélou and Yoshida, ICALP 2013](https://arxiv.org/abs/1304.1902).
+The paper’s synthesis and characterization theorems remain outside this development.
 
 Run the parser and lowering regression tests with `lake exe mpst-tests`.
