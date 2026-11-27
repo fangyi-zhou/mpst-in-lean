@@ -6,11 +6,10 @@ replies, or send Leave to end the protocol.
 - [Quote.ast.txt](Quote.ast.txt) retains the binder name `Again` and source positions.
 - [Quote.core.txt](Quote.core.txt) shows the recursive global type. Its `var 0` refers
   to the nearest enclosing `mu`.
-- [Quote.stages.txt](Quote.stages.txt) shows a single global unfolding and the
-  compiled control states for both endpoints.
-- [Walkthrough.lean](Walkthrough.lean) runs the stages. The current global projector
-  handles acyclic types and returns `none` here. The walkthrough defines both
-  recursive local types directly so the CFSM compiler can demonstrate the back edges.
+- [Quote.stages.txt](Quote.stages.txt) shows a single global unfolding, both
+  projected recursive local types, and their compiled control states.
+- [Walkthrough.lean](Walkthrough.lean) runs the stages. It assigns Buyer and
+  Seller role indices `0` and `1` before compiling the projected types.
 
 For Buyer, state 0 can send Request and move to state 1, where receiving Offer
 takes it back to state 0. Sending Leave from state 0 takes it to terminal state 2.

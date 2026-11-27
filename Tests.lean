@@ -158,6 +158,62 @@ private def projectChoices : IO Unit := do
     }"
   check ((Mpst.Scoped.Global.project "C" differing).isNone) "plain merge accepted different continuations"
 
+private def projectRecursion : IO Unit := do
+  let globalType ← lowerOne "
+    protocol P(role A, role B, role C) {
+      rec Loop {
+        choice at A {
+          again() from A to B;
+          continue Loop;
+        } or {
+          done() from A to B;
+        }
+      }
+    }"
+  let some (.mu (.branch (.send, "B") "again" [] (.var index) (.cons "done" [] .end .nil))) :=
+    Mpst.Scoped.Global.project "A" globalType
+    | throw (IO.userError "expected recursive sender projection")
+  check (index.val == 0) "expected a back edge to the projected binder"
+  let some (.mu (.branch (.receive, "A") "again" [] (.var _) (.cons "done" [] .end .nil))) :=
+    Mpst.Scoped.Global.project "B" globalType
+    | throw (IO.userError "expected recursive receiver projection")
+  let some .end := Mpst.Scoped.Global.project "C" globalType
+    | throw (IO.userError "expected an unobservable recursion to project to end")
+
+  let nested ← lowerOne "
+    protocol P(role A, role B, role C) {
+      rec Outer {
+        before() from A to C;
+        rec Inner {
+          hidden() from A to B;
+          continue Outer;
+        }
+      }
+    }"
+  let some (.mu (.branch (.receive, "A") "before" [] (.var index) .nil)) :=
+    Mpst.Scoped.Global.project "C" nested
+    | throw (IO.userError "the invisible inner binder should preserve the jump to the outer binder")
+  check (index.val == 0) "expected the jump to be reindexed after removing the inner binder"
+
+  let incompatible ← lowerOne "
+    protocol P(role A, role B, role C) {
+      rec Again {
+        choice at A {
+          left() from A to B;
+          first() from B to C;
+          continue Again;
+        } or {
+          right() from A to B;
+          second() from B to C;
+          continue Again;
+        }
+      }
+    }"
+  check ((Mpst.Scoped.Global.project "C" incompatible).isNone) "recursive plain merge accepted different continuations"
+
+  let unguarded : ScopedGlobalType 0 := .mu (.var 0)
+  check ((Mpst.Scoped.Global.project "A" unguarded).isNone) "expected unguarded global recursion to be rejected"
+
 private def compileRecursiveEndpoint : IO Unit := do
   let localType : Mpst.Scoped.Local (Fin 2) String String 0 :=
     .mu (.branch (.send, 1) "start" []
@@ -184,6 +240,7 @@ def main : IO Unit := do
   lowerSuffix
   lowerBinders
   projectChoices
+  projectRecursion
   compileRecursiveEndpoint
   expectLowerError "msg() from A to B, C;" "single receiver"
   expectLowerError "msg() from A to A;" "must be distinct"

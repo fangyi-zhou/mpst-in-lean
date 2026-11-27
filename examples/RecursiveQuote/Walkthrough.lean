@@ -16,22 +16,15 @@ example : Run Scoped.Global.Step [request, offer] quote quote :=
 example : Scoped.Global.Step leave quote .end :=
   .unfold (.selectTail .here)
 
-private def buyer : Scoped.Local (Fin 2) String String 0 :=
-  .mu (.branch (.send, 1) "Request" ["Int"]
-    (.branch (.receive, 1) "Offer" ["Int"] (.var 0) .nil)
-    (.cons "Leave" [] .end .nil))
-
-private def seller : Scoped.Local (Fin 2) String String 0 :=
-  .mu (.branch (.receive, 0) "Request" ["Int"]
-    (.branch (.send, 0) "Offer" ["Int"] (.var 0) .nil)
-    (.cons "Leave" [] .end .nil))
+private def roleId : String → Option (Fin 2)
+  | "Buyer" => some 0
+  | "Seller" => some 1
+  | _ => none
 
 private def roleName (role : Fin 2) : String :=
   if role = 0 then "Buyer" else "Seller"
 
 private def showMachine (owner : Fin 2) (endpoint : Scoped.Local (Fin 2) String String 0) : IO Unit := do
-  IO.println s!"EXPLICIT LOCAL TYPE {roleName owner}"
-  IO.println (repr endpoint)
   let .ok machine := Cfsm.compileLocal owner endpoint
     | throw (IO.userError s!"CFSM compilation failed for {roleName owner}")
   IO.println s!"CFSM {roleName owner} states {machine.size}, start {machine.start.val}"
@@ -71,8 +64,9 @@ def main : IO Unit := do
   IO.println "UNFOLD ONCE: Request then Offer leads back to the recursive global type"
 
   for role in protocol.roles do
-    match Scoped.Global.project role protocol.type with
-    | some endpoint => IO.println s!"PROJECT {role}: {repr endpoint}"
-    | none => IO.println s!"PROJECT {role}: none"
-  showMachine 0 buyer
-  showMachine 1 seller
+    let some endpoint := Scoped.Global.project role protocol.type
+      | throw (IO.userError s!"projection failed for {role}")
+    IO.println s!"PROJECT {role}: {repr endpoint}"
+    let some owner := roleId role | throw (IO.userError "unknown role")
+    let some indexed := Scoped.Local.mapRole roleId endpoint | throw (IO.userError "unknown peer")
+    showMachine owner indexed

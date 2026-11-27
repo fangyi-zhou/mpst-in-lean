@@ -54,15 +54,16 @@ It uses typed unfolding directly. Lean proves that renaming and substitution
 preserve steps and that substitution preserves finite runs. The recursive Quote
 walkthrough includes proofs of the Request–Offer loop and the Leave exit.
 
-`Mpst.Scoped.Global.project` projects acyclic global types with distinct labels
-and returns scoped local types.
-It uses plain merge for a role outside the choice channel and checks that
-this role sees identical local continuations in every branch.
-`Mpst.Scoped.Global.project_erase` verifies that reifying the existing
-projection preserves both its result and its success or failure.
-`Mpst.Scoped.Global.projection_step_iff` proves that atomic global reduction and
-local rendezvous agree on actions and residual endpoint types for this
-projectable fragment.
+`Mpst.Scoped.Global.project` returns scoped local types for labelled branching
+and guarded recursion. Plain merge requires identical local continuations
+across branches for a role outside the choice channel. A loop that offers
+the observer no actions projects to `end`. Retained local back edges must
+be guarded by an action of that endpoint.
+
+On recursion-free types, `Mpst.Scoped.Global.project_erase` proves agreement
+with the original projection. For that fragment,
+`Mpst.Scoped.Global.projection_step_iff` equates atomic global steps and
+local rendezvous, including their projected residual endpoint types.
 
 `Mpst.Theory.Linear` ports the recursion-free synchronous fragment of
 `mpst-in-agda`. Lean checks both directions of the one-step correspondence
@@ -85,10 +86,15 @@ message. A receive updates only its receiver and requires a matching queue
 head. Lean checks that a matching pair of control transitions runs with one
 message in flight and leaves the channels empty.
 
-The global reduction unfolds recursion by capture-avoiding substitution.
-`Mpst.Cfsm.compileLocal` takes a closed `Mpst.Scoped.Local … 0` and checks
-guardedness before producing a finite machine with back edges. The current executable
-global projector accepts acyclic types.
+`Mpst.Cfsm.compileLocal` takes a closed scoped local type. It allocates a
+state for each visible choice or termination and records a pending binder
+on entry to `mu`. The next visible state anchors pending binders, and a
+recursion variable becomes a back edge to its anchor. The compiler emits
+one edge per alternative and checks guardedness, distinct labels, and
+channel endpoints. [Recursive Quote](examples/RecursiveQuote/README.md)
+shows the whole pipeline from source to both endpoint machines. The
+compiler trace theorem above is for the linear compiler and uses the
+synchronous machine product.
 
 `Mpst.Theory.Compatibility` formalizes basic machines and multiparty
 compatibility as the dual-path property from stable 1-bounded reachable

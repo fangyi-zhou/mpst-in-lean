@@ -10,25 +10,21 @@ Mpst.Global.mu
     ("Request", ["Int"], Mpst.Global.comm "Seller" "Buyer" _ ("Offer", ["Int"], Mpst.Global.var 0) [])
     [("Leave", [], Mpst.Global.end)])
 UNFOLD ONCE: Request then Offer leads back to the recursive global type
-PROJECT Buyer: none
-PROJECT Seller: none
-EXPLICIT LOCAL TYPE Buyer
-Mpst.Local.mu
+PROJECT Buyer: Mpst.Local.mu
   (Mpst.Local.branch
     (Mpst.Direction.send)
-    1
-    ("Request", ["Int"], Mpst.Local.branch (Mpst.Direction.receive) 1 ("Offer", ["Int"], Mpst.Local.var 0) [])
+    "Seller"
+    ("Request", ["Int"], Mpst.Local.branch (Mpst.Direction.receive) "Seller" ("Offer", ["Int"], Mpst.Local.var 0) [])
     [("Leave", [], Mpst.Local.end)])
 CFSM Buyer states 3, start 0
 1 -- ?Seller Offer(Int) --> 0
 0 -- !Seller Request(Int) --> 1
 0 -- !Seller Leave() --> 2
-EXPLICIT LOCAL TYPE Seller
-Mpst.Local.mu
+PROJECT Seller: Mpst.Local.mu
   (Mpst.Local.branch
     (Mpst.Direction.receive)
-    0
-    ("Request", ["Int"], Mpst.Local.branch (Mpst.Direction.send) 0 ("Offer", ["Int"], Mpst.Local.var 0) [])
+    "Buyer"
+    ("Request", ["Int"], Mpst.Local.branch (Mpst.Direction.send) "Buyer" ("Offer", ["Int"], Mpst.Local.var 0) [])
     [("Leave", [], Mpst.Local.end)])
 CFSM Seller states 3, start 0
 1 -- !Buyer Offer(Int) --> 0

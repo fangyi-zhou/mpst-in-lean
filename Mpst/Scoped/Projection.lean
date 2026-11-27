@@ -1,5 +1,4 @@
-import Mpst.Scoped.Global
-import Mpst.Scoped.Local
+import Mpst.Scoped.RecursiveProjection
 import Mpst.Theory.Correspondence
 
 namespace Mpst.Scoped.Global
@@ -80,26 +79,34 @@ mutual
 end
 
 /-- Project the existing acyclic plain-merge fragment into a scoped local type. -/
-def project {depth : Nat} (role : Role) (global : Scoped.Global Role Label SortName depth) :
+def projectFinite {depth : Nat} (role : Role) (global : Scoped.Global Role Label SortName depth) :
     Option (Scoped.Local Role Label SortName depth) := do
   let result ← Mpst.Global.project role (erase global)
   return (← Local.reify depth result).val
 
-/-- Scoped projection produces exactly the existing projection after erasure. -/
+/-- Project a scoped global type using plain merge. The recursion-free case
+uses the existing projection and the recursive case checks local guardedness. -/
+def project {depth : Nat} (role : Role) (global : Scoped.Global Role Label SortName depth) :
+    Option (Scoped.Local Role Label SortName depth) :=
+  if global.recursionFree then projectFinite role global else projectRecursive role global
+
+/-- On recursion-free terms, scoped projection agrees with the original model. -/
 theorem project_erase {depth : Nat} (role : Role)
-    (global : Scoped.Global Role Label SortName depth) :
+    (global : Scoped.Global Role Label SortName depth) (finite : global.recursionFree) :
     (project role global).map Local.erase = Mpst.Global.project role (erase global) := by
+  simp only [project, ite_eq_left finite]
   cases result : Mpst.Global.project role (erase global) with
-  | none => simp [project, result]
+  | none => simp [projectFinite, result]
   | some localType =>
     obtain ⟨withScope, found⟩ := Option.isSome_iff_exists.mp
       (projection_reifies role depth (erase global) result)
-    simp [project, result, found, withScope.property]
+    simp [projectFinite, result, found, withScope.property]
 
 /-- The acyclic synchronous correspondence applies to projected scoped endpoints. -/
 theorem projection_step_iff {action : Communication Role Label SortName}
     {global : Scoped.Global Role Label SortName 0}
     {initial after : Role → Scoped.Local Role Label SortName 0}
+    (finite : global.recursionFree)
     (projected : ∀ role, project role global = some (initial role)) :
     Mpst.Local.ConfigStep action (fun role => Local.erase (initial role))
         (fun role => Local.erase (after role)) ↔
@@ -107,7 +114,7 @@ theorem projection_step_iff {action : Communication Role Label SortName}
         Mpst.Global.Projects next (fun role => Local.erase (after role)) := by
   apply Mpst.Global.projection_step_iff
   intro role
-  rw [← project_erase role global, projected role]
+  rw [← project_erase role global finite, projected role]
   rfl
 
 end Mpst.Scoped.Global
