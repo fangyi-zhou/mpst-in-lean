@@ -27,6 +27,7 @@
 23. Separate resolved Scribble control from the encoding into the MPST core.
 24. Specify synchronous Scribble steps and prove that encoding commutes with recursion unfolding.
 25. Store the reproducible TwoBuyer walkthrough and stage outputs.
+26. Add a recursive Quote walkthrough covering unfolding and finite-state back edges.
 
 ## To do
 

@@ -1,0 +1,32 @@
+{ name := some { text := "examples.Quote", pos := { line := 1, column := 8 } },
+  imports := [],
+  externals := [{ isSignature := false,
+                  schema := { text := "java", pos := { line := 3, column := 7 } },
+                  externalName := "java.lang.Integer",
+                  source := "rt.jar",
+                  alias := { text := "Int", pos := { line := 3, column := 50 } } }],
+  protocols := [{ name := { text := "Quote", pos := { line := 5, column := 17 } },
+                  roles := [{ text := "Buyer", pos := { line := 5, column := 28 } },
+                            { text := "Seller", pos := { line := 5, column := 40 } }],
+                  body := [Mpst.Scribble.Interaction.recursion
+                             { text := "Again", pos := { line := 6, column := 7 } }
+                             [Mpst.Scribble.Interaction.choice
+                                { text := "Buyer", pos := { line := 7, column := 15 } }
+                                [[Mpst.Scribble.Interaction.transfer
+                                    { text := "Request", pos := { line := 8, column := 7 } }
+                                    [{ name := some { text := "quantity", pos := { line := 8, column := 15 } },
+                                       sort := { text := "Int", pos := { line := 8, column := 25 } } }]
+                                    { text := "Buyer", pos := { line := 8, column := 35 } }
+                                    [{ text := "Seller", pos := { line := 8, column := 44 } }],
+                                  Mpst.Scribble.Interaction.transfer
+                                    { text := "Offer", pos := { line := 9, column := 7 } }
+                                    [{ name := none, sort := { text := "Int", pos := { line := 9, column := 13 } } }]
+                                    { text := "Seller", pos := { line := 9, column := 23 } }
+                                    [{ text := "Buyer", pos := { line := 9, column := 33 } }],
+                                  Mpst.Scribble.Interaction.continue
+                                    { text := "Again", pos := { line := 10, column := 16 } }],
+                                 [Mpst.Scribble.Interaction.transfer
+                                    { text := "Leave", pos := { line := 12, column := 7 } }
+                                    []
+                                    { text := "Buyer", pos := { line := 12, column := 20 } }
+                                    [{ text := "Seller", pos := { line := 12, column := 29 } }]]]]] }] }

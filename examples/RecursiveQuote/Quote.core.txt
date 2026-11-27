@@ -1,0 +1,9 @@
+[{ name := "Quote",
+   roles := ["Buyer", "Seller"],
+   type := Mpst.Global.mu
+             (Mpst.Global.comm
+               "Buyer"
+               "Seller"
+               _
+               ("Request", ["Int"], Mpst.Global.comm "Seller" "Buyer" _ ("Offer", ["Int"], Mpst.Global.var 0) [])
+               [("Leave", [], Mpst.Global.end)]) }]
