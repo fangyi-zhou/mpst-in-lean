@@ -13,6 +13,7 @@
 
 17. Prove token consumption and parser sequencing sound.
 18. Prove repetition and delimited lists sound.
+19. Prove the remaining nonrecursive Scribble productions sound.
 
 ## To do
 
@@ -27,7 +28,6 @@
 15. Specify how source characters produce tokens and positions, including trivia.
 16. Prove the lexer sound for the source-to-token relation.
 
-<!-- Tasks 17 and 18 are complete. -->
+<!-- Keep the task number when moving it between lists. -->
 
-19. Prove the remaining nonrecursive Scribble productions sound.
 20. Prove the mutually recursive interaction and block productions sound.

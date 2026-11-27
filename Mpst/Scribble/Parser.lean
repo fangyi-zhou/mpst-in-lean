@@ -124,10 +124,11 @@ where
     | fuel + 1, acc => do
         if ← test then go fuel ((← item) :: acc) else pure acc.reverse
 
-private def qualified : Parser Identifier := do
-  let first ← identifier
+private def qualifiedTail (first : Identifier) : Parser Identifier := do
   let rest ← repeatWhile (accept (.symbol ".")) identifier
   return { first with text := String.intercalate "." (first.text :: rest.map (·.text)) }
+
+private def qualified : Parser Identifier := identifier >>= qualifiedTail
 
 private def nonempty (item : Parser α) : Parser (List α) := do
   let first ← item
@@ -139,27 +140,38 @@ private def parentheses (items : Parser α) : Parser α := do
   symbol ")"
   pure value
 
-private def payload : Parser Payload := do
-  let first ← qualified
+private def payloadTail (first : Identifier) : Parser Payload := do
   if ← accept (.symbol ":") then
-    if first.text.contains '.' then
-      throw ⟨first.pos, "expected an unqualified payload name"⟩
     return ⟨some first, ← qualified⟩
-  return ⟨none, first⟩
+  let sort ← qualifiedTail first
+  if ← nextIs (.symbol ":") then
+    throw ⟨first.pos, "expected an unqualified payload name"⟩
+  return ⟨none, sort⟩
+
+private def payload : Parser Payload := identifier >>= payloadTail
 
 private def optionalItems (item : Parser α) : Parser (List α) :=
   parentheses do
     if ← nextIs (.symbol ")") then pure [] else nonempty item
 
+private def transferPayloads : Parser (List Payload) := do
+  if ← nextIs (.symbol "(") then optionalItems payload else pure []
+
 private def transfer : Parser Interaction := do
   let label ← qualified
-  let payloads ← if ← nextIs (.symbol "(") then optionalItems payload else pure []
+  let payloads ← transferPayloads
   word "from"
   let sender ← identifier
   word "to"
   let receivers ← nonempty identifier
   symbol ";"
   return .transfer label payloads sender receivers
+
+private def callBody : Parser Interaction := do
+  let name ← qualified
+  let roles ← parentheses (nonempty identifier)
+  symbol ";"
+  return .call name roles
 
 private def continuationBody : Parser Interaction := do
   let binder ← identifier
@@ -182,34 +194,39 @@ private def block : Nat → Parser (List Interaction)
       else if ← accept (.word "continue") then
         continuationBody
       else if ← accept (.word "do") then
-        let name ← qualified
-        let roles ← parentheses (nonempty identifier)
-        symbol ";"
-        return .call name roles
+        callBody
       else
         transfer
     symbol "}"
     pure body
 
-private def protocol : Parser Protocol := do
+private def protocolHeader : Parser Unit := do
   if ← accept (.word "global") then
     let _ ← accept (.word "protocol")
   else
     word "protocol"
+
+private def protocol : Parser Protocol := do
+  protocolHeader
   let name ← identifier
   let roles ← parentheses (nonempty (word "role" *> identifier))
   let body ← block ((← remaining) + 1)
   return ⟨name, roles, body⟩
 
-private def importDecl : Parser Import := do
+private def importAlias : Parser (Option Identifier) := do
+  if ← accept (.word "as") then some <$> identifier else pure none
+
+private def importBody : Parser Import := do
   let target ← qualified
-  let alias ← if ← accept (.word "as") then some <$> identifier else pure none
+  let alias ← importAlias
   symbol ";"
   return ⟨target, alias⟩
 
+private def externalKind : Parser Bool := do
+  if ← accept (.word "sig") then pure true else word "type" *> pure false
+
 private def externalDecl : Parser External := do
-  let isSignature ← accept (.word "sig")
-  unless isSignature do word "type"
+  let isSignature ← externalKind
   symbol "<"
   let schema ← identifier
   symbol ">"
@@ -221,13 +238,12 @@ private def externalDecl : Parser External := do
   symbol ";"
   return ⟨isSignature, schema, externalName, source, alias⟩
 
+private def moduleHeader : Parser (Option Identifier) := do
+  if ← accept (.word "module") then some <$> (qualified <* symbol ";") else pure none
+
 private def document : Parser Document := do
-  let name ← if ← accept (.word "module") then do
-      let name ← qualified
-      symbol ";"
-      pure (some name)
-    else pure none
-  let imports ← repeatWhile (accept (.word "import")) importDecl
+  let name ← moduleHeader
+  let imports ← repeatWhile (accept (.word "import")) importBody
   let externals ← repeatWhile (return (← nextIs (.word "type")) || (← nextIs (.word "sig")))
     externalDecl
   let protocols ← repeatWhile (return (← peek).isSome) protocol
@@ -505,5 +521,116 @@ private theorem optionalItems_sound {item : Parser α} {g : Grammar α} (sound :
     (optionalItems item).Sound (Grammar.parens (Grammar.either (pure []) (Grammar.separated "," g))) :=
   parentheses_sound (lookahead_sound (nextIs_sound (.symbol ")"))
     (Parser.Sound.pure []) (nonempty_sound sound))
+
+private theorem Parser.Sound.reject (message : String) (rule : Grammar α) :
+    (reject message).Sound rule := by
+  intro before value after _ run
+  simp at run
+
+private theorem Parser.Sound.throw (diagnostic : Diagnostic) (rule : Grammar α) :
+    (throw diagnostic : Parser α).Sound rule := by
+  intro before value after _ run
+  change Except.error diagnostic = Except.ok (value, after) at run
+  cases run
+
+private theorem acceptedBranch_sound {kind : TokenKind} {yes no : Parser α}
+    {left right : Grammar α} (yesSound : yes.Sound left) (noSound : no.Sound right) :
+    (do if ← accept kind then yes else no : Parser α).Sound
+      (Grammar.either (Grammar.terminal kind *> left) right) := by
+  let rule (found : Bool) : Grammar α := if found then left else right
+  refine (Parser.Sound.bind (rule := rule) (accept_sound kind) (fun found => ?_)).weaken ?_
+  · cases found
+    · exact noSound
+    · exact yesSound
+  · intro tokens value derives
+    obtain ⟨prefixTokens, suffixTokens, found, rfl, prefixDerives, suffixDerives⟩ := derives
+    cases found
+    · have empty : prefixTokens = [] := prefixDerives
+      subst prefixTokens
+      exact .inr suffixDerives
+    · exact .inl ⟨prefixTokens, suffixTokens, (), rfl, prefixDerives, suffixDerives⟩
+
+private theorem word_sound (text : String) : (word text).Sound (Grammar.keyword text) :=
+  expect_sound (.word text) text
+
+private theorem symbol_sound (text : String) : (symbol text).Sound (Grammar.symbol text) :=
+  expect_sound (.symbol text) text
+
+private theorem qualifiedTail_sound (first : Identifier) :
+    (qualifiedTail first).Sound (Grammar.qualifiedTail first) :=
+  Parser.Sound.bind (repeatWhile_sound (accept_sound (.symbol ".")) identifier_sound) fun rest =>
+    Parser.Sound.pure ({ first with
+      text := String.intercalate "." (first.text :: rest.map Identifier.text) } : Identifier)
+
+private theorem qualified_sound : qualified.Sound Grammar.qualifiedName :=
+  Parser.Sound.bind identifier_sound qualifiedTail_sound
+
+private theorem payload_sound : payload.Sound Grammar.payload := by
+  refine Parser.Sound.bind identifier_sound (fun first => ?_)
+  unfold payloadTail Grammar.payloadTail
+  refine acceptedBranch_sound (qualified_sound.map (fun sort => (⟨some first, sort⟩ : Payload))) ?_
+  refine Parser.Sound.bind (qualifiedTail_sound first) (fun sort => ?_)
+  let rule : Grammar Payload := pure ⟨none, sort⟩
+  exact (lookahead_sound (nextIs_sound (.symbol ":"))
+    (Parser.Sound.throw ⟨first.pos, "expected an unqualified payload name"⟩ rule)
+    (Parser.Sound.pure ⟨none, sort⟩)).weaken fun _ _ derives => derives.elim id id
+
+private theorem transferPayloads_sound : transferPayloads.Sound Grammar.transferPayloads :=
+  lookahead_sound (nextIs_sound (.symbol "(")) (optionalItems_sound payload_sound)
+    (Parser.Sound.pure [])
+
+private theorem transfer_sound : transfer.Sound Grammar.transfer :=
+  Parser.Sound.bind qualified_sound fun label =>
+    Parser.Sound.bind transferPayloads_sound fun payloads =>
+      (word_sound "from").seqRight
+        (Parser.Sound.bind identifier_sound fun sender =>
+          (word_sound "to").seqRight
+            (Parser.Sound.bind (nonempty_sound identifier_sound) fun receivers =>
+              (symbol_sound ";").seqRight (Parser.Sound.pure (Interaction.transfer label payloads sender receivers))))
+
+private theorem callBody_sound : callBody.Sound Grammar.callBody :=
+  Parser.Sound.bind qualified_sound fun target =>
+    Parser.Sound.bind (parentheses_sound (nonempty_sound identifier_sound)) fun roles =>
+      (symbol_sound ";").seqRight (Parser.Sound.pure (Interaction.call target roles))
+
+private theorem protocolHeader_sound : protocolHeader.Sound Grammar.protocolHeader := by
+  unfold protocolHeader Grammar.protocolHeader
+  refine acceptedBranch_sound ?_ (word_sound "protocol")
+  exact ((accept_sound (.word "protocol")).map fun _ => ()).weaken fun _ _ derives => by
+    obtain ⟨prefixTokens, suffixTokens, found, rfl, prefixDerives, empty, rfl⟩ := derives
+    subst suffixTokens
+    rw [List.append_nil]
+    cases found
+    · exact .inr ⟨prefixDerives, rfl⟩
+    · exact .inl prefixDerives
+
+private theorem importAlias_sound : importAlias.Sound Grammar.importAlias :=
+  acceptedBranch_sound (identifier_sound.map some) (Parser.Sound.pure none)
+
+private theorem importBody_sound : importBody.Sound Grammar.importBody :=
+  Parser.Sound.bind qualified_sound fun target =>
+    Parser.Sound.bind importAlias_sound fun alias =>
+      (symbol_sound ";").seqRight (Parser.Sound.pure (⟨target, alias⟩ : Import))
+
+private theorem externalKind_sound : externalKind.Sound Grammar.externalKind :=
+  acceptedBranch_sound (Parser.Sound.pure true)
+    ((word_sound "type").seqRight (Parser.Sound.pure false))
+
+private theorem externalDecl_sound : externalDecl.Sound Grammar.externalDecl :=
+  Parser.Sound.bind externalKind_sound fun isSignature =>
+    (symbol_sound "<").seqRight
+      (Parser.Sound.bind identifier_sound fun schema =>
+        (symbol_sound ">").seqRight
+          (Parser.Sound.bind quoted_sound fun externalName =>
+            (word_sound "from").seqRight
+              (Parser.Sound.bind quoted_sound fun source =>
+                (word_sound "as").seqRight
+                  (Parser.Sound.bind identifier_sound fun alias =>
+                    (symbol_sound ";").seqRight
+                      (Parser.Sound.pure (⟨isSignature, schema, externalName, source, alias⟩ : External))))))
+
+private theorem moduleHeader_sound : moduleHeader.Sound Grammar.moduleHeader :=
+  acceptedBranch_sound ((qualified_sound.seqLeft (symbol_sound ";")).map some)
+    (Parser.Sound.pure none)
 
 end Mpst.Scribble

@@ -22,9 +22,6 @@ inductive Many (item : Grammar α) : Grammar (List α) where
   | cons : item tokens value → Many item rest values →
       Many item (tokens ++ rest) (value :: values)
 
-def optional (item : Grammar α) : Grammar (Option α) :=
-  either (pure none) (some <$> item)
-
 def terminal (kind : TokenKind) : Grammar Unit :=
   fun tokens _ => ∃ pos, tokens = [⟨kind, pos⟩]
 
@@ -43,24 +40,27 @@ def simpleName : Grammar Identifier := fun tokens name =>
   tokens = [⟨.word name.text, name.pos⟩] ∧
   name.text ∉ reservedWords ∧ IsWord name.text
 
-def qualifiedName : Grammar Identifier := do
-  let first ← simpleName
+def qualifiedTail (first : Identifier) : Grammar Identifier := do
   let rest ← Many (symbol "." *> simpleName)
   pure { first with text := String.intercalate "." (first.text :: rest.map (·.text)) }
+
+def qualifiedName : Grammar Identifier := simpleName >>= qualifiedTail
 
 def quoted : Grammar String :=
   fun tokens value => ∃ pos, tokens = [⟨.quoted value, pos⟩]
 
-def payload : Grammar Payload :=
-  either (do
-    let name ← simpleName
-    symbol ":"
-    pure ⟨some name, ← qualifiedName⟩)
-    (do pure ⟨none, ← qualifiedName⟩)
+def payloadTail (first : Identifier) : Grammar Payload :=
+  either (symbol ":" *> (do pure ⟨some first, ← qualifiedName⟩))
+    (do pure ⟨none, ← qualifiedTail first⟩)
+
+def payload : Grammar Payload := simpleName >>= payloadTail
+
+def transferPayloads : Grammar (List Payload) :=
+  either (parens (either (pure []) (separated "," payload))) (pure [])
 
 def transfer : Grammar Scribble.Interaction := do
   let label ← qualifiedName
-  let payloads ← either (pure []) (parens (either (pure []) (separated "," payload)))
+  let payloads ← transferPayloads
   keyword "from"
   let sender ← simpleName
   keyword "to"
@@ -68,12 +68,14 @@ def transfer : Grammar Scribble.Interaction := do
   symbol ";"
   pure (.transfer label payloads sender receivers)
 
-def call : Grammar Scribble.Interaction := do
-  keyword "do"
+def callBody : Grammar Scribble.Interaction := do
   let target ← qualifiedName
   let roles ← parens (separated "," simpleName)
   symbol ";"
   pure (.call target roles)
+
+def call : Grammar Scribble.Interaction :=
+  keyword "do" *> callBody
 
 def continuationBody : Grammar Scribble.Interaction := do
   let binder ← simpleName
@@ -113,8 +115,8 @@ mutual
 end
 
 def protocolHeader : Grammar Unit :=
-  either (keyword "global" *> keyword "protocol")
-    (either (keyword "global") (keyword "protocol"))
+  either (keyword "global" *> either (keyword "protocol") (pure ()))
+    (keyword "protocol")
 
 def protocol : Grammar Protocol := do
   protocolHeader
@@ -123,28 +125,42 @@ def protocol : Grammar Protocol := do
   let body ← Block
   pure ⟨name, roles, body⟩
 
-def moduleHeader : Grammar Identifier :=
-  keyword "module" *> qualifiedName <* symbol ";"
+def moduleBody : Grammar (Option Identifier) :=
+  some <$> (qualifiedName <* symbol ";")
 
-def importDecl : Grammar Import := do
-  keyword "import"
+def moduleHeader : Grammar (Option Identifier) :=
+  either (keyword "module" *> moduleBody) (pure none)
+
+def importAlias : Grammar (Option Identifier) :=
+  either (keyword "as" *> (some <$> simpleName)) (pure none)
+
+def importBody : Grammar Import := do
   let target ← qualifiedName
-  let alias ← optional (keyword "as" *> simpleName)
+  let alias ← importAlias
   symbol ";"
   pure ⟨target, alias⟩
 
+def importDecl : Grammar Import := keyword "import" *> importBody
+
+def externalKind : Grammar Bool :=
+  either (keyword "sig" *> pure true) (keyword "type" *> pure false)
+
 def externalDecl : Grammar External := do
-  let isSignature ← either (keyword "sig" *> pure true) (keyword "type" *> pure false)
-  let schema ← symbol "<" *> simpleName <* symbol ">"
+  let isSignature ← externalKind
+  symbol "<"
+  let schema ← simpleName
+  symbol ">"
   let externalName ← quoted
-  let source ← keyword "from" *> quoted
-  let alias ← keyword "as" *> simpleName
+  keyword "from"
+  let source ← quoted
+  keyword "as"
+  let alias ← simpleName
   symbol ";"
   pure ⟨isSignature, schema, externalName, source, alias⟩
 
 /-- The token-level grammar for a complete document, including declaration order. -/
 def document : Grammar Document := do
-  let name ← optional moduleHeader
+  let name ← moduleHeader
   let imports ← Many importDecl
   let externals ← Many externalDecl
   let protocols ← Many protocol
