@@ -85,8 +85,8 @@ private def reject (message : String) : Parser α := do
 
 private def consume : Parser Unit := modify Cursor.advance
 
-private def nextIs (kind : TokenKind) : Parser Bool := do
-  pure ((← peek).any (·.kind == kind))
+private def nextIs (kind : TokenKind) : Parser Bool :=
+  (fun cursor : Cursor => cursor.current.any (·.kind == kind)) <$> get
 
 private def accept (kind : TokenKind) : Parser Bool := do
   let found ← nextIs kind
@@ -388,5 +388,122 @@ private theorem continuationBody_sound : continuationBody.Sound Grammar.continua
   Parser.Sound.bind identifier_sound fun binder =>
     Parser.Sound.bind (expect_sound (.symbol ";") ";") fun _ =>
       Parser.Sound.pure (Interaction.continue binder)
+
+private theorem Parser.Sound.weaken {p : Parser α} {narrow broad : Grammar α}
+    (sound : p.Sound narrow) (contains : ∀ ts v, narrow ts v → broad ts v) :
+    p.Sound broad := by
+  intro before value after words run
+  obtain ⟨consumed, split, derives⟩ := sound before value after words run
+  exact ⟨consumed, split, contains _ _ derives⟩
+
+private theorem Parser.Sound.map {p : Parser α} {g : Grammar α} (f : α → β)
+    (sound : p.Sound g) : (f <$> p).Sound (f <$> g) :=
+  Parser.Sound.bind sound (fun value => Parser.Sound.pure (f value))
+
+private theorem Parser.Sound.seqRight {p : Parser α} {g : Grammar α}
+    {next : Parser β} {rule : Grammar β} (firstSound : p.Sound g)
+    (nextSound : next.Sound rule) : (p *> next).Sound (g *> rule) :=
+  Parser.Sound.bind firstSound (fun _ => nextSound)
+
+private theorem Parser.Sound.seqLeft {p : Parser α} {g : Grammar α}
+    {next : Parser β} {rule : Grammar β} (firstSound : p.Sound g)
+    (nextSound : next.Sound rule) : (p <* next).Sound (g <* rule) :=
+  Parser.Sound.bind firstSound (fun value => nextSound.seqRight (Parser.Sound.pure value))
+
+private abbrev TestGrammar (separator : Grammar Unit) : Grammar Bool :=
+  fun tokens result => if result then separator tokens () else tokens = []
+
+private theorem Parser.Sound.inspect (inspect : Cursor → α) :
+    (inspect <$> (get : Parser Cursor)).Sound (fun tokens _ => tokens = []) := by
+  intro before result after _ run
+  simp at run
+  rw [← run.2]
+  exact ⟨[], rfl, rfl⟩
+
+private theorem nextIs_sound (kind : TokenKind) :
+    (nextIs kind).Sound (fun tokens _ => tokens = []) :=
+  Parser.Sound.inspect (fun (cursor : Cursor) => cursor.current.any (fun token : Token => token.kind == kind))
+
+private theorem lookahead_sound {test : Parser Bool} {yes no : Parser α}
+    {left right : Grammar α} (check : test.Sound (fun tokens _ => tokens = []))
+    (yesSound : yes.Sound left) (noSound : no.Sound right) :
+    (do if ← test then yes else no : Parser α).Sound (Grammar.either left right) := by
+  let rule (found : Bool) : Grammar α := if found then left else right
+  refine (Parser.Sound.bind (rule := rule) check (fun found => ?_)).weaken ?_
+  · cases found
+    · exact noSound
+    · exact yesSound
+  · intro tokens value derives
+    obtain ⟨prefixTokens, suffixTokens, found, rfl, empty, branch⟩ := derives
+    subst prefixTokens
+    cases found
+    · exact .inr branch
+    · exact .inl branch
+
+private theorem remaining_sound : remaining.Sound (fun tokens _ => tokens = []) :=
+  Parser.Sound.inspect (fun cursor => cursor.tokens.size - cursor.index)
+
+private theorem repeatLoop_sound {test : Parser Bool} {separator : Grammar Unit}
+    {item : Parser α} {g : Grammar α}
+    (testSound : test.Sound (TestGrammar separator))
+    (itemSound : item.Sound g) (fuel : Nat) (acc : List α) :
+    (repeatWhile.go test item fuel acc).Sound (fun tokens result =>
+      ∃ values, result = acc.reverse ++ values ∧ Grammar.Many (separator *> g) tokens values) := by
+  induction fuel generalizing acc with
+  | zero =>
+    intro before result after _ run
+    simp [repeatWhile.go] at run
+  | succ fuel ih =>
+    rw [repeatWhile.go]
+    let rule (found : Bool) : Grammar (List α) := fun tokens result =>
+      if found then
+        (g >>= fun value => fun ts out =>
+          ∃ values, out = (value :: acc).reverse ++ values ∧
+            Grammar.Many (separator *> g) ts values) tokens result
+      else (pure acc.reverse : Grammar (List α)) tokens result
+    refine (Parser.Sound.bind (rule := rule) testSound (fun found => ?_)).weaken ?_
+    · cases found
+      · exact Parser.Sound.pure _
+      · exact Parser.Sound.bind itemSound (fun value => ih (value :: acc))
+    · intro tokens result derives
+      obtain ⟨prefixTokens, suffixTokens, found, rfl, prefixDerives, suffixDerives⟩ := derives
+      cases found
+      · have : prefixTokens = [] := prefixDerives
+        subst prefixTokens
+        obtain ⟨rfl, rfl⟩ := suffixDerives
+        exact ⟨[], by simp, .nil⟩
+      · obtain ⟨itemTokens, restTokens, value, rfl, itemDerives, suffixDerives⟩ := suffixDerives
+        obtain ⟨values, rfl, restDerives⟩ := suffixDerives
+        have first : (separator *> g) (prefixTokens ++ itemTokens) value :=
+          ⟨prefixTokens, itemTokens, (), rfl, prefixDerives, itemDerives⟩
+        exact ⟨value :: values, by simp [List.reverse_cons, List.append_assoc],
+          List.append_assoc prefixTokens itemTokens restTokens ▸ Grammar.Many.cons first restDerives⟩
+
+private theorem repeatWhile_sound {test : Parser Bool} {separator : Grammar Unit}
+    {item : Parser α} {g : Grammar α}
+    (testSound : test.Sound (TestGrammar separator)) (itemSound : item.Sound g) :
+    (repeatWhile test item).Sound (Grammar.Many (separator *> g)) := by
+  refine (Parser.Sound.bind remaining_sound
+    (fun fuel => repeatLoop_sound testSound itemSound (fuel + 1) [])).weaken ?_
+  intro tokens result derives
+  obtain ⟨prefixTokens, rest, _, rfl, empty, values, rfl, derivation⟩ := derives
+  subst prefixTokens
+  exact derivation
+
+private theorem nonempty_sound {item : Parser α} {g : Grammar α} (sound : item.Sound g) :
+    (nonempty item).Sound (Grammar.separated "," g) :=
+  Parser.Sound.bind sound fun first =>
+    (repeatWhile_sound (accept_sound (.symbol ",")) sound).map (first :: ·)
+
+private theorem parentheses_sound {inner : Parser α} {g : Grammar α}
+    (sound : inner.Sound g) : (parentheses inner).Sound (Grammar.parens g) := by
+  let left := expect_sound (.symbol "(") "("
+  let right := expect_sound (.symbol ")") ")"
+  exact left.seqRight (sound.seqLeft right)
+
+private theorem optionalItems_sound {item : Parser α} {g : Grammar α} (sound : item.Sound g) :
+    (optionalItems item).Sound (Grammar.parens (Grammar.either (pure []) (Grammar.separated "," g))) :=
+  parentheses_sound (lookahead_sound (nextIs_sound (.symbol ")"))
+    (Parser.Sound.pure []) (nonempty_sound sound))
 
 end Mpst.Scribble

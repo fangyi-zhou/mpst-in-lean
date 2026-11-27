@@ -37,7 +37,7 @@ def separated (separator : String) (item : Grammar α) : Grammar (List α) := do
   pure (first :: rest)
 
 def parens (inner : Grammar α) : Grammar α :=
-  symbol "(" *> inner <* symbol ")"
+  symbol "(" *> (inner <* symbol ")")
 
 def simpleName : Grammar Identifier := fun tokens name =>
   tokens = [⟨.word name.text, name.pos⟩] ∧
