@@ -54,6 +54,13 @@ It uses typed unfolding directly. Lean proves that renaming and substitution
 preserve steps and that substitution preserves finite runs. The recursive Quote
 walkthrough includes proofs of the Request–Offer loop and the Leave exit.
 
+`Mpst.Scoped.Async.Step` is the asynchronous global semantics. Its labels
+distinguish send and receive, and a pending interaction remembers the selected
+alternative. Before selection, an independent participant can move only when
+each alternative permits the event. Once a selection is pending, the selected
+continuation can advance while the receiver waits. The rules follow
+[Deniélou and Yoshida, Definition 3.2](https://arxiv.org/abs/1304.1902).
+
 `Mpst.Scoped.Global.project` returns scoped local types for labelled branching
 and guarded recursion. Plain merge requires identical local continuations
 across branches for a role outside the choice channel. A loop that offers

@@ -1,4 +1,5 @@
 import Mpst.Scoped.Projection
+import Mpst.Scoped.Async
 import Mpst.Scribble.Grammar
 import Mpst.Scribble.Parser
 import Mpst.Scribble.Lower
@@ -26,6 +27,33 @@ example :
 example :
     Mpst.Scoped.Term.unfold (.var 0 : Mpst.Scoped.Term Unit Unit Unit 1) =
       (.mu (.var 0) : Mpst.Scoped.Term Unit Unit Unit 0) := rfl
+
+private def firstSend : Mpst.Communication (Fin 2) String Unit := ⟨0, 1, by decide, "first", []⟩
+private def secondSend : Mpst.Communication (Fin 2) String Unit := ⟨0, 1, by decide, "second", []⟩
+
+open Mpst.Scoped.Async in
+example : Traces
+    (Mpst.Scoped.Global.message firstSend (Mpst.Scoped.Global.message secondSend .end))
+    [⟨.send, firstSend⟩, ⟨.send, secondSend⟩, ⟨.receive, firstSend⟩, ⟨.receive, secondSend⟩] :=
+  ⟨.end, .cons .sendHead
+    (.cons (.underPendingHead (by decide) .sendHead)
+      (.cons .receiveHead (.cons .receiveHead .empty)))⟩
+
+open Mpst.Scoped.Async in
+example (after : State (Fin 2) String Unit 0) :
+    ¬ Step ⟨.receive, secondSend⟩
+      (.branch (.pending (Mpst.Scoped.Global.channel firstSend) 0) "first" []
+        (.branch (.pending (Mpst.Scoped.Global.channel secondSend) 0) "second" [] .end .nil) .nil)
+      after := by
+  intro step
+  have different := (receive_pending_head (by rfl) step).2.1
+  change "second" = "first" at different
+  exact (by decide : "second" ≠ "first") different
+
+open Mpst.Scoped.Async in
+example : Traces (.mu (Mpst.Scoped.Global.message firstSend (.var 0)))
+    [⟨.send, firstSend⟩, ⟨.send, firstSend⟩] :=
+  ⟨_, .cons (.unfold .sendHead) (.cons (.underPendingHead (by decide) (.unfold .sendHead)) .empty)⟩
 
 private def check (condition : Bool) (message : String) : IO Unit :=
   unless condition do throw (IO.userError message)

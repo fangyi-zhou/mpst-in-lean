@@ -37,7 +37,12 @@
 33. Prove the scoped Scribble encoding commutes with substitution.
 34. Prove desugaring trace correspondence directly on scoped source and core terms.
 35. Project guarded recursive global types and compile the projected Quote endpoints.
+36. Define scoped asynchronous global reduction with in-flight selections and test ordering.
 
 ## To do
 
-None.
+37. Define the asynchronous transition system of projected local types.
+38. Lift endpoint simulations to finite traces of the buffered machine product.
+39. Prove that compilation of guarded local types preserves and reflects endpoint transitions.
+40. Prove trace correspondence between asynchronous global reduction and projected local configurations.
+41. Compose the results for trace equivalence with the compiled CFSMs.

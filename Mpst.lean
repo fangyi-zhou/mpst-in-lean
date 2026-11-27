@@ -2,6 +2,7 @@ import Mpst.Global
 import Mpst.Scoped
 import Mpst.Scoped.Substitution
 import Mpst.Scoped.Reduction
+import Mpst.Scoped.Async
 import Mpst.Scoped.Projection
 import Mpst.Scribble.Grammar
 import Mpst.Scribble.LexicalGrammar
