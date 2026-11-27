@@ -1,9 +1,7 @@
-import Mpst.Global
+import Mpst.Scribble.Control
 import Mpst.Scribble.Syntax
 
 namespace Mpst.Scribble
-
-abbrev GlobalType := Mpst.Global String String String
 
 structure LoweredProtocol where
   name : String
@@ -52,8 +50,8 @@ private def branchHead (chooser : Identifier) : List Interaction → Except Diag
   | _ => .error ⟨chooser.pos, "each choice branch must start with a message"⟩
 
 private def lowerBlock (roles : List String) (protocolPos : Position) :
-    Nat → Scope → Option GlobalType → List Interaction → Except Diagnostic GlobalType
-  | _, _, after, [] => .ok (after.getD .end)
+    Nat → Scope → Option Control → List Interaction → Except Diagnostic Control
+  | _, _, after, [] => .ok (after.getD .stop)
   | 0, _, _, _ :: _ => .error ⟨protocolPos, "desugaring ran out of input budget"⟩
   | fuel + 1, scope, after, interaction :: rest => do
     match interaction with
@@ -63,7 +61,7 @@ private def lowerBlock (roles : List String) (protocolPos : Position) :
         checkRole roles receiver
         if h : sender.text ≠ receiver.text then
           let next ← lowerBlock roles protocolPos fuel (guard scope) after rest
-          return .comm sender.text receiver.text h (label.text, payloads.map (·.sort.text), next) []
+          return .transfer ⟨sender.text, receiver.text, h, label.text, payloads.map (·.sort.text)⟩ next
         else
           throw ⟨receiver.pos, "sender and receiver must be distinct"⟩
     | .choice chooser branches =>
@@ -83,14 +81,14 @@ private def lowerBlock (roles : List String) (protocolPos : Position) :
           let body ← lowerBlock roles protocolPos fuel scope after b.tail
           pure (b.label.text, b.sorts, body)
         if h : chooser.text ≠ first.receiver.text then
-          return .comm chooser.text first.receiver.text h (← lowerBranch first)
+          return .choice chooser.text first.receiver.text h (← lowerBranch first)
             (← others.mapM lowerBranch)
         else
           throw ⟨first.receiver.pos, "sender and receiver must be distinct"⟩
     | .recursion binder body =>
         if !rest.isEmpty || after.isSome then
           throw ⟨binder.pos, "recursion with a following continuation is not supported"⟩
-        return .mu (← lowerBlock roles protocolPos fuel ((binder.text, false) :: scope) none body)
+        return .recursion (← lowerBlock roles protocolPos fuel ((binder.text, false) :: scope) none body)
     | .continue binder =>
         unless rest.isEmpty do
           throw ⟨binder.pos, "continue must end its block"⟩
@@ -98,7 +96,7 @@ private def lowerBlock (roles : List String) (protocolPos : Position) :
           | throw ⟨binder.pos, s!"unbound recursion variable '{binder.text}'"⟩
         unless (scope[index]?).any (·.2) do
           throw ⟨binder.pos, s!"unguarded recursion variable '{binder.text}'"⟩
-        return .var index
+        return .jump index
     | .call protocol _ =>
         throw ⟨protocol.pos, "subprotocol calls are not supported by desugaring"⟩
 
@@ -117,14 +115,18 @@ mutual
     | first :: rest => blockCount first + branchCount rest
 end
 
-/-- Lower the guarded, single-receiver fragment of a Scribble global protocol.
-A non-tail choice shares its continuation among branches that reach their end. -/
-def lowerProtocol (protocol : Protocol) : Except Diagnostic LoweredProtocol := do
+/-- Resolve role and recursion names and attach the shared sequence suffix
+to each branch that falls through. A jump ends its own block. -/
+def normalizeProtocol (protocol : Protocol) : Except Diagnostic Control := do
   checkDistinct protocol.roles "role"
   let roles := protocol.roles.map (·.text)
   -- The size includes every interaction nested in a block or branch.
-  let type ← lowerBlock roles protocol.name.pos (blockCount protocol.body) [] none protocol.body
-  return ⟨protocol.name.text, roles, type⟩
+  lowerBlock roles protocol.name.pos (blockCount protocol.body) [] none protocol.body
+
+/-- Lower the guarded, single-receiver fragment of a Scribble global protocol. -/
+def lowerProtocol (protocol : Protocol) : Except Diagnostic LoweredProtocol := do
+  let control ← normalizeProtocol protocol
+  return ⟨protocol.name.text, protocol.roles.map (·.text), control.encode⟩
 
 /-- Lower a self-contained Scribble document. Payload sorts remain opaque names. -/
 def lower (document : Document) : Except Diagnostic (List LoweredProtocol) := do
