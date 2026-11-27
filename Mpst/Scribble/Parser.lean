@@ -252,19 +252,32 @@ private def externalDecl : Parser External := do
 private def moduleHeader : Parser (Option Identifier) := do
   if ← accept (.word "module") then some <$> (qualified <* symbol ";") else pure none
 
+private def externalHasNext : Parser Bool :=
+  (fun cursor : Cursor => cursor.current.any
+    (fun token => token.kind == .word "type" || token.kind == .word "sig")) <$> get
+
+private def hasToken : Parser Bool :=
+  (fun cursor : Cursor => cursor.current.isSome) <$> get
+
 private def document : Parser Document := do
   let name ← moduleHeader
   let imports ← repeatWhile (accept (.word "import")) importBody
-  let externals ← repeatWhile (return (← nextIs (.word "type")) || (← nextIs (.word "sig")))
-    externalDecl
-  let protocols ← repeatWhile (return (← peek).isSome) protocol
+  let externals ← repeatWhile externalHasNext externalDecl
+  let protocols ← repeatWhile hasToken protocol
   return ⟨name, imports, externals, protocols⟩
+
+/-- Parse all tokens in a Scribble document. `endPos` locates end-of-input errors. -/
+def parseTokens (tokens : Array Token) (endPos : Position) : Except Diagnostic Document := do
+  let (result, after) ← document.run { tokens, endPos }
+  match after.current with
+  | some token => .error ⟨token.pos, "expected end of input"⟩
+  | none => .ok result
 
 /-- Parse an entire Scribble source file into the surface syntax. -/
 def parse (source : String) : Except Diagnostic Document := do
   let chars := source.toList
   let (tokens, endPos) ← lex (chars.length + 1) chars {} #[]
-  return (← document.run { tokens, endPos }).1
+  parseTokens tokens endPos
 
 private def Cursor.unread (cursor : Cursor) : List Token :=
   cursor.tokens.toList.drop cursor.index
@@ -278,8 +291,8 @@ private theorem Cursor.unread_advance {cursor : Cursor} {token : Token}
       List.drop_eq_getElem?_toList_append
     _ = token :: cursor.advance.unread := by rw [Array.getElem?_toList, head]; rfl
 
-private def Cursor.WordsWellFormed (cursor : Cursor) : Prop :=
-  ∀ text pos, (⟨.word text, pos⟩ : Token) ∈ cursor.unread → IsWord text
+private abbrev Cursor.WordsWellFormed (cursor : Cursor) : Prop :=
+  Token.WordsWellFormed cursor.unread
 
 /-- Successful runs consume a prefix described by the production, preserving the
 remaining input for the next production. Word shape is supplied by the lexer. -/
@@ -767,5 +780,59 @@ private theorem block_sound (fuel : Nat) : (block fuel).Sound Grammar.Block := b
     obtain ⟨closeTokens, endTokens, _, rfl, ⟨closePos, rfl⟩, empty, rfl⟩ := tail
     subst endTokens
     exact .braced (openPos := openPos) (closePos := closePos) (sequence_of_many many)
+
+private theorem budgetedBlock_sound :
+    (do block ((← remaining) + 1) : Parser (List Interaction)).Sound Grammar.Block := by
+  refine (Parser.Sound.bind remaining_sound (fun rest => block_sound (rest + 1))).weaken ?_
+  intro tokens value derivation
+  obtain ⟨prefixTokens, suffixTokens, _, rfl, empty, body⟩ := derivation
+  subst prefixTokens
+  exact body
+
+private theorem protocol_sound : protocol.Sound Grammar.protocol :=
+  protocolHeader_sound.seqRight
+    (Parser.Sound.bind identifier_sound fun name =>
+      Parser.Sound.bind (parentheses_sound (nonempty_sound ((word_sound "role").seqRight identifier_sound)))
+        fun roles => budgetedBlock_sound.map (fun body => (⟨name, roles, body⟩ : Protocol)))
+
+private theorem document_sound : document.Sound Grammar.document := by
+  have externalTest : externalHasNext.Sound (fun ts _ => ts = []) :=
+    Parser.Sound.inspect (fun (cursor : Cursor) => cursor.current.any
+      (fun token : Token => token.kind == .word "type" || token.kind == .word "sig"))
+  have hasTokenSound : hasToken.Sound (fun ts _ => ts = []) :=
+    Parser.Sound.inspect (fun (cursor : Cursor) => cursor.current.isSome)
+  exact Parser.Sound.bind moduleHeader_sound fun name =>
+    Parser.Sound.bind (repeatWhile_sound (accept_sound (.word "import")) importBody_sound)
+      fun imports =>
+        Parser.Sound.bind (repeatLookahead_sound externalTest externalDecl_sound) fun externals =>
+          (repeatLookahead_sound hasTokenSound protocol_sound).map
+            (fun protocols => (⟨name, imports, externals, protocols⟩ : Document))
+
+private theorem Cursor.unread_empty {cursor : Cursor} (done : cursor.current = none) :
+    cursor.unread = [] := by
+  apply List.head?_eq_none_iff.mp
+  simpa [Cursor.unread, Cursor.current] using done
+
+/-- A successful token parse derives the returned AST from the entire input
+under the word-shape invariant of the lexer. -/
+theorem parseTokens_sound {tokens : Array Token} {endPos : Position} {result : Document}
+    (words : Token.WordsWellFormed tokens.toList) (parsed : parseTokens tokens endPos = .ok result) :
+    Grammar.document tokens.toList result := by
+  let first : Cursor := { tokens, endPos }
+  change (document.run first >>= _) = .ok result at parsed
+  cases step : document.run first with
+  | error diagnostic => simp [step] at parsed
+  | ok pair =>
+    obtain ⟨value, after⟩ := pair
+    cases current : after.current with
+    | some token => simp [step, current] at parsed
+    | none =>
+      have same : value = result := by simpa [step, current] using parsed
+      subst result
+      obtain ⟨used, partition, derives⟩ := document_sound first value after
+        (by simpa [first, Cursor.WordsWellFormed, Cursor.unread] using words) step
+      rw [Cursor.unread_empty current, List.append_nil] at partition
+      have all : tokens.toList = used := by simpa [first, Cursor.unread] using partition
+      rwa [all]
 
 end Mpst.Scribble

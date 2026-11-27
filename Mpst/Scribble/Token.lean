@@ -22,6 +22,10 @@ def IsWord (text : String) : Prop :=
   ∃ first rest, text.toList = first :: rest ∧
     identifierStart first = true ∧ rest.all identifierRest = true
 
+/-- Word tokens in the stream have the lexical shape of identifiers or keywords. -/
+def Token.WordsWellFormed (tokens : List Token) : Prop :=
+  ∀ text pos, (⟨.word text, pos⟩ : Token) ∈ tokens → IsWord text
+
 def reservedWords : List String :=
   ["module", "import", "as", "type", "sig", "global", "local", "protocol", "role",
    "from", "to", "choice", "at", "or", "rec", "continue", "do", "aux", "explicit",

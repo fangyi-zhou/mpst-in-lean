@@ -19,8 +19,10 @@ from νScr. It reports line and column for syntax errors.
 
 `Mpst.Scribble.Grammar.document` relates complete token streams to surface
 ASTs. It specifies the productions independently of the executable parser,
-including the source positions attached to identifiers. Token parser soundness
-and the specification for lexing raw source are tracked in `TODO.md`.
+including the source positions attached to identifiers.
+`Mpst.Scribble.parseTokens_sound` proves that successful parses consume the
+whole token stream and derive the returned AST, assuming well-formed word
+tokens. The source lexer specification and proof are tracked in `TODO.md`.
 
 Desugaring covers single-receiver transfers and choices whose branches
 immediately send distinct labels from the chooser to the same receiver. Choice
