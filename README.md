@@ -3,8 +3,10 @@
 The project runs entirely in Lean 4. Scribble source parses to a surface AST.
 A separate desugaring pass produces the literature-style global type
 `p → q : { ℓᵢ(Sᵢ).Gᵢ }`, with recursion, de Bruijn variables, and termination.
-The core syntax is independent of Scribble and can be instantiated with finite
-role and label types.
+Executable lowering returns a closed `Mpst.Scoped.Global … 0`. A binder
+extends the context from `depth` to `depth + 1`, and variables have type
+`Fin depth`. The scope-preserving encoding relates to the existing reduction
+model through `ScopedControl.erase_encode`.
 
 ```sh
 lake build

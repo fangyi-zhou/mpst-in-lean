@@ -39,7 +39,7 @@ private def lowerOne (source : String) : IO GlobalType := do
   let document ← checked (Mpst.Scribble.parse source)
   let [protocol] ← checked (lower document)
     | throw (IO.userError "expected one protocol")
-  pure protocol.type
+  pure (Mpst.Scoped.Global.erase protocol.type)
 
 private def expectError (result : Except Diagnostic α) (fragment : String) : IO Unit :=
   match result with

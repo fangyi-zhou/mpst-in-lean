@@ -53,11 +53,11 @@ def main : IO Unit := do
   if let .transfer label payload sender receivers :: _ := decl.body then
     IO.println (repr (label, payload, sender, receivers))
   let .ok control := normalizeProtocol decl | throw (IO.userError "normalization failed")
-  IO.println (String.intercalate "\n" (summarizeControl control))
+  IO.println (String.intercalate "\n" (summarizeControl control.erase))
   let .ok [protocol] := lower doc | throw (IO.userError "lowering failed")
   IO.println (repr protocol.type)
   for role in protocol.roles do
-    let some endpoint := Global.project role protocol.type | throw (IO.userError s!"failed projection for {role}")
+    let some endpoint := Global.project role (Mpst.Scoped.Global.erase protocol.type) | throw (IO.userError s!"failed projection for {role}")
     IO.println s!"PROJECT {role} {repr endpoint}"
     let some owner := roleId role | throw (IO.userError "unknown role")
     let some numbered := numberLocal endpoint | throw (IO.userError "unknown peer")

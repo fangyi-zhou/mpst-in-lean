@@ -176,26 +176,28 @@ end Mpst.Scribble.Control
 
 namespace Mpst.Scribble
 
-/-- Successful desugaring yields a core type that agrees with the resolved
-Scribble source on all finite synchronous traces. -/
+/-- Successful desugaring agrees with resolved Scribble on all finite
+synchronous traces in the reduction model. Both executable inputs are closed
+by construction. -/
 theorem lowerProtocol_trace_iff {protocol : Protocol} {lowered : LoweredProtocol}
     (loweredOk : lowerProtocol protocol = .ok lowered) :
     ∃ source, normalizeProtocol protocol = .ok source ∧
-      ∀ trace final, Run Global.Step trace lowered.type final ↔
-        ∃ result, Run Control.Step trace source result ∧ result.encode = final := by
+      ∀ trace final, Run Global.Step trace (Mpst.Scoped.Global.erase lowered.type) final ↔
+        ∃ result, Run Control.Step trace source.erase result ∧ result.encode = final := by
   cases resolved : normalizeProtocol protocol with
   | error err =>
     change (normalizeProtocol protocol >>= _) = .ok lowered at loweredOk
     rw [resolved] at loweredOk
     cases loweredOk
   | ok source =>
-    have shape : source.encode = lowered.type := by
-      have equality : LoweredProtocol.mk protocol.name.text (protocol.roles.map Identifier.text)
-          source.encode = lowered := by
-        unfold lowerProtocol at loweredOk
-        rw [resolved] at loweredOk
-        exact Except.ok.inj (show Except.ok _ = Except.ok _ from loweredOk)
-      exact congrArg LoweredProtocol.type equality
-    exact ⟨source, rfl, fun trace final => shape ▸ Control.trace_encode_iff⟩
+    have equality : LoweredProtocol.mk protocol.name.text (protocol.roles.map Identifier.text)
+        source.encode = lowered := by
+      unfold lowerProtocol at loweredOk
+      rw [resolved] at loweredOk
+      exact Except.ok.inj (show Except.ok _ = Except.ok _ from loweredOk)
+    have shape : Mpst.Scoped.Global.erase lowered.type = source.erase.encode := by
+      rw [← congrArg LoweredProtocol.type equality]
+      exact source.erase_encode
+    exact ⟨source, rfl, fun trace final => by rw [shape]; exact Control.trace_encode_iff⟩
 
 end Mpst.Scribble

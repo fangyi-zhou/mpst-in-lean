@@ -41,22 +41,23 @@ def main : IO Unit := do
     | throw (IO.userError "expected a recursive two-way choice")
   IO.println s!"AST {decl.name.text}: rec {binder.text} at {binder.pos}, choice at {chooser.text}"
 
-  let .ok (.recursion (.choice "Buyer" "Seller" _ ("Request", ["Int"], .transfer _ (.jump 0))
-      [("Leave", [], .stop)])) := normalizeProtocol decl
+  let .ok (.recursion (.choice _ "Request" ["Int"] (.transfer _ (.jump index))
+      (.cons "Leave" [] .stop .nil))) := normalizeProtocol decl
     | throw (IO.userError "expected a jump to the innermost binder")
+  unless index.val = 0 do throw (IO.userError "unexpected recursion index")
   IO.println "RESOLVED CONTROL: the Request branch ends with jump 0 after Offer"
 
   let .ok [protocol] := lower document | throw (IO.userError "lowering failed")
   IO.println "MPST CORE"
   IO.println (repr protocol.type)
   let .mu body := protocol.type | throw (IO.userError "expected a recursive global type")
-  let .comm _ _ _ ("Request", _, .comm _ _ _ ("Offer", _, .mu _) []) [("Leave", [], .end)] :=
-    Global.unfold body
+  let .branch _ "Request" _ (.branch _ "Offer" _ (.mu _) .nil) (.cons "Leave" [] .end .nil) :=
+    body.unfold
     | throw (IO.userError "unexpected result from unfolding the global type")
   IO.println "UNFOLD ONCE: Request then Offer leads back to the recursive global type"
 
   for role in protocol.roles do
-    match Global.project role protocol.type with
+    match Global.project role (Mpst.Scoped.Global.erase protocol.type) with
     | some endpoint => IO.println s!"PROJECT {role}: {repr endpoint}"
     | none => IO.println s!"PROJECT {role}: none"
   showMachine 0 buyer
