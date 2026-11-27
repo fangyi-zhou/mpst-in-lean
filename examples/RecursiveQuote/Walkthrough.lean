@@ -2,20 +2,20 @@ import Mpst
 
 open Mpst Mpst.Scribble
 
-private def buyer : Local (Fin 2) String String :=
-  .mu (.branch .send 1
-    ("Request", ["Int"], .branch .receive 1 ("Offer", ["Int"], .var 0) [])
-    [("Leave", [], .end)])
+private def buyer : Scoped.Local (Fin 2) String String 0 :=
+  .mu (.branch (.send, 1) "Request" ["Int"]
+    (.branch (.receive, 1) "Offer" ["Int"] (.var 0) .nil)
+    (.cons "Leave" [] .end .nil))
 
-private def seller : Local (Fin 2) String String :=
-  .mu (.branch .receive 0
-    ("Request", ["Int"], .branch .send 0 ("Offer", ["Int"], .var 0) [])
-    [("Leave", [], .end)])
+private def seller : Scoped.Local (Fin 2) String String 0 :=
+  .mu (.branch (.receive, 0) "Request" ["Int"]
+    (.branch (.send, 0) "Offer" ["Int"] (.var 0) .nil)
+    (.cons "Leave" [] .end .nil))
 
 private def roleName (role : Fin 2) : String :=
   if role = 0 then "Buyer" else "Seller"
 
-private def showMachine (owner : Fin 2) (endpoint : Local (Fin 2) String String) : IO Unit := do
+private def showMachine (owner : Fin 2) (endpoint : Scoped.Local (Fin 2) String String 0) : IO Unit := do
   IO.println s!"EXPLICIT LOCAL TYPE {roleName owner}"
   IO.println (repr endpoint)
   let .ok machine := Cfsm.compileLocal owner endpoint

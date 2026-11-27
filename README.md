@@ -80,8 +80,8 @@ head. Lean checks that a matching pair of control transitions runs with one
 message in flight and leaves the channels empty.
 
 The global reduction unfolds recursion by capture-avoiding substitution.
-`Mpst.Cfsm.compileLocal` compiles closed, guarded local types to the same finite
-machines, using back edges and no silent transitions. The current executable
+`Mpst.Cfsm.compileLocal` takes a closed `Mpst.Scoped.Local … 0` and checks
+guardedness before producing a finite machine with back edges. The current executable
 global projector accepts acyclic types.
 
 `Mpst.Theory.Compatibility` formalizes basic machines and multiparty

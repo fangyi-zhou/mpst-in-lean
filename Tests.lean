@@ -159,8 +159,9 @@ private def projectChoices : IO Unit := do
   check ((Mpst.Scoped.Global.project "C" differing).isNone) "plain merge accepted different continuations"
 
 private def compileRecursiveEndpoint : IO Unit := do
-  let localType : Mpst.Local (Fin 2) String String :=
-    .mu (.branch .send 1 ("start", [], .mu (.branch .receive 1 ("ack", ["Int"], .var 1) [])) [])
+  let localType : Mpst.Scoped.Local (Fin 2) String String 0 :=
+    .mu (.branch (.send, 1) "start" []
+      (.mu (.branch (.receive, 1) "ack" ["Int"] (.var 1) .nil)) .nil)
   let .ok machine := Mpst.Cfsm.compileLocal 0 localType
     | throw (IO.userError "guarded local type failed to compile")
   let some (start, send, next) := machine.edges.find? (fun edge => edge.2.1.message.1 == "start")
@@ -172,10 +173,8 @@ private def compileRecursiveEndpoint : IO Unit := do
   check (start.val == 0 && next.val == 1 && returned.val == 1 && back.val == 0) "missing back edge"
   check (decide (send.direction = .send ∧ receive.direction = .receive)) "wrong event directions"
   check (send.message == ("start", []) && receive.message == ("ack", ["Int"])) "lost messages"
-  let openType : Mpst.Local (Fin 2) String String := .var 0
-  let .error (.unboundVariable 0) := Mpst.Cfsm.compileLocal 0 openType
-    | throw (IO.userError "expected an unbound variable error")
-  let .error (.unguardedVariable 0) := Mpst.Cfsm.compileLocal 0 (.mu openType)
+  let unguarded : Mpst.Scoped.Local (Fin 2) String String 0 := .mu (.var 0)
+  let .error (.unguardedVariable 0) := Mpst.Cfsm.compileLocal 0 unguarded
     | throw (IO.userError "expected an unguarded variable error")
   pure ()
 
@@ -196,6 +195,7 @@ def main : IO Unit := do
   expectLowerError "choice at A { m() from B to A; }" "start with a message from"
   expectLowerError "continue X;" "unbound"
   expectLowerError "rec X { continue X; }" "unguarded"
+  expectLowerError "rec X { m() from A to B; rec X { continue X; } }" "unguarded"
   expectLowerError "rec X {} m() from A to B;" "following continuation"
   expectLowerError "do Q(A, B);" "subprotocol calls"
   expectError (Mpst.Scribble.parse "module Test; /* broken") "unterminated block comment"

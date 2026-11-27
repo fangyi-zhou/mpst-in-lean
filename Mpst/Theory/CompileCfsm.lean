@@ -1,4 +1,5 @@
 import Mpst.Theory.AsyncCfsm
+import Mpst.Scoped.Local
 
 namespace Mpst.Cfsm
 
@@ -7,7 +8,6 @@ variable {n : Nat} {Label SortName : Type}
 abbrev Message (Label SortName : Type) := Label × List SortName
 
 inductive CompileError where
-  | unboundVariable (index : Nat)
   | unguardedVariable (index : Nat)
   | selfChannel
   | duplicateLabel
@@ -42,48 +42,51 @@ private def makeEvent (owner peer : Fin n) (dir : Direction) (distinct : owner �
     { event : Event n (Message Label SortName) // event.subject = owner } :=
   ⟨⟨dir, makeChannel owner peer dir distinct, message⟩, by cases dir <;> rfl⟩
 
+private abbrev Scope (depth : Nat) := Fin depth → Option Nat
+
+private def addEdge {owner : Fin n} (source target : Nat)
+    (event : { event : Event n (Message Label SortName) // event.subject = owner }) :
+    Compiler Label SortName owner Unit :=
+  modify fun state => { state with edges := ⟨source, event.val, target, event.property⟩ :: state.edges }
+
+private def labels : {depth : Nat} →
+    Scoped.Branches (Direction × Fin n) Label SortName depth → List Label
+  | _, .nil => []
+  | _, .cons label _ _ rest => label :: labels rest
+
 variable [DecidableEq Label]
 
 mutual
-  /-- Pending binders share the next visible control state. A variable can only
-  target a state already assigned to a binder. -/
-  private def compileNode (owner : Fin n) (bound : List Nat) (pending : Nat) :
-      Local (Fin n) Label SortName → Compiler Label SortName owner Nat
-    | .end => fresh
-    | .mu body => compileNode owner bound (pending + 1) body
-    | .var index =>
-      if index < pending then throw (.unguardedVariable index)
-      else
-        match bound[index - pending]? with
-        | none => throw (.unboundVariable index)
-        | some target => pure target
-    | .branch direction peer first rest =>
+  /-- A binder is assigned a control state by the next visible action. In-scope
+  variables without an assigned state are unguarded. -/
+  private def compileNode (owner : Fin n) : {depth : Nat} → Scope depth →
+      Scoped.Local (Fin n) Label SortName depth → Compiler Label SortName owner Nat
+    | _, _, .end => fresh
+    | _, scope, .mu body => compileNode owner (Fin.cases none scope) body
+    | _, scope, .var index =>
+      match scope index with
+      | none => throw (.unguardedVariable index.val)
+      | some target => pure target
+    | _, scope, .branch (direction, peer) label sorts next rest =>
       if distinct : owner ≠ peer then do
-        if ¬ ((first :: rest).map Prod.fst).Nodup then
+        if ¬ (label :: labels rest).Nodup then
           throw .duplicateLabel
-        let state ← fresh
-        let scope := List.replicate pending state ++ bound
-        compileEdge owner scope state peer direction distinct first
-        compileEdges owner scope state peer direction distinct rest
-        return state
+        let source ← fresh
+        let guarded := fun index => (scope index).or (some source)
+        let target ← compileNode owner guarded next
+        addEdge source target (makeEvent owner peer direction distinct (label, sorts))
+        compileEdges owner guarded source peer direction distinct rest
+        return source
       else throw .selfChannel
 
-
-  private def compileEdge (owner : Fin n) (bound : List Nat) (source : Nat) (peer : Fin n)
-      (direction : Direction) (distinct : owner ≠ peer) :
-      Local.Alternative (Fin n) Label SortName → Compiler Label SortName owner Unit
-    | (label, sorts, next) => do
-      let target ← compileNode owner bound 0 next
-      let event := makeEvent owner peer direction distinct (label, sorts)
-      modify fun state => { state with edges := ⟨source, event.val, target, event.property⟩ :: state.edges }
-
-  private def compileEdges (owner : Fin n) (bound : List Nat) (source : Nat) (peer : Fin n)
-      (direction : Direction) (distinct : owner ≠ peer) :
-      List (Local.Alternative (Fin n) Label SortName) → Compiler Label SortName owner Unit
-    | [] => pure ()
-    | first :: rest => do
-      compileEdge owner bound source peer direction distinct first
-      compileEdges owner bound source peer direction distinct rest
+  private def compileEdges (owner : Fin n) : {depth : Nat} → Scope depth →
+      (source : Nat) → (peer : Fin n) → (direction : Direction) → (distinct : owner ≠ peer) →
+      Scoped.Branches (Direction × Fin n) Label SortName depth → Compiler Label SortName owner Unit
+    | _, _, _, _, _, _, .nil => pure ()
+    | _, scope, source, peer, direction, distinct, .cons label sorts next rest => do
+      let target ← compileNode owner scope next
+      addEdge source target (makeEvent owner peer direction distinct (label, sorts))
+      compileEdges owner scope source peer direction distinct rest
 end
 
 private def NumberedEdge.checked {owner : Fin n} (size : Nat)
@@ -98,9 +101,9 @@ private def NumberedEdge.checked {owner : Fin n} (size : Nat)
 
 /-- Convert a closed, guarded local type to a finite machine. Recursion
 variables become back edges and introduce no silent actions. -/
-def compileLocal (owner : Fin n) (type : Local (Fin n) Label SortName) :
+def compileLocal (owner : Fin n) (type : Scoped.Local (Fin n) Label SortName 0) :
     Except CompileError (Machine n (Message Label SortName) owner) := do
-  let (start, built) ← (compileNode owner [] 0 type).run {}
+  let (start, built) ← (compileNode owner Fin.elim0 type).run {}
   if h : start < built.size then
     let edges ← built.edges.reverse.mapM (NumberedEdge.checked built.size)
     return {
