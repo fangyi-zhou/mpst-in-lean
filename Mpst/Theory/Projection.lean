@@ -7,8 +7,8 @@ inductive Direction where
   | receive
   deriving DecidableEq, Repr
 
-/-- Local types for finite labelled branching. A branch carries the payload sorts
-and the remainder of the endpoint type. -/
+/-- Local syntax of the erased projection model. The scoped interface returns
+`Mpst.Scoped.Local` after reifying the projection. -/
 inductive Local (Role Label SortName : Type) where
   | end
   | branch (dir : Direction) (peer : Role)

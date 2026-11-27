@@ -48,10 +48,13 @@ A communication selects an alternative on its channel. A disjoint
 communication may pass a choice when it can step in every alternative.
 The module proves that the Agda fragment embeds into this reduction.
 
-`Mpst.Global.project` projects acyclic global types with distinct labels.
+`Mpst.Scoped.Global.project` projects acyclic global types with distinct labels
+and returns scoped local types.
 It uses plain merge for a role outside the choice channel and checks that
 this role sees identical local continuations in every branch.
-`Mpst.Global.projection_step_iff` proves that atomic global reduction and
+`Mpst.Scoped.Global.project_erase` verifies that reifying the existing
+projection preserves both its result and its success or failure.
+`Mpst.Scoped.Global.projection_step_iff` proves that atomic global reduction and
 local rendezvous agree on actions and residual endpoint types for this
 projectable fragment.
 

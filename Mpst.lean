@@ -1,5 +1,6 @@
 import Mpst.Global
 import Mpst.Scoped
+import Mpst.Scoped.Projection
 import Mpst.Scribble.Grammar
 import Mpst.Scribble.LexicalGrammar
 import Mpst.Scribble.Parser

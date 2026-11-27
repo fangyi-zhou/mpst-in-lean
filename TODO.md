@@ -31,8 +31,8 @@
 27. Add intrinsically scoped session syntax and typed substitution.
 
 28. Resolve Scribble directly into scoped control and expose a closed scoped global type.
+29. Connect scoped global types to the existing projection and trace theorems.
 
 ## To do
 
-29. Connect scoped global types to the existing projection and trace theorems.
 30. Expose scoped local types at the CFSM compiler and update the walkthroughs.

@@ -57,7 +57,7 @@ def main : IO Unit := do
   IO.println "UNFOLD ONCE: Request then Offer leads back to the recursive global type"
 
   for role in protocol.roles do
-    match Global.project role (Mpst.Scoped.Global.erase protocol.type) with
+    match Scoped.Global.project role protocol.type with
     | some endpoint => IO.println s!"PROJECT {role}: {repr endpoint}"
     | none => IO.println s!"PROJECT {role}: none"
   showMachine 0 buyer

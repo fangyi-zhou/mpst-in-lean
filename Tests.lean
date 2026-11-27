@@ -1,4 +1,4 @@
-import Mpst.Scoped
+import Mpst.Scoped.Projection
 import Mpst.Scribble.Grammar
 import Mpst.Scribble.Parser
 import Mpst.Scribble.Lower
@@ -35,11 +35,11 @@ private def checked (result : Except Diagnostic α) : IO α :=
   | .ok value => pure value
   | .error diagnostic => throw (IO.userError (toString diagnostic))
 
-private def lowerOne (source : String) : IO GlobalType := do
+private def lowerOne (source : String) : IO (ScopedGlobalType 0) := do
   let document ← checked (Mpst.Scribble.parse source)
   let [protocol] ← checked (lower document)
     | throw (IO.userError "expected one protocol")
-  pure (Mpst.Scoped.Global.erase protocol.type)
+  pure protocol.type
 
 private def expectError (result : Except Diagnostic α) (fragment : String) : IO Unit :=
   match result with
@@ -94,10 +94,10 @@ private def lowerSuffix : IO Unit := do
         done() from B to A;
       }
     }"
-  let .mu (.comm "A" "B" _ ("repeat", [], .var 0)
-      [("stop", [], .comm "B" "A" _ ("done", [], .end) [])]) := type
+  let .mu (.branch ⟨"A", "B", _⟩ "repeat" [] (.var index)
+      (.cons "stop" [] (.branch ⟨"B", "A", _⟩ "done" [] .end .nil) .nil)) := type
     | throw (IO.userError s!"unexpected lowered choice {repr type}")
-  pure ()
+  check (index.val == 0) "expected the recursion binder"
 
 private def lowerBinders : IO Unit := do
   let type ← lowerOne "
@@ -115,10 +115,10 @@ private def lowerBinders : IO Unit := do
         }
       }
     }"
-  let .mu (.comm _ _ _ (_, _, .mu (.comm _ _ _ ("loopInner", [], .var 0)
-      [("loopOuter", [], .var 1)])) []) := type
+  let .mu (.branch _ "begin" [] (.mu (.branch _ "loopInner" [] (.var inner)
+      (.cons "loopOuter" [] (.var outer) .nil))) .nil) := type
     | throw (IO.userError s!"unexpected de Bruijn indices {repr type}")
-  pure ()
+  check (inner.val == 0 && outer.val == 1) "expected distinct inner and outer binders"
 
 private def lexSource : IO Unit := do
   let (tokens, eof) ← checked (tokenize "/* outer /* inner */ */\n\"a\\\"b\\\\c\"")
@@ -140,11 +140,11 @@ private def projectChoices : IO Unit := do
         notify(Int) from B to C;
       }
     }"
-  let some (.branch .send "B" ("yes", [], .end) [("no", [], .end)]) :=
-    Mpst.Global.project "A" uniform
+  let some (.branch (.send, "B") "yes" [] .end (.cons "no" [] .end .nil)) :=
+    Mpst.Scoped.Global.project "A" uniform
     | throw (IO.userError "expected a two-label selection")
-  let some (.branch .receive "B" ("notify", ["Int"], .end) []) :=
-    Mpst.Global.project "C" uniform
+  let some (.branch (.receive, "B") "notify" ["Int"] .end .nil) :=
+    Mpst.Scoped.Global.project "C" uniform
     | throw (IO.userError "expected identical continuation to merge")
   let differing ← lowerOne "
     protocol P(role A, role B, role C) {
@@ -156,7 +156,7 @@ private def projectChoices : IO Unit := do
         decline() from B to C;
       }
     }"
-  check ((Mpst.Global.project "C" differing).isNone) "plain merge accepted different continuations"
+  check ((Mpst.Scoped.Global.project "C" differing).isNone) "plain merge accepted different continuations"
 
 private def compileRecursiveEndpoint : IO Unit := do
   let localType : Mpst.Local (Fin 2) String String :=

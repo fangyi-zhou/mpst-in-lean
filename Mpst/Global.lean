@@ -1,7 +1,7 @@
 namespace Mpst
 
-/-- `p → q : { ℓᵢ(Sᵢ).Gᵢ }`, `μ.G`, de Bruijn variables, and termination.
-A single message is a branching interaction with one alternative. -/
+/-- Global syntax of the erased reduction model. The executable frontend
+produces `Mpst.Scoped.Global` and erases indices to use this model. -/
 inductive Global (Role Label PayloadSort : Type) where
   | end
   | comm (sender receiver : Role) (distinct : sender ≠ receiver)

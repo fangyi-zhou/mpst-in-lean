@@ -57,10 +57,10 @@ def main : IO Unit := do
   let .ok [protocol] := lower doc | throw (IO.userError "lowering failed")
   IO.println (repr protocol.type)
   for role in protocol.roles do
-    let some endpoint := Global.project role (Mpst.Scoped.Global.erase protocol.type) | throw (IO.userError s!"failed projection for {role}")
+    let some endpoint := Scoped.Global.project role protocol.type | throw (IO.userError s!"failed projection for {role}")
     IO.println s!"PROJECT {role} {repr endpoint}"
     let some owner := roleId role | throw (IO.userError "unknown role")
-    let some numbered := numberLocal endpoint | throw (IO.userError "unknown peer")
+    let some numbered := numberLocal (Scoped.Local.erase endpoint) | throw (IO.userError "unknown peer")
     let .ok machine := Cfsm.compileLocal owner numbered | throw (IO.userError "failed CFSM compilation")
     IO.println s!"CFSM {role} states {machine.size}, start {machine.start.val}"
     for (before, event, after) in machine.edges do
