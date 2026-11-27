@@ -42,3 +42,5 @@ rendezvous. The FIFO semantics and multiparty compatibility characterization in
 [Deniélou and Yoshida, ICALP 2013](https://arxiv.org/abs/1304.1902) are separate
 extensions. Finite control states can also represent recursive back edges,
 with queue contents supplied by the asynchronous system semantics.
+
+Run the parser and lowering regression tests with `lake exe mpst-tests`.

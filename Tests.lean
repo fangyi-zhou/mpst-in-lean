@@ -1,0 +1,121 @@
+import Mpst.Scribble.Parser
+import Mpst.Scribble.Lower
+
+open Mpst.Scribble
+
+private def check (condition : Bool) (message : String) : IO Unit :=
+  unless condition do throw (IO.userError message)
+
+private def checked (result : Except Diagnostic α) : IO α :=
+  match result with
+  | .ok value => pure value
+  | .error diagnostic => throw (IO.userError (toString diagnostic))
+
+private def lowerOne (source : String) : IO GlobalType := do
+  let document ← checked (Mpst.Scribble.parse source)
+  let [protocol] ← checked (lower document)
+    | throw (IO.userError "expected one protocol")
+  pure protocol.type
+
+private def expectError (result : Except Diagnostic α) (fragment : String) : IO Unit :=
+  match result with
+  | .ok _ => throw (IO.userError s!"expected an error containing '{fragment}'")
+  | .error diagnostic =>
+    check (diagnostic.message.contains fragment) (toString diagnostic)
+
+private def expectLowerError (body fragment : String) : IO Unit := do
+  let document ← checked (Mpst.Scribble.parse
+    s!"global protocol P(role A, role B, role C) \{ {body} }")
+  expectError (lower document) fragment
+
+private def parseDocument : IO Unit := do
+  let document ← checked (Mpst.Scribble.parse "
+    /* module comment */
+    module a.b.Test;
+    import a.Other as Other;
+    type <java> \"java.lang.String\" from \"archive\" as Text;
+    sig <java> \"Signal\" from \"archive\" as Notify;
+    global protocol P(role A, role B, role C) {
+      // A named payload and multiple recipients
+      start(item: Text, a.Text) from A to B, C;
+      do Other.Q(A, B);
+    }
+    (* nested (* comment *) works *)
+    protocol Empty(role A) {}
+  ")
+  let [first, second] := document.protocols
+    | throw (IO.userError "expected two protocol declarations")
+  let [.transfer label payloads sender receivers, .call target roles] := first.body
+    | throw (IO.userError "expected a transfer and a subprotocol call")
+  check (document.name.any (·.text == "a.b.Test")) "qualified module name"
+  check (document.imports.length == 1 && document.externals.length == 2) "declaration counts"
+  check (second.body.isEmpty) "empty body"
+  check (label.text == "start" && sender.text == "A") "transfer endpoints"
+  check (receivers.map (·.text) == ["B", "C"]) "receiver list"
+  check (payloads.map (·.sort.text) == ["Text", "a.Text"]) "payload sorts"
+  check ((payloads.head?).any (fun field => field.name.any (·.text == "item"))) "payload binder"
+  check (target.text == "Other.Q" && roles.map (·.text) == ["A", "B"]) "call arguments"
+  expectError (lower document) "import resolution"
+
+private def lowerSuffix : IO Unit := do
+  let type ← lowerOne "
+    protocol P(role A, role B) {
+      rec Again {
+        choice at A {
+          repeat() from A to B;
+          continue Again;
+        } or {
+          stop() from A to B;
+        }
+        done() from B to A;
+      }
+    }"
+  let .mu (.comm "A" "B" _ ("repeat", [], .var 0)
+      [("stop", [], .comm "B" "A" _ ("done", [], .end) [])]) := type
+    | throw (IO.userError s!"unexpected lowered choice {repr type}")
+  pure ()
+
+private def lowerBinders : IO Unit := do
+  let type ← lowerOne "
+    protocol P(role A, role B) {
+      rec Outer {
+        begin() from A to B;
+        rec Inner {
+          choice at A {
+            loopInner() from A to B;
+            continue Inner;
+          } or {
+            loopOuter() from A to B;
+            continue Outer;
+          }
+        }
+      }
+    }"
+  let .mu (.comm _ _ _ (_, _, .mu (.comm _ _ _ ("loopInner", [], .var 0)
+      [("loopOuter", [], .var 1)])) []) := type
+    | throw (IO.userError s!"unexpected de Bruijn indices {repr type}")
+  pure ()
+
+def main : IO Unit := do
+  parseDocument
+  lowerSuffix
+  lowerBinders
+  expectLowerError "msg() from A to B, C;" "single receiver"
+  expectLowerError "msg() from A to A;" "must be distinct"
+  expectLowerError "msg() from A to Unknown;" "undeclared role"
+  expectLowerError "choice at A {} or { yes() from A to B; }" "start with a message"
+  expectLowerError "choice at A { m() from A to B; } or { m(Int) from A to B; }"
+    "duplicate choice label"
+  expectLowerError "choice at A { m() from A to B; } or { n() from A to C; }" "same receiver"
+  expectLowerError "choice at A { m() from B to A; }" "start with a message from"
+  expectLowerError "continue X;" "unbound"
+  expectLowerError "rec X { continue X; }" "unguarded"
+  expectLowerError "rec X {} m() from A to B;" "following continuation"
+  expectLowerError "do Q(A, B);" "subprotocol calls"
+  expectError (Mpst.Scribble.parse "module Test; /* broken") "unterminated block comment"
+  expectError (Mpst.Scribble.parse "module Test; }") "expected 'protocol'"
+  match Mpst.Scribble.parse "protocol P(role A, role B) {\n  m() from A to B\n}" with
+  | .error diagnostic =>
+    check (diagnostic.pos == ⟨3, 1⟩ && diagnostic.message == "expected ';'") (toString diagnostic)
+  | .ok _ => throw (IO.userError "missing semicolon was accepted")
+  IO.println "Scribble parser and lowering tests passed"

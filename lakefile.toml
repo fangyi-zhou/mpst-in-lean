@@ -8,3 +8,7 @@ name = "Mpst"
 [[lean_exe]]
 name = "mpst"
 root = "Main"
+
+[[lean_exe]]
+name = "mpst-tests"
+root = "Tests"

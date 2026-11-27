@@ -6,10 +6,10 @@
 2. Lower the guarded unicast fragment to a separate MPST global syntax.
 3. Port the linear synchronous projection correspondence from Agda.
 4. Compile linear local types to finite endpoint automata and prove synchronous trace correspondence.
+5. Add parser and lowering regression tests.
 
 ## To do
 
-5. Add parser and lowering regression tests.
 6. Specify the accepted Scribble fragment independently of the parser.
 7. Prove the parser sound for that grammar.
 8. Specify the supported Scribble reductions and prove the desugaring correspondence.
