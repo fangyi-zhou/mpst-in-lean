@@ -27,6 +27,7 @@
 18. Prove repetition and delimited lists sound.
 19. Prove the remaining nonrecursive Scribble productions sound.
 20. Prove the mutually recursive interaction and block productions sound.
+21. Invert executable choice projection and define deterministic local rendezvous steps.
 
 ## To do
 
