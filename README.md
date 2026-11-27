@@ -34,6 +34,11 @@ blocks must be in tail position, and a `continue` must end its block and refer t
 a guarded binder. Payload sorts are opaque names. Imports, external signatures,
 calls, multicast, and other choice shapes are outside the desugaring fragment.
 
+`Mpst.Theory.Synchronous` defines reduction for labelled global choices.
+A communication selects an alternative on its channel. A disjoint
+communication may pass a choice when it can step in every alternative.
+The module proves that the Agda fragment embeds into this reduction.
+
 `Mpst.Theory.Linear` ports the recursion-free synchronous fragment of
 `mpst-in-agda`. Lean checks both directions of the one-step correspondence
 between global reduction and the configuration of projected local types. The

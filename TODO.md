@@ -12,6 +12,10 @@
 
 <!-- Keep the task number when moving it between lists. -->
 
+9. Define synchronous reduction for labelled branching in the MPST core.
+
+<!-- Keep the task number when moving it between lists. -->
+
 15. Specify how source characters produce tokens and positions, including trivia.
 16. Prove the lexer sound for the source-to-token relation.
 
@@ -23,7 +27,9 @@
 ## To do
 
 8. Specify the supported Scribble reductions and prove the desugaring correspondence.
-9. Define synchronous reduction for labelled branching in the MPST core.
+
+<!-- Keep the task number when moving it between lists. -->
+
 10. Define projection and merge for that branching fragment.
 11. Prove the synchronous projection correspondence for branching.
 12. Extend the core semantics and endpoint automata to guarded recursion.
