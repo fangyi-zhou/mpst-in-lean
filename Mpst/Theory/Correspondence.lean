@@ -190,4 +190,135 @@ theorem projection_sound {a : Act} {before after : G}
   · intro r
     exact (view_of_eq (projection r)) ▸ (view_step steps (by simp [projection r])).2
 
+private def Ready (a : Act) (g : G) : Prop :=
+  (∃ current next, project a.sender g = some current ∧
+    Local.consume .send a.receiver a.label a.payloads current = some next) ∧
+  (∃ current next, project a.receiver g = some current ∧
+    Local.consume .receive a.sender a.label a.payloads current = some next)
+
+private theorem stepOfSelection {a : Act} {first : Alternative Role Label SortName}
+    {rest : Alts} {next : Local Role Label SortName}
+    (found : pickAlternative a.label (localAlternative a.sender first :: rest.map (localAlternative a.sender)) =
+      some (a.label, a.payloads, next)) :
+    ∃ after, Step a (.comm a.sender a.receiver a.distinct first rest) after := by
+  change pickAlternative a.label
+    ((first :: rest).map (fun alt => (alt.1, alt.2.1, view alt.2.2 a.sender))) = _ at found
+  rw [pickAlternative_map (fun (g : G) => view g a.sender)] at found
+  cases choice : pickAlternative a.label (first :: rest) with
+  | none => simp [choice] at found
+  | some candidate =>
+    obtain ⟨label, sorts, after⟩ := candidate
+    have keys : label = a.label ∧ sorts = a.payloads ∧ view after a.sender = next := by
+      simpa [choice] using found
+    obtain ⟨rfl, rfl, _⟩ := keys
+    exact ⟨after, .select (pickAlternative_some choice).1⟩
+
+private theorem readyChoice {a : Act} {p q : Role} {distinct : p ≠ q}
+    {first : Alternative Role Label SortName} {rest : Alts}
+    (ready : Ready a (.comm p q distinct first rest)) :
+    (∃ after, Step a (.comm p q distinct first rest) after) ∨
+      (a.Disjoint p q ∧ ∀ alt ∈ first :: rest, Ready a alt.2.2) := by
+  obtain ⟨⟨outgoing, outNext, outProj, outStep⟩, ⟨incoming, inNext, inProj, inStep⟩⟩ := ready
+  obtain ⟨_, outChildren, outShape⟩ := projectChoice_spec.mp outProj
+  obtain ⟨_, inChildren, inShape⟩ := projectChoice_spec.mp inProj
+  by_cases outP : a.sender = p
+  · have localEq : outgoing = .branch .send q (localAlternative a.sender first)
+        (rest.map (localAlternative a.sender)) :=
+      (Option.some.inj (by simpa [combine, outP] using outShape)).symm
+    rw [localEq] at outStep
+    obtain ⟨_, dst, found⟩ := Local.consume_branch_inv outStep
+    subst p
+    subst q
+    exact .inl (stepOfSelection found)
+  by_cases outQ : a.sender = q
+  · have localEq : outgoing = .branch .receive p (localAlternative a.sender first)
+        (rest.map (localAlternative a.sender)) :=
+      (Option.some.inj (by simpa [combine, outQ, Ne.symm distinct] using outShape)).symm
+    rw [localEq] at outStep
+    cases (Local.consume_branch_inv outStep).1
+  by_cases inP : a.receiver = p
+  · have localEq : incoming = .branch .send q (localAlternative a.receiver first)
+        (rest.map (localAlternative a.receiver)) :=
+      (Option.some.inj (by simpa [combine, inP] using inShape)).symm
+    rw [localEq] at inStep
+    cases (Local.consume_branch_inv inStep).1
+  by_cases inQ : a.receiver = q
+  · have localEq : incoming = .branch .receive p (localAlternative a.receiver first)
+        (rest.map (localAlternative a.receiver)) :=
+      (Option.some.inj (by simpa [combine, inQ, Ne.symm distinct] using inShape)).symm
+    rw [localEq] at inStep
+    exact (outP (Local.consume_branch_inv inStep).2.1).elim
+  refine .inr ⟨⟨outP, outQ, inP, inQ⟩, fun alt member => ?_⟩
+  have outView := project_eq_view (outChildren alt member)
+  have inView := project_eq_view (inChildren alt member)
+  rw [hidden_choice outP outQ outShape alt member] at outView
+  rw [hidden_choice inP inQ inShape alt member] at inView
+  exact ⟨⟨outgoing, outNext, outView, outStep⟩, ⟨incoming, inNext, inView, inStep⟩⟩
+
+private theorem step_of_ready {a : Act} (g : G) (ready : Ready a g) :
+    ∃ after, Step a g after := by
+  revert ready
+  refine Global.rec
+    (motive_1 := fun g => Ready a g → ∃ after, Step a g after)
+    (motive_2 := fun alt => Ready a alt.2.2 → ∃ after, Step a alt.2.2 after)
+    (motive_3 := fun alts => (∀ alt ∈ alts, Ready a alt.2.2) →
+      ∃ after, StepAlternatives a alts after)
+    (motive_4 := fun pair => Ready a pair.2 → ∃ after, Step a pair.2 after)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ g
+  · rintro ⟨⟨current, _, outProj, outStep⟩, _⟩
+    have : current = .end := by simpa [project, eq_comm] using outProj
+    subst current
+    cases outStep
+  · intro p q distinct first rest head tail ready
+    rcases readyChoice ready with step | ⟨independent, each⟩
+    · exact step
+    · obtain ⟨nextHead, headStep⟩ := head (each _ List.mem_cons_self)
+      obtain ⟨nextRest, restStep⟩ := tail (fun alt member => each alt (List.mem_cons_of_mem _ member))
+      obtain ⟨label, sorts, first⟩ := first
+      exact ⟨_, .commute independent headStep restStep⟩
+  · rintro _ _ ⟨⟨_, _, outProj, _⟩, _⟩
+    simp [project] at outProj
+  · rintro _ ⟨⟨_, _, outProj, _⟩, _⟩
+    simp [project] at outProj
+  · intro _ _ ih
+    exact ih
+  · intro _
+    exact ⟨[], .nil⟩
+  · intro first rest head tail each
+    obtain ⟨nextHead, headStep⟩ := head (each _ List.mem_cons_self)
+    obtain ⟨nextRest, restStep⟩ := tail (fun alt member => each alt (List.mem_cons_of_mem _ member))
+    obtain ⟨label, sorts, first⟩ := first
+    exact ⟨_, .cons headStep restStep⟩
+  · intro _ _ ih
+    exact ih
+
+/-- A rendezvous among the plain-merge projections reflects a global step
+and yields the projected continuations of that step. -/
+theorem projection_complete {a : Act} {before : G}
+    {initial result : Local.Configuration Role Label SortName}
+    (projection : Projects before initial) (move : Local.ConfigStep a initial result) :
+    ∃ after, Step a before after ∧ Projects after result := by
+  have ready : Ready a before :=
+    ⟨⟨_, _, projection a.sender, by simpa using move a.sender⟩,
+      ⟨_, _, projection a.receiver, by simpa using move a.receiver⟩⟩
+  obtain ⟨after, step⟩ := step_of_ready before ready
+  obtain ⟨intermediate, projects, steps⟩ := projection_sound step projection
+  have equal : intermediate = result := funext fun role =>
+    Option.some.inj ((steps role).symm.trans (move role))
+  exact ⟨after, step, equal ▸ projects⟩
+
+/-- For acyclic projectable global types, synchronous reduction and local
+rendezvous agree on both the action and the projected residual. -/
+theorem projection_step_iff {a : Act} {before : G}
+    {initial result : Local.Configuration Role Label SortName}
+    (projection : Projects before initial) :
+    Local.ConfigStep a initial result ↔ ∃ after, Step a before after ∧ Projects after result := by
+  constructor
+  · exact projection_complete projection
+  · rintro ⟨after, step, expected⟩
+    obtain ⟨intermediate, actual, moves⟩ := projection_sound step projection
+    have equal : intermediate = result := funext fun role =>
+      Option.some.inj ((actual role).symm.trans (expected role))
+    exact equal ▸ moves
+
 end Mpst.Global

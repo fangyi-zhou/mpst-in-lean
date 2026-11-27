@@ -14,15 +14,12 @@
 
 9. Define synchronous reduction for labelled branching in the MPST core.
 10. Define projection and merge for that branching fragment.
-
-<!-- Keep the task number when moving it between lists. -->
-
+11. Prove the synchronous projection correspondence for branching.
 12. Extend the core semantics and endpoint automata to guarded recursion.
 13. Add FIFO channels to the endpoint product and define asynchronous steps.
 14. Formalize basic CFSMs and multiparty compatibility from ICALP 2013.
 15. Specify how source characters produce tokens and positions, including trivia.
 16. Prove the lexer sound for the source-to-token relation.
-
 17. Prove token consumption and parser sequencing sound.
 18. Prove repetition and delimited lists sound.
 19. Prove the remaining nonrecursive Scribble productions sound.
@@ -33,7 +30,3 @@
 ## To do
 
 8. Specify the supported Scribble reductions and prove the desugaring correspondence.
-
-<!-- Keep the task number when moving it between lists. -->
-
-11. Prove the synchronous projection correspondence for branching.

@@ -42,6 +42,9 @@ The module proves that the Agda fragment embeds into this reduction.
 `Mpst.Global.project` projects acyclic global types with distinct labels.
 It uses plain merge for a role outside the choice channel and checks that
 this role sees identical local continuations in every branch.
+`Mpst.Global.projection_step_iff` proves that atomic global reduction and
+local rendezvous agree on actions and residual endpoint types for this
+projectable fragment.
 
 `Mpst.Theory.Linear` ports the recursion-free synchronous fragment of
 `mpst-in-agda`. Lean checks both directions of the one-step correspondence
