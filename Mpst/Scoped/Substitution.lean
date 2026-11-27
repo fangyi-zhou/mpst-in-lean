@@ -210,4 +210,18 @@ theorem Term.substitute_unfold (sigma : Fin a → Term Guard Label SortName b)
   · simp [Term.substitute]
   · simp [Term.substitute, Term.substitute_rename, Function.comp_def]
 
+/-- Closing a recursive body and unfolding it extends the closing environment
+with the closed recursive type at the newly introduced index. -/
+theorem Term.unfold_liftSubstitution (body : Term Guard Label SortName (a + 1))
+    (sigma : Fin a → Term Guard Label SortName b) :
+    (body.substitute (liftSubstitution sigma)).unfold =
+      body.substitute (Fin.cases (.mu (body.substitute (liftSubstitution sigma))) sigma) := by
+  unfold Term.unfold
+  rw [Term.substitute_substitute]
+  congr 1
+  funext index
+  refine Fin.cases ?_ (fun _ => ?_) index
+  · rfl
+  · simp [Term.substitute_rename, Function.comp_def]
+
 end Mpst.Scoped
