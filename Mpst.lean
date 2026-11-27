@@ -18,3 +18,4 @@ import Mpst.Theory.ProjectionFacts
 import Mpst.Theory.Correspondence
 import Mpst.Scribble.Reduction
 import Mpst.Scribble.Desugaring
+import Mpst.Scribble.ScopedSubstitution
