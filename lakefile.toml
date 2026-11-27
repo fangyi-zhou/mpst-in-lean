@@ -1,0 +1,10 @@
+name = "mpst"
+version = "0.1.0"
+defaultTargets = ["Mpst", "mpst"]
+
+[[lean_lib]]
+name = "Mpst"
+
+[[lean_exe]]
+name = "mpst"
+root = "Main"

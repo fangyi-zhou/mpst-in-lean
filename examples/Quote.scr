@@ -1,0 +1,15 @@
+module examples.Quote;
+
+type <java> "java.lang.Integer" from "rt.jar" as Int;
+
+global protocol Quote(role Buyer, role Seller) {
+  rec Again {
+    choice at Buyer {
+      Request(quantity: Int) from Buyer to Seller;
+      Offer(Int) from Seller to Buyer;
+      continue Again;
+    } or {
+      Leave() from Buyer to Seller;
+    }
+  }
+}

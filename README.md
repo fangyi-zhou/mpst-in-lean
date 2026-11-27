@@ -1,0 +1,28 @@
+# Multiparty session types in Lean
+
+The project runs entirely in Lean 4. Scribble source parses to a surface AST.
+A separate desugaring pass produces the literature-style global type
+`p → q : { ℓᵢ(Sᵢ).Gᵢ }`, with recursion, de Bruijn variables, and termination.
+The core syntax is independent of Scribble and can be instantiated with finite
+role and label types.
+
+```sh
+lake build
+lake exe mpst parse examples/Quote.scr
+lake exe mpst lower examples/Quote.scr
+```
+
+The parser accepts module headers, simple imports, external type and signature
+declarations, global protocols, message transfers, choices, recursion, and
+simple subprotocol calls. It accepts the `protocol` and `global` header shorthands
+from νScr. It reports line and column for syntax errors.
+
+Desugaring covers single-receiver transfers and choices whose branches
+immediately send distinct labels from the chooser to the same receiver. Choice
+suffixes are shared by branches that reach the end of their block. Recursive
+blocks must be in tail position, and a `continue` must end its block and refer to
+a guarded binder. Payload sorts are opaque names. Imports, external signatures,
+calls, multicast, and other choice shapes are outside the desugaring fragment.
+
+Grammar references are the [Scribble-Java tutorial](https://www.doc.ic.ac.uk/~rhu/scribble/tutorial/)
+and [Featherweight Scribble](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf).
