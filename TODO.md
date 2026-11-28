@@ -57,6 +57,7 @@
 53. Consolidate CLI error handling and trim redundant umbrella imports.
 54. Scope full merging through half subtyping and identify the FIFO correspondence obligations.
 55. Specify half subtyping on regular local types. Prove head inversion, matching-step preservation, and action coverage.
+64. Compute binary half-merge candidates on finite local graphs and check lexical targets of unshared input loops.
 
 ## To do
 

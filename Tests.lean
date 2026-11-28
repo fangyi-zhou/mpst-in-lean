@@ -1,5 +1,6 @@
 import Mpst.Scoped.Projection
 import Mpst.Scoped.CompiledTraces
+import Mpst.Scoped.RegularMerge
 import Mpst.Scribble.Grammar
 import Mpst.Scribble.Parser
 import Mpst.Scribble.Lower
@@ -288,6 +289,26 @@ private def compileRecursiveEndpoint : IO Unit := do
     | throw (IO.userError "expected an unguarded variable error")
   pure ()
 
+private def loopGraph (direction : Mpst.Direction) (label : String) :
+    Mpst.Scoped.Local.Graph (Fin 2) String Unit where
+  State := Unit
+  states := [()]
+  allStates := by intro state; cases state; exact List.mem_cons_self
+  stateEq := inferInstance
+  start := ()
+  head _ := .choice direction 1 ⟨label, [], ()⟩ []
+
+private def checkGraphMerge : IO Unit := do
+  let some merged := Mpst.Scoped.Local.mergeGraphs (loopGraph .receive "a") (loopGraph .receive "b")
+    | throw (IO.userError "failed to merge disjoint recursive inputs")
+  let .choice .receive _ a [b] := merged.head merged.start
+    | throw (IO.userError "expected the union of recursive input labels")
+  let labels := fun state => (merged.head state).alternatives.map (·.label)
+  check (a.label == "a" && b.label == "b") "wrong labels in the merged input choice"
+  check (labels a.next == ["a"] && labels b.next == ["b"]) "merge redirected an operand back edge"
+  check ((Mpst.Scoped.Local.mergeGraphs (loopGraph .send "a") (loopGraph .send "b")).isNone)
+    "half merge must reject inconsistent output label sets"
+
 def main : IO Unit := do
   lexSource
   parseDocument
@@ -296,6 +317,7 @@ def main : IO Unit := do
   projectChoices
   projectRecursion
   compileRecursiveEndpoint
+  checkGraphMerge
   expectLowerError "msg() from A to B, C;" "single receiver"
   expectLowerError "msg() from A to A;" "must be distinct"
   expectLowerError "msg() from A to Unknown;" "undeclared role"
