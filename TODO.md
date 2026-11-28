@@ -52,5 +52,6 @@
 48. Verify scoped erasure for plain merge and participant absence for discarded recursion.
 49. Prove that the guarded recursive projector establishes runtime endpoint projection.
 50. Verify arbitrary interleavings of two disjoint communication pairs under one recursion binder.
+51. Use one scoped projection implementation and verify agreement with the acyclic erased model.
 
 ## To do

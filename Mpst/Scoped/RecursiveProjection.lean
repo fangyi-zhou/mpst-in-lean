@@ -136,6 +136,12 @@ private def bindLocal {depth : Nat} (body : L (depth + 1)) : L depth :=
   | .var index => Fin.cases (.mu body) .var index
   | _ => .mu body
 
+private def projectChoice {depth : Nat} (role : Role) (channel : Channel Role)
+    (label : Label) (sorts : List SortName) (first : L depth) (rest : LBranches depth) : Option (L depth) :=
+  if role = channel.sender then some (.branch (.send, channel.receiver) label sorts first rest)
+  else if role = channel.receiver then some (.branch (.receive, channel.sender) label sorts first rest)
+  else if allSame first rest then some first else none
+
 mutual
   private def projectBody (role : Role) : {depth : Nat} → G depth → Option (L depth)
     | _, .end => some .end
@@ -147,11 +153,7 @@ mutual
     | _, .branch channel label sorts next rest => do
       let head ← projectBody role next
       let tail ← projectAlternatives role rest
-      if role = channel.sender then
-        some (.branch (.send, channel.receiver) label sorts head tail)
-      else if role = channel.receiver then
-        some (.branch (.receive, channel.sender) label sorts head tail)
-      else if allSame head tail then some head else none
+      projectChoice role channel label sorts head tail
 
   private def projectAlternatives (role : Role) : {depth : Nat} → GBranches depth → Option (LBranches depth)
     | _, .nil => some .nil
@@ -168,17 +170,23 @@ def projectRecursive {depth : Nat} (role : Role) (global : G depth) : Option (L 
     let localType ← projectBody role global
     if localType.guarded then some localType else none
 
-theorem projectRecursive_guarded {depth : Nat} {role : Role} {global : G depth} {localType : L depth}
-    (success : projectRecursive role global = some localType) : localType.guarded := by
+private theorem projectRecursive_success {role : Role} {depth : Nat}
+    {global : G depth} {type : L depth} (success : projectRecursive role global = some type) :
+    distinctLabels global = true ∧ projectBody role global = some type ∧ type.guarded := by
   by_cases valid : (global.guarded && distinctLabels global) = true
-  · cases result : projectBody role global with
-    | none => simp [projectRecursive, valid, result] at success
-    | some candidate =>
-      by_cases guarded : candidate.guarded = true
-      · have same : candidate = localType := by simpa [projectRecursive, valid, result, guarded] using success
-        exact same ▸ guarded
-      · simp [projectRecursive, valid, result, guarded] at success
+  · obtain ⟨_, distinct⟩ := Bool.and_eq_true_iff.mp valid
+    cases candidate : projectBody role global with
+    | none => simp [projectRecursive, valid, candidate] at success
+    | some localType =>
+      by_cases guarded : localType.guarded = true
+      · have eq : type = localType := by simpa [projectRecursive, valid, candidate, guarded] using success.symm
+        exact ⟨distinct, by simp [eq], by simpa [eq] using guarded⟩
+      · simp [projectRecursive, valid, candidate, guarded] at success
   · simp [projectRecursive, valid] at success
+
+theorem projectRecursive_guarded {depth : Nat} {role : Role} {global : G depth} {localType : L depth}
+    (success : projectRecursive role global = some localType) : localType.guarded :=
+  (projectRecursive_success success).2.2
 
 end Executable
 
@@ -620,20 +628,6 @@ private theorem projection_candidate_projects {role : Fin n} {global : Runtime} 
   rintro _ _ ⟨_, global, _, _, _, context, distinct, projected, guarded, rfl, rfl⟩
   exact projectBody_head role global context (context_exposes context) distinct projected guarded
 
-private theorem projectRecursive_success {role : Fin n} {depth : Nat}
-    {global : CGlobal depth} {type : CLocal depth} (success : projectRecursive role global = some type) :
-    distinctLabels global = true ∧ projectBody role global = some type ∧ type.guarded := by
-  by_cases valid : (global.guarded && distinctLabels global) = true
-  · obtain ⟨_, distinct⟩ := Bool.and_eq_true_iff.mp valid
-    cases candidate : projectBody role global with
-    | none => simp [projectRecursive, valid, candidate] at success
-    | some localType =>
-      by_cases guarded : localType.guarded = true
-      · have eq : type = localType := by simpa [projectRecursive, valid, candidate, guarded] using success.symm
-        exact ⟨distinct, by simp [eq], by simpa [eq] using guarded⟩
-      · simp [projectRecursive, valid, candidate, guarded] at success
-  · simp [projectRecursive, valid] at success
-
 /-- Successful executable guarded projection agrees with the runtime projection
 used by the asynchronous simulations, including the initial closed binders. -/
 theorem projectRecursive_async {role : Fin n} {global : CGlobal 0} {type : CLocal 0}
@@ -668,112 +662,153 @@ private theorem allSame_erased {depth : Nat} (first : L depth) : ∀ rest : LBra
       · exact (decide_eq_false same).trans (decide_eq_false (Ne.symm same)).symm
     simp only [allSame, Local.eraseBranches, List.map_cons, List.all_cons, symmetric, allSame_erased first rest]
 
-mutual
-  private theorem finite_projectBody (role : Role) : ∀ {depth : Nat} (global : G depth)
-      {legacy : Mpst.Local Role Label SortName},
-      global.recursionFree = true → Mpst.Global.project role (erase global) = some legacy →
-      ∃ type, projectBody role global = some type ∧ Local.erase type = legacy ∧
-        distinctLabels global = true ∧ type.guarded
-    | _, .end, _, _, result =>
-      ⟨.end, rfl, (Option.some.inj result), rfl, rfl⟩
-    | _, .mu _, _, finite, _ | _, .var _, _, finite, _ => by cases finite
-    | _, .branch channel label sorts first rest, legacy, finite, result => by
-      obtain ⟨firstFinite, restFinite⟩ := Bool.and_eq_true_iff.mp finite
-      rw [erase, Mpst.Global.project] at result
-      by_cases labels : (((label, sorts, erase first) :: eraseBranches rest).map Prod.fst).Nodup
-      · rw [ite_eq_right (not_not_intro labels), Mpst.Global.projectAlternative] at result
-        cases firstRun : Mpst.Global.project role (erase first) with
-        | none => simp [firstRun] at result
-        | some oldFirst =>
-          cases restRun : Mpst.Global.projectAlternatives role (eraseBranches rest) with
-          | none => simp [firstRun, restRun] at result
-          | some oldRest =>
-            obtain ⟨firstType, firstProjected, firstErased, firstDistinct, firstGuarded⟩ :=
-              finite_projectBody role first firstFinite firstRun
-            obtain ⟨restTypes, restProjected, restErased, restDistinct, restGuarded⟩ :=
-              finite_projectAlternatives role rest restFinite restRun
-            have distinct : distinctLabels (.branch channel label sorts first rest) = true := by
-              simp only [distinctLabels, Bool.and_eq_true, decide_eq_true_eq]
-              exact ⟨⟨by simpa only [List.map_cons, erased_branch_labels] using labels, firstDistinct⟩,
-                restDistinct⟩
-            simp only [firstRun, restRun, ← firstErased, ← restErased] at result
-            change (if role = channel.sender then
-                some (.branch .send channel.receiver (label, sorts, Local.erase firstType) (Local.eraseBranches restTypes))
-              else if role = channel.receiver then
-                some (.branch .receive channel.sender (label, sorts, Local.erase firstType) (Local.eraseBranches restTypes))
-              else Mpst.Local.merge (Local.erase firstType) ((Local.eraseBranches restTypes).map (·.2.2))) =
-                some legacy at result
-            let built := if role = channel.sender then
-                some (Term.branch (.send, channel.receiver) label sorts firstType restTypes)
-              else if role = channel.receiver then
-                some (Term.branch (.receive, channel.sender) label sorts firstType restTypes)
-              else if allSame firstType restTypes then some firstType else none
-            have computes : projectBody role (.branch channel label sorts first rest) = built := by
-              rw [projectBody, firstProjected, restProjected]
-              rfl
-            by_cases sender : role = channel.sender
-            · rw [ite_eq_left sender, Option.some.injEq] at result
-              refine ⟨.branch (.send, channel.receiver) label sorts firstType restTypes, ?_, result, distinct, ?_⟩
-              · rw [computes, show built = _ from ite_eq_left sender]
-              · exact Bool.and_eq_true_iff.mpr ⟨firstGuarded, restGuarded⟩
-            · by_cases receiver : role = channel.receiver
-              · rw [ite_eq_right sender, ite_eq_left receiver, Option.some.injEq] at result
-                refine ⟨.branch (.receive, channel.sender) label sorts firstType restTypes, ?_, result, distinct, ?_⟩
-                · rw [computes]
-                  exact (ite_eq_right sender).trans (ite_eq_left receiver)
-                · exact Bool.and_eq_true_iff.mpr ⟨firstGuarded, restGuarded⟩
-              · rw [ite_eq_right sender, ite_eq_right receiver] at result
-                unfold Mpst.Local.merge at result
-                rw [← allSame_erased] at result
-                cases checked : allSame firstType restTypes
-                · rw [checked] at result
-                  cases result
-                · rw [checked] at result
-                  have same : Local.erase firstType = legacy := Option.some.inj result
-                  refine ⟨firstType, ?_, same, distinct, firstGuarded⟩
-                  rw [computes]
-                  exact (ite_eq_right sender).trans ((ite_eq_right receiver).trans (ite_eq_left checked))
-      · rw [ite_eq_left labels] at result
-        cases result
+private theorem projectChoice_erase {depth : Nat} (role : Role) (channel : Channel Role)
+    (label : Label) (sorts : List SortName) (first : L depth) (rest : LBranches depth) :
+    (projectChoice role channel label sorts first rest).map Local.erase =
+      (if role = channel.sender then
+        some (.branch .send channel.receiver (label, sorts, Local.erase first) (Local.eraseBranches rest))
+      else if role = channel.receiver then
+        some (.branch .receive channel.sender (label, sorts, Local.erase first) (Local.eraseBranches rest))
+      else Mpst.Local.merge (Local.erase first) ((Local.eraseBranches rest).map (·.2.2))) := by
+  unfold projectChoice
+  by_cases sender : role = channel.sender
+  · rw [ite_eq_left sender, ite_eq_left sender]
+    rfl
+  · rw [ite_eq_right sender, ite_eq_right sender]
+    by_cases receiver : role = channel.receiver
+    · rw [ite_eq_left receiver, ite_eq_left receiver]
+      rfl
+    · rw [ite_eq_right receiver, ite_eq_right receiver, Mpst.Local.merge, ← allSame_erased]
+      cases allSame first rest <;> rfl
 
-  private theorem finite_projectAlternatives (role : Role) : ∀ {depth : Nat} (rest : GBranches depth)
-      {legacy : List (Mpst.Local.Alternative Role Label SortName)},
-      rest.recursionFree = true → Mpst.Global.projectAlternatives role (eraseBranches rest) = some legacy →
-      ∃ types, projectAlternatives role rest = some types ∧ Local.eraseBranches types = legacy ∧
-        distinctAlternatives rest = true ∧ types.guardedContinuations = true
-    | _, .nil, legacy, _, result => by
-      have same : [] = legacy := Option.some.inj result
-      exact ⟨.nil, rfl, same, rfl, rfl⟩
-    | _, .cons label sorts first rest, legacy, finite, result => by
+private theorem projectChoice_guarded {depth : Nat} {role : Role} {channel : Channel Role}
+    {label : Label} {sorts : List SortName} {first : L depth} {rest : LBranches depth}
+    {result : L depth} (firstGuarded : first.guarded) (restGuarded : rest.guardedContinuations)
+    (success : projectChoice role channel label sorts first rest = some result) : result.guarded := by
+  unfold projectChoice at success
+  split at success
+  · cases success
+    exact Bool.and_eq_true_iff.mpr ⟨firstGuarded, restGuarded⟩
+  · split at success
+    · cases success
+      exact Bool.and_eq_true_iff.mpr ⟨firstGuarded, restGuarded⟩
+    · split at success
+      · cases success
+        exact firstGuarded
+      · cases success
+
+-- The erased projector checks labels as it visits each branch. The scoped
+-- projector checks them up front. Compare both checks on every finite subtree.
+mutual
+  private theorem finite_projectBody (role : Role) : ∀ {depth : Nat} (global : G depth),
+      global.recursionFree = true →
+      let checked := if distinctLabels global then projectBody role global else none
+      checked.map Local.erase = Mpst.Global.project role (erase global) ∧
+        (∀ {result}, checked = some result → result.guarded)
+    | _, .end, _ => ⟨rfl, fun success => by cases success; rfl⟩
+    | _, .mu _, finite | _, .var _, finite => by cases finite
+    | _, .branch channel label sorts first rest, finite => by
       obtain ⟨firstFinite, restFinite⟩ := Bool.and_eq_true_iff.mp finite
-      rw [eraseBranches, Mpst.Global.projectAlternatives, Mpst.Global.projectAlternative] at result
-      cases firstRun : Mpst.Global.project role (erase first) with
-      | none => simp [firstRun] at result
-      | some oldFirst =>
-        cases restRun : Mpst.Global.projectAlternatives role (eraseBranches rest) with
-        | none => simp [firstRun, restRun] at result
-        | some oldRest =>
-          obtain ⟨firstType, firstProjected, firstErased, firstDistinct, firstGuarded⟩ :=
-            finite_projectBody role first firstFinite firstRun
-          obtain ⟨restTypes, restProjected, restErased, restDistinct, restGuarded⟩ :=
-            finite_projectAlternatives role rest restFinite restRun
-          have erased : (label, sorts, oldFirst) :: oldRest = legacy := by simpa [firstRun, restRun] using result
-          refine ⟨.cons label sorts firstType restTypes, ?_, ?_,
-            Bool.and_eq_true_iff.mpr ⟨firstDistinct, restDistinct⟩,
-            Bool.and_eq_true_iff.mpr ⟨firstGuarded, restGuarded⟩⟩
-          · simp [projectAlternatives, firstProjected, restProjected]
-          · simpa only [Local.eraseBranches, firstErased, restErased] using erased
+      obtain ⟨firstAgrees, firstGuarded⟩ := finite_projectBody role first firstFinite
+      obtain ⟨restAgrees, restGuarded⟩ := finite_projectAlternatives role rest restFinite
+      dsimp only
+      simp only [erase, Mpst.Global.project]
+      by_cases labels : (label :: rest.labels).Nodup
+      · have erasedLabels : (((label, sorts, erase first) :: eraseBranches rest).map Prod.fst).Nodup :=
+          by simpa only [List.map_cons, erased_branch_labels] using labels
+        rw [ite_eq_right (not_not_intro erasedLabels), Mpst.Global.projectAlternative, ← firstAgrees, ← restAgrees]
+        by_cases firstLabels : distinctLabels first = true
+        · by_cases restLabels : distinctAlternatives rest = true
+          · have valid : distinctLabels (.branch channel label sorts first rest) = true := by
+              simp [distinctLabels, labels, firstLabels, restLabels]
+            simp only [valid, firstLabels, restLabels, ite_true]
+            cases head : projectBody role first with
+            | none => simp [projectBody, head]
+            | some scopedFirst =>
+              cases tail : projectAlternatives role rest with
+              | none => simp [projectBody, head, tail]
+              | some scopedRest =>
+                simp only [projectBody, head, tail]
+                exact ⟨projectChoice_erase role channel label sorts scopedFirst scopedRest,
+                  projectChoice_guarded (firstGuarded (by simpa only [firstLabels, ite_true] using head))
+                    (restGuarded (by simpa only [restLabels, ite_true] using tail))⟩
+          · have invalid : distinctLabels (.branch channel label sorts first rest) = false := by
+              simp [distinctLabels, restLabels]
+            simp [invalid, restLabels]
+        · have invalid : distinctLabels (.branch channel label sorts first rest) = false := by
+            simp [distinctLabels, firstLabels]
+          simp [invalid, firstLabels]
+      · have invalid : distinctLabels (.branch channel label sorts first rest) = false := by
+          simp [distinctLabels, labels]
+        simp [invalid, List.map_cons, erased_branch_labels, labels]
+
+  private theorem finite_projectAlternatives (role : Role) : ∀ {depth : Nat} (rest : GBranches depth),
+      rest.recursionFree = true →
+      let checked := if distinctAlternatives rest then projectAlternatives role rest else none
+      checked.map Local.eraseBranches = Mpst.Global.projectAlternatives role (eraseBranches rest) ∧
+        (∀ {result}, checked = some result → result.guardedContinuations)
+    | _, .nil, _ => ⟨rfl, fun success => by cases success; rfl⟩
+    | _, .cons label sorts first rest, finite => by
+      obtain ⟨firstFinite, restFinite⟩ := Bool.and_eq_true_iff.mp finite
+      obtain ⟨firstAgrees, firstGuarded⟩ := finite_projectBody role first firstFinite
+      obtain ⟨restAgrees, restGuarded⟩ := finite_projectAlternatives role rest restFinite
+      dsimp only
+      rw [eraseBranches, Mpst.Global.projectAlternatives, Mpst.Global.projectAlternative, ← firstAgrees, ← restAgrees]
+      by_cases firstLabels : distinctLabels first = true
+      · by_cases restLabels : distinctAlternatives rest = true
+        · have valid : distinctAlternatives (.cons label sorts first rest) = true := by
+            simp [distinctAlternatives, firstLabels, restLabels]
+          simp only [valid, firstLabels, restLabels, ite_true]
+          cases head : projectBody role first with
+          | none => simp [projectAlternatives, head]
+          | some scopedFirst =>
+            cases tail : projectAlternatives role rest with
+            | none => simp [projectAlternatives, head, tail]
+            | some scopedRest =>
+              simp only [projectAlternatives, head, tail]
+              refine ⟨rfl, ?_⟩
+              intro result success
+              change some (.cons label sorts scopedFirst scopedRest) = some result at success
+              cases success
+              exact Bool.and_eq_true_iff.mpr
+                ⟨firstGuarded (by simpa only [firstLabels, ite_true] using head),
+                 restGuarded (by simpa only [restLabels, ite_true] using tail)⟩
+        · have invalid : distinctAlternatives (.cons label sorts first rest) = false := by
+            simp [distinctAlternatives, restLabels]
+          simp [invalid, restLabels]
+      · have invalid : distinctAlternatives (.cons label sorts first rest) = false := by
+          simp [distinctAlternatives, firstLabels]
+        simp [invalid, firstLabels]
 end
+
+/-- The scoped projector agrees with the erased projection on acyclic terms,
+including rejection of nonprojectable choices. -/
+theorem projectRecursive_finite_erase {depth : Nat} (role : Role) (global : G depth)
+    (finite : global.recursionFree) :
+    (projectRecursive role global).map Local.erase = Mpst.Global.project role (erase global) := by
+  obtain ⟨agrees, localGuard⟩ := finite_projectBody role global finite
+  have guarded : global.guarded := global.recursionFree_guardedFrom _ finite
+  rw [← agrees]
+  by_cases labels : distinctLabels global = true
+  · simp only [labels, ite_true]
+    cases projected : projectBody role global with
+    | none => simp [projectRecursive, guarded, labels, projected]
+    | some localType =>
+      have valid := localGuard (by simpa only [labels, ite_true] using projected)
+      simp [projectRecursive, guarded, labels, projected, valid]
+  · simp [projectRecursive, guarded, labels]
 
 /-- Every successful acyclic projection from the erased model is also
 accepted by the native guarded scoped projector with the same result. -/
 theorem projectRecursive_of_erased {depth : Nat} {role : Role} {global : G depth} {type : L depth}
     (finite : global.recursionFree = true) (projected : Mpst.Global.project role (erase global) = some (Local.erase type)) :
     projectRecursive role global = some type := by
-  obtain ⟨localType, executable, same, distinct, localGuard⟩ := finite_projectBody role global finite projected
-  have guarded : global.guarded := global.recursionFree_guardedFrom _ finite
-  have eq : localType = type := Local.erase_injective same
-  exact eq ▸ (by simp [projectRecursive, guarded, distinct, executable, localGuard])
+  have agree := (projectRecursive_finite_erase role global finite).trans projected
+  cases result : projectRecursive role global with
+  | none => simp [result] at agree
+  | some localType =>
+    have same : Local.erase localType = Local.erase type := by simpa [result] using agree
+    rw [Local.erase_injective same]
 
 end FiniteProjection
 
