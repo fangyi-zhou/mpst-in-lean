@@ -89,6 +89,13 @@ endpoint types.
 equivalence of finite traces in the FIFO product. The proof gives matching
 residual controls and identical queues after each trace.
 
+`Mpst.Scoped.Async.compiled_traces_iff` connects the global semantics
+directly to the executable projector and compiler. For every closed
+protocol whose endpoints project and compile successfully, the global
+type and compiled CFSM network admit exactly the same finite prefixes of
+send and receive events. The CFSM network starts with empty, unbounded
+FIFO queues.
+
 `Mpst.Scoped.Global.project` returns scoped local types for labelled branching
 and guarded recursion. Plain merge requires identical local continuations
 across branches for a role outside the choice channel. A loop that offers

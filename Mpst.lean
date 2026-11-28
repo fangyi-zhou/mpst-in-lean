@@ -10,6 +10,7 @@ import Mpst.Scoped.AsyncEndpointProjection
 import Mpst.Scoped.AsyncSoundness
 import Mpst.Scoped.AsyncCompleteness
 import Mpst.Scoped.FifoBisimulation
+import Mpst.Scoped.CompiledTraces
 import Mpst.Scoped.Projection
 import Mpst.Scribble.Grammar
 import Mpst.Scribble.LexicalGrammar
