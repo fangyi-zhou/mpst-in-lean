@@ -1,4 +1,5 @@
 import Mpst.Scoped.GraphProjection
+import Mpst.Scoped.ControlRuntime
 import Mpst.Scoped.Projection
 
 namespace Mpst.Scoped.Async
@@ -13,109 +14,6 @@ local notation "R" => State (Fin n) Label SortName 0
 local notation "B" => Alternatives (Fin n) Label SortName 0
 local notation "L" => Endpoint n Label SortName
 local notation "CG" => Graph (Channel (Fin n)) Label SortName
-
-private def SourceOf {size : Nat} (view : Fin size → G) (runtime : R) (state : Fin size) : Prop :=
-  ∃ original, original.Exposes (view state) ∧ initial original = runtime
-
-private def GraphViews (graph : CG) (view : Fin graph.size → G) : Prop :=
-  ∀ state, (graph.head state).Matches (fun term target => term.Exposes (view target)) (view state)
-
-private theorem MenuMatches.from_initial {size : Nat} {view : Fin size → G}
-    {offered : List (Alternative Label SortName (Fin size))} {source : Branches (Channel (Fin n)) Label SortName 0}
-    (matched : MenuMatches (fun term state => term.Exposes (view state)) offered source) :
-    MenuMatches (SourceOf view) offered (initialAlternatives source) := by
-  induction matched with
-  | nil => exact .nil
-  | cons related _ ih => exact .cons ⟨_, related, rfl⟩ ih
-
-private theorem MenuMatches.at_alternative {size : Nat} {related : R → Fin size → Prop}
-    {offered : List (Alternative Label SortName (Fin size))} {source : B}
-    (matched : MenuMatches related offered source)
-    {alt : Alternative Label SortName (Fin size)} (present : alt ∈ offered) :
-    ∃ after index, At alt.label alt.sorts after index source ∧ related after alt.next := by
-  induction matched with
-  | nil => cases present
-  | cons related _ ih =>
-    rcases List.mem_cons.mp present with rfl | later
-    · exact ⟨_, 0, .here, related⟩
-    · obtain ⟨next, index, atBranch, relation⟩ := ih later
-      exact ⟨next, index + 1, .there atBranch, relation⟩
-
-private theorem SourceOf.unfold {size : Nat} {view : Fin size → G} {state : Fin size}
-    {body : State (Fin n) Label SortName 1} (represented : SourceOf view (.mu body) state) :
-    SourceOf view body.unfold state := by
-  obtain ⟨source, visible, initialized⟩ := represented
-  cases source with
-  | «end» => cases initialized
-  | var => cases initialized
-  | branch => cases initialized
-  | mu original =>
-    cases initialized
-    cases visible with
-    | unfold visible => exact ⟨original.unfold, visible, initial_unfold original⟩
-
-private theorem SourceOf.ready {graph : CG} {view : Fin graph.size → G} (compiled : GraphViews graph view)
-    {state : Fin graph.size} {channel : Channel (Fin n)} {label : Label} {sorts : List SortName}
-    {next : R} {rest : B}
-    (represented : SourceOf view (.branch (.ready channel) label sorts next rest) state) :
-    ∃ first offered distinct, graph.head state = .branch channel first offered distinct ∧
-      MenuMatches (SourceOf view) (first :: offered) (.cons label sorts next rest) := by
-  obtain ⟨source, visible, initialized⟩ := represented
-  cases source with
-  | «end» => cases initialized
-  | var => cases initialized
-  | mu => cases initialized
-  | branch action firstLabel firstSorts first more =>
-    cases initialized
-    have nodeView := visible.unique Term.Exposes.branch
-    have matched := compiled state
-    rw [nodeView] at matched
-    generalize graph.head state = node at matched ⊢
-    cases matched with
-    | branch enters alternatives =>
-      exact ⟨_, _, _, rfl, MenuMatches.from_initial (.cons enters alternatives)⟩
-
-private theorem SourceOf.not_pending {size : Nat} {view : Fin size → G} {state : Fin size}
-    {channel : Channel (Fin n)} {selected : Nat} {label : Label} {sorts : List SortName}
-    {next : R} {rest : B} : ¬ SourceOf view (.branch (.pending channel selected) label sorts next rest) state := by
-  rintro ⟨source, _, initialized⟩
-  cases source <;> cases initialized
-
-private theorem initial_participates_of_exposed {role : Fin n} {term head : G}
-    (visible : term.Exposes head) (seen : Participates role (initial head)) : Participates role (initial term) := by
-  induction visible with
-  | «end» | branch => exact seen
-  | @unfold body _ _ ih =>
-    apply Participates.unfold
-    rw [← initial_unfold]
-    exact ih seen
-
-private theorem SourceOf.participates {graph : CG} {view : Fin graph.size → G} (compiled : GraphViews graph view)
-    {role : Fin n} {state : Fin graph.size} {term : R}
-    (reaches : graph.ReachesRole role state) (represented : SourceOf view term state) :
-    Participates role term := by
-  induction reaches generalizing term with
-  | @here state involved =>
-    obtain ⟨source, exposed, rfl⟩ := represented
-    apply initial_participates_of_exposed exposed
-    have matched := compiled state
-    generalize graph.head state = node at matched involved
-    generalize view state = syntaxHead at matched ⊢
-    cases matched with
-    | «end» => cases involved
-    | branch => exact .ready involved
-  | @later state alt available _ ih =>
-    obtain ⟨source, exposed, rfl⟩ := represented
-    apply initial_participates_of_exposed exposed
-    have matched := compiled state
-    generalize graph.head state = node at matched available
-    generalize view state = syntaxHead at matched ⊢
-    cases matched with
-    | «end» => cases available
-    | branch enters alternatives =>
-      obtain ⟨_, _, selected, below⟩ :=
-        MenuMatches.at_alternative (MenuMatches.from_initial (.cons enters alternatives)) available
-      exact .underReady selected (ih below)
 
 private def PlainRelated {size : Nat} (view : Fin size → G) (role : Fin n) (localType : L)
     (state : Fin size) : Prop :=

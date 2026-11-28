@@ -73,10 +73,11 @@
 75. Share the guardedness and unique-label checks and prove they suffice for closed control graph compilation.
 76. Prove that every successful closed plain projection also fully projects, with a bisimulation relating both local types.
 58. Prove that each reachable projection subset is the nonempty half meet of the singleton projections of its member control states.
+77. Define the merged asynchronous runtime compatibility invariant and prove that executable full projection and empty queues establish it initially.
 
 ## To do
 
-59. Relate merged runtime projections to endpoint configurations through half subtyping and prove forward async simulation with residual association.
+59. Prove forward async simulation and preservation of merged runtime compatibility after each step.
 60. Prove FIFO receive admissibility through hidden choices and backward async simulation with residual association.
 61. Compose both directions with the CFSM compiler. Check recursive binder identity, strict extension of conservative full merge, and the counterexample to output pruning.
 62. Compare acceptance with full coinductive projection and evaluate any wider candidate against the same trace contract.
