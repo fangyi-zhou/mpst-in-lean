@@ -68,10 +68,10 @@
 71. Verify that the full-projection worklist links every edge to its computed subset and succeeds exactly when a closed set of defined heads contains the root.
 72. Prove the menu-family half-meet laws used by the subset projector, including witness-based acceptance and closure of grouped successors.
 73. Connect subset head computation to finite global frontiers. Prove per-menu half bounds, acceptance of common head witnesses, and label uniqueness of the projected endpoint.
+56. Prove that guarded scoped-to-graph compilation preserves observable behavior.
 
 ## To do
 
-56. Prove that guarded scoped-to-graph compilation preserves observable behavior.
 58. Verify full-merge projection on finite global control graphs. Relate reachable subsets to nonempty half meets and prove agreement with successful plain projection up to bisimilarity.
 59. Relate merged runtime projections to endpoint configurations through half subtyping and prove forward async simulation with residual association.
 60. Prove FIFO receive admissibility through hidden choices and backward async simulation with residual association.

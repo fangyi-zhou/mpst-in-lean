@@ -1,4 +1,5 @@
 import Mpst.Scoped.RegularLocal
+import Mpst.Scoped.Substitution
 
 namespace Mpst.Scoped.Control
 
@@ -96,7 +97,260 @@ def compile (term : Term Guard Label SortName 0) : Except CompileError (Graph Gu
 
 end Compilation
 
+local notation "T" => Term Guard Label SortName
+local notation "C" => T 0
+
+/-- Correspondence of alternatives in source order, retaining both labels and payloads. -/
+inductive MenuMatches {State : Type} (related : C → State → Prop) :
+    List (Alternative Label SortName State) → Branches Guard Label SortName 0 → Prop where
+  | nil : MenuMatches related [] .nil
+  | cons : related next target → MenuMatches related offered rest →
+      MenuMatches related (⟨label, sorts, target⟩ :: offered) (.cons label sorts next rest)
+
+/-- A graph node and an exposed scoped head have identical menus and
+corresponding continuations in every branch. -/
+inductive Node.Matches {State : Type} (related : C → State → Prop) :
+    Node Guard Label SortName State → C → Prop where
+  | end : Matches related .end .end
+  | branch (next : related continuation first.next)
+      (rest : MenuMatches related offered branches) :
+    Matches related (.branch action first offered distinct)
+      (.branch action first.label first.sorts continuation branches)
+
+mutual
+  /-- Close each visible source occurrence in the lexical environment of its
+  allocation block. This table is used only in the correctness proof. -/
+  private def viewsFrom : {depth : Nat} → (Fin depth → C) → (term : T depth) → Vector C (count term)
+    | _, _, .end => Vector.singleton .end
+    | _, _, .var _ => #v[]
+    | _, sigma, .mu body => viewsFrom (Fin.cases ((Term.mu body).substitute sigma) sigma) body
+    | _, sigma, .branch action label sorts first rest =>
+      Vector.singleton ((Term.branch action label sorts first rest).substitute sigma) ++
+        viewsFrom sigma first ++ viewsRest sigma rest
+
+  private def viewsRest :
+      {depth : Nat} → (Fin depth → C) → (rest : Branches Guard Label SortName depth) → Vector C (countRest rest)
+    | _, _, .nil => #v[]
+    | _, sigma, .cons _ _ next rest => viewsFrom sigma next ++ viewsRest sigma rest
+end
+
+private def ViewsAgree {size length : Nat} (view : Fin size → C) (offset : Nat)
+    (cells : Vector C length) : Prop :=
+  ∀ (absolute : Fin size) (i : Nat) (bound : i < length), absolute.val = offset + i → view absolute = cells[i]
+
+private theorem ViewsAgree.prefix {size n m : Nat} {view : Fin size → C} {offset : Nat}
+    {first : Vector C n} {second : Vector C m} (agrees : ViewsAgree view offset (first ++ second)) :
+    ViewsAgree view offset first := by
+  intro index i within atOffset
+  simpa only [Vector.getElem_append_left within] using agrees index i (by omega) atOffset
+
+private theorem ViewsAgree.suffix {size n m : Nat} {view : Fin size → C} {offset : Nat}
+    {first : Vector C n} {second : Vector C m} (agrees : ViewsAgree view offset (first ++ second)) :
+    ViewsAgree view (offset + n) second := by
+  intro index i within atOffset
+  have aligned := agrees index (n + i) (by omega) (by omega)
+  rw [Vector.getElem_append_right _ (by omega : n ≤ n + i)] at aligned
+  simpa only [Nat.add_sub_cancel_left] using aligned
+
+private def RowsMatch {size length : Nat} (view : Fin size → C)
+    (nodes : Vector (Node Guard Label SortName (Fin size)) length) (cells : Vector C length) : Prop :=
+  ∀ i (bound : i < length), nodes[i].Matches (fun term state => term.Exposes (view state)) cells[i]
+
+private theorem RowsMatch.singleton {size : Nat} {view : Fin size → C}
+    {node : Node Guard Label SortName (Fin size)} {cell : C}
+    (matched : node.Matches (fun term state => term.Exposes (view state)) cell) :
+    RowsMatch view (Vector.singleton node) (Vector.singleton cell) := by
+  intro i within
+  have zero : i = 0 := by omega
+  subst i
+  exact matched
+
+private theorem RowsMatch.append {size n m : Nat} {view : Fin size → C}
+    {nodes : Vector (Node Guard Label SortName (Fin size)) n} {more : Vector (Node Guard Label SortName (Fin size)) m}
+    {cells : Vector C n} {later : Vector C m}
+    (left : RowsMatch view nodes cells) (right : RowsMatch view more later) :
+    RowsMatch view (nodes ++ more) (cells ++ later) := by
+  intro i within
+  by_cases earlier : i < n
+  · simpa only [Vector.getElem_append_left earlier] using left i earlier
+  · have past : n ≤ i := Nat.le_of_not_lt earlier
+    simpa only [Vector.getElem_append_right within past] using right (i - n) (by omega)
+
+private structure Resolves {depth size : Nat} (scope : Scope depth size) (sigma : Fin depth → C)
+    (view : Fin size → C) (term : T depth) : Prop where
+  assigned : ∀ {index state}, scope index = some state → (sigma index).Exposes (view state)
+  pending : ∀ {index head}, scope index = none → (term.substitute sigma).Exposes head → (sigma index).Exposes head
+
+private theorem Resolves.enter {depth size : Nat} {scope : Scope depth size} {sigma : Fin depth → C}
+    {view : Fin size → C} {body : T (depth + 1)} (resolves : Resolves scope sigma view (.mu body)) :
+    Resolves (Fin.cases none scope) (Fin.cases ((Term.mu body).substitute sigma) sigma) view body := by
+  have exposed {head : C}
+      (next : (body.substitute (Fin.cases ((Term.mu body).substitute sigma) sigma)).Exposes head) :
+      ((Term.mu body).substitute sigma).Exposes head := by
+    apply Term.Exposes.unfold
+    rw [Term.unfold_liftSubstitution]
+    exact next
+  constructor
+  · intro index state
+    refine Fin.cases ?_ (fun i => ?_) index
+    · simp
+    · simpa only [Fin.cases_succ] using @resolves.assigned i state
+  · intro index head
+    refine Fin.cases ?_ (fun i => ?_) index
+    · exact fun _ seen => exposed seen
+    · exact fun missing seen => resolves.pending (by simpa only [Fin.cases_succ] using missing) (exposed seen)
+
+private theorem Resolves.afterSource {depth size : Nat} {scope : Scope depth size} {sigma : Fin depth → C}
+    {view : Fin size → C} {source : Fin size} {term : T depth}
+    (resolves : Resolves scope sigma view term) (seen : (term.substitute sigma).Exposes (view source)) :
+    ∀ next, Resolves (fun i => (scope i).or (some source)) sigma view next := by
+  intro next
+  have assigned (i : Fin depth) :
+      ∃ s, (scope i).or (some source) = some s ∧ (sigma i).Exposes (view s) := by
+    cases claim : scope i with
+    | none => exact ⟨source, rfl, resolves.pending claim seen⟩
+    | some target => exact ⟨target, rfl, resolves.assigned claim⟩
+  constructor
+  · intro i target found
+    obtain ⟨chosen, same, exposed⟩ := assigned i
+    obtain rfl := Option.some.inj (same.symm.trans found)
+    exact exposed
+  · intro i _ missing _
+    obtain ⟨_, known, _⟩ := assigned i
+    rw [known] at missing
+    cases missing
+
+private theorem except_bind_success {A B : Type} {step : Except CompileError A} {next : A → Except CompileError B}
+    {result : B} (success : (step >>= next) = .ok result) :
+    ∃ value, step = .ok value ∧ next value = .ok result := by
+  cases step with
+  | error error => cases success
+  | ok value => exact ⟨value, rfl, success⟩
+
+section CompilerProof
+
+variable [DecidableEq Label]
+
+mutual
+  private theorem compileFrom_sound : ∀ {size depth : Nat} (term : T depth)
+      {scope : Scope depth size} {sigma : Fin depth → C} {view : Fin size → C}
+      {offset : Nat} {fits : offset + count term ≤ size} {root : Fin size}
+      {nodes : Vector (Node Guard Label SortName (Fin size)) (count term)},
+      Resolves scope sigma view term → ViewsAgree view offset (viewsFrom sigma term) →
+      compileFrom scope offset term fits = .ok (root, nodes) →
+        (term.substitute sigma).Exposes (view root) ∧ RowsMatch view nodes (viewsFrom sigma term)
+    | _, _, .end => by
+      rename_i offset size depth scope sigma view fits root nodes
+      intro resolves agrees success
+      rw [compileFrom] at success
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj success)
+      refine ⟨?_, RowsMatch.singleton .end⟩
+      have atEnd := agrees ⟨offset, by simp only [count] at fits; omega⟩ 0 (by simp [count]) (by simp)
+      rw [atEnd]
+      exact .end
+    | _, _, .var index => by
+      rename_i offset size depth scope sigma view fits root nodes
+      intro resolves agrees success
+      rw [compileFrom] at success
+      cases value : scope index with
+      | none => simp only [value] at success; cases success
+      | some target =>
+        rw [value] at success
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj success)
+        exact ⟨resolves.assigned value, fun i impossible => (Nat.not_lt_zero i impossible).elim⟩
+    | _, _, .mu body => by
+      rename_i offset size depth scope sigma view fits root nodes
+      intro resolves agrees success
+      rw [compileFrom] at success
+      obtain ⟨exposed, matched⟩ := compileFrom_sound body resolves.enter agrees success
+      refine ⟨.unfold ?_, matched⟩
+      rw [Term.unfold_liftSubstitution]
+      exact exposed
+    | _, _, .branch action label sorts first rest => by
+      rename_i offset size depth scope sigma view fits root nodes
+      intro resolves agrees success
+      rw [compileFrom] at success
+      by_cases valid : (label :: rest.labels).Nodup
+      · rw [dite_eq_left valid] at success
+        obtain ⟨⟨target, child⟩, foundFirst, afterFirst⟩ := except_bind_success success
+        obtain ⟨tail, foundRest, finished⟩ := except_bind_success afterFirst
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj finished)
+        let source : Fin size := ⟨offset, by simp only [count] at fits; omega⟩
+        rw [viewsFrom] at agrees
+        have viewHere := agrees.prefix.prefix source 0 (by decide) (by simp [source])
+        have exposed : ((Term.branch action label sorts first rest).substitute sigma).Exposes (view source) := by
+          rw [viewHere]
+          exact .branch
+        have nextScope := resolves.afterSource exposed
+        obtain ⟨firstCovered, firstRows⟩ :=
+          compileFrom_sound first (nextScope first) agrees.prefix.suffix foundFirst
+        have tailAgrees : ViewsAgree view (offset + 1 + count first) (viewsRest sigma rest) := by
+          simpa only [Nat.add_assoc] using agrees.suffix
+        obtain ⟨restCovered, restRows⟩ := compileRest_sound rest nextScope tailAgrees foundRest
+        refine ⟨exposed, ?_⟩
+        rw [viewsFrom]
+        exact ((RowsMatch.singleton (.branch firstCovered restCovered)).append firstRows).append restRows
+      · rw [dite_eq_right valid] at success
+        cases success
+
+  private theorem compileRest_sound : ∀ {size depth : Nat} (rest : Branches Guard Label SortName depth)
+      {scope : Scope depth size} {sigma : Fin depth → C} {view : Fin size → C}
+      {offset : Nat} {fits : offset + countRest rest ≤ size}
+      {built : CompiledBranches Guard Label SortName size (countRest rest) rest.labels},
+      (∀ next, Resolves scope sigma view next) → ViewsAgree view offset (viewsRest sigma rest) →
+      compileRest scope offset rest fits = .ok built →
+        MenuMatches (fun term state => term.Exposes (view state)) built.offered (rest.substitute sigma) ∧
+        RowsMatch view built.nodes (viewsRest sigma rest)
+    | _, _, .nil => by
+      rename_i offset size depth scope sigma view fits built
+      intro resolves agrees success
+      rw [compileRest] at success
+      cases success
+      exact ⟨.nil, fun i impossible => (Nat.not_lt_zero i impossible).elim⟩
+    | _, _, .cons label sorts next rest => by
+      rename_i offset size depth scope sigma view fits built
+      intro resolves agrees success
+      rw [compileRest] at success
+      obtain ⟨⟨target, child⟩, foundFirst, afterFirst⟩ := except_bind_success success
+      obtain ⟨tail, foundRest, finished⟩ := except_bind_success afterFirst
+      cases Except.ok.inj finished
+      rw [viewsRest] at agrees
+      obtain ⟨nextCovered, nextRows⟩ :=
+        compileFrom_sound next (resolves next) agrees.prefix foundFirst
+      obtain ⟨restCovered, restRows⟩ := compileRest_sound rest resolves agrees.suffix foundRest
+      exact ⟨.cons nextCovered restCovered, nextRows.append restRows⟩
+end
+
+/-- A successfully compiled graph exposes the same heads as its scoped
+source. Each edge goes to a view of the original scoped continuation. -/
+theorem compile_respects_heads {term : C} {graph : Graph Guard Label SortName}
+    (success : compile term = .ok graph) :
+    ∃ view : Fin graph.size → C, term.Exposes (view graph.start) ∧
+      ∀ state, (graph.head state).Matches (fun continuation target => continuation.Exposes (view target)) (view state) := by
+  unfold compile at success
+  obtain ⟨⟨start, nodes⟩, built, finished⟩ := except_bind_success success
+  have same := Except.ok.inj finished
+  subst graph
+  let view := (viewsFrom (Fin.elim0 : Fin 0 → C) term).get
+  have aligns : ViewsAgree view 0 (viewsFrom Fin.elim0 term) := by
+    intro state i bound located
+    simp only [Nat.zero_add] at located
+    change (viewsFrom Fin.elim0 term)[state.val] = (viewsFrom Fin.elim0 term)[i]
+    simp only [located]
+  have resolves : Resolves Fin.elim0 Fin.elim0 view term :=
+    ⟨fun {index} => index.elim0, fun {index} => index.elim0⟩
+  obtain ⟨exposed, matched⟩ := compileFrom_sound term resolves aligns built
+  rw [Term.substitute_closed] at exposed
+  exact ⟨view, exposed, fun state => matched state.val state.isLt⟩
+
+end CompilerProof
+
 variable {Role : Type}
+
+private def Node.toLocalHead {State : Type} : Node (Direction × Role) Label SortName State →
+    Local.Head Role Label SortName State
+  | .end => .end
+  | .branch (direction, peer) first rest _ => .choice direction peer first rest
 
 /-- Use the same compiled control graph as a directed local graph. -/
 def Graph.toLocal (graph : Graph (Direction × Role) Label SortName) : Local.Graph Role Label SortName where
@@ -105,19 +359,69 @@ def Graph.toLocal (graph : Graph (Direction × Role) Label SortName) : Local.Gra
   allStates := List.mem_finRange
   stateEq := inferInstance
   start := graph.start
-  head state :=
-    match graph.head state with
-    | .end => .end
-    | .branch (direction, peer) first rest _ => .choice direction peer first rest
+  head state := (graph.head state).toLocalHead
 
 theorem Graph.toLocal_wellFormed (graph : Graph (Direction × Role) Label SortName) : graph.toLocal.WellFormed := by
   intro state
-  unfold Graph.toLocal
-  change (Local.Head.alternatives (match graph.head state with
-    | .end => .end
-    | .branch (direction, peer) first rest _ => .choice direction peer first rest) |>.map Alternative.label).Nodup
+  change ((graph.head state).toLocalHead.alternatives.map Alternative.label).Nodup
   cases graph.head state with
   | «end» => exact List.nodup_nil
   | branch action first rest unique => exact unique
+
+private theorem MenuMatches.same_offers {State : Type} {related : C → State → Prop}
+    {offered : List (Alternative Label SortName State)} {branches : Branches Guard Label SortName 0}
+    (matched : MenuMatches related offered branches) :
+    Local.Includes related branches.alternatives offered ∧
+    Local.Includes (fun state term => related term state) offered branches.alternatives := by
+  induction matched with
+  | nil => exact ⟨fun _ impossible => (List.not_mem_nil impossible).elim,
+      fun _ impossible => (List.not_mem_nil impossible).elim⟩
+  | cons enters _ ih =>
+    refine ⟨?_, ?_⟩
+    · intro alt present
+      rcases List.mem_cons.mp present with rfl | later
+      · exact ⟨_, List.mem_cons_self, rfl, rfl, enters⟩
+      · obtain ⟨target, found, label, sorts, next⟩ := ih.1 alt later
+        exact ⟨target, List.mem_cons_of_mem _ found, label, sorts, next⟩
+    · intro alt present
+      rcases List.mem_cons.mp present with rfl | later
+      · exact ⟨_, List.mem_cons_self, rfl, rfl, enters⟩
+      · obtain ⟨target, found, label, sorts, next⟩ := ih.2 alt later
+        exact ⟨target, List.mem_cons_of_mem _ found, label, sorts, next⟩
+
+private theorem Node.Matches.local_halves {State : Type}
+    {related : Scoped.Local Role Label SortName 0 → State → Prop}
+    {node : Node (Direction × Role) Label SortName State} {type : Scoped.Local Role Label SortName 0}
+    (matched : node.Matches related type) :
+    ∃ head, Local.headView type = some head ∧ Local.Head.Half related head node.toLocalHead ∧
+      Local.Head.Half (fun state term => related term state) node.toLocalHead head := by
+  cases matched with
+  | «end» => exact ⟨.end, rfl, .end, .end⟩
+  | @branch continuation offered branches action first _ enters rest =>
+    obtain ⟨direction, peer⟩ := action
+    have all : MenuMatches related (first :: offered) (.cons first.label first.sorts continuation branches) :=
+      .cons enters rest
+    obtain ⟨forth, back⟩ := all.same_offers
+    cases direction
+    · exact ⟨_, rfl, .send forth back, .send back forth⟩
+    · exact ⟨_, rfl, .receive back, .receive forth⟩
+
+/-- Compiling a local type preserves and reflects its half-subtype behavior. -/
+theorem compile_local_equivalent [DecidableEq Label] {type : Scoped.Local Role Label SortName 0}
+    {graph : Graph (Direction × Role) Label SortName} (success : compile type = .ok graph) :
+    Local.HalfSub Local.observes graph.toLocal.observe type graph.start ∧
+    Local.HalfSub graph.toLocal.observe Local.observes graph.start type := by
+  obtain ⟨view, initial, heads⟩ := compile_respects_heads success
+  constructor
+  · apply Local.HalfSub.coinduct Local.observes graph.toLocal.observe
+      (fun term state => term.Exposes (view state)) ?_ type graph.start initial
+    intro term state related
+    obtain ⟨head, visible, bound, _⟩ := (heads state).local_halves
+    exact ⟨head, _, ⟨_, related, visible⟩, rfl, bound⟩
+  · apply Local.HalfSub.coinduct graph.toLocal.observe Local.observes
+      (fun state term => term.Exposes (view state)) ?_ graph.start type initial
+    intro state term related
+    obtain ⟨head, visible, _, bound⟩ := (heads state).local_halves
+    exact ⟨_, head, rfl, ⟨_, related, visible⟩, bound⟩
 
 end Mpst.Scoped.Control

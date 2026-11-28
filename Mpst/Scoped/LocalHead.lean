@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncLocal
+import Mpst.Scoped.Expose
 
 namespace Mpst.Scoped
 
@@ -8,21 +9,17 @@ namespace Local
 
 local notation "L" => Local Role Label SortName depth
 
-/-- Resolve leading recursion binders up to the first action or termination.
-The result retains the full continuations after closing those binders. -/
-inductive Exposes : L → L → Prop where
-  | end : Exposes .end .end
-  | branch : Exposes (.branch action label sorts next rest) (.branch action label sorts next rest)
-  | unfold : Exposes body.unfold head → Exposes (.mu body) head
+/-- Expose the next local action or termination. -/
+abbrev Exposes : L → L → Prop := Term.Exposes
 
-theorem Exposes.unique {before head other : L} (left : Exposes before head)
-    (right : Exposes before other) : head = other := by
-  induction left generalizing other with
-  | «end» => cases right; rfl
-  | branch => cases right; rfl
-  | unfold _ ih =>
-    cases right with
-    | unfold exposed => exact ih exposed
+namespace Exposes
+
+export Mpst.Scoped.Term.Exposes («end» branch unfold)
+
+theorem unique {before head other : L} (first : Exposes before head) (second : Exposes before other) :
+    head = other := Term.Exposes.unique first second
+
+end Exposes
 
 /-- An action of an already exposed branch. -/
 inductive HeadStep (direction : Direction) (peer : Role) (label : Label) (sorts : List SortName) :
