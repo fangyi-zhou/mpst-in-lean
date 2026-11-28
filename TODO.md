@@ -83,5 +83,6 @@
 79. Compose processes with value-carrying FIFO queues and prove preservation at the network level.
 80. Connect finite traces of typed process networks to successful global projection and CFSM compilation.
 81. Check a recursive process example with value-dependent communication and a FIFO head mismatch.
+82. Organize the README around the quick start, toolchain stages, verified results, and examples.
 
 ## To do
