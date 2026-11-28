@@ -372,6 +372,15 @@ private def checkFullProjection : IO Unit := do
       ("full projection failed for " ++ role)
   let .ok globalGraph := Mpst.Scoped.Control.compile globalType
     | throw (IO.userError "full projection regression failed to compile")
+  let some [.choice .send "D" leftGo [], .choice .send "D" rightGo []] :=
+    globalGraph.frontiers "A" globalGraph.start
+    | throw (IO.userError "expected both hidden branches to expose the shared send")
+  for (target, label) in [(leftGo.next, "answerL"), (rightGo.next, "answerR")] do
+    let some continuation := globalGraph.projectAt "A" target
+      | throw (IO.userError "singleton continuation failed to project")
+    let .choice .receive "D" answer [] := continuation.head continuation.start
+      | throw (IO.userError "expected a different singleton menu after each shared send")
+    check (answer.label == label) "the shared outputs must have different singleton continuations"
   let some endpoint := globalGraph.projectFull "A"
     | throw (IO.userError "could not merge equal sends with different continuations")
   let .choice .send "D" go [] := endpoint.head endpoint.start

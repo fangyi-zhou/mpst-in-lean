@@ -1,10 +1,24 @@
-import Mpst.Scoped.AsyncCompleteness
+import Mpst.Scoped.AsyncHalfCompleteness
+import Mpst.Scoped.AsyncFullInitial
 import Mpst.Scoped.Projection
 import Mpst.Theory.CompileCfsm
 
 namespace Mpst.Scoped.Async
 
 variable {n : Nat} {Label SortName : Type} [DecidableEq Label] [DecidableEq SortName]
+
+omit [DecidableEq SortName] in
+private theorem endpoint_compiled_traces_iff {endpoints : Endpoints n Label SortName}
+    {system : Cfsm.Network n (Label × List SortName)}
+    (compiled : ∀ role, Cfsm.compileLocal role (endpoints role) = .ok (system role))
+    (trace : List (FifoEvent n Label SortName)) :
+    Configuration.traces (Configuration.initial endpoints) trace ↔
+      ∃ after, Run Cfsm.Step trace (Cfsm.initial system) after := by
+  let bisimulations : Bisimulations system := fun role =>
+    Classical.choose (Cfsm.compileLocal_bisimulation (compiled role))
+  have related : Related bisimulations (Configuration.initial endpoints) (Cfsm.initial system) :=
+    ⟨rfl, fun role => Classical.choose_spec (Cfsm.compileLocal_bisimulation (compiled role))⟩
+  exact fifo_traces_iff related
 
 /-- A closed protocol and its successfully projected and compiled endpoints
 admit exactly the same finite prefixes of send and receive events. CFSM runs
@@ -17,10 +31,17 @@ theorem compiled_traces_iff {global : Scoped.Global (Fin n) Label SortName 0}
     Traces global trace ↔ ∃ after, Run Cfsm.Step (trace.map Event.toCfsm) (Cfsm.initial system) after := by
   have initialized : ProjectsConfiguration (initial global) (Configuration.initial endpoints) :=
     ⟨fun role => Global.project_async (projected role), initial_projects_queues global⟩
-  let bisimulations : Bisimulations system := fun role =>
-    Classical.choose (Cfsm.compileLocal_bisimulation (compiled role))
-  have related : Related bisimulations (Configuration.initial endpoints) (Cfsm.initial system) :=
-    ⟨rfl, fun role => Classical.choose_spec (Cfsm.compileLocal_bisimulation (compiled role))⟩
-  exact (global_local_traces_iff initialized).trans (fifo_traces_iff related)
+  exact (global_local_traces_iff initialized).trans (endpoint_compiled_traces_iff compiled _)
+
+/-- Full half-meet projection and CFSM compilation preserve and reflect
+every finite prefix of global asynchronous send and receive events. -/
+theorem full_compiled_traces_iff {global : Scoped.Global (Fin n) Label SortName 0}
+    {endpoints : Endpoints n Label SortName} {system : Cfsm.Network n (Label × List SortName)}
+    (projected : ∀ role, Global.projectFull role global = some (endpoints role))
+    (compiled : ∀ role, Cfsm.compileLocal role (endpoints role) = .ok (system role))
+    (trace : List (Event (Fin n) Label SortName)) :
+    Traces global trace ↔ ∃ after, Run Cfsm.Step (trace.map Event.toCfsm) (Cfsm.initial system) after :=
+  (half_global_local_traces_iff (Global.projectFull_initial_configuration projected)).trans
+    (endpoint_compiled_traces_iff compiled _)
 
 end Mpst.Scoped.Async

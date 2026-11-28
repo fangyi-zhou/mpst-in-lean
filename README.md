@@ -96,6 +96,17 @@ type and compiled CFSM network admit exactly the same finite prefixes of
 send and receive events. The CFSM network starts with empty, unbounded
 FIFO queues.
 
+Full merge is available through `Mpst.Scoped.Global.projectFull`. It
+preserves send menus, unions compatible receive menus, and groups the
+continuations for each shared label. The solver computes the greatest
+lower bound under half subtyping. Successful plain projections are
+bisimilar to their full projections.
+
+`Mpst.Scoped.Async.full_compiled_traces_iff` establishes the same exact
+FIFO trace correspondence for full-merge endpoints. The
+[output-pruning proof](examples/FullMerge/OutputPruning.lean) exhibits a
+global send prefix that would be lost if a merge removed an output label.
+
 The [independent loops example](examples/IndependentLoops/Proof.lean)
 checks that two disjoint communication pairs under a shared binder can
 interleave in any order consistent with each channel's FIFO queue.

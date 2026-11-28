@@ -76,10 +76,10 @@
 77. Define the merged asynchronous runtime compatibility invariant and prove that executable full projection and empty queues establish it initially.
 59. Prove forward async simulation and preservation of merged runtime compatibility after each step.
 60. Prove FIFO receive admissibility through hidden choices and backward async simulation with residual association.
+61. Compose both directions with the CFSM compiler. Check recursive binder identity, strict extension of conservative full merge, and the counterexample to output pruning.
 
 ## To do
 
-61. Compose both directions with the CFSM compiler. Check recursive binder identity, strict extension of conservative full merge, and the counterexample to output pruning.
 62. Compare acceptance with full coinductive projection and evaluate any wider candidate against the same trace contract.
 63. Add a standalone bibliography for the papers discussed during development and those cited in the repository. Record canonical citation details, link to primary sources, and note where each paper informs the implementation or proof.
     - Scribble and CFSMs — [Featherweight Scribble](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf), [Multiparty Compatibility in Communicating Automata](https://arxiv.org/abs/1304.1902), and [Communicating Finite State Machines and an Extensible Toolchain for Multiparty Session Types](https://mrg.cs.ox.ac.uk/publications/communicating-finite-state-machines-and-an-extensible-toolchain-for-multiparty-session-types/main.pdf).
