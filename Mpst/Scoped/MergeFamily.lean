@@ -138,4 +138,119 @@ theorem mergeFamily_isSome_iff {first : G} {rest : List G}
   · rintro ⟨bound, valid, common⟩
     exact mergeFamily_of_common bound.observe_functional valid.observed_labels wellFormed common
 
+section HeadFamilies
+
+variable {A C : Type}
+
+local notation "H" => Head Role Label SortName A
+
+/-- Merge a nonempty family of menus, grouping the successors of each
+label. The global projection worklist checks the grouped successors. -/
+def mergeHeadFamily (combine : A → A → A) (first : H) (rest : List H) : Option H :=
+  rest.foldlM (mergeHeads combine) first
+
+@[simp] theorem mergeHeadFamily_nil (combine : A → A → A) (first : H) :
+    mergeHeadFamily combine first [] = some first := rfl
+
+@[simp] theorem mergeHeadFamily_cons (combine : A → A → A) (first next : H) (rest : List H) :
+    mergeHeadFamily combine first (next :: rest) =
+      (mergeHeads combine first next).bind (mergeHeadFamily combine · rest) := rfl
+
+/-- The result covers every menu in the family and has distinct labels. -/
+theorem mergeHeadFamily_lower (combine : A → A → A) {related : A → A → Prop}
+    (copied : ∀ state, related state state)
+    (joinedLeft : ∀ a b, related (combine a b) a) (joinedRight : ∀ a b, related (combine a b) b)
+    (transitive : ∀ {a b c}, related a b → related b c → related a c)
+    {first result : H} {rest : List H}
+    (unique : ∀ menu ∈ first :: rest, (menu.alternatives.map Alternative.label).Nodup)
+    (success : mergeHeadFamily combine first rest = some result) :
+    (result.alternatives.map Alternative.label).Nodup ∧
+    ∀ menu ∈ first :: rest, Head.Half related result menu := by
+  induction rest generalizing first with
+  | nil =>
+    have same := Option.some.inj success
+    subst result
+    exact ⟨unique first List.mem_cons_self, fun menu member =>
+      (List.mem_singleton.mp member).symm ▸ Head.Half.refl (fun alt _ => copied alt.next)⟩
+  | cons next rest ih =>
+    rw [mergeHeadFamily_cons, Option.bind_eq_some_iff] at success
+    obtain ⟨joined, joinedFound, allFound⟩ := success
+    have validFirst := unique first List.mem_cons_self
+    have validNext := unique next (List.mem_cons_of_mem _ List.mem_cons_self)
+    have validJoin := mergeHeads_distinct combine validFirst validNext joinedFound
+    have ⟨left, right⟩ := mergeHeads_lower combine copied joinedLeft joinedRight validNext joinedFound
+    have validExtended : ∀ menu ∈ joined :: rest, (menu.alternatives.map Alternative.label).Nodup := by
+      intro menu member
+      rcases List.mem_cons.mp member with rfl | prior
+      · exact validJoin
+      · exact unique _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ prior))
+    obtain ⟨valid, below⟩ := ih validExtended allFound
+    refine ⟨valid, ?_⟩
+    intro menu member
+    have belowJoin := below joined List.mem_cons_self
+    rcases List.mem_cons.mp member with rfl | prior
+    · exact belowJoin.trans left transitive
+    · rcases List.mem_cons.mp prior with rfl | prior
+      · exact belowJoin.trans right transitive
+      · exact below _ (List.mem_cons_of_mem _ prior)
+
+/-- A common deterministic witness guarantees the fold succeeds and is
+below the resulting menu, including at every grouped successor. -/
+theorem mergeHeadFamily_of_common (combine : A → A → A) {witness : Head Role Label SortName C}
+    {related : C → A → Prop}
+    (grouped : ∀ {x a b}, related x a → related x b → related x (combine a b))
+    (uniqueWitness : (witness.alternatives.map Alternative.label).Nodup)
+    {first : H} {rest : List H}
+    (unique : ∀ menu ∈ first :: rest, (menu.alternatives.map Alternative.label).Nodup)
+    (common : ∀ menu ∈ first :: rest, Head.Half related witness menu) :
+    ∃ result, mergeHeadFamily combine first rest = some result ∧ Head.Half related witness result := by
+  induction rest generalizing first with
+  | nil => exact ⟨first, rfl, common first List.mem_cons_self⟩
+  | cons next rest ih =>
+    have firstBound := common first List.mem_cons_self
+    have nextBound := common next (List.mem_cons_of_mem _ List.mem_cons_self)
+    have firstValid := unique first List.mem_cons_self
+    have nextValid := unique next (List.mem_cons_of_mem _ List.mem_cons_self)
+    obtain ⟨joined, found⟩ := Option.isSome_iff_exists.mp
+      (mergeHeads_of_common combine uniqueWitness firstBound nextBound)
+    have joinedValid := mergeHeads_distinct combine firstValid nextValid found
+    have joinedBound :=
+      mergeHeads_greatest combine grouped uniqueWitness nextValid firstBound nextBound found
+    have unique' : ∀ menu ∈ joined :: rest, (menu.alternatives.map Alternative.label).Nodup := by
+      intro menu member
+      rcases List.mem_cons.mp member with rfl | later
+      · exact joinedValid
+      · exact unique menu (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ later))
+    have common' : ∀ menu ∈ joined :: rest, Head.Half related witness menu := by
+      intro menu member
+      rcases List.mem_cons.mp member with rfl | later
+      · exact joinedBound
+      · exact common menu (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ later))
+    obtain ⟨result, computed, bound⟩ := ih unique' common'
+    exact ⟨result, by rw [mergeHeadFamily_cons, found]; exact computed, bound⟩
+
+theorem mergeHeadFamily_keeps_successors (combine : A → A → A) {valid : A → Prop}
+    (join : ∀ {a b}, valid a → valid b → valid (combine a b))
+    {first result : H} {rest : List H}
+    (validInput : ∀ menu ∈ first :: rest, ∀ alt ∈ menu.alternatives, valid alt.next)
+    (success : mergeHeadFamily combine first rest = some result) :
+    ∀ alt ∈ result.alternatives, valid alt.next := by
+  induction rest generalizing first with
+  | nil =>
+    have same := Option.some.inj success
+    subst result
+    exact validInput first List.mem_cons_self
+  | cons next rest ih =>
+    rw [mergeHeadFamily_cons, Option.bind_eq_some_iff] at success
+    obtain ⟨joined, joinedFound, allFound⟩ := success
+    have joinedValid := mergeHeads_keeps_successors combine join
+      (validInput first List.mem_cons_self) (validInput next (List.mem_cons_of_mem _ List.mem_cons_self)) joinedFound
+    apply ih _ allFound
+    intro menu member
+    rcases List.mem_cons.mp member with rfl | later
+    · exact joinedValid
+    · exact validInput menu (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ later))
+
+end HeadFamilies
+
 end Mpst.Scoped.Local

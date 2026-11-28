@@ -1,11 +1,11 @@
 import Mpst.Scoped.HeadFrontier
-import Mpst.Scoped.RegularMerge
+import Mpst.Scoped.MergeFamily
 import Mpst.Scoped.ReifyGraph
 
 namespace Mpst.Scoped.Control.Graph
 
 variable {Role Label SortName : Type}
-open Mpst.Scoped.Local (Alternative Head mergeHeads)
+open Mpst.Scoped.Local (Alternative Head mergeHeadFamily)
 
 private def singleton {width : Nat} (state : Fin width) : BitVec width :=
   BitVec.twoPow width state.val
@@ -16,7 +16,7 @@ private def combine [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName
   let members := (List.finRange width).filter key.getLsb
   let menus ← members.mapM frontier
   let first :: rest := menus.flatten | none
-  rest.foldlM (fun head next => mergeHeads (· ||| ·) head (next.map singleton)) (first.map singleton)
+  mergeHeadFamily (· ||| ·) (first.map singleton) (rest.map (Head.map singleton))
 
 private abbrev Rows (Role Label SortName : Type) (width : Nat) :=
   List (BitVec width × Head Role Label SortName (BitVec width))

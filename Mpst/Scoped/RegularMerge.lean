@@ -171,6 +171,10 @@ private def mergedChoice (dir : Direction) (peer : Role)
     ((rest.map (alignOne rightAlts) ++
       (rightAlts.filter (fun alt => (byLabel (Alternative.label alt) (first :: rest)).isNone)).map Aligned.right).map Aligned.branch)
 
+private def collapseMergeState (combine : A → A → A) : MergeState A A → A
+  | .left state | .right state => state
+  | .both left right => combine left right
+
 /-- Merge visible menus and group the continuations of shared labels.
 The caller must check that the grouped successor states can also be merged. -/
 def mergeHeads (combine : A → A → A) :
@@ -179,9 +183,7 @@ def mergeHeads (combine : A → A → A) :
   | .choice dir peer first rest, .choice dir' peer' other more =>
     if dir = dir' && peer = peer' &&
         (align (first :: rest) (other :: more)).all (Aligned.acceptable dir (fun _ => true)) then
-      some ((mergedChoice dir peer first rest (other :: more)).map (fun
-        | .left state | .right state => state
-        | .both left right => combine left right))
+      some ((mergedChoice dir peer first rest (other :: more)).map (collapseMergeState combine))
     else none
   | _, _ => none
 
@@ -546,28 +548,6 @@ private theorem common_outputs_in_merge
     simpa only [alignOne, same, byLabel_unique unique bPresent] using paired
   exact ⟨_, List.mem_map_of_mem member, labelA, sortsA, .both relatesA relatesB⟩
 
-omit [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName] in
-private theorem Head.Half.map_right {implementation : Head Role Label SortName C}
-    {specification : Head Role Label SortName A} {rel : C → A → Prop} {mapped : C → B → Prop}
-    (related : Head.Half rel implementation specification) (f : A → B)
-    (lift : ∀ {x a}, rel x a → mapped x (f a)) :
-    Head.Half mapped implementation (specification.map f) := by
-  have cover {x : List (Alternative Label SortName C)} {a : List (Alternative Label SortName A)}
-      (bound : Includes (fun a x => rel x a) a x) :
-      Includes (fun b x => mapped x b) (a.map (Alternative.map f)) x := by
-    intro copied member
-    obtain ⟨alt, originMember, rfl⟩ := List.mem_map.mp member
-    obtain ⟨chosen, found, label, sorts, bound⟩ := bound alt originMember
-    exact ⟨chosen, found, label, sorts, lift bound⟩
-  cases related with
-  | «end» => exact .end
-  | send outputs inputs =>
-    apply Head.Half.send _ (cover inputs)
-    intro alt present
-    obtain ⟨chosen, found, label, sorts, bound⟩ := outputs alt present
-    exact ⟨chosen.map f, List.mem_map_of_mem found, label, sorts, lift bound⟩
-  | receive inputs => exact .receive (cover inputs)
-
 omit [DecidableEq Role] [DecidableEq SortName] in
 private theorem above_common {observe : Observe Role Label SortName C}
     (functional : observe.Functional)
@@ -687,6 +667,173 @@ theorem mergeGraphs_wellFormed (leftWellFormed : left.WellFormed) (rightWellForm
       exact align_distinct validA validB
 
 end Results
+
+section MenuLaws
+
+variable [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
+
+private theorem mergeHeads_choice_data (combine : A → A → A) {dir dir' : Direction} {peer peer' : Role}
+    {first other : Alternative Label SortName A} {rest more : List (Alternative Label SortName A)}
+    {result : Head Role Label SortName A}
+    (success : mergeHeads combine (.choice dir peer first rest) (.choice dir' peer' other more) = some result) :
+    dir = dir' ∧ peer = peer' ∧
+    (∀ alt ∈ align (first :: rest) (other :: more), alt.acceptable dir (fun _ => true) = true) ∧
+    result = (mergedChoice dir peer first rest (other :: more)).map (collapseMergeState combine) := by
+  rw [mergeHeads] at success
+  split at success
+  · rename_i accepted
+    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at accepted
+    exact ⟨accepted.1.1, accepted.1.2, accepted.2, (Option.some.inj success).symm⟩
+  · cases success
+
+theorem mergeHeads_distinct (combine : A → A → A) {left right result : Head Role Label SortName A}
+    (leftUnique : (left.alternatives.map Alternative.label).Nodup)
+    (rightUnique : (right.alternatives.map Alternative.label).Nodup)
+    (success : mergeHeads combine left right = some result) :
+    (result.alternatives.map Alternative.label).Nodup := by
+  cases left <;> cases right <;> try cases success
+  · exact List.nodup_nil
+  · obtain ⟨_, _, _, rfl⟩ := mergeHeads_choice_data combine success
+    rw [Head.map_labels, mergedChoice_alts]
+    exact align_distinct leftUnique rightUnique
+
+/-- Every operand's menu is covered, with identical send labels. The caller
+supplies the relation between a grouped continuation and either original. -/
+theorem mergeHeads_lower (combine : A → A → A) {related : A → A → Prop}
+    (copied : ∀ a, related a a)
+    (joinedLeft : ∀ a b, related (combine a b) a)
+    (joinedRight : ∀ a b, related (combine a b) b)
+    {left right result : Head Role Label SortName A}
+    (rightUnique : (right.alternatives.map Alternative.label).Nodup)
+    (success : mergeHeads combine left right = some result) :
+    Head.Half related result left ∧ Head.Half related result right := by
+  cases left <;> cases right <;> try cases success
+  · exact ⟨.end, .end⟩
+  · rename_i dir peer first rest dir' peer' other more
+    obtain ⟨rfl, rfl, accepted, rfl⟩ := mergeHeads_choice_data combine success
+    let merged := mergedChoice dir peer first rest (other :: more)
+    have leftInputs : Includes (fun a p => LeftState (fun _ => true) p a)
+        (first :: rest) merged.alternatives := by
+      rw [mergedChoice_alts]
+      exact covers_left accepted
+    have rightInputs : Includes (fun b p => RightState (fun _ => true) p b)
+        (other :: more) merged.alternatives := by
+      rw [mergedChoice_alts]
+      exact covers_right rightUnique accepted
+    have lhs : Head.Half (LeftState (fun _ => true)) merged (.choice dir peer first rest) := by
+      cases dir
+      · refine .send ?_ leftInputs
+        change Includes _ (mergedChoice .send peer first rest (other :: more)).alternatives _
+        rw [mergedChoice_alts]
+        exact reflects_left accepted
+      · exact .receive leftInputs
+    have rhs : Head.Half (RightState (fun _ => true)) merged (.choice dir peer other more) := by
+      cases dir
+      · refine .send ?_ rightInputs
+        change Includes _ (mergedChoice .send peer first rest (other :: more)).alternatives _
+        rw [mergedChoice_alts]
+        exact reflects_right accepted
+      · exact .receive rightInputs
+    refine ⟨lhs.map_left (collapseMergeState combine) ?_, rhs.map_left (collapseMergeState combine) ?_⟩
+    · intro a b relation
+      cases relation with
+      | copy => exact copied b
+      | pair => exact joinedLeft _ _
+    · intro a b relation
+      cases relation with
+      | copy => exact copied b
+      | pair => exact joinedRight _ _
+
+/-- A deterministic witness covering both menus guarantees that they merge. -/
+theorem mergeHeads_of_common (combine : A → A → A)
+    {witness : Head Role Label SortName C} {left right : Head Role Label SortName A}
+    {relLeft relRight : C → A → Prop}
+    (uniqueWitness : (witness.alternatives.map Alternative.label).Nodup)
+    (belowLeft : Head.Half relLeft witness left) (belowRight : Head.Half relRight witness right) :
+    (mergeHeads combine left right).isSome := by
+  cases belowLeft with
+  | «end» => cases belowRight; rfl
+  | send outputsA inputsA =>
+    cases belowRight with
+    | send outputsB inputsB =>
+      have accepted := List.all_eq_true.mpr (fun _ member =>
+        accepts_common (direction := .send) (allowed := fun _ => true) uniqueWitness inputsA inputsB (fun _ => outputsA) (fun _ => outputsB)
+          (fun _ _ => rfl) (align_origin member))
+      simp [mergeHeads, accepted]
+  | receive inputsA =>
+    cases belowRight with
+    | receive inputsB =>
+      have accepted := List.all_eq_true.mpr (fun _ member =>
+        accepts_common (direction := .receive) (allowed := fun _ => true) uniqueWitness inputsA inputsB
+          (fun no => nomatch no) (fun no => nomatch no) (fun _ _ => rfl) (align_origin member))
+      simp [mergeHeads, accepted]
+
+/-- The greatest bound at one menu. For a shared label the witness must
+bound the grouped continuation, which can be shown from both component bounds. -/
+theorem mergeHeads_greatest (combine : A → A → A) {witness : Head Role Label SortName C}
+    {left right result : Head Role Label SortName A} {rel : C → A → Prop}
+    (join : ∀ {x a b}, rel x a → rel x b → rel x (combine a b))
+    (uniqueWitness : (witness.alternatives.map Alternative.label).Nodup)
+    (uniqueRight : (right.alternatives.map Alternative.label).Nodup)
+    (belowLeft : Head.Half rel witness left) (belowRight : Head.Half rel witness right)
+    (success : mergeHeads combine left right = some result) :
+    Head.Half rel witness result := by
+  have lift {x : C} {state : MergeState A A} (proof : BelowMerge rel rel x state) :
+      rel x (collapseMergeState combine state) := by
+    cases proof with
+    | left first | right first => exact first
+    | both first second => exact join first second
+  cases belowLeft with
+  | «end» => cases belowRight; cases success; exact .end
+  | send outputsA inputsA =>
+    rename_i first rest a tailA peer
+    cases belowRight with
+    | send outputsB inputsB =>
+      rename_i b tailB
+      obtain ⟨_, _, _, rfl⟩ := mergeHeads_choice_data combine success
+      let base := mergedChoice .send peer a tailA (b :: tailB)
+      have forth : Includes (BelowMerge rel rel) (first :: rest) base.alternatives := by
+        rw [mergedChoice_alts]
+        exact common_outputs_in_merge uniqueRight outputsA outputsB
+      have back : Includes (fun both x => BelowMerge rel rel x both) base.alternatives (first :: rest) := by
+        rw [mergedChoice_alts]
+        exact common_covers_merge uniqueWitness inputsA inputsB
+      have lower : Head.Half (BelowMerge rel rel) (.choice .send peer first rest) base := .send forth back
+      exact lower.map_right (collapseMergeState combine) lift
+  | receive inputsA =>
+    rename_i a tailA first rest peer
+    cases belowRight with
+    | receive inputsB =>
+      rename_i b tailB
+      obtain ⟨_, _, _, rfl⟩ := mergeHeads_choice_data combine success
+      let base := mergedChoice .receive peer a tailA (b :: tailB)
+      have back : Includes (fun both x => BelowMerge rel rel x both) base.alternatives (first :: rest) := by
+        rw [mergedChoice_alts]
+        exact common_covers_merge uniqueWitness inputsA inputsB
+      have lower : Head.Half (BelowMerge rel rel) (.choice .receive peer first rest) base := .receive back
+      exact lower.map_right (collapseMergeState combine) lift
+
+theorem mergeHeads_keeps_successors (combine : A → A → A) {valid : A → Prop}
+    (join : ∀ {a b}, valid a → valid b → valid (combine a b))
+    {left right result : Head Role Label SortName A}
+    (leftValid : ∀ alt ∈ left.alternatives, valid alt.next)
+    (rightValid : ∀ alt ∈ right.alternatives, valid alt.next)
+    (success : mergeHeads combine left right = some result) :
+    ∀ alt ∈ result.alternatives, valid alt.next := by
+  cases left <;> cases right <;> try cases success
+  · intro alt member
+    cases member
+  · obtain ⟨_, _, _, rfl⟩ := mergeHeads_choice_data combine success
+    intro alt member
+    rw [Head.alternatives_map, mergedChoice_alts] at member
+    obtain ⟨product, present, rfl⟩ := List.mem_map.mp member
+    obtain ⟨entry, origin, rfl⟩ := List.mem_map.mp present
+    cases align_origin origin with
+    | left offered _ => exact leftValid _ offered
+    | right offered _ => exact rightValid _ offered
+    | both offered found _ => exact join (leftValid _ offered) (rightValid _ found)
+
+end MenuLaws
 
 /-- Semantic specification of a greatest lower bound under half subtyping. -/
 structure IsHalfMeet (left right result : Graph Role Label SortName) : Prop where

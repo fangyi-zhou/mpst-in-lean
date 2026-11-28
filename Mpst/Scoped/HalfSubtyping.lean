@@ -3,7 +3,7 @@ import Mpst.Scoped.LocalHead
 namespace Mpst.Scoped.Local
 
 variable {Role Label SortName : Type}
-variable {A B C : Type}
+variable {A B C D : Type}
 
 structure Alternative (Label SortName State : Type) where
   label : Label
@@ -24,6 +24,12 @@ def Head.alternatives : Head Role Label SortName A → List (Alternative Label S
 
 def Alternative.map (f : A → B) (alt : Alternative Label SortName A) : Alternative Label SortName B :=
   ⟨alt.label, alt.sorts, f alt.next⟩
+
+@[simp] theorem Alternative.map_id :
+    Alternative.map (Label := Label) (SortName := SortName) (id : A → A) = id := by
+  funext alternative
+  cases alternative
+  rfl
 
 def Head.map (f : A → B) : Head Role Label SortName A → Head Role Label SortName B
   | .end => .end
@@ -60,6 +66,24 @@ theorem Includes.trans {first : List (Alternative Label SortName A)}
   obtain ⟨final, found, label', sorts', next'⟩ := right other present
   exact ⟨final, found, label.trans label', sorts.trans sorts', compose next next'⟩
 
+theorem Includes.map {left : List (Alternative Label SortName A)} {right : List (Alternative Label SortName B)}
+    {rel : A → B → Prop} {mapped : C → D → Prop} (covered : Includes rel left right)
+    (f : A → C) (g : B → D) (lift : ∀ {a b}, rel a b → mapped (f a) (g b)) :
+    Includes mapped (left.map (Alternative.map f)) (right.map (Alternative.map g)) := by
+  intro alt present
+  obtain ⟨source, offered, rfl⟩ := List.mem_map.mp present
+  obtain ⟨matched, found, label, sorts, next⟩ := covered source offered
+  exact ⟨matched.map g, List.mem_map_of_mem found, label, sorts, lift next⟩
+
+theorem Includes.unmap {left : List (Alternative Label SortName A)} {right : List (Alternative Label SortName B)}
+    {rel : C → D → Prop} (f : A → C) (g : B → D)
+    (covered : Includes rel (left.map (Alternative.map f)) (right.map (Alternative.map g))) :
+    Includes (fun a b => rel (f a) (g b)) left right := by
+  intro alt present
+  obtain ⟨matched, found, label, sorts, next⟩ := covered (alt.map f) (List.mem_map_of_mem present)
+  obtain ⟨original, belongs, rfl⟩ := List.mem_map.mp found
+  exact ⟨original, belongs, label, sorts, next⟩
+
 /-- The head constraints of half subtyping. An implementation offers the
 same outputs and accepts at least the inputs of its specification. -/
 inductive Head.Half (related : A → B → Prop) :
@@ -89,6 +113,47 @@ theorem Head.Half.refl {head : Head Role Label SortName A} {rel : A → A → Pr
     cases direction
     · exact .send (Includes.refl successors) (Includes.refl successors)
     · exact .receive (Includes.refl successors)
+
+@[simp] theorem Head.map_id (head : Head Role Label SortName A) : head.map id = head := by
+  cases head <;> simp [Head.map]
+
+theorem Head.Half.map {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {rel : A → B → Prop} {mapped : C → D → Prop} (related : Head.Half rel left right)
+    (f : A → C) (g : B → D) (lift : ∀ {a b}, rel a b → mapped (f a) (g b)) :
+    Head.Half mapped (left.map f) (right.map g) := by
+  cases related with
+  | «end» => exact .end
+  | send outputs inputs => exact .send (outputs.map f g lift) (inputs.map g f (fun h => lift h))
+  | receive inputs => exact .receive (inputs.map g f (fun h => lift h))
+
+theorem Head.Half.map_left {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {rel : A → B → Prop} {mapped : C → B → Prop} (related : Head.Half rel left right)
+    (f : A → C) (lift : ∀ {a b}, rel a b → mapped (f a) b) :
+    Head.Half mapped (left.map f) right := by
+  simpa only [Head.map_id] using related.map f id lift
+
+theorem Head.Half.map_right {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {rel : A → B → Prop} {mapped : A → C → Prop} (related : Head.Half rel left right)
+    (f : B → C) (lift : ∀ {a b}, rel a b → mapped a (f b)) :
+    Head.Half mapped left (right.map f) := by
+  simpa only [Head.map_id] using related.map id f lift
+
+theorem Head.Half.unmap_right {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {rel : A → C → Prop} (f : B → C) (related : Head.Half rel left (right.map f)) :
+    Head.Half (fun a b => rel a (f b)) left right := by
+  cases right with
+  | «end» => cases related; exact .end
+  | choice dir peer other more =>
+    cases dir
+    · cases related with
+      | send outputs inputs =>
+        refine .send (Includes.unmap (id : A → A) f ?_) (Includes.unmap f (id : A → A) (rel := fun c a => rel a c) ?_)
+        · simpa only [Alternative.map_id, List.map_id_fun, List.map_cons, id_eq] using outputs
+        · simpa only [Alternative.map_id, List.map_id_fun, List.map_cons, id_eq] using inputs
+    · cases related with
+      | receive inputs =>
+        refine .receive (Includes.unmap f (id : A → A) (rel := fun c a => rel a c) ?_)
+        simpa only [Alternative.map_id, List.map_id_fun, List.map_cons, id_eq] using inputs
 
 theorem Head.Half.trans {first : Head Role Label SortName A} {middle : Head Role Label SortName B}
     {last : Head Role Label SortName C} {rel : A → B → Prop} {rel' : B → C → Prop}
