@@ -102,6 +102,19 @@ theorem project_erase {depth : Nat} (role : Role)
       (projection_reifies role depth (erase global) result)
     simp [projectFinite, result, found, withScope.property]
 
+/-- The executable projector establishes the asynchronous runtime relation
+for both the acyclic and recursive cases. -/
+theorem project_async {n : Nat} {role : Fin n} {global : Scoped.Global (Fin n) Label SortName 0}
+    {endpoint : Scoped.Local (Fin n) Label SortName 0} (success : project role global = some endpoint) :
+    Async.Projects role (Async.initial global) endpoint := by
+  apply projectRecursive_async
+  by_cases finite : global.recursionFree = true
+  · apply projectRecursive_of_erased finite
+    have erased := project_erase role global finite
+    rw [success] at erased
+    exact erased.symm
+  · simpa only [project, ite_eq_right finite] using success
+
 /-- The acyclic synchronous correspondence applies to projected scoped endpoints. -/
 theorem projection_step_iff {action : Communication Role Label SortName}
     {global : Scoped.Global Role Label SortName 0}

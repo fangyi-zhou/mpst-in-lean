@@ -47,10 +47,10 @@
 44. Define the projection invariant for in-flight choices and recursive endpoints.
 45. Prove the participation and determinism lemmas for asynchronous endpoint projection.
 46. Simulate asynchronous global steps and finite runs in projected FIFO configurations.
+47. Connect executable guarded plain-merge projection with the asynchronous runtime projection.
 48. Verify scoped erasure for plain merge and participant absence for discarded recursion.
 49. Prove that the guarded recursive projector establishes runtime endpoint projection.
 
 ## To do
 
 41. Compose the results for trace equivalence with the compiled CFSMs.
-47. Connect executable guarded plain-merge projection with the asynchronous runtime projection.

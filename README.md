@@ -80,9 +80,10 @@ the other endpoints project through the selected continuation.
 
 `Mpst.Scoped.Async.global_local_traces_iff` equates the finite traces of
 a global term and a FIFO configuration related by runtime projection.
-Both simulations preserve the relation on residual states. The link from
-executable plain-merge projection to runtime projection is tracked in
-[TODO 47](TODO.md).
+Both simulations preserve the relation on residual states.
+`Mpst.Scoped.Global.project_async` proves that executable plain-merge
+projection establishes this relation for both acyclic and recursive
+endpoint types.
 
 `Mpst.Scoped.Async.fifo_traces_iff` lifts per-endpoint bisimulations to
 equivalence of finite traces in the FIFO product. The proof gives matching
