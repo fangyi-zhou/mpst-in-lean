@@ -11,8 +11,8 @@ open Mpst.Scoped.Local (Alternative Head mergeHeadFamily mergeHeadFamily_lower
 private def singleton {width : Nat} (state : Fin width) : BitVec width :=
   BitVec.twoPow width state.val
 
-private theorem mem_singleton_subset {state target : Fin width} :
-    (singleton target).getLsb state = true ↔ target = state := by
+theorem mem_singleton_subset {state target : Fin width} :
+    (BitVec.twoPow width target.val).getLsb state = true ↔ target = state := by
   change (BitVec.twoPow width target.val).getLsbD state.val = true ↔ _
   simp only [BitVec.getLsbD_twoPow, Bool.and_eq_true, decide_eq_true_eq]
   exact ⟨fun both => Fin.ext both.2, fun same => ⟨target.isLt, congrArg Fin.val same⟩⟩

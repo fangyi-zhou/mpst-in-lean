@@ -69,6 +69,7 @@
 72. Prove the menu-family half-meet laws used by the subset projector, including witness-based acceptance and closure of grouped successors.
 73. Connect subset head computation to finite global frontiers. Prove per-menu half bounds, acceptance of common head witnesses, and label uniqueness of the projected endpoint.
 56. Prove that guarded scoped-to-graph compilation preserves observable behavior.
+74. Prove that graph full projection succeeds exactly when it has a rooted deterministic menu candidate, and that it is greatest among such candidates.
 
 ## To do
 

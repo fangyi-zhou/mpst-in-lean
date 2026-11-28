@@ -109,6 +109,31 @@ theorem Head.Half.mono {left : Head Role Label SortName A} {right : Head Role La
   | send forth back => exact .send (forth.mono more) (back.mono more)
   | receive back => exact .receive (back.mono more)
 
+theorem Head.Half.covers_alternatives {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {related : A → B → Prop} (heads : Head.Half related left right) :
+    Includes (fun b a => related a b) right.alternatives left.alternatives := by
+  cases heads with
+  | «end» => exact fun _ impossible => (List.not_mem_nil impossible).elim
+  | send _ covered | receive covered => exact covered
+
+theorem Head.Half.with_target_invariant {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {related : A → B → Prop} {valid : B → Prop} (heads : Head.Half related left right)
+    (targets : ∀ alt ∈ right.alternatives, valid alt.next) :
+    Head.Half (fun a b => valid b ∧ related a b) left right := by
+  have back := heads.covers_alternatives
+  have strengthened : Includes (fun b a => valid b ∧ related a b) right.alternatives left.alternatives := by
+    intro alt offered
+    obtain ⟨matched, present, label, sorts, next⟩ := back alt offered
+    exact ⟨matched, present, label, sorts, targets alt offered, next⟩
+  cases heads with
+  | «end» => exact .end
+  | send offered _ =>
+    refine .send ?_ strengthened
+    intro alt present
+    obtain ⟨matched, found, label, sorts, next⟩ := offered alt present
+    exact ⟨matched, found, label, sorts, targets matched found, next⟩
+  | receive _ => exact .receive strengthened
+
 theorem Head.Half.refl {head : Head Role Label SortName A} {rel : A → A → Prop}
     (successors : ∀ alt ∈ head.alternatives, rel alt.next alt.next) : Head.Half rel head head := by
   cases head with
