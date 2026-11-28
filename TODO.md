@@ -75,10 +75,10 @@
 58. Prove that each reachable projection subset is the nonempty half meet of the singleton projections of its member control states.
 77. Define the merged asynchronous runtime compatibility invariant and prove that executable full projection and empty queues establish it initially.
 59. Prove forward async simulation and preservation of merged runtime compatibility after each step.
+60. Prove FIFO receive admissibility through hidden choices and backward async simulation with residual association.
 
 ## To do
 
-60. Prove FIFO receive admissibility through hidden choices and backward async simulation with residual association.
 61. Compose both directions with the CFSM compiler. Check recursive binder identity, strict extension of conservative full merge, and the counterexample to output pruning.
 62. Compare acceptance with full coinductive projection and evaluate any wider candidate against the same trace contract.
 63. Add a standalone bibliography for the papers discussed during development and those cited in the repository. Record canonical citation details, link to primary sources, and note where each paper informs the implementation or proof.

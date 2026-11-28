@@ -79,6 +79,27 @@ def Configuration.step (event : FifoEvent n Label SortName)
     (∀ role, role ≠ event.subject → after.endpoints role = before.endpoints role) ∧
     Cfsm.QueueStep event before.queues after.queues
 
+/-- Endpoint determinism and FIFO determinism determine the whole residual
+configuration for a given event. -/
+theorem Configuration.step_unique_of {event : FifoEvent n Label SortName}
+    {source first second : Configuration n Label SortName}
+    (deterministic : ∀ {a b}, EndpointStep event (source.endpoints event.subject) a →
+      EndpointStep event (source.endpoints event.subject) b → a = b)
+    (left : Configuration.step event source first) (right : Configuration.step event source second) :
+    first = second := by
+  obtain ⟨leftMove, leftIdle, leftQueue⟩ := left
+  obtain ⟨rightMove, rightIdle, rightQueue⟩ := right
+  have endpoints : first.endpoints = second.endpoints := by
+    funext role
+    by_cases active : role = event.subject
+    · subst role
+      exact deterministic leftMove rightMove
+    · exact (leftIdle role active).trans (rightIdle role active).symm
+  have queues := leftQueue.unique rightQueue
+  cases first
+  cases second
+  congr
+
 def Configuration.traces (initial : Configuration n Label SortName)
     (trace : List (FifoEvent n Label SortName)) : Prop :=
   ∃ after, Run Configuration.step trace initial after

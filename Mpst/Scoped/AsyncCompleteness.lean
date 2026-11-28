@@ -9,7 +9,7 @@ local notation "GS" => Alternatives (Fin n) Label SortName 0
 local notation "E" => Event (Fin n) Label SortName
 local notation "L" => Endpoint n Label SortName
 
-private theorem Step.send_at {a : Communication (Fin n) Label SortName}
+theorem Step.send_at {a : Communication (Fin n) Label SortName}
     {label : Label} {sorts : List SortName} {first next : G} {rest : GS} {index : Nat}
     (selected : At a.label a.payloads next index (.cons label sorts first rest)) :
     Step ⟨.send, a⟩ (.branch (.ready (Global.channel a)) label sorts first rest)
@@ -18,7 +18,7 @@ private theorem Step.send_at {a : Communication (Fin n) Label SortName}
   | here => exact .sendHead
   | there pos => exact .sendTail pos
 
-private theorem Step.receive_at {a : Communication (Fin n) Label SortName}
+theorem Step.receive_at {a : Communication (Fin n) Label SortName}
     {label : Label} {sorts : List SortName} {first next : G} {rest : GS} {index : Nat}
     (selected : At a.label a.payloads next index (.cons label sorts first rest)) :
     Step ⟨.receive, a⟩ (.branch (.pending (Global.channel a) index) label sorts first rest) next := by
@@ -36,7 +36,7 @@ private theorem StepAt.of_at_step {event : E} {alternatives : GS} {index : Nat}
     obtain ⟨_, moved⟩ := ih
     exact ⟨_, .there moved⟩
 
-private theorem Step.under_pending_at {event : E} {channel : Scoped.Channel (Fin n)}
+theorem Step.under_pending_at {event : E} {channel : Scoped.Channel (Fin n)}
     {label chosen : Label} {sorts payloads : List SortName} {first next after : G} {rest : GS} {index : Nat}
     (different : event.subject ≠ channel.receiver)
     (selected : At chosen payloads next index (.cons label sorts first rest)) (step : Step event next after) :
@@ -47,7 +47,7 @@ private theorem Step.under_pending_at {event : E} {channel : Scoped.Channel (Fin
     obtain ⟨_, moved⟩ := StepAt.of_at_step pos step
     exact ⟨_, .underPendingTail different moved⟩
 
-private theorem StepAll.of_choices {event : E} {depth : Nat}
+theorem StepAll.of_choices {event : E} {depth : Nat}
     {rest : Alternatives (Fin n) Label SortName depth}
     (moves : ∀ {label sorts next index}, At label sorts next index rest → ∃ after, Step event next after) :
     ∃ nextRest, StepAll event rest nextRest := by
@@ -72,24 +72,32 @@ private theorem channel_eq {left right : Scoped.Channel (Fin n)}
   subst_vars
   rfl
 
-private theorem send_channel {event : E} {channel : Scoped.Channel (Fin n)}
+theorem send_channel {event : E} {channel : Scoped.Channel (Fin n)}
     (sending : event.direction = .send) (actor : event.subject = channel.sender)
     (other : peer event.toCfsm = channel.receiver) : Global.channel event.communication = channel := by
   apply channel_eq
   · simpa [Global.channel, Event.subject, sending] using actor
   · simpa [Global.channel, peer, Event.toCfsm, sending] using other
 
-private theorem receive_channel {event : E} {channel : Scoped.Channel (Fin n)}
+theorem receive_channel {event : E} {channel : Scoped.Channel (Fin n)}
     (receiving : event.direction = .receive) (actor : event.subject = channel.receiver)
     (other : peer event.toCfsm = channel.sender) : Global.channel event.communication = channel := by
   apply channel_eq
   · simpa [Global.channel, peer, Event.toCfsm, receiving] using other
   · simpa [Global.channel, Event.subject, receiving] using actor
 
-private def Receivable (event : E) (messages : List (Label × List SortName)) : Prop :=
+def Receivable (event : E) (messages : List (Label × List SortName)) : Prop :=
   event.direction = .receive → ∃ tail, messages = event.toCfsm.message :: tail
 
-private theorem ready_choice_projects_at {event : E} {channel : Scoped.Channel (Fin n)}
+theorem Configuration.step.receivable {event : E} {source next : Configuration n Label SortName}
+    (moved : Configuration.step event.toCfsm source next) :
+    Receivable event (source.queues event.toCfsm.channel) := by
+  intro receiving
+  refine ⟨next.queues event.toCfsm.channel, ?_⟩
+  have direction : event.toCfsm.direction = .receive := receiving
+  simpa only [direction] using moved.2.2.1
+
+theorem ready_choice_projects_at {event : E} {channel : Scoped.Channel (Fin n)}
     {label chosen : Label} {sorts payloads : List SortName} {first next : G} {rest : GS} {index : Nat}
     {messages : List (Label × List SortName)}
     (queues : ChannelProjection event.toCfsm.channel (.branch (.ready channel) label sorts first rest) messages)
@@ -97,6 +105,62 @@ private theorem ready_choice_projects_at {event : E} {channel : Scoped.Channel (
     ChannelProjection event.toCfsm.channel next messages := by
   cases queues with
   | ready _ head tail => exact (AlternativesProjection.cons head tail).at pos
+
+theorem ready_receive_blocked {event : E} {channel : Scoped.Channel (Fin n)}
+    {label : Label} {sorts : List SortName} {first : G} {rest : GS} {messages : List (Label × List SortName)}
+    (receiving : event.direction = .receive) (same : Global.channel event.communication = channel)
+    (queues : ChannelProjection event.toCfsm.channel (.branch (.ready channel) label sorts first rest) messages)
+    (receivable : Receivable event messages) : False := by
+  have active : event.toCfsm.channel = fifoChannel (Global.channel event.communication) := rfl
+  rw [same] at active
+  cases queues with
+  | ready empty _ _ =>
+    obtain ⟨_, queued⟩ := receivable receiving
+    rw [empty active] at queued
+    cases queued
+
+/-- The head of a nonempty FIFO fixes the receive at a pending interaction. -/
+theorem pending_receive_of_fifo {event : E} {channel : Scoped.Channel (Fin n)} {index : Nat}
+    {label : Label} {sorts : List SortName} {first : G} {rest : GS} {messages : List (Label × List SortName)}
+    (receiving : event.direction = .receive) (same : Global.channel event.communication = channel)
+    (queues : ChannelProjection event.toCfsm.channel (.branch (.pending channel index) label sorts first rest) messages)
+    (receivable : Receivable event messages) :
+    ∃ after, Step event (.branch (.pending channel index) label sorts first rest) after := by
+  have active : event.toCfsm.channel = fifoChannel (Global.channel event.communication) := rfl
+  rw [same] at active
+  cases queues with
+  | pending selected _ =>
+    obtain ⟨_, queued⟩ := receivable receiving
+    simp only [prependMessage, active, ite_eq_left] at queued
+    have picked := (List.cons.inj queued).1
+    change (_, _) = (event.communication.label, event.communication.payloads) at picked
+    obtain ⟨labelEq, sortsEq⟩ := Prod.mk.inj picked
+    rw [labelEq, sortsEq] at selected
+    cases event with
+    | mk direction a =>
+      cases receiving
+      rw [← same]
+      exact ⟨_, Step.receive_at selected⟩
+
+theorem pending_choice_projects_at {event : E} {channel : Scoped.Channel (Fin n)}
+    {label chosen : Label} {sorts payloads : List SortName} {first next : G} {rest : GS} {index : Nat}
+    {messages : List (Label × List SortName)}
+    (different : event.subject ≠ channel.receiver)
+    (selected : At chosen payloads next index (.cons label sorts first rest))
+    (queues : ChannelProjection event.toCfsm.channel (.branch (.pending channel index) label sorts first rest) messages)
+    (receivable : Receivable event messages) :
+    ∃ tail, ChannelProjection event.toCfsm.channel next tail ∧ Receivable event tail := by
+  cases queues with
+  | pending buffered queue =>
+    rename_i continuationMessages
+    obtain ⟨rfl, rfl, rfl⟩ := At.unique selected buffered
+    refine ⟨continuationMessages, queue, ?_⟩
+    intro receiving
+    have otherChannel : event.toCfsm.channel ≠ fifoChannel channel := by
+      intro same
+      have sameReceiver := congrArg Cfsm.Channel.receiver same
+      exact different (by simpa [Event.subject, Event.toCfsm, fifoChannel, receiving] using sameReceiver)
+    simpa [prependMessage, otherChannel] using receivable receiving
 
 private theorem global_step_of_head {event : E} {before : G} {head next : L}
     {messages : List (Label × List SortName)}
@@ -125,14 +189,7 @@ private theorem global_step_of_head {event : E} {before : G} {head next : L}
       exact ⟨_, Step.send_at selected⟩
   | readyReceive actor _ _ =>
     obtain ⟨receiving, other, _⟩ := move.choice_of_branch
-    have same := receive_channel receiving actor other
-    have active : event.toCfsm.channel = fifoChannel (Global.channel event.communication) := rfl
-    rw [same] at active
-    cases queues with
-    | ready empty _ _ =>
-      obtain ⟨_, queued⟩ := receivable receiving
-      rw [empty active] at queued
-      cases queued
+    exact (ready_receive_blocked receiving (receive_channel receiving actor other) queues receivable).elim
   | readyHidden sender receiver _ ih =>
     obtain ⟨nextFirst, first⟩ := ih .here move (ready_choice_projects_at queues .here) receivable
     obtain ⟨nextRest, rest⟩ := StepAll.of_choices (fun pos =>
@@ -140,55 +197,11 @@ private theorem global_step_of_head {event : E} {before : G} {head next : L}
     exact ⟨_, .underReady sender receiver first rest⟩
   | pendingReceive actor _ _ =>
     obtain ⟨receiving, other, _⟩ := move.choice_of_branch
-    have same := receive_channel receiving actor other
-    have active : event.toCfsm.channel = fifoChannel (Global.channel event.communication) := rfl
-    rw [same] at active
-    cases queues with
-    | pending selected _ =>
-      obtain ⟨_, queued⟩ := receivable receiving
-      simp only [prependMessage, active, ite_eq_left] at queued
-      have picked := (List.cons.inj queued).1
-      change (_, _) = (event.communication.label, event.communication.payloads) at picked
-      obtain ⟨labelEq, sortsEq⟩ := Prod.mk.inj picked
-      rw [labelEq, sortsEq] at selected
-      cases event with
-      | mk direction a =>
-        cases receiving
-        rw [← same]
-        exact ⟨_, Step.receive_at selected⟩
+    exact pending_receive_of_fifo receiving (receive_channel receiving actor other) queues receivable
   | pendingHidden different selected evidence ih =>
-    rename_i channel
-    cases queues with
-    | pending buffered queue =>
-      rename_i continuationMessages
-      obtain ⟨rfl, rfl, rfl⟩ := At.unique selected buffered
-      have readyInside : Receivable event continuationMessages := by
-        intro receiving
-        have otherChannel : event.toCfsm.channel ≠ fifoChannel channel := by
-          intro same
-          have sameReceiver := congrArg Cfsm.Channel.receiver same
-          exact different (by simpa [Event.subject, Event.toCfsm, fifoChannel, receiving] using sameReceiver)
-        exact (by simpa [prependMessage, otherChannel] using receivable receiving)
-      obtain ⟨_, moved⟩ := ih move queue readyInside
-      exact Step.under_pending_at different selected moved
-
-private theorem Configuration.step_unique {event : FifoEvent n Label SortName}
-    {global : G} {source first second : Configuration n Label SortName}
-    (aligned : ProjectsConfiguration global source)
-    (left : Configuration.step event source first) (right : Configuration.step event source second) :
-    first = second := by
-  obtain ⟨leftMove, leftIdle, leftQueue⟩ := left
-  obtain ⟨rightMove, rightIdle, rightQueue⟩ := right
-  have endpoints : first.endpoints = second.endpoints := by
-    funext role
-    by_cases active : role = event.subject
-    · subst role
-      exact (aligned.1 event.subject).deterministic leftMove rightMove
-    · exact (leftIdle role active).trans (rightIdle role active).symm
-  have queues := leftQueue.unique rightQueue
-  cases first
-  cases second
-  congr
+    obtain ⟨_, inside, readyInside⟩ := pending_choice_projects_at different selected queues receivable
+    obtain ⟨_, moved⟩ := ih move inside readyInside
+    exact Step.under_pending_at different selected moved
 
 /-- Every step of related projected endpoints and queues is matched by a
 global step, with the given local residual related to the global residual. -/
@@ -198,14 +211,10 @@ theorem local_step_to_global {event : E} {before : G} {source next : Configurati
   obtain ⟨head, exposed, headProject⟩ := (aligned.1 event.subject).exposes
   have move : EndpointStep event.toCfsm (source.endpoints event.subject) (next.endpoints event.subject) := moved.1
   have headStep := exposed.step_iff.mp move
-  have queued : Receivable event (source.queues event.toCfsm.channel) := by
-    intro receiving
-    refine ⟨next.queues event.toCfsm.channel, ?_⟩
-    have direction : event.toCfsm.direction = .receive := receiving
-    simpa only [direction] using moved.2.2.1
-  obtain ⟨after, step⟩ := global_step_of_head headProject headStep (aligned.2 _) queued
+  obtain ⟨after, step⟩ := global_step_of_head headProject headStep (aligned.2 _) moved.receivable
   obtain ⟨other, simulated, alignedAfter⟩ := global_step_to_local aligned step
-  exact ⟨after, step, Configuration.step_unique aligned simulated moved ▸ alignedAfter⟩
+  have same := Configuration.step_unique_of (aligned.1 event.subject).deterministic simulated moved
+  exact ⟨after, step, same ▸ alignedAfter⟩
 
 theorem local_run_to_global {trace : List (FifoEvent n Label SortName)}
     {global : G} {source next : Configuration n Label SortName}
