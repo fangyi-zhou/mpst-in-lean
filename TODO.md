@@ -60,10 +60,11 @@
 64. Compute binary half-merge candidates on finite local graphs and check lexical targets of unshared input loops.
 65. Verify that binary graph merge returns a well-formed greatest half-subtype bound and succeeds exactly when a common subtype exists.
 57. Compute the half meet on closed graphs. Prove greatestness, rejection exactly when no common subtype exists, and the corresponding laws for nonempty families.
+66. Reify finite local graphs as guarded scoped types and verify that exposed heads and back edges are preserved.
 
 ## To do
 
-56. Give guarded scoped types a finite graph representation and prove compilation and reification preserve behavior.
+56. Compile guarded scoped types to finite graphs and prove that compilation preserves behavior.
 58. Define full-merge projection on finite global control graphs. Verify lexical back edges, finite observable heads, and agreement with successful plain projection up to bisimilarity.
 59. Relate merged runtime projections to endpoint configurations through half subtyping and prove forward async simulation with residual association.
 60. Prove FIFO receive admissibility through hidden choices and backward async simulation with residual association.

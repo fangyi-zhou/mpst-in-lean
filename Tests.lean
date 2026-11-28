@@ -1,3 +1,4 @@
+import Mpst.Scoped.ReifyGraph
 import Mpst.Scoped.Projection
 import Mpst.Scoped.CompiledTraces
 import Mpst.Scoped.RegularMerge
@@ -306,6 +307,16 @@ private def checkGraphMerge : IO Unit := do
   let labels := fun state => (merged.head state).alternatives.map (·.label)
   check (a.label == "a" && b.label == "b") "wrong labels in the merged input choice"
   check (labels a.next == ["a"] && labels b.next == ["b"]) "merge redirected an operand back edge"
+  let .ok machine := Mpst.Cfsm.compileLocal 0 (merged.reify merged.start)
+    | throw (IO.userError "reified merge did not compile")
+  let outgoing := fun state => machine.edges.filter (fun edge => edge.1 == state)
+  let [(_, aEvent, aLoop), (_, bEvent, bLoop)] := outgoing machine.start
+    | throw (IO.userError "reification lost an initial input")
+  check (aEvent.message.1 == "a" && bEvent.message.1 == "b") "reification changed the initial labels"
+  for (label, loop) in [("a", aLoop), ("b", bLoop)] do
+    let [(_, event, back)] := outgoing loop
+      | throw (IO.userError "reification mixed the independent operand loops")
+    check (event.message.1 == label && back == loop) "reification captured the wrong operand binder"
   check ((Mpst.Scoped.Local.mergeGraphs (loopGraph .send "a") (loopGraph .send "b")).isNone)
     "half merge must reject inconsistent output label sets"
 

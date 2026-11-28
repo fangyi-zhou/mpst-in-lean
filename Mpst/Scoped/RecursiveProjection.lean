@@ -37,6 +37,25 @@ The free variables of an open term are assumed to have been guarded already. -/
 def Term.guarded {depth : Nat} (term : Term Guard Label SortName depth) : Bool :=
   term.guardedFrom (fun _ => true)
 
+/-- Each alternative is guarded, with the surrounding action guarding the
+binders already in scope. -/
+def Branches.guarded {depth : Nat} (branches : Branches Guard Label SortName depth) : Bool :=
+  branches.guardedContinuations
+
+@[simp] theorem Branches.guarded_nil {depth : Nat} :
+    (Branches.nil : Branches Guard Label SortName depth).guarded = true := rfl
+
+@[simp] theorem Branches.guarded_cons {depth : Nat} (label : Label) (sorts : List SortName)
+    (next : Term Guard Label SortName depth) (rest : Branches Guard Label SortName depth) :
+    (Branches.cons label sorts next rest).guarded = (next.guarded && rest.guarded) := rfl
+
+/-- A branch directly below a binder guards occurrences of that binder. -/
+theorem Term.guarded_mu_branch {depth : Nat} (guard : Guard) (label : Label) (sorts : List SortName)
+    {next : Term Guard Label SortName (depth + 1)} {rest : Branches Guard Label SortName (depth + 1)}
+    (headGuarded : next.guarded) (tailGuarded : rest.guarded) :
+    (Term.mu (.branch guard label sorts next rest)).guarded :=
+  Bool.and_eq_true_iff.mpr ⟨headGuarded, tailGuarded⟩
+
 private theorem extend_flags_mono {depth : Nat} {smaller larger : BinderFlags depth}
     (included : ∀ i, smaller i = true → larger i = true) (i : Fin (depth + 1)) :
     Fin.cases false smaller i = true → Fin.cases false larger i = true := by
