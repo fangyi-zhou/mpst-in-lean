@@ -1,4 +1,4 @@
-import Mpst.Scoped.ControlGraph
+import Mpst.Scoped.Observable
 import Mpst.Scoped.ReifyGraph
 import Mpst.Scoped.Projection
 import Mpst.Scoped.CompiledTraces
@@ -305,6 +305,28 @@ private def checkControlGraph : IO Unit := do
     | throw (IO.userError "control graph accepted an unguarded recursion")
   pure ()
 
+private def checkObservableHeads : IO Unit := do
+  let globalType ← lowerOne "
+    protocol P(role A, role B, role C, role D, role Idle) {
+      rec Loop {
+        choice at A {
+          stay() from A to B;
+          continue Loop;
+        } or {
+          leave() from A to B;
+          notify() from C to D;
+        }
+      }
+    }"
+  let .ok graph := Mpst.Scoped.Control.compile globalType
+    | throw (IO.userError "head-readiness test protocol failed to compile")
+  check (graph.start ∈ graph.absentStates "Idle" && graph.start ∉ graph.blockedStates "Idle")
+    "an invisible loop with an absent role should terminate locally"
+  check (graph.start ∉ graph.absentStates "C" && graph.start ∈ graph.blockedStates "C")
+    "a hidden cycle can block a role that participates on an exit"
+  check (graph.start ∉ graph.blockedStates "A")
+    "a role directly involved in the first offer should be able to act"
+
 private def compileRecursiveEndpoint : IO Unit := do
   let localType : Mpst.Scoped.Local (Fin 2) String String 0 :=
     .mu (.branch (.send, 1) "start" []
@@ -363,6 +385,7 @@ def main : IO Unit := do
   projectChoices
   projectRecursion
   checkControlGraph
+  checkObservableHeads
   compileRecursiveEndpoint
   checkGraphMerge
   expectLowerError "msg() from A to B, C;" "single receiver"

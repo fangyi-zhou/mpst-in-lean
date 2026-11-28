@@ -62,6 +62,7 @@
 57. Compute the half meet on closed graphs. Prove greatestness, rejection exactly when no common subtype exists, and the corresponding laws for nonempty families.
 66. Reify finite local graphs as guarded scoped types and verify that exposed heads and back edges are preserved.
 67. Compile scoped local and global syntax to finite control graphs with intrinsically bounded lexical targets.
+68. Decide role absence and finite head readiness on control graphs, including hidden recursion that can delay a role indefinitely.
 
 ## To do
 
