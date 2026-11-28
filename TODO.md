@@ -53,5 +53,6 @@
 49. Prove that the guarded recursive projector establishes runtime endpoint projection.
 50. Verify arbitrary interleavings of two disjoint communication pairs under one recursion binder.
 51. Use one scoped projection implementation and verify agreement with the acyclic erased model.
+52. Remove duplicate CFSM edge bookkeeping and reuse the empty-scope substitution law.
 
 ## To do

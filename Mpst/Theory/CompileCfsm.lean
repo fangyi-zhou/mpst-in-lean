@@ -21,6 +21,11 @@ private structure NumberedEdge (n : Nat) (Label SortName : Type) (owner : Fin n)
   target : Nat
   owned : event.subject = owner
 
+private def NumberedEdge.ofEvent {owner : Fin n} (source target : Nat)
+    (event : { event : Event n (Message Label SortName) // event.subject = owner }) :
+    NumberedEdge n Label SortName owner :=
+  ⟨source, event.val, target, event.property⟩
+
 private structure Builder (n : Nat) (Label SortName : Type) (owner : Fin n) where
   size : Nat := 0
   edges : List (NumberedEdge n Label SortName owner) := []
@@ -55,7 +60,7 @@ private abbrev Scope (depth : Nat) := Fin depth → Option Nat
 private def addEdge {owner : Fin n} (source target : Nat)
     (event : { event : Event n (Message Label SortName) // event.subject = owner }) :
     Compiler Label SortName owner Unit :=
-  modify fun state => state.record ⟨source, event.val, target, event.property⟩
+  modify fun state => state.record (NumberedEdge.ofEvent source target event)
 
 section Compilation
 
@@ -363,17 +368,6 @@ private def ChoicesCovered {owner peer : Fin n} {direction : Direction} (distinc
       edge.event = (makeEvent owner peer direction distinct (label, sorts)).val ∧
       Scoped.Local.Exposes residual (views edge.target)
 
-private theorem ChoicesCovered.extend {owner peer : Fin n} {direction : Direction} {distinct : owner ≠ peer}
-    {before after : Builder n Label SortName owner} {oldViews newViews : Views} {source : Nat}
-    {choices : LS 0} {unfinished : List Nat} (covered : ChoicesCovered (direction := direction) distinct
-      before oldViews source choices)
-    (valid : before.Valid oldViews unfinished) (extension : before.Extends after oldViews newViews) :
-    ChoicesCovered (direction := direction) distinct after newViews source choices := by
-  intro label sorts residual choice
-  obtain ⟨edge, member, src, ev, exposed⟩ := covered choice
-  exact ⟨edge, extension.edges member, src, ev,
-    (extension.views (valid.bounded edge member).2).symm ▸ exposed⟩
-
 private theorem compile_bind_success {owner : Fin n} {A B : Type}
     {action : Compiler Label SortName owner A} {next : A → Compiler Label SortName owner B}
     {state result : Builder n Label SortName owner} {value : B}
@@ -387,31 +381,20 @@ private theorem compile_bind_success {owner : Fin n} {A B : Type}
     rcases pair with ⟨first, intermediate⟩
     exact ⟨first, intermediate, rfl, by simpa [part, bind, Except.bind] using success⟩
 
-private theorem ChoicesCovered.cons {owner peer : Fin n} {direction : Direction} {distinct : owner ≠ peer}
-    {built : Builder n Label SortName owner} {views : Views} {source : Nat} {label : Label}
-    {sorts : List SortName} {first : L 0} {rest : LS 0}
-    (coveredHead : ∃ edge ∈ built.edges, edge.source = source ∧
-      edge.event = (makeEvent owner peer direction distinct (label, sorts)).val ∧
-      Scoped.Local.Exposes first (views edge.target))
-    (coveredTail : ChoicesCovered (direction := direction) distinct built views source rest) :
-    ChoicesCovered (direction := direction) distinct built views source (.cons label sorts first rest) := by
+private theorem ChoicesCovered.prepend_recorded {owner peer : Fin n} {direction : Direction}
+    {distinct : owner ≠ peer} {built result : Builder n Label SortName owner}
+    {oldViews newViews : Views} {source target : Nat} {label : Label} {sorts : List SortName}
+    {first : L 0} {rest : LS 0}
+    (extension : (built.record (NumberedEdge.ofEvent source target
+      (makeEvent owner peer direction distinct (label, sorts)))).Extends result oldViews newViews)
+    (targetBound : target < built.size) (exposed : Scoped.Local.Exposes first (oldViews target))
+    (tailCovered : ChoicesCovered (direction := direction) distinct result newViews source rest) :
+    ChoicesCovered (direction := direction) distinct result newViews source (.cons label sorts first rest) := by
   intro _ _ _ choice
   cases choice with
-  | here => exact coveredHead
-  | there selected => exact coveredTail selected
-
-private theorem Builder.record_choice {owner peer : Fin n} {direction : Direction} {distinct : owner ≠ peer}
-    {built : Builder n Label SortName owner} {views : Views} {source target : Nat} {label : Label}
-    {sorts : List SortName} {next : L 0}
-    (exposed : Scoped.Local.Exposes next (views target)) :
-    ChoicesCovered (direction := direction) distinct
-      (built.record ⟨source, (makeEvent owner peer direction distinct (label, sorts)).val, target,
-        (makeEvent owner peer direction distinct (label, sorts)).property⟩)
-      views source (.cons label sorts next .nil) := by
-  intro _ _ _ selection
-  cases selection with
-  | here => exact ⟨_, List.mem_cons_self, rfl, rfl, exposed⟩
-  | there impossible => cases impossible
+  | here =>
+    exact ⟨_, extension.edges List.mem_cons_self, rfl, rfl, (extension.views targetBound).symm ▸ exposed⟩
+  | there selected => exact tailCovered selected
 
 section Verification
 
@@ -475,8 +458,7 @@ mutual
           obtain ⟨target, bodyResult, bodyRun, recordHead⟩ := compile_bind_success compileBody
           obtain ⟨⟨⟩, emitted, recordRun, compileTail⟩ := compile_bind_success recordHead
           let edge : NumberedEdge n Label SortName owner :=
-            ⟨built.size, (makeEvent owner peer direction distinct (label, sorts)).val, target,
-              (makeEvent owner peer direction distinct (label, sorts)).property⟩
+            NumberedEdge.ofEvent built.size target (makeEvent owner peer direction distinct (label, sorts))
           change Except.ok ((), bodyResult.record edge) = _ at recordRun
           cases recordRun
           obtain ⟨⟨⟩, tailResult, tailRun, finish⟩ := compile_bind_success compileTail
@@ -507,15 +489,9 @@ mutual
             fun chosen => headFits (.there chosen)
           obtain ⟨newViews, tailExt, tailValid, tailCovered⟩ :=
             compileEdges_sound owner rest compileScope validWithHead sourceBound tailFits tailRun
-          have withHead : ChoicesCovered (direction := direction) distinct (bodyResult.record edge)
-              afterBody built.size (.cons label sorts (next.substitute sigma) .nil) :=
-            Builder.record_choice targetExposed
-          have completeHead : ChoicesCovered (direction := direction) distinct result
-              newViews built.size (.cons label sorts (next.substitute sigma) .nil) :=
-            ChoicesCovered.extend withHead validWithHead tailExt
           have complete : ChoicesCovered (direction := direction) distinct result newViews built.size
               (.cons label sorts (next.substitute sigma) (rest.substitute sigma)) :=
-            ChoicesCovered.cons (completeHead .here) tailCovered
+            ChoicesCovered.prepend_recorded tailExt targetBound targetExposed tailCovered
           have sourceAtFinish := (tailExt.views sourceBound).trans sourceAtBody
           have finishedValid := tailValid.finish (fun {event residual} subject action => by
             rw [sourceAtFinish] at action
@@ -556,8 +532,7 @@ mutual
       obtain ⟨target, bodyResult, bodyRun, remaining⟩ := compile_bind_success success
       obtain ⟨⟨⟩, recorded, recordRun, tailRun⟩ := compile_bind_success remaining
       let edge : NumberedEdge n Label SortName owner :=
-        ⟨source, (makeEvent owner peer direction distinct (label, sorts)).val, target,
-          (makeEvent owner peer direction distinct (label, sorts)).property⟩
+        NumberedEdge.ofEvent source target (makeEvent owner peer direction distinct (label, sorts))
       change Except.ok ((), bodyResult.record edge) = _ at recordRun
       cases recordRun
       obtain ⟨afterBody, bodyExt, bodyValid, targetBound, targetExposed⟩ :=
@@ -573,13 +548,8 @@ mutual
         fun chosen => sourceAtBody.symm ▸ fits (.there chosen)
       obtain ⟨newViews, tailExt, tailValid, tailCovered⟩ :=
         compileEdges_sound owner rest (assigned.extend extension) validWithHead sourceInBody fitsTail tailRun
-      have withHead : ChoicesCovered (direction := direction) distinct (bodyResult.record edge)
-          afterBody source (.cons label sorts (next.substitute sigma) .nil) :=
-        Builder.record_choice targetExposed
-      have completeHead : ChoicesCovered (direction := direction) distinct result
-          newViews source (.cons label sorts (next.substitute sigma) .nil) :=
-        ChoicesCovered.extend withHead validWithHead tailExt
-      exact ⟨newViews, extension.trans tailExt, tailValid, ChoicesCovered.cons (completeHead .here) tailCovered⟩
+      exact ⟨newViews, extension.trans tailExt, tailValid,
+        ChoicesCovered.prepend_recorded tailExt targetBound targetExposed tailCovered⟩
   termination_by depth rest => sizeOf rest
   decreasing_by all_goals (simp_wf; omega)
 end
@@ -708,9 +678,8 @@ theorem compileLocal_bisimulation [DecidableEq Label] {owner : Fin n} {type : L 
         rw [checkedAll] at success
         change Except.ok (built.machine ⟨start, bound⟩ checked) = _ at success
         cases success
-        let sigma : Fin 0 → L 0 := Fin.elim0
         let views : Views := fun _ => .end
-        have resolves : Scope.Resolves Fin.elim0 sigma views 0 type :=
+        have resolves : Scope.Resolves Fin.elim0 Fin.elim0 views 0 type :=
           ⟨fun {index} => Fin.elim0 index, fun {index} => Fin.elim0 index⟩
         have empty : ({} : Builder n Label SortName owner).Valid views [] := by
           refine ⟨?_, ?_, ?_⟩
@@ -721,8 +690,7 @@ theorem compileLocal_bisimulation [DecidableEq Label] {owner : Fin n} {type : L 
           · intro _ _ _ bound
             exact (Nat.not_lt_zero _ bound).elim
         obtain ⟨views, _, valid, _, related⟩ := compileNode_sound owner type resolves empty ran
-        have identity : sigma = Term.var := funext fun index => Fin.elim0 index
-        rw [identity, Term.substitute_var] at related
+        rw [Term.substitute_closed] at related
         exact ⟨built.bisimulation valid checkedAll, related⟩
     · rw [dite_eq_right bound] at success
       cases success

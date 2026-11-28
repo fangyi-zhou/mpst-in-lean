@@ -85,6 +85,12 @@ mutual
       rw [Branches.substitute, Term.substitute_var next, Branches.substitute_var rest]
 end
 
+@[simp] theorem Term.substitute_closed (term : Term Guard Label SortName 0) :
+    term.substitute Fin.elim0 = term := by
+  have same : (Fin.elim0 : Fin 0 → Term Guard Label SortName 0) = Term.var :=
+    funext fun index => index.elim0
+  rw [same, Term.substitute_var]
+
 private theorem liftRenaming_as_substitution (rho : Fin a → Fin b) :
     liftSubstitution (fun index => (Term.var (rho index) : Term Guard Label SortName b)) =
       fun index => Term.var (liftRenaming rho index) := by

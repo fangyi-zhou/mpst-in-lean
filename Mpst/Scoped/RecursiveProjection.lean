@@ -634,10 +634,8 @@ theorem projectRecursive_async {role : Fin n} {global : CGlobal 0} {type : CLoca
     (success : projectRecursive role global = some type) : Async.Projects role (Async.initial global) type := by
   obtain ⟨distinct, projected, guarded⟩ := projectRecursive_success success
   apply projection_candidate_projects
-  have closeGlobal : (Fin.elim0 : Fin 0 → CGlobal 0) = Term.var := funext fun index => index.elim0
-  have closeLocal : (Fin.elim0 : Fin 0 → CLocal 0) = Term.var := funext fun index => index.elim0
   exact ⟨0, global, type, Fin.elim0, Fin.elim0, .empty, distinct, projected, guarded,
-    by rw [closeGlobal, Term.substitute_var], by rw [closeLocal, Term.substitute_var]⟩
+    by rw [Term.substitute_closed], by rw [Term.substitute_closed]⟩
 
 end RuntimeProjection
 
