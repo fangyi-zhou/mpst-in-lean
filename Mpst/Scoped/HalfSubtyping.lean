@@ -29,6 +29,10 @@ def Head.map (f : A → B) : Head Role Label SortName A → Head Role Label Sort
   | .end => .end
   | .choice direction peer first rest => .choice direction peer (first.map f) (rest.map (Alternative.map f))
 
+@[simp] theorem Head.alternatives_map (head : Head Role Label SortName A) (mapState : A → B) :
+    (head.map mapState).alternatives = head.alternatives.map (Alternative.map mapState) := by
+  cases head <;> rfl
+
 /-- Every alternative on the left has a match on the right with the same
 label and payload signature. Continuations are compared by the given relation. -/
 def Includes (related : A → B → Prop) (left : List (Alternative Label SortName A))

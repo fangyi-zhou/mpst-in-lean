@@ -65,6 +65,7 @@
 68. Decide role absence and finite head readiness on control graphs, including hidden recursion that can delay a role indefinitely.
 69. Compute finite visible head frontiers through hidden choices, preserving lexical branch targets, and prove exactness.
 70. Execute full-merge projection on reachable control-state subsets and test shared outputs, lexical back edges, and rejection of output pruning.
+71. Verify that the full-projection worklist links every edge to its computed subset and succeeds exactly when a closed set of defined heads contains the root.
 
 ## To do
 
