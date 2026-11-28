@@ -46,22 +46,6 @@ private theorem byLabel_none {label : Label} {alts : List (Alternative Label Sor
     byLabel label alts = none ↔ ∀ alt ∈ alts, alt.label ≠ label := by
   simp [byLabel]
 
-omit [DecidableEq Label] in
-private theorem equal_of_label {alts : List (Alternative Label SortName A)} {a b : Alternative Label SortName A}
-    (nodup : (alts.map Alternative.label).Nodup) (ha : a ∈ alts) (hb : b ∈ alts) (same : a.label = b.label) :
-    a = b := by
-  induction alts with
-  | nil => cases ha
-  | cons alt rest ih =>
-    obtain ⟨absent, unique⟩ := List.nodup_cons.mp nodup
-    rcases List.mem_cons.mp ha with rfl | tailA
-    · rcases List.mem_cons.mp hb with rfl | tailB
-      · rfl
-      · exact (absent (same.symm ▸ List.mem_map_of_mem tailB)).elim
-    · rcases List.mem_cons.mp hb with rfl | tailB
-      · exact (absent (same ▸ List.mem_map_of_mem tailA)).elim
-      · exact ih unique tailA tailB
-
 private theorem byLabel_unique {alts : List (Alternative Label SortName A)} {alt : Alternative Label SortName A}
     (nodup : (alts.map Alternative.label).Nodup) (member : alt ∈ alts) :
     byLabel alt.label alts = some alt := by
@@ -69,7 +53,7 @@ private theorem byLabel_unique {alts : List (Alternative Label SortName A)} {alt
   | none => exact ((byLabel_none.mp found) alt member rfl).elim
   | some foundAlt =>
     obtain ⟨present, same⟩ := byLabel_some found
-    exact congrArg some (equal_of_label nodup present member same)
+    exact congrArg some (Alternative.eq_of_label nodup present member same)
 
 private def alignOne (right : List (Alternative Label SortName B)) (left : Alternative Label SortName A) :
     Aligned Label SortName A B :=
@@ -256,7 +240,7 @@ private theorem accepts_common {direction : Direction}
   | both leftPresent rightPresent same =>
     obtain ⟨x, xPresent, labelX, sortsX, relatesX⟩ := inputsA _ leftPresent
     obtain ⟨y, yPresent, labelY, sortsY, relatesY⟩ := inputsB _ rightPresent
-    have equal := equal_of_label unique xPresent yPresent (labelX.symm.trans (same.trans labelY))
+    have equal := Alternative.eq_of_label unique xPresent yPresent (labelX.symm.trans (same.trans labelY))
     subst y
     simp [Aligned.acceptable, sortsX.trans sortsY.symm, permits relatesX relatesY]
 
@@ -527,7 +511,7 @@ private theorem common_covers_merge
   | both aPresent bPresent same =>
     obtain ⟨x, xPresent, labelX, sortsX, boundX⟩ := inputsA _ aPresent
     obtain ⟨y, yPresent, labelY, _, boundY⟩ := inputsB _ bPresent
-    have equal := equal_of_label unique xPresent yPresent (labelX.symm.trans (same.trans labelY))
+    have equal := Alternative.eq_of_label unique xPresent yPresent (labelX.symm.trans (same.trans labelY))
     subst y
     exact ⟨x, xPresent, labelX, sortsX, .both boundX boundY⟩
 

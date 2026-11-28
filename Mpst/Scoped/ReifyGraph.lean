@@ -249,19 +249,17 @@ private theorem Head.map_half {State Target : Type} (head : Head Role Label Sort
 
 /-- Reification gives the same observable behavior as the graph in both
 directions, including direction, peer, labels and payload signatures. -/
+theorem Graph.reify_bisimilar (state : graph.State) :
+    Bisimilar observes graph.observe (graph.reify state) state := by
+  refine ⟨Reified graph, reified_reify graph state, ?_⟩
+  intro type state related
+  obtain ⟨resume, exposed, next⟩ := related.exposes graph
+  exact ⟨_, _, exposed, rfl, (graph.head state).map_half resume next, (graph.head state).half_map resume next⟩
+
 theorem Graph.reify_half_equivalent (state : graph.State) :
     HalfSub graph.observe observes state (graph.reify state) ∧
-    HalfSub observes graph.observe (graph.reify state) state := by
-  constructor
-  · apply HalfSub.coinduct graph.observe observes (fun s type => Reified graph type s) ?_
-      state (graph.reify state) (reified_reify graph state)
-    intro state type related
-    obtain ⟨resume, exposed, next⟩ := related.exposes graph
-    exact ⟨_, _, rfl, exposed, (graph.head state).half_map resume next⟩
-  · apply HalfSub.coinduct observes graph.observe (Reified graph) ?_
-      (graph.reify state) state (reified_reify graph state)
-    intro type state related
-    obtain ⟨resume, exposed, next⟩ := related.exposes graph
-    exact ⟨_, _, exposed, rfl, (graph.head state).map_half resume next⟩
+    HalfSub observes graph.observe (graph.reify state) state :=
+  let equivalent := graph.reify_bisimilar state
+  ⟨equivalent.symm.half, equivalent.half⟩
 
 end Mpst.Scoped.Local

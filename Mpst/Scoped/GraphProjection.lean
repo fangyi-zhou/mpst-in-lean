@@ -2,7 +2,7 @@ import Mpst.Scoped.FullProjection
 
 namespace Mpst.Scoped.Control.Graph
 
-open Mpst.Scoped.Local (Alternative HalfSub Head Observe)
+open Mpst.Scoped.Local (Alternative Bisimilar HalfSub Head Observe)
 
 variable {Role Label SortName State : Type}
 variable (graph : Graph (Channel Role) Label SortName) (role : Role)
@@ -32,8 +32,8 @@ variable {graph role}
 private theorem MenuCandidate.subset_head {observe : O} {related : State → S → Prop}
     (candidate : graph.MenuCandidate role observe related) (functional : observe.Functional)
     {state : State} {key : K} (bound : graph.BoundsSubset related state key) :
-    ∃ first last, observe state first ∧ graph.fullHead role key = some last ∧
-      Head.Half (graph.BoundsSubset related) first last := by
+    ∃ first last, observe state first ∧ (first.alternatives.map Alternative.label).Nodup ∧
+      graph.fullHead role key = some last ∧ Head.Half (graph.BoundsSubset related) first last := by
   obtain ⟨source, belongs⟩ := bound.1
   obtain ⟨head, visible, unique, _⟩ := candidate.exposes (bound.2 source belongs)
   have covers : ∀ menu, graph.FrontierMenu role key menu → Head.Half related head menu := by
@@ -43,7 +43,7 @@ private theorem MenuCandidate.subset_head {observe : O} {related : State → S �
     exact all exposes menu offered
   obtain ⟨result, found, covers⟩ := graph.fullHead_of_common role bound.1
     (fun source present => candidate.ready (bound.2 source present)) unique covers
-  exact ⟨head, result, visible, found,
+  exact ⟨head, result, visible, unique, found,
     covers.with_target_invariant (graph.fullHead_successors_nonempty role found)⟩
 
 /-- A successful graph projection itself gives a menu candidate rooted at the
@@ -65,13 +65,12 @@ theorem projectFull_menu_candidate {endpoint : Local.Graph Role Label SortName}
     intro frontier sourceExposes menu offered
     exact (heads state).2 menu ⟨source, belongs, frontier, sourceExposes, offered⟩
 
-/-- The solver succeeds for every rooted menu candidate, and every such
-candidate is a half subtype of the returned endpoint. -/
-theorem projectFull_of_menu_candidate {observe : O} {related : State → S → Prop}
+private theorem MenuCandidate.solve {observe : O} {related : State → S → Prop}
     (candidate : graph.MenuCandidate role observe related) (functional : observe.Functional)
     {state : State} (root : related state graph.start) :
-    ∃ endpoint, graph.projectFull role = some endpoint ∧
-      HalfSub observe endpoint.observe state endpoint.start := by
+    ∃ endpoint : Local.Graph Role Label SortName, graph.projectFull role = some endpoint ∧
+      ∃ encode : endpoint.State → K, graph.BoundsSubset related state (encode endpoint.start) ∧
+        ∀ target, graph.fullHead role (encode target) = some ((endpoint.head target).map encode) := by
   let initial := BitVec.twoPow graph.size graph.start.val
   have initialBound : graph.BoundsSubset related state initial := by
     refine ⟨⟨graph.start, mem_singleton_subset.mpr rfl⟩, ?_⟩
@@ -81,26 +80,72 @@ theorem projectFull_of_menu_candidate {observe : O} {related : State → S → P
   have succeeds := projectFull_of_head_closed (graph := graph) (role := role)
     (fun key => ∃ current, graph.BoundsSubset related current key) ⟨state, initialBound⟩ (by
       rintro key ⟨current, bound⟩
-      obtain ⟨_, head, _, observed, lower⟩ := candidate.subset_head functional bound
+      obtain ⟨_, head, _, _, observed, lower⟩ := candidate.subset_head functional bound
       refine ⟨head, observed, ?_⟩
       intro alt present
       obtain ⟨next, _, _, _, related⟩ := lower.covers_alternatives alt present
       exact ⟨next.next, related⟩)
   obtain ⟨endpoint, projected⟩ := Option.isSome_iff_exists.mp succeeds
   obtain ⟨encode, start, heads⟩ := projectFull_respects_heads projected
-  refine ⟨endpoint, projected, ?_⟩
-  apply HalfSub.coinduct observe endpoint.observe
-    (fun current target => graph.BoundsSubset related current (encode target)) ?_ state endpoint.start
-  · rw [start]
-    exact initialBound
-  · intro current target bound
-    obtain ⟨first, last, observesFirst, observesLast, lower⟩ := candidate.subset_head functional bound
-    have same := Option.some.inj (observesLast.symm.trans (heads target))
-    subst last
-    exact ⟨first, endpoint.head target, observesFirst, rfl, lower.unmap_right encode⟩
+  exact ⟨endpoint, projected, encode, start.symm ▸ initialBound, heads⟩
 
-/-- When a candidate also reflects each contributing menu, it gives the
-same behavior as full projection in both half-subtype directions. -/
+private theorem MenuCandidate.linked_head {observe : O} {related : State → S → Prop}
+    (candidate : graph.MenuCandidate role observe related) (functional : observe.Functional)
+    {endpoint : Local.Graph Role Label SortName} {encode : endpoint.State → K}
+    {state : State} {target : endpoint.State}
+    (represents : graph.fullHead role (encode target) = some ((endpoint.head target).map encode))
+    (bound : graph.BoundsSubset related state (encode target)) :
+    ∃ head, observe state head ∧ (head.alternatives.map Alternative.label).Nodup ∧
+      Head.Half (fun current target => graph.BoundsSubset related current (encode target)) head
+        (endpoint.head target) := by
+  obtain ⟨first, last, observesFirst, unique, observesLast, lower⟩ := candidate.subset_head functional bound
+  have same := Option.some.inj (observesLast.symm.trans represents)
+  subst last
+  exact ⟨first, observesFirst, unique, lower.unmap_right encode⟩
+
+/-- The solver succeeds for every rooted menu candidate, and every such
+candidate is a half subtype of the returned endpoint. -/
+theorem projectFull_of_menu_candidate {observe : O} {related : State → S → Prop}
+    (candidate : graph.MenuCandidate role observe related) (functional : observe.Functional)
+    {state : State} (root : related state graph.start) :
+    ∃ endpoint, graph.projectFull role = some endpoint ∧
+      HalfSub observe endpoint.observe state endpoint.start := by
+  obtain ⟨endpoint, projected, encode, initial, heads⟩ := candidate.solve functional root
+  refine ⟨endpoint, projected, HalfSub.coinduct observe endpoint.observe
+    (fun current target => graph.BoundsSubset related current (encode target)) ?_ state endpoint.start initial⟩
+  intro current target bound
+  obtain ⟨first, exposed, _, lower⟩ := candidate.linked_head functional (heads target) bound
+  exact ⟨first, endpoint.head target, exposed, rfl, lower⟩
+
+/-- A candidate that also reflects each contributing menu is bisimilar to
+the full projection. Both directions use the same continuation relation. -/
+theorem projectFull_bisimilar_of_candidate {observe : O} {related : State → S → Prop}
+    (candidate : graph.MenuCandidate role observe related) (functional : observe.Functional)
+    (reflects : ∀ {state source head frontier}, related state source → observe state head →
+      graph.ExposesFrontier role source frontier →
+        ∀ menu ∈ frontier, Head.Half (fun source state => related state source) menu head)
+    {state : State} (root : related state graph.start) :
+    ∃ endpoint, graph.projectFull role = some endpoint ∧
+      Bisimilar observe endpoint.observe state endpoint.start := by
+  obtain ⟨endpoint, projected, encode, initial, heads⟩ := candidate.solve functional root
+  refine ⟨endpoint, projected, fun current target => graph.BoundsSubset related current (encode target), initial, ?_⟩
+  intro current target bound
+  obtain ⟨head, visible, unique, lower⟩ := candidate.linked_head functional (heads target) bound
+  obtain ⟨source, present⟩ := bound.1
+  have relatedSource := bound.2 source present
+  obtain ⟨frontier, found⟩ := Option.isSome_iff_exists.mp
+    ((graph.frontiers_isSome_iff role).mpr (candidate.ready relatedSource))
+  have exposes := graph.frontiers_sound role found
+  cases frontier with
+  | nil => exact (exposes.nonempty graph role rfl).elim
+  | cons menu more =>
+    have covers := (graph.fullHead_lower role (heads target)).2 menu
+      ⟨source, present, _, exposes, List.mem_cons_self⟩
+    have reflected := reflects relatedSource visible exposes menu List.mem_cons_self
+    have reverse : Head.Half (fun _ _ => True) (endpoint.head target) head :=
+      (covers.unmap_left encode).trans reflected (fun _ _ => trivial)
+    exact ⟨head, _, visible, rfl, lower, lower.reverse_with reverse unique⟩
+
 theorem projectFull_equivalent_of_candidate {observe : O} {related : State → S → Prop}
     (candidate : graph.MenuCandidate role observe related) (functional : observe.Functional)
     (reflects : ∀ {state source head frontier}, related state source → observe state head →
@@ -110,26 +155,8 @@ theorem projectFull_equivalent_of_candidate {observe : O} {related : State → S
     ∃ endpoint, graph.projectFull role = some endpoint ∧
       HalfSub observe endpoint.observe state endpoint.start ∧
       HalfSub endpoint.observe observe endpoint.start state := by
-  obtain ⟨endpoint, projected, lower⟩ := projectFull_of_menu_candidate candidate functional root
-  obtain ⟨_, encode, start, covers⟩ := projectFull_frontier_bounds projected
-  refine ⟨endpoint, projected, lower, ?_⟩
-  let relation (target : endpoint.State) (current : State) : Prop :=
-    ∃ source, (encode target).getLsb source = true ∧ related current source
-  apply HalfSub.coinduct endpoint.observe observe relation ?_ endpoint.start state
-  · refine ⟨graph.start, ?_, root⟩
-    rw [start]
-    exact mem_singleton_subset.mpr rfl
-  · rintro target current ⟨source, present, relatedSource⟩
-    obtain ⟨head, visible, _, _⟩ := candidate.exposes relatedSource
-    have ready := candidate.ready relatedSource
-    obtain ⟨frontier, found⟩ := Option.isSome_iff_exists.mp ((graph.frontiers_isSome_iff role).mpr ready)
-    have exposes := graph.frontiers_sound role found
-    cases frontier with
-    | nil => exact (exposes.nonempty graph role rfl).elim
-    | cons menu more =>
-      have covered := (covers target).2 menu ⟨source, present, _, exposes, List.mem_cons_self⟩
-      have reflected := reflects relatedSource visible exposes menu List.mem_cons_self
-      exact ⟨_, head, rfl, visible, covered.trans reflected (fun first second => ⟨_, first, second⟩)⟩
+  obtain ⟨endpoint, projected, equivalent⟩ := projectFull_bisimilar_of_candidate candidate functional reflects root
+  exact ⟨endpoint, projected, equivalent.half, equivalent.symm.half⟩
 
 end Solve
 end Mpst.Scoped.Control.Graph

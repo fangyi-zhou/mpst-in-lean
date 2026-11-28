@@ -147,6 +147,13 @@ private theorem HeadProjection.distinctHeadLabels {role : Fin n} {projects : G �
   | readyHidden _ _ _ ih => exact ih .here
   | pendingHidden _ _ _ ih => exact ih
 
+theorem HeadProjection.branch_labels {role : Fin n} {projects : G → L → Prop}
+    {global : G} {direction : Direction} {peer : Fin n} {label : Label} {sorts : List SortName}
+    {first : L} {rest : LS}
+    (projected : HeadProjection role projects global (.branch (direction, peer) label sorts first rest)) :
+    (label :: rest.labels).Nodup :=
+  projected.distinctHeadLabels
+
 theorem Projects.deterministic {role : Fin n} {global : G} {localType first second : L}
     {event : FifoEvent n Label SortName}
     (projected : Projects role global localType)

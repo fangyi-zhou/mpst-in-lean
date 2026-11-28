@@ -43,6 +43,21 @@ def Head.map (f : A → B) : Head Role Label SortName A → Head Role Label Sort
     (head.map mapState).alternatives.map Alternative.label = head.alternatives.map Alternative.label := by
   simp [List.map_map, Function.comp_def, Alternative.map]
 
+theorem Alternative.eq_of_label {alts : List (Alternative Label SortName A)} {a b : Alternative Label SortName A}
+    (nodup : (alts.map Alternative.label).Nodup) (ha : a ∈ alts) (hb : b ∈ alts) (same : a.label = b.label) :
+    a = b := by
+  induction alts with
+  | nil => cases ha
+  | cons alt rest ih =>
+    obtain ⟨absent, unique⟩ := List.nodup_cons.mp nodup
+    rcases List.mem_cons.mp ha with rfl | tailA
+    · rcases List.mem_cons.mp hb with rfl | tailB
+      · rfl
+      · exact (absent (same.symm ▸ List.mem_map_of_mem tailB)).elim
+    · rcases List.mem_cons.mp hb with rfl | tailB
+      · exact (absent (same ▸ List.mem_map_of_mem tailA)).elim
+      · exact ih unique tailA tailB
+
 /-- Every alternative on the left has a match on the right with the same
 label and payload signature. Continuations are compared by the given relation. -/
 def Includes (related : A → B → Prop) (left : List (Alternative Label SortName A))
@@ -209,6 +224,27 @@ theorem Head.Half.trans {first : Head Role Label SortName A} {middle : Head Role
     cases right with
     | receive back' => exact .receive (back'.trans back (fun a b => compose b a))
 
+/-- Mutual menu coverage permits both directions to use the same continuation
+relation. Unique labels ensure that a reverse input match uses the original
+alternative. -/
+theorem Head.Half.reverse_with {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {related : A → B → Prop} {reverse : B → A → Prop}
+    (first : Head.Half related left right) (second : Head.Half reverse right left)
+    (unique : (left.alternatives.map Alternative.label).Nodup) :
+    Head.Half (fun b a => related a b) right left := by
+  cases first with
+  | «end» => exact .end
+  | send outputs inputs => exact .send inputs outputs
+  | receive inputs =>
+    cases second with
+    | receive covers =>
+      apply Head.Half.receive
+      intro alt offered
+      obtain ⟨other, present, label, sorts, _⟩ := covers alt offered
+      obtain ⟨returned, seen, label', _, related⟩ := inputs other present
+      have same := Alternative.eq_of_label unique offered seen (label.trans label')
+      exact ⟨other, present, label, sorts, same ▸ related⟩
+
 abbrev Observe (Role Label SortName State : Type) := State → Head Role Label SortName State → Prop
 
 /-- Half subtyping can compare two presentations of local behavior, such as
@@ -254,6 +290,41 @@ theorem HalfSub.trans {left : Observe Role Label SortName A} {middle : Observe R
   obtain ⟨mid', finish, observesMid', observesFinish, rightHeads⟩ := second.heads
   obtain rfl := functional observesMid observesMid'
   exact ⟨start, finish, observesStart, observesFinish, leftHeads.trans rightHeads (fun x y => ⟨_, x, y⟩)⟩
+
+/-- A bisimulation relates the same subsequent states in both directions,
+with matching labels, payloads, peers, and terminating heads. -/
+def Bisimilar (left : Observe Role Label SortName A) (right : Observe Role Label SortName B) (a : A) (b : B) : Prop :=
+  ∃ related : A → B → Prop, related a b ∧
+    ∀ {a b}, related a b → ∃ first last, left a first ∧ right b last ∧
+      Head.Half related first last ∧ Head.Half (fun b a => related a b) last first
+
+theorem Bisimilar.symm {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}
+    {a : A} {b : B} (proof : Bisimilar left right a b) : Bisimilar right left b a := by
+  obtain ⟨related, source, observes⟩ := proof
+  refine ⟨fun b a => related a b, source, ?_⟩
+  intro _ _ same
+  obtain ⟨first, last, visibleFirst, visibleLast, forward, backward⟩ := observes same
+  exact ⟨last, first, visibleLast, visibleFirst, backward, forward⟩
+
+theorem Bisimilar.trans {left : Observe Role Label SortName A} {middle : Observe Role Label SortName B}
+    {right : Observe Role Label SortName C} (functional : middle.Functional) {a : A} {b : B} {c : C}
+    (first : Bisimilar left middle a b) (second : Bisimilar middle right b c) : Bisimilar left right a c := by
+  obtain ⟨relFirst, rootFirst, stepsFirst⟩ := first
+  obtain ⟨relLast, rootLast, stepsLast⟩ := second
+  refine ⟨fun a c => ∃ b, relFirst a b ∧ relLast b c, ⟨b, rootFirst, rootLast⟩, ?_⟩
+  rintro _ _ ⟨_, sameFirst, sameLast⟩
+  obtain ⟨first, mid, leftVisible, midVisible, forth, back⟩ := stepsFirst sameFirst
+  obtain ⟨other, last, otherVisible, rightVisible, forth', back'⟩ := stepsLast sameLast
+  obtain rfl := functional midVisible otherVisible
+  exact ⟨first, last, leftVisible, rightVisible,
+    forth.trans forth' (fun x y => ⟨_, x, y⟩), back'.trans back (fun y x => ⟨_, x, y⟩)⟩
+
+theorem Bisimilar.half {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}
+    {a : A} {b : B} (proof : Bisimilar left right a b) : HalfSub left right a b := by
+  obtain ⟨related, root, heads⟩ := proof
+  exact HalfSub.coinduct left right related (fun _ _ same => by
+    obtain ⟨first, last, exposedFirst, exposedLast, forward, _⟩ := heads same
+    exact ⟨first, last, exposedFirst, exposedLast, forward⟩) a b root
 
 inductive Head.Step (direction : Direction) (peer : Role) (label : Label) (sorts : List SortName) :
     Head Role Label SortName A → A → Prop where
@@ -333,6 +404,13 @@ def _root_.Mpst.Scoped.Branches.alternatives : {depth : Nat} →
     Branches Guard Label SortName depth → List (Alternative Label SortName (Term Guard Label SortName depth))
   | _, .nil => []
   | _, .cons label sorts next rest => ⟨label, sorts, next⟩ :: rest.alternatives
+
+@[simp] theorem _root_.Mpst.Scoped.Branches.alternatives_labels :
+    ∀ {depth : Nat} (rest : Branches Guard Label SortName depth),
+      rest.alternatives.map Alternative.label = rest.labels
+  | _, .nil => rfl
+  | _, .cons label sorts next rest => by
+    simp only [Branches.alternatives, List.map_cons, Branches.labels, rest.alternatives_labels]
 
 theorem _root_.Mpst.Scoped.Branches.selects_iff_mem : ∀ {depth : Nat} (rest : Branches Guard Label SortName depth)
     {label : Label} {sorts : List SortName} {next : Term Guard Label SortName depth},
