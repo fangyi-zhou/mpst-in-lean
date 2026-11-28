@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncQueueProjection
+import Mpst.Scoped.AsyncParticipation
 import Mpst.Scoped.LocalHead
 
 namespace Mpst.Scoped.Async
@@ -9,23 +10,6 @@ local notation "G" => State (Fin n) Label SortName 0
 local notation "GS" => Alternatives (Fin n) Label SortName 0
 local notation "L" => Endpoint n Label SortName
 local notation "LS" => Branches (Direction × Fin n) Label SortName 0
-
-/-- A role appears along a finite path in the runtime protocol. Unselected
-alternatives offer possible paths until a send chooses one of them. -/
-inductive Participates (role : Fin n) : G → Prop where
-  | ready :
-      role = channel.sender ∨ role = channel.receiver →
-      Participates role (.branch (.ready channel) label sorts first rest)
-  | pending :
-      role = channel.receiver →
-      Participates role (.branch (.pending channel selected) label sorts first rest)
-  | underReady :
-      At picked payloads next index (.cons label sorts first rest) →
-      Participates role next → Participates role (.branch (.ready channel) label sorts first rest)
-  | underPending :
-      At picked payloads next selected (.cons label sorts first rest) →
-      Participates role next → Participates role (.branch (.pending channel selected) label sorts first rest)
-  | unfold : Participates role body.unfold → Participates role (.mu body)
 
 /-- Position-wise correspondence of branch labels, payloads, and residual types. -/
 inductive BranchProjection (projects : G → L → Prop) : GS → LS → Prop where
@@ -145,6 +129,37 @@ theorem HeadProjection.projects {role : Fin n} {global : G} {localType head : L}
     (projected : HeadProjection role (Projects role) global head)
     (exposed : Local.Exposes localType head) : Projects role global localType :=
   (Projects.eq_1 role global localType).symm ▸ ⟨head, exposed, projected⟩
+
+private def DistinctHeadLabels : L → Prop
+  | .branch _ label _ _ rest => (label :: rest.labels).Nodup
+  | _ => True
+
+private theorem HeadProjection.distinctHeadLabels {role : Fin n} {projects : G → L → Prop}
+    {global : G} {head : L} (projected : HeadProjection role projects global head) :
+    DistinctHeadLabels head := by
+  induction projected with
+  | absent => trivial
+  | unfold _ ih => exact ih
+  | readySend _ distinct branches | readyReceive _ distinct branches | pendingReceive _ distinct branches =>
+    have sameLabels := branches.labels
+    unfold Branches.labels at sameLabels
+    simpa only [DistinctHeadLabels, ← sameLabels] using distinct
+  | readyHidden _ _ _ ih => exact ih .here
+  | pendingHidden _ _ _ ih => exact ih
+
+theorem Projects.deterministic {role : Fin n} {global : G} {localType first second : L}
+    {event : FifoEvent n Label SortName}
+    (projected : Projects role global localType)
+    (left : EndpointStep event localType first) (right : EndpointStep event localType second) :
+    first = second := by
+  obtain ⟨head, exposed, projected⟩ := projected.exposes
+  have distinct := projected.distinctHeadLabels
+  have leftHead := exposed.step_iff.mp left
+  have rightHead := exposed.step_iff.mp right
+  cases leftHead with
+  | select firstChoice =>
+    cases rightHead with
+    | select secondChoice => exact firstChoice.unique secondChoice distinct
 
 /-- A residual global term represents one endpoint configuration when it
 accounts for both every endpoint's current offer and all messages in flight. -/

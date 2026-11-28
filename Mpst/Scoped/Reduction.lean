@@ -20,6 +20,27 @@ theorem Selects.substitute {label : Label} {sorts : List SortName} {next : Term 
   | here => exact .here
   | there _ ih => exact .there ih
 
+theorem Selects.mem_labels {label : Label} {sorts : List SortName} {next : Term Guard Label SortName depth}
+    {rest : Branches Guard Label SortName depth} (selection : Selects label sorts next rest) :
+    label ∈ rest.labels := by
+  induction selection with
+  | here => exact List.mem_cons_self
+  | there _ ih => exact List.mem_cons_of_mem _ ih
+
+theorem Selects.unique {label : Label} {sorts : List SortName}
+    {first second : Term Guard Label SortName depth} {rest : Branches Guard Label SortName depth}
+    (left : Selects label sorts first rest) (right : Selects label sorts second rest)
+    (distinct : rest.labels.Nodup) : first = second := by
+  induction left generalizing second with
+  | here =>
+    cases right with
+    | here => rfl
+    | there pos => exact ((List.nodup_cons.mp distinct).1 pos.mem_labels).elim
+  | there pos ih =>
+    cases right with
+    | here => exact ((List.nodup_cons.mp distinct).1 pos.mem_labels).elim
+    | there other => exact ih other (List.nodup_cons.mp distinct).2
+
 end Mpst.Scoped.Branches
 
 namespace Mpst.Scoped.Global
