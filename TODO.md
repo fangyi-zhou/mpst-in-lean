@@ -56,10 +56,10 @@
 52. Remove duplicate CFSM edge bookkeeping and reuse the empty-scope substitution law.
 53. Consolidate CLI error handling and trim redundant umbrella imports.
 54. Scope full merging through half subtyping and identify the FIFO correspondence obligations.
+55. Specify half subtyping on regular local types. Prove head inversion, matching-step preservation, and action coverage.
 
 ## To do
 
-55. Specify half subtyping on regular local types. Prove head inversion, matching-step preservation, and action coverage.
 56. Give guarded scoped types a finite graph representation and prove compilation and reification preserve behavior.
 57. Compute the half meet on closed graphs. Prove greatestness, rejection exactly when no common subtype exists, and the corresponding laws for nonempty families.
 58. Define full-merge projection on finite global control graphs. Verify lexical back edges, finite observable heads, and agreement with successful plain projection up to bisimilarity.

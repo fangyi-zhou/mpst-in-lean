@@ -1,4 +1,5 @@
 import Mpst.Scoped.CompiledTraces
+import Mpst.Scoped.HalfSubtyping
 import Mpst.Scribble.Parser
 import Mpst.Scribble.Desugaring
 import Mpst.Scribble.ScopedDesugaring
