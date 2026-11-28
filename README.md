@@ -41,8 +41,9 @@ lake exe mpst-tests
    identical continuations for a role outside the choice channel.
    `projectFull` preserves send menus and unions compatible receive menus,
    merging the continuations of shared labels. It computes a greatest lower
-   bound under half subtyping. Both support guarded recursion.
-   [Plain projection](Mpst/Scoped/Projection.lean) · [Full projection](Mpst/Scoped/FullProjection.lean)
+   bound under half subtyping, as in Zhou's MPSTMerge development. Both
+   projectors support guarded recursion.
+   [Plain projection](Mpst/Scoped/Projection.lean) · [Full projection](Mpst/Scoped/FullProjection.lean) · [MPSTMerge citation](BIBLIOGRAPHY.md#subtyping-merge-and-expressiveness)
 4. **Compile.** `Mpst.Cfsm.compileLocal` emits a state for each visible choice
    or termination and one edge per alternative. A recursive binder is anchored
    at the next visible state, and its variable compiles to a back edge.

@@ -79,6 +79,11 @@
 
 ## Subtyping, merge, and expressiveness
 
+- Fangyi Zhou. **Revisiting merging in multiparty session types.** Unpublished
+  manuscript, 2026. The derived half merge preserves output labels and recursively
+  merges their continuations. The greatest-lower-bound specification and the
+  finite-graph construction are direct references for Lean's half-merge solver.
+  [Lean solver](Mpst/Scoped/RegularMerge.lean)
 - Pierre-Malo Deniélou, Nobuko Yoshida, Andi Bejleri, and Raymond Hu. **Parameterised
   Multiparty Session Types.** *Logical Methods in Computer Science* 8(4), article 6,
   2012. Definition 3.1 is a reference for the conservative inductive full merge used as
