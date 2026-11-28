@@ -64,11 +64,12 @@
 67. Compile scoped local and global syntax to finite control graphs with intrinsically bounded lexical targets.
 68. Decide role absence and finite head readiness on control graphs, including hidden recursion that can delay a role indefinitely.
 69. Compute finite visible head frontiers through hidden choices, preserving lexical branch targets, and prove exactness.
+70. Execute full-merge projection on reachable control-state subsets and test shared outputs, lexical back edges, and rejection of output pruning.
 
 ## To do
 
 56. Prove that guarded scoped-to-graph compilation preserves observable behavior.
-58. Define full-merge projection on finite global control graphs. Verify lexical back edges, finite observable heads, and agreement with successful plain projection up to bisimilarity.
+58. Verify full-merge projection on finite global control graphs. Relate reachable subsets to nonempty half meets and prove agreement with successful plain projection up to bisimilarity.
 59. Relate merged runtime projections to endpoint configurations through half subtyping and prove forward async simulation with residual association.
 60. Prove FIFO receive admissibility through hidden choices and backward async simulation with residual association.
 61. Compose both directions with the CFSM compiler. Check recursive binder identity, strict extension of conservative full merge, and the counterexample to output pruning.

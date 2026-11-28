@@ -1,5 +1,4 @@
-import Mpst.Scoped.HeadFrontier
-import Mpst.Scoped.ReifyGraph
+import Mpst.Scoped.FullProjection
 import Mpst.Scoped.Projection
 import Mpst.Scoped.CompiledTraces
 import Mpst.Scoped.RegularMerge
@@ -351,6 +350,96 @@ private def checkHeadFrontiers : IO Unit := do
     received.label == "received" && received.sorts == ["String"] && sent.next != received.next)
     "hidden exposure changed a label, payload, or branch target"
 
+private def checkFullProjection : IO Unit := do
+  let globalType ← lowerOne "
+    protocol P(role A, role B, role C, role D) {
+      choice at B {
+        left() from B to C;
+        go() from A to D;
+        left() from B to D;
+        answerL(Int) from D to A;
+      } or {
+        right() from B to C;
+        go() from A to D;
+        right() from B to D;
+        answerR(String) from D to A;
+      }
+    }"
+  check ((Mpst.Scoped.Global.project "A" globalType).isNone)
+    "plain projection unexpectedly merged the hidden choice"
+  for role in ["A", "B", "C", "D"] do
+    check ((Mpst.Scoped.Global.projectFull role globalType).isSome)
+      ("full projection failed for " ++ role)
+  let .ok globalGraph := Mpst.Scoped.Control.compile globalType
+    | throw (IO.userError "full projection regression failed to compile")
+  let some endpoint := globalGraph.projectFull "A"
+    | throw (IO.userError "could not merge equal sends with different continuations")
+  let .choice .send "D" go [] := endpoint.head endpoint.start
+    | throw (IO.userError "full projection changed the shared output menu")
+  let .choice .receive "D" left [right] := endpoint.head go.next
+    | throw (IO.userError "full projection failed to merge inputs after the shared output")
+  check (go.label == "go" && left.label == "answerL" && left.sorts == ["Int"] &&
+    right.label == "answerR" && right.sorts == ["String"])
+    "full projection changed a label or payload signature"
+
+  let recursive ← lowerOne "
+    protocol P(role A, role B, role C, role D) {
+      choice at B {
+        left() from B to C;
+        left() from B to D;
+        rec LoopL {
+          one() from D to A;
+          continue LoopL;
+        }
+      } or {
+        right() from B to C;
+        right() from B to D;
+        rec LoopR {
+          two() from D to A;
+          continue LoopR;
+        }
+      }
+    }"
+  let .ok recursiveGraph := Mpst.Scoped.Control.compile recursive
+    | throw (IO.userError "recursive full projection regression failed to compile")
+  let some receiver := recursiveGraph.projectFull "A"
+    | throw (IO.userError "recursive hidden choice failed to merge")
+  let .choice .receive "D" one [two] := receiver.head receiver.start
+    | throw (IO.userError "full projection lost a recursive input")
+  for (label, loop) in [("one", one.next), ("two", two.next)] do
+    let .choice .receive "D" edge [] := receiver.head loop
+      | throw (IO.userError "full projection merged unrelated recursive targets")
+    check (edge.label == label && @decide (edge.next = loop) (receiver.stateEq edge.next loop)) "full projection changed a lexical back edge"
+
+  let prunable ← lowerOne "
+    protocol P(role A, role B, role C, role D) {
+      choice at A {
+        left() from A to B;
+        choice at C {
+          x() from C to D;
+          done() from C to A;
+          done() from C to B;
+        } or {
+          y() from C to D;
+          done() from C to A;
+          done() from C to B;
+        }
+      } or {
+        right() from A to B;
+        choice at C {
+          x() from C to D;
+          done() from C to A;
+          done() from C to B;
+        } or {
+          y() from C to D;
+          done() from C to B;
+          done() from C to A;
+        }
+      }
+    }"
+  check ((Mpst.Scoped.Global.projectFull "C" prunable).isNone)
+    "full projection pruned the incompatible continuation of a shared send"
+
 private def compileRecursiveEndpoint : IO Unit := do
   let localType : Mpst.Scoped.Local (Fin 2) String String 0 :=
     .mu (.branch (.send, 1) "start" []
@@ -411,6 +500,7 @@ def main : IO Unit := do
   checkControlGraph
   checkObservableHeads
   checkHeadFrontiers
+  checkFullProjection
   compileRecursiveEndpoint
   checkGraphMerge
   expectLowerError "msg() from A to B, C;" "single receiver"

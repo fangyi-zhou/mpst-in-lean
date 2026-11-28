@@ -171,6 +171,20 @@ private def mergedChoice (dir : Direction) (peer : Role)
     ((rest.map (alignOne rightAlts) ++
       (rightAlts.filter (fun alt => (byLabel (Alternative.label alt) (first :: rest)).isNone)).map Aligned.right).map Aligned.branch)
 
+/-- Merge visible menus and group the continuations of shared labels.
+The caller must check that the grouped successor states can also be merged. -/
+def mergeHeads (combine : A → A → A) :
+    Head Role Label SortName A → Head Role Label SortName A → Option (Head Role Label SortName A)
+  | .end, .end => some .end
+  | .choice dir peer first rest, .choice dir' peer' other more =>
+    if dir = dir' && peer = peer' &&
+        (align (first :: rest) (other :: more)).all (Aligned.acceptable dir (fun _ => true)) then
+      some ((mergedChoice dir peer first rest (other :: more)).map (fun
+        | .left state | .right state => state
+        | .both left right => combine left right))
+    else none
+  | _, _ => none
+
 omit [DecidableEq Role] [DecidableEq SortName] in
 private theorem mergedChoice_alts (dir : Direction) (peer : Role) (first : Alternative Label SortName A)
     (rest : List (Alternative Label SortName A)) (rightAlts : List (Alternative Label SortName B)) :
