@@ -96,6 +96,10 @@ type and compiled CFSM network admit exactly the same finite prefixes of
 send and receive events. The CFSM network starts with empty, unbounded
 FIFO queues.
 
+The [independent loops example](examples/IndependentLoops/Proof.lean)
+checks that two disjoint communication pairs under a shared binder can
+interleave in any order consistent with each channel's FIFO queue.
+
 `Mpst.Scoped.Global.project` returns scoped local types for labelled branching
 and guarded recursion. Plain merge requires identical local continuations
 across branches for a role outside the choice channel. A loop that offers

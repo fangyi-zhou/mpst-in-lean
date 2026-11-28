@@ -51,5 +51,6 @@
 47. Connect executable guarded plain-merge projection with the asynchronous runtime projection.
 48. Verify scoped erasure for plain merge and participant absence for discarded recursion.
 49. Prove that the guarded recursive projector establishes runtime endpoint projection.
+50. Verify arbitrary interleavings of two disjoint communication pairs under one recursion binder.
 
 ## To do
