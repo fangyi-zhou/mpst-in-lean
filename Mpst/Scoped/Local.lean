@@ -75,6 +75,53 @@ mutual
         by simp only [eraseBranches, head.property, tail.property]⟩
 end
 
+mutual
+  theorem reify_erase : ∀ {depth : Nat} (type : Scoped.Local Role Label SortName depth),
+      (reify depth (erase type)).map Subtype.val = some type
+    | _, .end => rfl
+    | _, .var index => by simp [erase, reify, index.isLt]
+    | depth, .mu body => by
+      have recovered := reify_erase body
+      cases run : reify (depth + 1) (erase body) with
+      | none => simp [run] at recovered
+      | some body' =>
+        have same : body'.val = body := by simpa [run] using recovered
+        simp [erase, reify, run, same]
+    | depth, .branch (direction, peer) label sorts next rest => by
+      have head := reify_erase next
+      have tail := reifyBranches_erase rest
+      cases headRun : reify depth (erase next) with
+      | none => simp [headRun] at head
+      | some first =>
+        cases tailRun : reifyBranches depth (eraseBranches rest) with
+        | none => simp [tailRun] at tail
+        | some remaining =>
+          have headEq : first.val = next := by simpa [headRun] using head
+          have tailEq : remaining.val = rest := by simpa [tailRun] using tail
+          simp [erase, reify, headRun, tailRun, headEq, tailEq]
+
+  theorem reifyBranches_erase : ∀ {depth : Nat} (rest : Branches (Direction × Role) Label SortName depth),
+      (reifyBranches depth (eraseBranches rest)).map Subtype.val = some rest
+    | _, .nil => rfl
+    | depth, .cons label sorts next rest => by
+      have head := reify_erase next
+      have tail := reifyBranches_erase rest
+      cases headRun : reify depth (erase next) with
+      | none => simp [headRun] at head
+      | some first =>
+        cases tailRun : reifyBranches depth (eraseBranches rest) with
+        | none => simp [tailRun] at tail
+        | some remaining =>
+          have headEq : first.val = next := by simpa [headRun] using head
+          have tailEq : remaining.val = rest := by simpa [tailRun] using tail
+          simp [eraseBranches, reifyBranches, headRun, tailRun, headEq, tailEq]
+end
+
+theorem erase_injective {depth : Nat} {first second : Scoped.Local Role Label SortName depth}
+    (same : erase first = erase second) : first = second := by
+  apply Option.some.inj
+  rw [← reify_erase first, ← reify_erase second, same]
+
 end Local
 
 end Mpst.Scoped
