@@ -126,9 +126,10 @@ on entry to `mu`. The next visible state anchors pending binders, and a
 recursion variable becomes a back edge to its anchor. The compiler emits
 one edge per alternative and checks guardedness, distinct labels, and
 channel endpoints. [Recursive Quote](examples/RecursiveQuote/README.md)
-shows the whole pipeline from source to both endpoint machines. The
-compiler trace theorem above is for the linear compiler and uses the
-synchronous machine product.
+shows the whole pipeline from source to both endpoint machines.
+`Mpst.Cfsm.compileLocal_bisimulation` proves that every successfully
+compiled machine matches its input local type step for step from the initial
+state. The correspondence includes recursive back edges.
 
 `Mpst.Theory.Compatibility` formalizes basic machines and multiparty
 compatibility as the dual-path property from stable 1-bounded reachable

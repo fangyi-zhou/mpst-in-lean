@@ -40,6 +40,7 @@
 36. Define scoped asynchronous global reduction with in-flight selections and test ordering.
 37. Define the asynchronous transition system of projected local types.
 38. Lift endpoint simulations to finite traces of the buffered machine product.
+39. Prove that compilation of guarded local types preserves and reflects endpoint transitions.
 40. Prove trace correspondence between asynchronous global reduction and projected local configurations.
 42. Project in-flight global choices to FIFO queues and prove preservation by global reduction.
 43. Factor local transitions through the first visible choice after leading recursion unfolds.
@@ -49,6 +50,5 @@
 
 ## To do
 
-39. Prove that compilation of guarded local types preserves and reflects endpoint transitions.
 41. Compose the results for trace equivalence with the compiled CFSMs.
 47. Connect executable guarded plain-merge projection with the asynchronous runtime projection.
