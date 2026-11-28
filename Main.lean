@@ -5,33 +5,23 @@ open Mpst.Scribble
 
 private def run (command path : String) : IO UInt32 := do
   let source ← IO.FS.readFile path
-  match Mpst.Scribble.parse source with
+  let parsed := Mpst.Scribble.parse source
+  let output := if command == "parse" then parsed.map repr else (parsed.bind lower).map repr
+  match output with
+  | .ok rendered =>
+    IO.println rendered
+    return 0
   | .error diagnostic =>
     IO.eprintln s!"{path}:{diagnostic}"
     return 1
-  | .ok document =>
-    if command == "parse" then
-      IO.println (repr document)
-      return 0
-    match lower document with
-    | .ok protocols =>
-      IO.println (repr protocols)
-      return 0
-    | .error diagnostic =>
-      IO.eprintln s!"{path}:{diagnostic}"
-      return 1
 
 def main (args : List String) : IO UInt32 := do
-  match args with
-  | [command, path] =>
+  if let [command, path] := args then
     if command == "parse" || command == "lower" then
-      try run command path
+      try
+        return ← run command path
       catch error =>
         IO.eprintln (toString error)
         return 1
-    else
-      IO.eprintln "Usage: mpst (parse|lower) FILE"
-      return 2
-  | _ =>
-    IO.eprintln "Usage: mpst (parse|lower) FILE"
-    return 2
+  IO.eprintln "Usage: mpst (parse|lower) FILE"
+  return 2
