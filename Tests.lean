@@ -1,3 +1,4 @@
+import Mpst.Scoped.ControlGraph
 import Mpst.Scoped.ReifyGraph
 import Mpst.Scoped.Projection
 import Mpst.Scoped.CompiledTraces
@@ -270,6 +271,40 @@ private def projectRecursion : IO Unit := do
   let unguarded : ScopedGlobalType 0 := .mu (.var 0)
   check ((Mpst.Scoped.Global.project "A" unguarded).isNone) "expected unguarded global recursion to be rejected"
 
+private def checkControlGraph : IO Unit := do
+  let globalType ← lowerOne "
+    protocol P(role A, role B, role C, role D) {
+      rec Outer {
+        enter() from A to B;
+        rec Inner {
+          choice at C {
+            again() from C to D;
+            continue Inner;
+          } or {
+            back() from C to D;
+            continue Outer;
+          }
+        }
+      }
+    }"
+  let .ok graph := Mpst.Scoped.Control.compile globalType
+    | throw (IO.userError "scoped global type failed to compile to a control graph")
+  check (graph.size == 2) "recursion should allocate no silent control nodes"
+  let .branch channel enter [] _ := graph.head graph.start
+    | throw (IO.userError "missing first communication in control graph")
+  check (channel.sender == "A" && channel.receiver == "B" && enter.label == "enter")
+    "control graph changed the first communication"
+  let .branch channel again [back] _ := graph.head enter.next
+    | throw (IO.userError "missing inner choice in control graph")
+  check (channel.sender == "C" && channel.receiver == "D" && again.label == "again" && back.label == "back")
+    "control graph changed the inner choice"
+  check (again.next == enter.next && back.next == graph.start && enter.next != graph.start)
+    "control graph captured the wrong recursion binder"
+  let unguarded : ScopedGlobalType 0 := .mu (.var 0)
+  let .error (.unguardedVariable 0) := Mpst.Scoped.Control.compile unguarded
+    | throw (IO.userError "control graph accepted an unguarded recursion")
+  pure ()
+
 private def compileRecursiveEndpoint : IO Unit := do
   let localType : Mpst.Scoped.Local (Fin 2) String String 0 :=
     .mu (.branch (.send, 1) "start" []
@@ -327,6 +362,7 @@ def main : IO Unit := do
   lowerBinders
   projectChoices
   projectRecursion
+  checkControlGraph
   compileRecursiveEndpoint
   checkGraphMerge
   expectLowerError "msg() from A to B, C;" "single receiver"

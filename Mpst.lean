@@ -1,4 +1,5 @@
 import Mpst.Scoped.CompiledTraces
+import Mpst.Scoped.ControlGraph
 import Mpst.Scoped.MergeFamily
 import Mpst.Scoped.ReifyGraph
 import Mpst.Scribble.Parser
