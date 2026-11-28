@@ -72,10 +72,10 @@
 74. Prove that graph full projection succeeds exactly when it has a rooted deterministic menu candidate, and that it is greatest among such candidates.
 75. Share the guardedness and unique-label checks and prove they suffice for closed control graph compilation.
 76. Prove that every successful closed plain projection also fully projects, with a bisimulation relating both local types.
+58. Prove that each reachable projection subset is the nonempty half meet of the singleton projections of its member control states.
 
 ## To do
 
-58. Prove that each reachable projection subset is the nonempty half meet of the singleton projections of its member control states.
 59. Relate merged runtime projections to endpoint configurations through half subtyping and prove forward async simulation with residual association.
 60. Prove FIFO receive admissibility through hidden choices and backward async simulation with residual association.
 61. Compose both directions with the CFSM compiler. Check recursive binder identity, strict extension of conservative full merge, and the counterexample to output pruning.

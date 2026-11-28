@@ -402,28 +402,40 @@ theorem fullHead_successors_nonempty {key : BitVec graph.size} {result : SubsetH
   obtain ⟨before, _, rfl⟩ := List.mem_map.mp present
   exact ⟨before.next, mem_singleton_subset.mpr rfl⟩
 
+theorem fullHead_nonempty_subset {key : BitVec graph.size} {result : SubsetHead}
+    (success : graph.fullHead role key = some result) :
+    ∃ state, key.getLsb state = true := by
+  obtain ⟨first, rest, found, _⟩ := fullHead_data graph role success
+  obtain ⟨state, present, _⟩ := (collected_frontier_menus graph role found first).mp List.mem_cons_self
+  exact ⟨state, present⟩
+
 end Heads
 
-/-- Project a role with full receive merging and exact send menus. A subset
-represents the global alternatives whose local continuations must be merged. -/
-def projectFull [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
-    (graph : Graph (Channel Role) Label SortName) (role : Role) : Option (Local.Graph Role Label SortName) :=
-  let root := singleton graph.start
+/-- Project a role from a single control state, using full receive merges
+and exact send menus. -/
+def projectAt [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
+    (graph : Graph (Channel Role) Label SortName) (role : Role) (start : Fin graph.size) : Option (Local.Graph Role Label SortName) :=
+  let root := singleton start
   let explored := visit (graph.fullHead role) root [root] [] List.nodup_nil
     (by simp) (.inr List.mem_cons_self) (by simp)
   match explored with
   | none => none
   | some table => some table.toGraph
 
+/-- Full-merge projection from the graph's initial state. -/
+def projectFull [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
+    (graph : Graph (Channel Role) Label SortName) (role : Role) : Option (Local.Graph Role Label SortName) :=
+  graph.projectAt role graph.start
+
 /-- Every linked edge uses the target subset computed for its menu. This holds
 at the start and at every reachable state, including cycles. -/
-theorem projectFull_respects_heads [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
+theorem projectAt_respects_heads [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
     {graph : Graph (Channel Role) Label SortName} {role : Role} {endpoint : Local.Graph Role Label SortName}
-    (success : graph.projectFull role = some endpoint) :
+    {start : Fin graph.size} (success : graph.projectAt role start = some endpoint) :
     ∃ encode : endpoint.State → BitVec graph.size,
-      encode endpoint.start = BitVec.twoPow graph.size graph.start.val ∧
+      encode endpoint.start = BitVec.twoPow graph.size start.val ∧
       ∀ state, graph.fullHead role (encode state) = some ((endpoint.head state).map encode) := by
-  unfold projectFull at success
+  unfold projectAt at success
   dsimp only at success
   split at success
   · cases success
@@ -436,6 +448,14 @@ theorem projectFull_respects_heads [DecidableEq Role] [DecidableEq Label] [Decid
       some (table.heads[state.val].map (rowKey table.rows))
     rw [ClosedRows.heads, Vector.getElem_ofFn, linkHead_keys]
     exact table.realizes _ (List.getElem_mem state.isLt)
+
+theorem projectFull_respects_heads [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
+    {graph : Graph (Channel Role) Label SortName} {role : Role} {endpoint : Local.Graph Role Label SortName}
+    (success : graph.projectFull role = some endpoint) :
+    ∃ encode : endpoint.State → BitVec graph.size,
+      encode endpoint.start = BitVec.twoPow graph.size graph.start.val ∧
+      ∀ state, graph.fullHead role (encode state) = some ((endpoint.head state).map encode) :=
+  projectAt_respects_heads success
 
 /-- Each edge in a projected endpoint covers the corresponding frontier
 menus, with distinct labels and finite exposures at every represented state. -/
@@ -459,22 +479,30 @@ theorem projectFull_frontier_bounds [DecidableEq Role] [DecidableEq Label] [Deci
 
 /-- A set of subsets containing the initial one, with a defined head and
 all target subsets inside the set, is enough for full projection to succeed. -/
-theorem projectFull_of_head_closed [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
-    {graph : Graph (Channel Role) Label SortName} {role : Role}
-    (invariant : BitVec graph.size → Prop) (root : invariant (BitVec.twoPow graph.size graph.start.val))
+theorem projectAt_of_head_closed [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
+    {graph : Graph (Channel Role) Label SortName} {role : Role} {start : Fin graph.size}
+    (invariant : BitVec graph.size → Prop) (root : invariant (BitVec.twoPow graph.size start.val))
     (progress : ∀ key, invariant key → ∃ head, graph.fullHead role key = some head ∧
       ∀ alt ∈ head.alternatives, invariant alt.next) :
-    (graph.projectFull role).isSome := by
-  unfold projectFull
+    (graph.projectAt role start).isSome := by
+  unfold projectAt
   dsimp only
-  have succeeds := visit_of_closed (graph.fullHead role) (singleton graph.start) invariant progress
-    [singleton graph.start] [] List.nodup_nil (by simp) (.inr List.mem_cons_self) (by simp)
+  have succeeds := visit_of_closed (graph.fullHead role) (singleton start) invariant progress
+    [singleton start] [] List.nodup_nil (by simp) (.inr List.mem_cons_self) (by simp)
     (fun key member => (List.mem_singleton.mp member).symm ▸ root)
   split
   · rename_i missing
     rw [missing] at succeeds
     cases succeeds
   · rfl
+
+theorem projectFull_of_head_closed [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
+    {graph : Graph (Channel Role) Label SortName} {role : Role}
+    (invariant : BitVec graph.size → Prop) (root : invariant (BitVec.twoPow graph.size graph.start.val))
+    (progress : ∀ key, invariant key → ∃ head, graph.fullHead role key = some head ∧
+      ∀ alt ∈ head.alternatives, invariant alt.next) :
+    (graph.projectFull role).isSome :=
+  projectAt_of_head_closed invariant root progress
 
 theorem projectFull_head_closed_iff [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
     (graph : Graph (Channel Role) Label SortName) (role : Role) :
