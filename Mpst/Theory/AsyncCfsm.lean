@@ -73,6 +73,26 @@ def QueueStep (event : Event n Message) (before after : Queues n Message) : Prop
     | .receive => before event.channel = event.message :: after event.channel) ∧
   ∀ channel, channel ≠ event.channel → after channel = before channel
 
+theorem QueueStep.unique {event : Event n Message} {before left right : Queues n Message}
+    (first : QueueStep event before left) (second : QueueStep event before right) : left = right := by
+  funext channel
+  by_cases same : channel = event.channel
+  · subst channel
+    cases direction : event.direction with
+    | send =>
+      have firstQueue : left event.channel = before event.channel ++ [event.message] := by
+        simpa only [direction] using first.1
+      have secondQueue : right event.channel = before event.channel ++ [event.message] := by
+        simpa only [direction] using second.1
+      exact firstQueue.trans secondQueue.symm
+    | receive =>
+      have firstQueue : before event.channel = event.message :: left event.channel := by
+        simpa only [direction] using first.1
+      have secondQueue : before event.channel = event.message :: right event.channel := by
+        simpa only [direction] using second.1
+      exact (List.cons.inj (firstQueue.symm.trans secondQueue)).2
+  · exact (first.2 channel same).trans (second.2 channel same).symm
+
 def Step {system : Network n Message} (event : Event n Message)
     (before after : Configuration system) : Prop :=
   ControlStep event before.controls after.controls ∧ QueueStep event before.queues after.queues

@@ -8,6 +8,7 @@ import Mpst.Scoped.LocalHead
 import Mpst.Scoped.AsyncQueueProjection
 import Mpst.Scoped.AsyncEndpointProjection
 import Mpst.Scoped.AsyncSoundness
+import Mpst.Scoped.AsyncCompleteness
 import Mpst.Scoped.FifoBisimulation
 import Mpst.Scoped.Projection
 import Mpst.Scribble.Grammar

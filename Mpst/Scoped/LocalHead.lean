@@ -30,6 +30,16 @@ inductive HeadStep (direction : Direction) (peer : Role) (label : Label) (sorts 
   | select : Branches.Selects label sorts next (.cons first payloads continuation rest) →
       HeadStep direction peer label sorts (.branch (direction, peer) first payloads continuation rest) next
 
+theorem HeadStep.choice_of_branch {direction branchDirection : Direction} {peer branchPeer : Role}
+    {label firstLabel : Label} {sorts firstSorts : List SortName}
+    {first next : L} {rest : Branches (Direction × Role) Label SortName depth}
+    (move : HeadStep direction peer label sorts (.branch (branchDirection, branchPeer) firstLabel firstSorts first rest)
+      next) :
+    direction = branchDirection ∧ peer = branchPeer ∧
+      Branches.Selects label sorts next (.cons firstLabel firstSorts first rest) := by
+  cases move with
+  | select selected => exact ⟨rfl, rfl, selected⟩
+
 theorem HeadStep.step {direction : Direction} {peer : Role} {label : Label} {sorts : List SortName}
     {head after : L} (step : HeadStep direction peer label sorts head after) :
     Step direction peer label sorts head after := by

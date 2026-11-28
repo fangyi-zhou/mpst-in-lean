@@ -78,9 +78,11 @@ full receive choice until it consumes the selected message. During that time
 the other endpoints project through the selected continuation.
 [Zooid, Figure 3b and Definition 3.11](https://arxiv.org/abs/2103.10269).
 
-`Mpst.Scoped.Async.global_run_to_local` proves that every finite global
-run from a related state has a matching projected FIFO run and preserves the
-relation between the residual states.
+`Mpst.Scoped.Async.global_local_traces_iff` equates the finite traces of
+a global term and a FIFO configuration related by runtime projection.
+Both simulations preserve the relation on residual states. The link from
+executable plain-merge projection to runtime projection is tracked in
+[TODO 47](TODO.md).
 
 `Mpst.Scoped.Async.fifo_traces_iff` lifts per-endpoint bisimulations to
 equivalence of finite traces in the FIFO product. The proof gives matching
