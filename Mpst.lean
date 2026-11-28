@@ -5,3 +5,4 @@ import Mpst.Scribble.Desugaring
 import Mpst.Scribble.ScopedDesugaring
 import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility
+import Mpst.Process.Typing

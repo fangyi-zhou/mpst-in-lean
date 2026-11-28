@@ -79,5 +79,10 @@
 61. Compose both directions with the CFSM compiler. Check recursive binder identity, strict extension of conservative full merge, and the counterexample to output pruning.
 62. Compare acceptance with unrestricted full coinductive projection and check a hidden-cycle witness against the same FIFO trace contract.
 63. Add the standalone [bibliography](BIBLIOGRAPHY.md) with primary sources and notes on how the papers inform the implementation and proofs.
+78. Define intrinsically scoped endpoint processes with typed payloads, conditionals, and recursion. Prove preservation against local type steps.
 
 ## To do
+
+79. Compose processes with value-carrying FIFO queues and prove preservation at the network level.
+80. Connect finite traces of typed process networks to successful global projection and CFSM compilation.
+81. Check a recursive process example with value-dependent communication and a FIFO head mismatch.
