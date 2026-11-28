@@ -106,6 +106,8 @@ bisimilar to their full projections.
 FIFO trace correspondence for full-merge endpoints. The
 [output-pruning proof](examples/FullMerge/OutputPruning.lean) exhibits a
 global send prefix that would be lost if a merge removed an output label.
+The [hidden-cycle example](examples/FullMerge/README.md) checks a wider
+coinductive projection whose endpoints admit an extra prefix.
 
 The [independent loops example](examples/IndependentLoops/Proof.lean)
 checks that two disjoint communication pairs under a shared binder can
