@@ -44,6 +44,7 @@
 43. Factor local transitions through the first visible choice after leading recursion unfolds.
 44. Define the projection invariant for in-flight choices and recursive endpoints.
 45. Prove the participation and determinism lemmas for asynchronous endpoint projection.
+46. Simulate asynchronous global steps and finite runs in projected FIFO configurations.
 
 ## To do
 
