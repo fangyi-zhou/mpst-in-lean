@@ -29,6 +29,10 @@ abbrev Global (Role Label SortName : Type) := Term (Channel Role) Label SortName
 
 variable {Guard Label SortName : Type} {source target : Nat}
 
+def Branches.labels : {depth : Nat} → Branches Guard Label SortName depth → List Label
+  | _, .nil => []
+  | _, .cons label _ _ rest => label :: rest.labels
+
 def liftRenaming (f : Fin source → Fin target) : Fin (source + 1) → Fin (target + 1) :=
   Fin.cases 0 (fun index => (f index).succ)
 

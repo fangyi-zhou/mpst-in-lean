@@ -49,11 +49,6 @@ private def addEdge {owner : Fin n} (source target : Nat)
     Compiler Label SortName owner Unit :=
   modify fun state => { state with edges := ⟨source, event.val, target, event.property⟩ :: state.edges }
 
-private def labels : {depth : Nat} →
-    Scoped.Branches (Direction × Fin n) Label SortName depth → List Label
-  | _, .nil => []
-  | _, .cons label _ _ rest => label :: labels rest
-
 variable [DecidableEq Label]
 
 mutual
@@ -69,7 +64,7 @@ mutual
       | some target => pure target
     | _, scope, .branch (direction, peer) label sorts next rest =>
       if distinct : owner ≠ peer then do
-        if ¬ (label :: labels rest).Nodup then
+        if ¬ (label :: rest.labels).Nodup then
           throw .duplicateLabel
         let source ← fresh
         let guarded := fun index => (scope index).or (some source)

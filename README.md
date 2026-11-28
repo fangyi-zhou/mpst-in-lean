@@ -72,6 +72,12 @@ from an initial type starts with empty queues and projects to the same
 queue operations along its trace. The invariant follows
 [Zooid, Definition 3.8](https://arxiv.org/abs/2103.10269).
 
+`Mpst.Scoped.Async.ProjectsConfiguration` combines queue projection with
+coinductive projection onto scoped endpoint types. A receiver retains the
+full receive choice until it consumes the selected message. During that time
+the other endpoints project through the selected continuation.
+[Zooid, Figure 3b and Definition 3.11](https://arxiv.org/abs/2103.10269).
+
 `Mpst.Scoped.Async.fifo_traces_iff` lifts per-endpoint bisimulations to
 equivalence of finite traces in the FIFO product. The proof gives matching
 residual controls and identical queues after each trace.

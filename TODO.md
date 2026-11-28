@@ -42,6 +42,7 @@
 38. Lift endpoint simulations to finite traces of the buffered machine product.
 42. Project in-flight global choices to FIFO queues and prove preservation by global reduction.
 43. Factor local transitions through the first visible choice after leading recursion unfolds.
+44. Define the projection invariant for in-flight choices and recursive endpoints.
 
 ## To do
 

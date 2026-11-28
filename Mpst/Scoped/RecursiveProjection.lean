@@ -45,16 +45,12 @@ local notation "L" => Scoped.Local Role Label SortName
 local notation "GBranches" => Branches (Channel Role) Label SortName
 local notation "LBranches" => Branches (Direction × Role) Label SortName
 
-private def labels : {depth : Nat} → GBranches depth → List Label
-  | _, .nil => []
-  | _, .cons label _ _ rest => label :: labels rest
-
 mutual
   private def distinctLabels : {depth : Nat} → G depth → Bool
     | _, .end | _, .var _ => true
     | _, .mu body => distinctLabels body
     | _, .branch _ label _ next rest =>
-      decide (label :: labels rest).Nodup && distinctLabels next && distinctAlternatives rest
+      decide (label :: rest.labels).Nodup && distinctLabels next && distinctAlternatives rest
 
   private def distinctAlternatives : {depth : Nat} → GBranches depth → Bool
     | _, .nil => true
