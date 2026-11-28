@@ -1,5 +1,6 @@
 import Mpst.Scoped.RegularLocal
 import Mpst.Scoped.Substitution
+import Mpst.Scoped.Validation
 
 namespace Mpst.Scoped.Control
 
@@ -343,6 +344,97 @@ theorem compile_respects_heads {term : C} {graph : Graph Guard Label SortName}
   rw [Term.substitute_closed] at exposed
   exact ⟨view, exposed, fun state => matched state.val state.isLt⟩
 
+private theorem scopeFlags_enter {size depth : Nat} (scope : Scope depth size) :
+    (fun i : Fin (depth + 1) =>
+      (Fin.cases (motive := fun _ => Option (Fin size)) none scope i).isSome) =
+      (fun i => Fin.cases (motive := fun _ => Bool) false (fun j => (scope j).isSome) i) := by
+  funext index
+  refine Fin.cases ?_ (fun i => ?_) index
+  · rfl
+  · simp only [Fin.cases_succ]
+
+private theorem scopeFlags_assign {size depth : Nat} (scope : Scope depth size) (source : Fin size) :
+    (fun i => ((scope i).or (some source)).isSome) = fun _ => true := by
+  funext index
+  cases scope index <;> rfl
+
+mutual
+  private theorem compileFrom_accepts : ∀ {size depth : Nat} (term : T depth)
+      (scope : Scope depth size) (offset : Nat) (fits : offset + count term ≤ size),
+      term.guardedFrom (fun i => (scope i).isSome) → term.distinctLabels →
+      ∃ result, compileFrom scope offset term fits = .ok result
+    | _, _, .end, _, _, _, _, _ => ⟨_, by rw [compileFrom]⟩
+    | _, _, .var index, scope, offset, fits, guarded, _ => by
+      have known : (scope index).isSome := guarded
+      obtain ⟨target, bound⟩ := Option.isSome_iff_exists.mp known
+      exact ⟨(target, #v[]), by rw [compileFrom, bound]⟩
+    | _, _, .mu body, scope, offset, fits, guarded, unique => by
+      rw [compileFrom]
+      apply compileFrom_accepts body _ offset fits _ unique
+      rw [scopeFlags_enter]
+      exact guarded
+    | size, _, .branch action label sorts next rest, scope, offset, fits, guarded, unique => by
+      have checked : (decide (label :: rest.labels).Nodup && next.distinctLabels && rest.distinctAlternatives) = true :=
+        unique
+      obtain ⟨left, restLabels⟩ := Bool.and_eq_true_iff.mp checked
+      obtain ⟨distinct, nextLabels⟩ := Bool.and_eq_true_iff.mp left
+      have distinct : (label :: rest.labels).Nodup := of_decide_eq_true distinct
+      obtain ⟨nextGuarded, restGuarded⟩ := Bool.and_eq_true_iff.mp guarded
+      have space : offset + 1 + count next + countRest rest ≤ size := by
+        simpa only [count, ← Nat.add_assoc] using fits
+      let source : Fin size := ⟨offset, by omega⟩
+      let guardedScope := fun i => (scope i).or (some source)
+      have scopedNext : next.guardedFrom (fun i => (guardedScope i).isSome) := by
+        rw [scopeFlags_assign]
+        exact nextGuarded
+      obtain ⟨⟨target, child⟩, foundFirst⟩ :=
+        compileFrom_accepts next guardedScope (offset + 1) (by omega) scopedNext nextLabels
+      obtain ⟨tail, foundRest⟩ :=
+        compileRest_accepts rest guardedScope (offset + 1 + count next) space (scopeFlags_assign scope source)
+          restGuarded restLabels
+      rw [compileFrom, dite_eq_left distinct]
+      dsimp only [guardedScope, source] at foundFirst foundRest
+      dsimp only
+      rw [foundFirst]
+      change ∃ result, (compileRest _ _ rest _ >>= _) = .ok result
+      rw [foundRest]
+      exact ⟨_, rfl⟩
+
+  private theorem compileRest_accepts : ∀ {size depth : Nat} (rest : Branches Guard Label SortName depth)
+      (scope : Scope depth size) (offset : Nat) (fits : offset + countRest rest ≤ size),
+      (fun i => (scope i).isSome) = (fun _ => true) →
+      rest.guarded → rest.distinctAlternatives →
+      ∃ result, compileRest scope offset rest fits = .ok result
+    | _, _, .nil, _, _, _, _, _, _ => ⟨_, by rw [compileRest]⟩
+    | size, _, .cons label sorts next rest, scope, offset, fits, assigned, guarded, unique => by
+      obtain ⟨nextGuarded, restGuarded⟩ := Bool.and_eq_true_iff.mp guarded
+      obtain ⟨nextLabels, restLabels⟩ := Bool.and_eq_true_iff.mp unique
+      have space : offset + count next + countRest rest ≤ size := by
+        simpa only [countRest, ← Nat.add_assoc] using fits
+      have scopedNext : next.guardedFrom (fun i => (scope i).isSome) := by
+        rw [assigned]
+        exact nextGuarded
+      obtain ⟨⟨target, child⟩, foundFirst⟩ :=
+        compileFrom_accepts next scope offset (by omega) scopedNext nextLabels
+      obtain ⟨tail, foundRest⟩ :=
+        compileRest_accepts rest scope (offset + count next) space assigned restGuarded restLabels
+      rw [compileRest, foundFirst]
+      change ∃ result, (compileRest _ _ rest _ >>= _) = .ok result
+      rw [foundRest]
+      exact ⟨_, rfl⟩
+end
+
+/-- Closed guarded types with distinct labels compile successfully. -/
+theorem compile_accepts {term : C} (guarded : term.guarded) (unique : term.distinctLabels) :
+    ∃ graph, compile term = .ok graph := by
+  have initialized : term.guardedFrom (fun i => ((Fin.elim0 i : Option (Fin (count term)))).isSome) := by
+    have empty : (fun i : Fin 0 => ((Fin.elim0 i : Option (Fin (count term)))).isSome) = fun _ => true :=
+      funext fun i => i.elim0
+    rw [empty]
+    exact guarded
+  obtain ⟨⟨root, nodes⟩, found⟩ := compileFrom_accepts term Fin.elim0 0 (by simp) initialized unique
+  exact ⟨⟨count term, root, nodes.get⟩, by rw [compile, found]; rfl⟩
+
 end CompilerProof
 
 variable {Role : Type}
@@ -368,7 +460,7 @@ theorem Graph.toLocal_wellFormed (graph : Graph (Direction × Role) Label SortNa
   | «end» => exact List.nodup_nil
   | branch action first rest unique => exact unique
 
-private theorem MenuMatches.same_offers {State : Type} {related : C → State → Prop}
+theorem MenuMatches.same_offers {State : Type} {related : C → State → Prop}
     {offered : List (Alternative Label SortName State)} {branches : Branches Guard Label SortName 0}
     (matched : MenuMatches related offered branches) :
     Local.Includes related branches.alternatives offered ∧
