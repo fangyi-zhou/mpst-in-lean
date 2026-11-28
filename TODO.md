@@ -63,6 +63,7 @@
 66. Reify finite local graphs as guarded scoped types and verify that exposed heads and back edges are preserved.
 67. Compile scoped local and global syntax to finite control graphs with intrinsically bounded lexical targets.
 68. Decide role absence and finite head readiness on control graphs, including hidden recursion that can delay a role indefinitely.
+69. Compute finite visible head frontiers through hidden choices, preserving lexical branch targets, and prove exactness.
 
 ## To do
 

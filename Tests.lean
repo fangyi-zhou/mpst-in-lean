@@ -1,4 +1,4 @@
-import Mpst.Scoped.Observable
+import Mpst.Scoped.HeadFrontier
 import Mpst.Scoped.ReifyGraph
 import Mpst.Scoped.Projection
 import Mpst.Scoped.CompiledTraces
@@ -327,6 +327,30 @@ private def checkObservableHeads : IO Unit := do
   check (graph.start ∉ graph.blockedStates "A")
     "a role directly involved in the first offer should be able to act"
 
+  let some [.end] := graph.frontiers "Idle" graph.start
+    | throw (IO.userError "an absent role should expose end")
+  check ((graph.frontiers "C" graph.start).isNone) "a blocked role should have no finite frontier"
+
+private def checkHeadFrontiers : IO Unit := do
+  let globalType ← lowerOne "
+    protocol P(role A, role B, role C, role D) {
+      choice at A {
+        left() from A to B;
+        sent(Int) from C to D;
+      } or {
+        right() from A to B;
+        received(String) from C to D;
+      }
+    }"
+  let .ok graph := Mpst.Scoped.Control.compile globalType
+    | throw (IO.userError "frontier test protocol failed to compile")
+  let some [.choice .receive "C" sent [], .choice .receive "C" received []] :=
+    graph.frontiers "D" graph.start
+    | throw (IO.userError "hidden choice should expose both receiver menus")
+  check (sent.label == "sent" && sent.sorts == ["Int"] &&
+    received.label == "received" && received.sorts == ["String"] && sent.next != received.next)
+    "hidden exposure changed a label, payload, or branch target"
+
 private def compileRecursiveEndpoint : IO Unit := do
   let localType : Mpst.Scoped.Local (Fin 2) String String 0 :=
     .mu (.branch (.send, 1) "start" []
@@ -386,6 +410,7 @@ def main : IO Unit := do
   projectRecursion
   checkControlGraph
   checkObservableHeads
+  checkHeadFrontiers
   compileRecursiveEndpoint
   checkGraphMerge
   expectLowerError "msg() from A to B, C;" "single receiver"
