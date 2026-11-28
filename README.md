@@ -166,3 +166,26 @@ The definitions follow [Deniélou and Yoshida, ICALP 2013](https://arxiv.org/abs
 The paper’s synthesis and characterization theorems remain outside this development.
 
 Run the regression tests with `lake exe mpst-tests`.
+
+## Endpoint processes
+
+`Mpst.Process.Proc` defines endpoint programs in Lean. A send chooses a label
+and carries values whose types are determined by the payload signature. A receive
+offers a labelled menu of Lean functions over those values. Conditionals choose
+between programs at the same local type. Recursion uses `Fin` indices, and
+`Mpst.Process.Endpoint` pairs a closed program with a local typing derivation.
+The process syntax and typing follow [Zooid](https://arxiv.org/abs/2103.10269).
+The fixed-session calculus with value-carrying FIFO buffers follows the setup
+of [Precise Subtyping for Asynchronous Multiparty Sessions](https://arxiv.org/abs/2010.13925).
+
+`Configuration.step_preservation` proves that a process step advances the
+corresponding local configuration after erasing values down to their sorts.
+`global_traces_of_run` and `compiled_traces_of_run` prove inclusion of the
+resulting finite traces in the successfully projected global type and the
+compiled CFSM network. The [recursive round trip](examples/ProcessRoundTrip/RoundTrip.lean)
+checks both responses of a value-dependent server, two consecutive rounds,
+and FIFO ordering for messages with the same label and sorts.
+
+```sh
+lake env lean examples/ProcessRoundTrip/RoundTrip.lean
+```
