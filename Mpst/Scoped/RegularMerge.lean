@@ -634,15 +634,6 @@ private theorem align_distinct {first : List (Alternative Label SortName A)}
   have absent := Option.isNone_iff_eq_none.mp (List.mem_filter.mp extraMember).2
   exact byLabel_none.mp absent leftAlt present (label.trans (equal.trans label'.symm))
 
-omit [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName] in
-private theorem Head.map_labels (head : Head Role Label SortName A) (f : A → B) :
-    ((head.map f).alternatives.map Alternative.label) = head.alternatives.map Alternative.label := by
-  cases head with
-  | «end» => rfl
-  | choice _ _ _ _ =>
-    simp only [Head.map, Head.alternatives, List.map_cons, List.map_map]
-    rfl
-
 /-- A successful merge of well-formed graphs preserves label uniqueness. -/
 theorem mergeGraphs_wellFormed (leftWellFormed : left.WellFormed) (rightWellFormed : right.WellFormed)
     {result : Graph Role Label SortName} (success : mergeGraphs left right = some result) :

@@ -5,17 +5,87 @@ import Mpst.Scoped.ReifyGraph
 namespace Mpst.Scoped.Control.Graph
 
 variable {Role Label SortName : Type}
-open Mpst.Scoped.Local (Alternative Head mergeHeadFamily)
+open Mpst.Scoped.Local (Alternative Head mergeHeadFamily mergeHeadFamily_lower
+  mergeHeadFamily_of_common mergeHeadFamily_keeps_successors)
 
 private def singleton {width : Nat} (state : Fin width) : BitVec width :=
   BitVec.twoPow width state.val
 
+private theorem mem_singleton_subset {state target : Fin width} :
+    (singleton target).getLsb state = true ↔ target = state := by
+  change (BitVec.twoPow width target.val).getLsbD state.val = true ↔ _
+  simp only [BitVec.getLsbD_twoPow, Bool.and_eq_true, decide_eq_true_eq]
+  exact ⟨fun both => Fin.ext both.2, fun same => ⟨target.isLt, congrArg Fin.val same⟩⟩
+
+private theorem mem_union {a b : BitVec width} {state : Fin width} :
+    (a ||| b).getLsb state = true ↔ a.getLsb state = true ∨ b.getLsb state = true := by
+  change (a ||| b).getLsbD state.val = true ↔ _
+  rw [BitVec.getLsbD_or]
+  exact Iff.of_eq (Bool.or_eq_true _ _)
+
+private def subsetMembers (key : BitVec width) : List (Fin width) :=
+  (List.finRange width).filter key.getLsb
+
+private theorem mem_subsetMembers {key : BitVec width} {state : Fin width} :
+    state ∈ subsetMembers key ↔ key.getLsb state = true := by
+  simp [subsetMembers, List.mem_finRange]
+
+private def collectMenus {State : Type} (frontier : State → Option (List (Head Role Label SortName State))) :
+    List State → Option (List (Head Role Label SortName State))
+  | [] => some []
+  | state :: rest => do
+    let visible ← frontier state
+    let later ← collectMenus frontier rest
+    return visible ++ later
+
+private theorem collectMenus_of_total {State : Type} {frontier : State → Option (List (Head Role Label SortName State))}
+    {states : List State} (total : ∀ state ∈ states, (frontier state).isSome) :
+    (collectMenus frontier states).isSome := by
+  induction states with
+  | nil => rfl
+  | cons state rest ih =>
+    obtain ⟨head, found⟩ := Option.isSome_iff_exists.mp (total state List.mem_cons_self)
+    obtain ⟨tail, computed⟩ := Option.isSome_iff_exists.mp (ih (fun s member => total s (List.mem_cons_of_mem _ member)))
+    simp [collectMenus, found, computed]
+
+private theorem collectMenus_spec {State : Type} {frontier : State → Option (List (Head Role Label SortName State))}
+    {states : List State} {menus : List (Head Role Label SortName State)}
+    (found : collectMenus frontier states = some menus) :
+    (∀ state ∈ states, (frontier state).isSome) ∧
+    ∀ menu, menu ∈ menus ↔ ∃ state ∈ states, ∃ visible, frontier state = some visible ∧ menu ∈ visible := by
+  induction states generalizing menus with
+  | nil =>
+    have same := Option.some.inj found
+    subst menus
+    simp
+  | cons state rest ih =>
+    rw [collectMenus] at found
+    obtain ⟨first, exposed, after⟩ := Option.bind_eq_some_iff.mp found
+    obtain ⟨later, computed, joined⟩ := Option.bind_eq_some_iff.mp after
+    have same := Option.some.inj joined
+    subst menus
+    obtain ⟨total, origins⟩ := ih computed
+    refine ⟨?_, fun menu => ⟨?_, ?_⟩⟩
+    · intro other member
+      rcases List.mem_cons.mp member with rfl | later
+      · exact Option.isSome_iff_exists.mpr ⟨_, exposed⟩
+      · exact total _ later
+    · intro present
+      rcases List.mem_append.mp present with inFirst | inLater
+      · exact ⟨state, List.mem_cons_self, first, exposed, inFirst⟩
+      · obtain ⟨other, member, visible, itsFrontier, found⟩ := (origins menu).mp inLater
+        exact ⟨other, List.mem_cons_of_mem _ member, visible, itsFrontier, found⟩
+    · rintro ⟨other, member, visible, itsFrontier, present⟩
+      rcases List.mem_cons.mp member with rfl | inRest
+      · obtain rfl := Option.some.inj (itsFrontier.symm.trans exposed)
+        exact List.mem_append_left _ present
+      · exact List.mem_append_right _ ((origins menu).mpr ⟨other, inRest, visible, itsFrontier, present⟩)
+
 private def combine [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
     {width : Nat} (frontier : Fin width → Option (List (Head Role Label SortName (Fin width))))
     (key : BitVec width) : Option (Head Role Label SortName (BitVec width)) := do
-  let members := (List.finRange width).filter key.getLsb
-  let menus ← members.mapM frontier
-  let first :: rest := menus.flatten | none
+  let menus ← collectMenus frontier (subsetMembers key)
+  let first :: rest := menus | none
   mergeHeadFamily (· ||| ·) (first.map singleton) (rest.map (Head.map singleton))
 
 private abbrev Rows (Role Label SortName : Type) (width : Nat) :=
@@ -193,6 +263,147 @@ def fullHead [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
     BitVec graph.size → Option (Head Role Label SortName (BitVec graph.size)) :=
   combine (graph.frontiers role)
 
+section Heads
+
+variable [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
+variable (graph : Graph (Channel Role) Label SortName) (role : Role)
+
+local notation "SourceHead" => Head Role Label SortName (Fin graph.size)
+local notation "SubsetHead" => Head Role Label SortName (BitVec graph.size)
+
+/-- A menu contributed by a member of the subset, after traversing hidden prefixes. -/
+def FrontierMenu (key : BitVec graph.size) (menu : SourceHead) : Prop :=
+  ∃ state, key.getLsb state = true ∧ ∃ exposed, graph.ExposesFrontier role state exposed ∧ menu ∈ exposed
+
+omit [DecidableEq Label] [DecidableEq SortName] in
+private theorem collected_frontier_menus {key : BitVec graph.size} {menus : List SourceHead}
+    (found : collectMenus (graph.frontiers role) (subsetMembers key) = some menus) (menu : SourceHead) :
+    menu ∈ menus ↔ graph.FrontierMenu role key menu := by
+  rw [(collectMenus_spec found).2 menu]
+  constructor
+  · rintro ⟨state, member, exposed, output, present⟩
+    exact ⟨state, (mem_subsetMembers.mp member), exposed, (graph.frontiers_iff role).mp output, present⟩
+  · rintro ⟨state, member, exposed, output, present⟩
+    exact ⟨state, mem_subsetMembers.mpr member, exposed, (graph.frontiers_iff role).mpr output, present⟩
+
+omit [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName] in
+theorem FrontierMenu.distinct_labels {key : BitVec graph.size} {menu : SourceHead}
+    (origin : graph.FrontierMenu role key menu) : (menu.alternatives.map Alternative.label).Nodup := by
+  obtain ⟨_, _, _, exposed, offered⟩ := origin
+  exact exposed.distinct_labels graph role _ offered
+
+private theorem fullHead_data {key : BitVec graph.size} {result : SubsetHead}
+    (success : graph.fullHead role key = some result) :
+    ∃ first rest, collectMenus (graph.frontiers role) (subsetMembers key) = some (first :: rest) ∧
+      mergeHeadFamily (· ||| ·) (first.map singleton) (rest.map (Head.map singleton)) = some result := by
+  unfold fullHead combine at success
+  obtain ⟨menus, collected, merged⟩ := Option.bind_eq_some_iff.mp success
+  cases menus with
+  | nil => cases merged
+  | cons first rest => exact ⟨first, rest, collected, merged⟩
+
+theorem fullHead_ready {key : BitVec graph.size} {result : SubsetHead}
+    (success : graph.fullHead role key = some result) :
+    ∀ state, key.getLsb state = true → graph.HeadReady role state := by
+  obtain ⟨_, _, found, _⟩ := fullHead_data graph role success
+  exact fun state member => (graph.frontiers_isSome_iff role).mp
+    ((collectMenus_spec found).1 state (mem_subsetMembers.mpr member))
+
+omit [DecidableEq Label] [DecidableEq SortName] in
+private theorem mapped_menus_distinct {key : BitVec graph.size} {menus : List SourceHead}
+    (found : collectMenus (graph.frontiers role) (subsetMembers key) = some menus) :
+    ∀ menu ∈ menus.map (Head.map singleton), (menu.alternatives.map Alternative.label).Nodup := by
+  intro menu present
+  obtain ⟨original, offered, rfl⟩ := List.mem_map.mp present
+  rw [Head.map_labels]
+  exact ((collected_frontier_menus graph role found original).mp offered).distinct_labels graph role
+
+/-- Each visible head is a bound of all contributing menus. Continuations
+relate to the subset containing the original target. -/
+theorem fullHead_lower {key : BitVec graph.size} {result : SubsetHead}
+    (success : graph.fullHead role key = some result) :
+    (result.alternatives.map Alternative.label).Nodup ∧
+      ∀ menu, graph.FrontierMenu role key menu →
+        Head.Half (fun subset target => subset.getLsb target = true) result menu := by
+  obtain ⟨first, rest, collected, merged⟩ := fullHead_data graph role success
+  let includes (larger smaller : BitVec graph.size) :=
+    ∀ state, smaller.getLsb state = true → larger.getLsb state = true
+  have reflexive (key) : includes key key := fun _ present => present
+  have left (a b) : includes (a ||| b) a := fun _ present => mem_union.mpr (.inl present)
+  have right (a b) : includes (a ||| b) b := fun _ present => mem_union.mpr (.inr present)
+  have transitive {a b c} (first : includes a b) (second : includes b c) : includes a c :=
+    fun state present => first state (second state present)
+  obtain ⟨distinct, covers⟩ := mergeHeadFamily_lower (· ||| ·) reflexive left right transitive
+    (mapped_menus_distinct graph role collected) merged
+  refine ⟨distinct, ?_⟩
+  intro menu contributed
+  have offered := (collected_frontier_menus graph role collected menu).mpr contributed
+  have below := covers (menu.map singleton) (List.mem_map_of_mem offered)
+  exact (below.unmap_right singleton).mono (fun {key state} bound => bound state (mem_singleton_subset.mpr rfl))
+
+/-- A common head witness forces the subset head to exist. It also bounds
+each grouped successor whenever it bounds all of the corresponding targets. -/
+theorem fullHead_of_common {Witness : Type} {key : BitVec graph.size}
+    {witness : Head Role Label SortName Witness} {related : Witness → Fin graph.size → Prop}
+    (nonempty : ∃ state, key.getLsb state = true)
+    (ready : ∀ state, key.getLsb state = true → graph.HeadReady role state)
+    (distinct : (witness.alternatives.map Alternative.label).Nodup)
+    (bounds : ∀ menu, graph.FrontierMenu role key menu → Head.Half related witness menu) :
+    ∃ result, graph.fullHead role key = some result ∧ Head.Half
+      (fun next subset => ∀ state, subset.getLsb state = true → related next state) witness result := by
+  have total : ∀ state ∈ subsetMembers key, (graph.frontiers role state).isSome :=
+    fun state present => (graph.frontiers_isSome_iff role).mpr (ready state (mem_subsetMembers.mp present))
+  obtain ⟨menus, collected⟩ := Option.isSome_iff_exists.mp (collectMenus_of_total total)
+  have notEmpty : menus ≠ [] := by
+    obtain ⟨state, member⟩ := nonempty
+    obtain ⟨exposed, found⟩ := Option.isSome_iff_exists.mp (total state (mem_subsetMembers.mpr member))
+    have visible := (graph.frontiers_sound role found).nonempty graph role
+    cases exposed with
+    | nil => exact (visible rfl).elim
+    | cons first rest =>
+      have offered := (collected_frontier_menus graph role collected first).mpr
+        ⟨state, member, _, graph.frontiers_sound role found, List.mem_cons_self⟩
+      rintro rfl
+      exact List.not_mem_nil offered
+  cases menus with
+  | nil => exact (notEmpty rfl).elim
+  | cons first rest =>
+    let groupedBound (next : Witness) (subset : BitVec graph.size) :=
+      ∀ state, subset.getLsb state = true → related next state
+    have group {x a b} (left : groupedBound x a) (right : groupedBound x b) : groupedBound x (a ||| b) := by
+      intro state present
+      rcases mem_union.mp present with inLeft | inRight
+      · exact left state inLeft
+      · exact right state inRight
+    have allBounds : ∀ menu ∈ (first :: rest).map (Head.map singleton), Head.Half groupedBound witness menu := by
+      intro menu offered
+      obtain ⟨source, present, rfl⟩ := List.mem_map.mp offered
+      apply (bounds source ((collected_frontier_menus graph role collected source).mp present)).map_right singleton
+      intro next state related here member
+      obtain rfl := mem_singleton_subset.mp member
+      exact related
+    obtain ⟨result, merged, bound⟩ := mergeHeadFamily_of_common (· ||| ·) group distinct
+      (mapped_menus_distinct graph role collected) allBounds
+    refine ⟨result, ?_, bound⟩
+    unfold fullHead combine
+    rw [collected]
+    exact merged
+
+theorem fullHead_successors_nonempty {key : BitVec graph.size} {result : SubsetHead}
+    (success : graph.fullHead role key = some result) :
+    ∀ alt ∈ result.alternatives, ∃ state, alt.next.getLsb state = true := by
+  obtain ⟨first, rest, _, merged⟩ := fullHead_data graph role success
+  apply mergeHeadFamily_keeps_successors (· ||| ·) (valid := fun key => ∃ state, key.getLsb state = true)
+    (fun ⟨s, present⟩ _ => ⟨s, mem_union.mpr (.inl present)⟩) _ merged
+  intro menu offered alt present
+  change menu ∈ (first :: rest).map (Head.map singleton) at offered
+  obtain ⟨original, _, rfl⟩ := List.mem_map.mp offered
+  rw [Head.alternatives_map] at present
+  obtain ⟨before, _, rfl⟩ := List.mem_map.mp present
+  exact ⟨before.next, mem_singleton_subset.mpr rfl⟩
+
+end Heads
+
 /-- Project a role with full receive merging and exact send menus. A subset
 represents the global alternatives whose local continuations must be merged. -/
 def projectFull [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
@@ -225,6 +436,26 @@ theorem projectFull_respects_heads [DecidableEq Role] [DecidableEq Label] [Decid
       some (table.heads[state.val].map (rowKey table.rows))
     rw [ClosedRows.heads, Vector.getElem_ofFn, linkHead_keys]
     exact table.realizes _ (List.getElem_mem state.isLt)
+
+/-- Each edge in a projected endpoint covers the corresponding frontier
+menus, with distinct labels and finite exposures at every represented state. -/
+theorem projectFull_frontier_bounds [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName]
+    {graph : Graph (Channel Role) Label SortName} {role : Role} {endpoint : Local.Graph Role Label SortName}
+    (success : graph.projectFull role = some endpoint) :
+    endpoint.WellFormed ∧ ∃ encode : endpoint.State → BitVec graph.size,
+      encode endpoint.start = BitVec.twoPow graph.size graph.start.val ∧
+      ∀ state,
+        (∀ source, (encode state).getLsb source = true → graph.HeadReady role source) ∧
+        ∀ menu, graph.FrontierMenu role (encode state) menu → Head.Half
+          (fun target source => (encode target).getLsb source = true) (endpoint.head state) menu := by
+  obtain ⟨encode, root, heads⟩ := projectFull_respects_heads success
+  refine ⟨?_, encode, root, ?_⟩
+  · intro state
+    simpa only [Head.map_labels] using (graph.fullHead_lower role (heads state)).1
+  · intro state
+    refine ⟨graph.fullHead_ready role (heads state), ?_⟩
+    intro menu contributed
+    exact ((graph.fullHead_lower role (heads state)).2 menu contributed).unmap_left encode
 
 /-- A set of subsets containing the initial one, with a defined head and
 all target subsets inside the set, is enough for full projection to succeed. -/

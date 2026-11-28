@@ -39,6 +39,10 @@ def Head.map (f : A → B) : Head Role Label SortName A → Head Role Label Sort
     (head.map mapState).alternatives = head.alternatives.map (Alternative.map mapState) := by
   cases head <;> rfl
 
+@[simp] theorem Head.map_labels (head : Head Role Label SortName A) (mapState : A → B) :
+    (head.map mapState).alternatives.map Alternative.label = head.alternatives.map Alternative.label := by
+  simp [List.map_map, Function.comp_def, Alternative.map]
+
 /-- Every alternative on the left has a match on the right with the same
 label and payload signature. Continuations are compared by the given relation. -/
 def Includes (related : A → B → Prop) (left : List (Alternative Label SortName A))
@@ -138,22 +142,33 @@ theorem Head.Half.map_right {left : Head Role Label SortName A} {right : Head Ro
     Head.Half mapped left (right.map f) := by
   simpa only [Head.map_id] using related.map id f lift
 
+theorem Head.Half.unmap {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {rel : C → D → Prop} (f : A → C) (g : B → D) (related : Head.Half rel (left.map f) (right.map g)) :
+    Head.Half (fun a b => rel (f a) (g b)) left right := by
+  cases left with
+  | «end» =>
+    cases right with
+    | «end» => exact .end
+    | choice => cases related
+  | choice direction peer first rest =>
+    cases right with
+    | «end» => cases related
+    | choice direction' peer' other more =>
+      cases direction <;> cases direction' <;> cases related
+      · rename_i outputs inputs
+        exact .send (Includes.unmap f g outputs) (Includes.unmap g f (rel := fun d c => rel c d) inputs)
+      · rename_i inputs
+        exact .receive (Includes.unmap g f (rel := fun d c => rel c d) inputs)
+
+theorem Head.Half.unmap_left {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {rel : C → B → Prop} (f : A → C) (related : Head.Half rel (left.map f) right) :
+    Head.Half (fun a b => rel (f a) b) left right :=
+  Head.Half.unmap f (id : B → B) (by simpa only [Head.map_id] using related)
+
 theorem Head.Half.unmap_right {left : Head Role Label SortName A} {right : Head Role Label SortName B}
     {rel : A → C → Prop} (f : B → C) (related : Head.Half rel left (right.map f)) :
-    Head.Half (fun a b => rel a (f b)) left right := by
-  cases right with
-  | «end» => cases related; exact .end
-  | choice dir peer other more =>
-    cases dir
-    · cases related with
-      | send outputs inputs =>
-        refine .send (Includes.unmap (id : A → A) f ?_) (Includes.unmap f (id : A → A) (rel := fun c a => rel a c) ?_)
-        · simpa only [Alternative.map_id, List.map_id_fun, List.map_cons, id_eq] using outputs
-        · simpa only [Alternative.map_id, List.map_id_fun, List.map_cons, id_eq] using inputs
-    · cases related with
-      | receive inputs =>
-        refine .receive (Includes.unmap f (id : A → A) (rel := fun c a => rel a c) ?_)
-        simpa only [Alternative.map_id, List.map_id_fun, List.map_cons, id_eq] using inputs
+    Head.Half (fun a b => rel a (f b)) left right :=
+  Head.Half.unmap (id : A → A) f (by simpa only [Head.map_id] using related)
 
 theorem Head.Half.trans {first : Head Role Label SortName A} {middle : Head Role Label SortName B}
     {last : Head Role Label SortName C} {rel : A → B → Prop} {rel' : B → C → Prop}

@@ -67,6 +67,7 @@
 70. Execute full-merge projection on reachable control-state subsets and test shared outputs, lexical back edges, and rejection of output pruning.
 71. Verify that the full-projection worklist links every edge to its computed subset and succeeds exactly when a closed set of defined heads contains the root.
 72. Prove the menu-family half-meet laws used by the subset projector, including witness-based acceptance and closure of grouped successors.
+73. Connect subset head computation to finite global frontiers. Prove per-menu half bounds, acceptance of common head witnesses, and label uniqueness of the projected endpoint.
 
 ## To do
 
