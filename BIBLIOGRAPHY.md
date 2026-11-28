@@ -1,0 +1,123 @@
+# Bibliography
+
+## Scribble and communicating automata
+
+- Rumyana Neykova and Nobuko Yoshida. **Featherweight Scribble.** *Models, Languages,
+  and Tools for Concurrent and Distributed Programming*, LNCS 11665, pp. 236–259, 2019.
+  Grammar reference for the surface syntax and a comparison point for the separate
+  desugaring into scoped global types.
+  [Publisher](https://doi.org/10.1007/978-3-030-21485-2_14) ·
+  [Author copy](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf) ·
+  [Grammar](Mpst/Scribble/Grammar.lean) ·
+  [Desugaring](Mpst/Scribble/ScopedDesugaring.lean)
+- Pierre-Malo Deniélou and Nobuko Yoshida. **Multiparty Compatibility in Communicating
+  Automata: Characterisation and Synthesis of Global Session Types.** ICALP 2013, LNCS
+  7966, pp. 174–186. Definition 3.2 is a reference for multiparty compatibility. The
+  paper also provides the comparison for endpoint automata with directed, unbounded FIFO
+  queues.
+  [Publisher](https://doi.org/10.1007/978-3-642-39212-2_18) ·
+  [Full version](https://arxiv.org/abs/1304.1902) ·
+  [Compatibility](Mpst/Theory/Compatibility.lean) ·
+  [FIFO semantics](Mpst/Theory/AsyncCfsm.lean)
+- Nobuko Yoshida, Fangyi Zhou, and Francisco Ferreira. **Communicating Finite State
+  Machines and an Extensible Toolchain for Multiparty Session Types.** FCT 2021, LNCS
+  12867, pp. 18–35. Describes the νScr pipeline from Scribble to global types, projected
+  local types, and CFSMs. The same stage boundaries organize the Lean toolchain.
+  [Publisher](https://doi.org/10.1007/978-3-030-86593-1_2) ·
+  [Author copy](https://mrg.cs.ox.ac.uk/publications/communicating-finite-state-machines-and-an-extensible-toolchain-for-multiparty-session-types/main.pdf)
+
+## Projection and mechanisation
+
+- Kohei Honda, Nobuko Yoshida, and Marco Carbone. **Multiparty Asynchronous Session
+  Types.** POPL 2008, pp. 273–284. Expanded in *Journal of the ACM* 63(1), article 9,
+  2016. The original global and local type framework provides the baseline for plain
+  projection and the Two Buyer example.
+  [Conference paper](https://doi.org/10.1145/1328438.1328472) ·
+  [Journal article](https://doi.org/10.1145/2827695) ·
+  [Two Buyer](examples/TwoBuyer/README.md)
+- David Castro-Perez, Francisco Ferreira, Lorenzo Gheri, and Nobuko Yoshida. **Zooid: A
+  DSL for Certified Multiparty Computation.** PLDI 2021, pp. 237–251. Its mechanised
+  asynchronous semantics and runtime projection informed ready and pending choices,
+  queue projection, and the endpoint correspondence proofs.
+  [Publisher](https://doi.org/10.1145/3453483.3454041) ·
+  [Full version](https://arxiv.org/abs/2103.10269) ·
+  [Async semantics](Mpst/Scoped/Async.lean) ·
+  [Queue projection](Mpst/Scoped/AsyncQueueProjection.lean)
+- Alceste Scalas and Nobuko Yoshida. **Less Is More: Multiparty Session Types
+  Revisited.** *Proceedings of the ACM on Programming Languages* 3 (POPL), article 30,
+  2019. Background on the limits of classic subject reduction and on checking safety and
+  liveness directly over local typing contexts.
+  [Publisher](https://doi.org/10.1145/3290343) ·
+  [Author copy](https://www.doc.ic.ac.uk/~ascalas/papers/scalas-yoshida-popl19.pdf)
+- Rupak Majumdar, Madhavan Mukund, Felix Stutz, and Damien Zufferey. **Generalising
+  Projection in Asynchronous Multiparty Session Types.** CONCUR 2021, LIPIcs 203,
+  35:1–35:24. A causality-based comparison point for protocols whose projections can
+  exploit information about messages in transit.
+  [Open proceedings](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.CONCUR.2021.35)
+- Elaine Li, Felix Stutz, Thomas Wies, and Damien Zufferey. **Complete Multiparty
+  Session Type Projection with Automata.** CAV 2023, LNCS 13966, pp. 350–373. Separates
+  endpoint synthesis from implementability checking and provides a completeness
+  benchmark for automata-based projection.
+  [Publisher](https://link.springer.com/chapter/10.1007/978-3-031-37709-9_17) ·
+  [Full version](https://arxiv.org/abs/2305.17079)
+- Dawit Tirore, Jesper Bengtson, and Marco Carbone. **A Sound and Complete Projection
+  for Global Types.** *Journal of Automated Reasoning* 69(2), article 14, 2025. A
+  mechanised reference for coinductive plain projection and its decidability.
+  [Publisher](https://link.springer.com/article/10.1007/s10817-025-09726-9)
+- Dawit Tirore, Jesper Bengtson, and Marco Carbone. **Multiparty Asynchronous Session
+  Types: A Mechanised Proof of Subject Reduction.** ECOOP 2025, LIPIcs 333, 31:1–31:30.
+  A Coq comparison for the hypotheses and proof structure of subject reduction in
+  asynchronous MPST.
+  [Open proceedings](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ECOOP.2025.31)
+- Jake Masters and Nobuko Yoshida. **What Is a Good Projection? Correctness and
+  Separation Results of End-Point Projections.** arXiv:2610.28525, 2026. Definitions 4.5
+  and 4.7 give the full coinductive merge and projection used in the comparison. The
+  Lean examples check the finite-trace consequences of a hidden cycle and of pruning an
+  output.
+  [Preprint](https://arxiv.org/abs/2610.28525) ·
+  [Checked examples](examples/FullMerge/README.md)
+
+## Subtyping, merge, and expressiveness
+
+- Pierre-Malo Deniélou, Nobuko Yoshida, Andi Bejleri, and Raymond Hu. **Parameterised
+  Multiparty Session Types.** *Logical Methods in Computer Science* 8(4), article 6,
+  2012. Definition 3.1 is a reference for the conservative inductive full merge used as
+  a comparison for the shared-send regression.
+  [Open journal article](https://lmcs.episciences.org/924) ·
+  [Regression tests](Tests.lean)
+- Silvia Ghilezan, Jovanka Pantović, Ivan Prokić, Alceste Scalas, and Nobuko Yoshida.
+  **Precise Subtyping for Asynchronous Multiparty Sessions.** POPL 2021. Expanded in
+  *ACM Transactions on Computational Logic* 24(2), article 14, 2023. Gives the precise
+  asynchronous subtyping used as a comparison for the Lean half-subtyping relation and
+  its exact output menus.
+  [Conference paper](https://doi.org/10.1145/3434297) ·
+  [Journal article](https://doi.org/10.1145/3568422) ·
+  [Preprint](https://arxiv.org/abs/2010.13925) ·
+  [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)
+- Elaine Li, Felix Stutz, and Thomas Wies. **Deciding Subtyping for Asynchronous
+  Multiparty Sessions.** ESOP 2024, LNCS 14576, pp. 176–205. Gives an automata-based
+  account of safe substitution and subprotocol fidelity to compare with the exact
+  finite-trace contract of this project.
+  [Publisher](https://link.springer.com/chapter/10.1007/978-3-031-57262-3_8) ·
+  [Preprint](https://arxiv.org/abs/2401.16395)
+- Thien Udomsrirungruang and Nobuko Yoshida. **Top-Down or Bottom-Up? Complexity
+  Analyses of Synchronous Multiparty Session Types.** *Proceedings of the ACM on
+  Programming Languages* 9 (POPL), 2025, pp. 1040–1071. Definition 4.23 and the
+  graph-based complexity analysis provide comparison points for the subset projection
+  and finite merge solver.
+  [Publisher](https://doi.org/10.1145/3704872) ·
+  [Full version](https://arxiv.org/abs/2411.07452) ·
+  [Graph projection](Mpst/Scoped/GraphProjection.lean)
+- Kai Pischke and Nobuko Yoshida. **Top-down = Bottom-up: Sound and Complete
+  Characterisations of Liveness by Multiparty Global Protocols.** *Proceedings of the
+  ACM on Programming Languages* 10 (OOPSLA), article 406, 2026. A comparison point for
+  principal global-type inference and equivalence of top-down and bottom-up typability
+  for liveness.
+  [Publisher](https://doi.org/10.1145/3839538) ·
+  [Author page](https://mrg.cs.ox.ac.uk/publications/top-down-bottom-up-sound-and-complete-characterisations-of-liveness-by-multiparty-global-protocols/)
+
+## Implementation reference
+
+- **Scribble-Java tutorial.** The examples for Scribble 0.4 are a grammar reference for
+  the parser and walkthroughs.
+  [Tutorial](https://www.doc.ic.ac.uk/~rhu/scribble/tutorial/)

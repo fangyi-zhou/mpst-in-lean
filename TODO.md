@@ -78,10 +78,6 @@
 60. Prove FIFO receive admissibility through hidden choices and backward async simulation with residual association.
 61. Compose both directions with the CFSM compiler. Check recursive binder identity, strict extension of conservative full merge, and the counterexample to output pruning.
 62. Compare acceptance with unrestricted full coinductive projection and check a hidden-cycle witness against the same FIFO trace contract.
+63. Add the standalone [bibliography](BIBLIOGRAPHY.md) with primary sources and notes on how the papers inform the implementation and proofs.
 
 ## To do
-
-63. Add a standalone bibliography for the papers discussed during development and those cited in the repository. Record canonical citation details, link to primary sources, and note where each paper informs the implementation or proof.
-    - Scribble and CFSMs — [Featherweight Scribble](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf), [Multiparty Compatibility in Communicating Automata](https://arxiv.org/abs/1304.1902), and [Communicating Finite State Machines and an Extensible Toolchain for Multiparty Session Types](https://mrg.cs.ox.ac.uk/publications/communicating-finite-state-machines-and-an-extensible-toolchain-for-multiparty-session-types/main.pdf).
-    - Projection and verification — [Zooid](https://arxiv.org/abs/2103.10269), [What is a Good Projection?](https://arxiv.org/abs/2610.28525), [Less Is More](https://www.doc.ic.ac.uk/~ascalas/papers/scalas-yoshida-popl19.pdf), [Generalising Projection in Asynchronous Multiparty Session Types](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.CONCUR.2021.35), [Complete Multiparty Session Type Projection with Automata](https://arxiv.org/abs/2305.17079), and [Multiparty Asynchronous Session Types: A Mechanised Proof of Subject Reduction](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ECOOP.2025.31).
-    - Subtyping and merge — [Precise Subtyping for Asynchronous Multiparty Sessions](https://arxiv.org/abs/2010.13925), [Deciding Subtyping for Asynchronous Multiparty Sessions](https://springerlink.fh-diploma.de/chapter/10.1007/978-3-031-57262-3_8), [Top-Down or Bottom-Up?](https://arxiv.org/abs/2411.07452), and [Top-down = Bottom-up](https://www.cs.ox.ac.uk/publications/publication16830-abstract.html).

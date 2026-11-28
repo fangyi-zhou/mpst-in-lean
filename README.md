@@ -8,6 +8,9 @@ extends the context from `depth` to `depth + 1`, and variables have type
 `Fin depth`. The scope-preserving encoding relates to the existing reduction
 model through `ScopedControl.erase_encode`.
 
+The [bibliography](BIBLIOGRAPHY.md) records the sources behind the implementation
+and proofs.
+
 ```sh
 lake build
 lake exe mpst parse examples/Quote.scr
