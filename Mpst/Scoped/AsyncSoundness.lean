@@ -11,16 +11,16 @@ local notation "L" => Endpoint n Label SortName
 local notation "LS" => Branches (Direction × Fin n) Label SortName 0
 local notation "ProjectsAll" => BranchProjection
 
-private def Updates (event : E) (role : Fin n) (before after : L) : Prop :=
+def Updates (event : E) (role : Fin n) (before after : L) : Prop :=
   (role = event.subject → EndpointStep event.toCfsm before after) ∧
   (role ≠ event.subject → after = before)
 
-private theorem Updates.active {event : E} {role : Fin n} {before after : L}
+theorem Updates.active {event : E} {role : Fin n} {before after : L}
     (same : role = event.subject) (move : EndpointStep event.toCfsm before after) :
     Updates event role before after :=
   ⟨fun _ => move, fun different => (different same).elim⟩
 
-private theorem Updates.idle {event : E} {role : Fin n} {before : L}
+theorem Updates.idle {event : E} {role : Fin n} {before : L}
     (different : role ≠ event.subject) : Updates event role before before :=
   ⟨fun same => (different same).elim, fun _ => rfl⟩
 

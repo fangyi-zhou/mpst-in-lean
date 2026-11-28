@@ -330,6 +330,24 @@ inductive Head.Step (direction : Direction) (peer : Role) (label : Label) (sorts
     Head Role Label SortName A → A → Prop where
   | choose : ⟨label, sorts, next⟩ ∈ first :: rest → Step direction peer label sorts (.choice direction peer first rest) next
 
+theorem Head.Step.deterministic {head : Head Role Label SortName A} {dir : Direction} {peer : Role}
+    {label : Label} {sorts : List SortName} {first second : A}
+    (unique : (head.alternatives.map Alternative.label).Nodup)
+    (left : Head.Step dir peer label sorts head first) (right : Head.Step dir peer label sorts head second) :
+    first = second := by
+  cases left with
+  | choose a =>
+    cases right with
+    | choose b => exact congrArg Alternative.next (Alternative.eq_of_label unique a b rfl)
+
+theorem Head.Half.step_action {left : Head Role Label SortName A} {related : A → B → Prop}
+    {direction d : Direction} {peer p : Role} {label : Label} {sorts : List SortName} {after : A}
+    {first : Alternative Label SortName B} {rest : List (Alternative Label SortName B)}
+    (heads : Head.Half related left (.choice direction peer first rest))
+    (move : Head.Step d p label sorts left after) : d = direction ∧ p = peer := by
+  cases heads with
+  | send _ _ | receive _ => cases move; exact ⟨rfl, rfl⟩
+
 theorem Head.Half.cover_step {left : Head Role Label SortName A} {right : Head Role Label SortName B}
     {rel : A → B → Prop} {dir : Direction} {peer : Role} {label : Label} {sorts : List SortName}
     {next : B} (heads : Head.Half rel left right) (move : Head.Step dir peer label sorts right next) :

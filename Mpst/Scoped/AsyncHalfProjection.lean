@@ -4,7 +4,7 @@ import Mpst.Scoped.HalfSubtyping
 
 namespace Mpst.Scoped.Async
 
-open Mpst.Scoped.Local (Alternative Head Observe)
+open Mpst.Scoped.Local (Alternative Head Observe ObservedStep)
 
 variable {n : Nat} {Label SortName : Type}
 variable {EndpointState Target : Type}
@@ -88,6 +88,47 @@ theorem Compatible.of_head {observe : Observe (Fin n) Label SortName EndpointSta
     (covers : CompatibleHead role (Compatible observe role) global head) :
     Compatible observe role global localType :=
   (Compatible.eq_1 observe role global localType).symm ▸ ⟨head, observed, unique, covers⟩
+
+theorem Compatible.deterministic {observe : Observe (Fin n) Label SortName EndpointState}
+    {role : Fin n} {global : G} {state after other : EndpointState} {dir : Direction} {actor : Fin n}
+    {label : Label} {sorts : List SortName} (functional : observe.Functional)
+    (compatible : Compatible observe role global state)
+    (left : ObservedStep observe dir actor label sorts state after)
+    (right : ObservedStep observe dir actor label sorts state other) :
+    after = other := by
+  obtain ⟨_, seen, unique, _⟩ := compatible.heads
+  obtain ⟨_, seesLeft, left⟩ := left
+  obtain ⟨_, seesRight, right⟩ := right
+  obtain rfl := functional seen seesLeft
+  obtain rfl := functional seen seesRight
+  exact left.deterministic unique right
+
+theorem At.alternative_mem {label : Label} {sorts : List SortName} {next : G} {index : Nat}
+    {branches : Alternatives (Fin n) Label SortName 0} (selected : At label sorts next index branches) :
+    (⟨label, sorts, next⟩ : Alternative Label SortName G) ∈ branches.alternatives := by
+  induction selected with
+  | here => exact List.mem_cons_self
+  | there _ ih => exact List.mem_cons_of_mem _ ih
+
+theorem At.exists_of_alternative {label : Label} {sorts : List SortName} {next : G}
+    {branches : Alternatives (Fin n) Label SortName 0}
+    (offered : (⟨label, sorts, next⟩ : Alternative Label SortName G) ∈ branches.alternatives) :
+    ∃ index, At label sorts next index branches := by
+  have found := (branches.selects_iff_mem).mpr offered
+  clear offered
+
+  induction found with
+  | here => exact ⟨0, .here⟩
+  | there _ ih =>
+    obtain ⟨index, tail⟩ := ih
+    exact ⟨index + 1, .there tail⟩
+
+theorem At.exists_of_choice {label chosen : Label} {sorts payloads : List SortName} {first next : G}
+    {rest : Alternatives (Fin n) Label SortName 0}
+    (offered : (⟨chosen, payloads, next⟩ : Alternative Label SortName G) ∈
+      ⟨label, sorts, first⟩ :: rest.alternatives) :
+    ∃ index, At chosen payloads next index (.cons label sorts first rest) :=
+  At.exists_of_alternative (branches := .cons label sorts first rest) offered
 
 abbrev HalfProjects (role : Fin n) (global : G) (localType : L) : Prop :=
   Compatible Local.observes role global localType

@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncFullInitial
+import Mpst.Scoped.AsyncHalfSoundness
 import Mpst.Scoped.CompiledTraces
 import Mpst.Scoped.PlainFullAgreement
 import Mpst.Scribble.Parser
