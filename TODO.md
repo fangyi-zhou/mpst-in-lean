@@ -137,6 +137,7 @@
 137. Regularize finite pruning prefixes with separate action-absence constraints at each branch cut.
 138. Convert refuting pairs of single-path prunings into finite graph witnesses.
 139. Regularize refuting pruning pairs with finitely many maximal paths using uniform cuts.
+140. Check an infinite family of refutations for which no common finite cut preserves failure under suffix action-set restrictions.
 
 ## To do
 

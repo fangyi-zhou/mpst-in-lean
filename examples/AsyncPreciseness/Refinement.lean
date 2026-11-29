@@ -1,4 +1,5 @@
-import Mpst.Scoped.AsyncFailure
+import Mpst.Scoped.AsyncChannelOrder
+import Mpst.Scoped.AsyncRefutationPrefix
 import Mpst.Scoped.AsyncPruningSchedule
 
 namespace Mpst.Examples.AsyncPreciseness
@@ -87,6 +88,58 @@ example :
         (∀ index, index < count → replacement.atIndex index = pongForever.atIndex index) ∧
         Refines replacement (Path.cons notice pongForever) :=
   ⟨forgot_notice, fun count => ⟨delayedNotice count, delayedNotice_prefix count, delayedNotice_refines count⟩⟩
+
+private def wrongPong : Event := ⟨.receive, 1, "Wrong", []⟩
+
+private def delayedWrongPong (count : Nat) : Path Event :=
+  Path.prepend (List.replicate count pong) (.cons wrongPong (.cons notice pongForever))
+
+private theorem delayedWrongPong_refutes (count : Nat) :
+    ¬ Refines (delayedWrongPong count) (.cons notice pongForever) := by
+  let key : Mpst.Direction × Fin 3 := (.receive, 1)
+  have onPong : pong.OnChannel key := ⟨rfl, rfl⟩
+  have onWrong : wrongPong.OnChannel key := ⟨rfl, rfl⟩
+  have offNotice : ¬ notice.OnChannel key := fun same => (by decide : (2 : Fin 3) ≠ 1) same.2
+  have leftPrefix (n : Nat) : ChannelPrefix key (delayedWrongPong n) (List.replicate n pong ++ [wrongPong]) := by
+    induction n with
+    | zero => exact .take onWrong .empty
+    | succ n ih =>
+      rw [delayedWrongPong, List.replicate_succ, Path.prepend_cons, List.cons_append]
+      exact .take onPong ih
+  have rightRefuses (n : Nat) : ¬ ChannelPrefix key pongForever (List.replicate n pong ++ [wrongPong]) := by
+    induction n with
+    | zero =>
+      intro recorded
+      rw [← pongForever_cons] at recorded
+      have equal : wrongPong = pong := ((ChannelPrefix.cons_on onPong).mp recorded).1
+      exact (by decide : ("Wrong" : String) ≠ "Pong") (congrArg Action.label equal)
+    | succ n ih =>
+      intro recorded
+      rw [List.replicate_succ, List.cons_append, ← pongForever_cons] at recorded
+      exact ih ((ChannelPrefix.cons_on onPong).mp recorded).2
+  intro related
+  exact rightRefuses count ((ChannelPrefix.cons_off offNotice).mp (related.channel_prefix_forward (leftPrefix count)))
+
+private theorem removesWrongPong (count : Nat) :
+    Path.Restricts count (delayedWrongPong count) (delayedNotice count) := by
+  induction count with
+  | zero =>
+    intro direction peer present
+    exact Path.occurs_cons.mpr (.inr present)
+  | succ count ih =>
+    rw [delayedWrongPong, delayedNotice, List.replicate_succ, Path.prepend_cons, Path.prepend_cons]
+    exact ⟨rfl, by simpa only [Path.cons_tail, delayedWrongPong, delayedNotice] using ih⟩
+
+-- Every path in the family fails against the same target. For each depth,
+-- one of its failing paths admits a refining replacement even with the
+-- suffix action-set bound. Thus common finite cuts need a separate argument.
+example :
+    (∀ count, ¬ Refines (delayedWrongPong count) (.cons notice pongForever)) ∧
+      (∀ depth, ∃ count replacement,
+        Path.Restricts depth (delayedWrongPong count) replacement ∧
+          Refines replacement (.cons notice pongForever)) :=
+  ⟨delayedWrongPong_refutes, fun depth =>
+    ⟨depth, delayedNotice depth, removesWrongPong depth, delayedNotice_refines depth⟩⟩
 
 private def stop : Event := ⟨.send, 1, "Stop", []⟩
 
