@@ -90,10 +90,10 @@
 86. Update the walkthroughs to exercise the shared API and remove manual role numbering.
 87. Define coinductive synchronous subtyping on recursive local types and prove its variance, transitivity, and the embedding of half subtyping.
 88. Add the synchronous operational preciseness reference to the bibliography.
+89. Give endpoint processes a synchronous rendezvous semantics and connect its steps and termination to local typing.
 
 ## To do
 
-89. Give endpoint processes a synchronous rendezvous semantics and connect its steps and termination to local typing.
 90. Define operational contextual replacement and prove synchronous soundness.
 91. Characterize failed synchronous subtyping by finite distinguishing derivations.
 92. Construct typed characteristic multiparty contexts and prove synchronous operational completeness.
