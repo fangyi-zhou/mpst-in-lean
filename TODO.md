@@ -116,10 +116,10 @@
 113. Characterize failed single-input single-output refinement by finite derivations with uniquely determined residuals.
 114. Prove that asynchronous linear refinement preserves every finite ordered projection of sends or receives on an individual channel.
 115. Classify the terminal failures of linear refinement for asynchronous distinguishing contexts.
+116. Account for every send and receive along a FIFO run and verify its projections to endpoint traces.
 
 ## To do
 
-116. Account for every send and receive along a FIFO run and record the endpoint trace of each role.
 117. Construct prunings that follow prescribed endpoint trace prefixes, including different choices on successive recursive visits.
 95. Prove asynchronous operational soundness.
 96. Construct asynchronous distinguishing processes and prove operational completeness.
