@@ -114,10 +114,9 @@
 111. Prove that live typed FIFO processes cannot reach a communication error.
 109. Construct decompositions for validated recursive endpoints, maximal paths through them, and decomposition witnesses for non-subtyping.
 113. Characterize failed single-input single-output refinement by finite derivations with uniquely determined residuals.
+114. Prove that asynchronous linear refinement preserves every finite ordered projection of sends or receives on an individual channel.
 
 ## To do
-
-114. Prove that asynchronous linear refinement preserves the ordered traffic on each directed channel.
 115. Classify the terminal failures of linear refinement for asynchronous distinguishing contexts.
 95. Prove asynchronous operational soundness.
 96. Construct asynchronous distinguishing processes and prove operational completeness.

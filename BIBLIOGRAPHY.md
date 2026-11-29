@@ -114,6 +114,7 @@
   [Lean asynchronous subtyping](Mpst/Scoped/AsyncSubtyping.lean) ·
   [Lean decomposition existence](Mpst/Scoped/AsyncDecomposition.lean) ·
   [Lean finite refinement refutations](Mpst/Scoped/AsyncRefutation.lean) ·
+  [Lean preservation of FIFO order](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
