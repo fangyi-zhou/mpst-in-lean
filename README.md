@@ -17,13 +17,20 @@ lake exe mpst parse examples/Quote.scr
 lake exe mpst lower examples/Quote.scr
 ```
 
-Projection and compilation are Lean APIs. Run the Quote walkthrough to see the
-lowered protocol, recursive endpoint types, and compiled machines together.
+Get the projected endpoints and CFSMs as JSON.
 
 ```sh
-lake env lean --run examples/RecursiveQuote/Walkthrough.lean
-lake exe mpst-tests
+lake exe mpst project examples/Quote.scr
+lake exe mpst cfsm examples/Quote.scr
 ```
+
+Both commands use full merge by default and accept `--plain` before the filename.
+They return an array of protocols in source order, with one endpoint or machine
+per declared role. The projection includes the local type tree. Its `var` nodes
+use zero-based de Bruijn indices. Each machine includes its state count, initial
+state, and transitions with source, target, direction, peer, label, and payload
+sorts. State IDs are zero-based and local to each machine. Errors go to stderr
+with a nonzero exit status.
 
 ## From Scribble to CFSMs
 
@@ -56,6 +63,21 @@ Recursive blocks must be in tail position, and `continue` must end its block
 and refer to a guarded binder. Payload sorts are opaque names. Imports, external
 signatures, subprotocol calls, multicast, and other choice shapes are outside
 this fragment.
+
+## Lean API
+
+Import `Mpst` and call `Mpst.Scribble.projectSource` or
+`Mpst.Scribble.compileSource` with a Scribble document. Both return an
+`Except PipelineError` that distinguishes parse, lowering, projection, and
+compilation failures. For a lowered protocol, call
+`protocol.project` followed by `projected.compile`. Pass `.plain` to the
+projector to select plain merge.
+
+`projected.endpoint? "Buyer"` returns the scoped local type with named peers.
+`compiled.machine? "Buyer"` returns an endpoint with the checked CFSM in
+`.machine` and named edges in `.transitions`. Import `Mpst.Scribble.Output`
+to serialize either result with `Lean.toJson`.
+[Pipeline](Mpst/Scribble/Pipeline.lean) · [JSON output](Mpst/Scribble/Output.lean)
 
 ## Verified results
 
@@ -93,7 +115,14 @@ derivation. [Process syntax](Mpst/Process/Syntax.lean) · [Typing](Mpst/Process/
 | [Full merge](examples/FullMerge/README.md) | Checked counterexamples for pruning outputs and for a wider coinductive projection that admits an extra finite prefix. |
 | [Recursive process round trip](examples/ProcessRoundTrip/RoundTrip.lean) | A server computes its response from a received value. Lean checks both responses, two successive rounds, and FIFO ordering for messages with the same label and sorts. |
 
-Check the process example with `lake env lean examples/ProcessRoundTrip/RoundTrip.lean`.
+Run the recursive pipeline walkthrough, check the process example, and run the
+regression tests.
+
+```sh
+lake env lean --run examples/RecursiveQuote/Walkthrough.lean
+lake env lean examples/ProcessRoundTrip/RoundTrip.lean
+lake exe mpst-tests
+```
 
 ## References
 
