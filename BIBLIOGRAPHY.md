@@ -117,6 +117,7 @@
   [Lean finite refinement refutations](Mpst/Scoped/AsyncRefutation.lean) ·
   [Lean classification of terminal failures](Mpst/Scoped/AsyncFailure.lean) ·
   [Lean preservation of FIFO order](Mpst/Scoped/AsyncChannelOrder.lean) ·
+  [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·

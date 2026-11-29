@@ -120,6 +120,7 @@
 117. Construct prunings that extend a FIFO endpoint trace to a maximal path, including different choices on successive recursive visits.
 118. Connect pruning to synchronous subtyping and recover source endpoint paths from pruned paths.
 121. Reduce operational replacement soundness to liveness preservation at the replaced endpoint.
+122. Extract per-participant action streams from fair FIFO executions and prove maximality under liveness.
 
 ## To do
 

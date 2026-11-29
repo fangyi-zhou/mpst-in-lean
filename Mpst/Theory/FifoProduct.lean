@@ -60,26 +60,6 @@ theorem QueueStep.retain_head {event : Event n Message} {before after : Queues n
     | receive => exact (other direction same).elim
   · exact ⟨rest, (move.2 _ (Ne.symm same)).trans head⟩
 
-private theorem first_index {holds : Nat → Prop} {start bound : Nat}
-    (witness : ∃ j, start ≤ j ∧ j ≤ bound ∧ holds j) :
-    ∃ j, start ≤ j ∧ j ≤ bound ∧ holds j ∧ ∀ k, start ≤ k → k < j → ¬ holds k := by
-  classical
-  induction bound with
-  | zero =>
-    obtain ⟨j, earlier, bound, yes⟩ := witness
-    exact ⟨j, earlier, bound, yes, fun k _ before => by omega⟩
-  | succ bound ih =>
-    by_cases earlier : ∃ j, start ≤ j ∧ j ≤ bound ∧ holds j
-    · obtain ⟨j, start, closed, yes, first⟩ := ih earlier
-      exact ⟨j, start, Nat.le_succ_of_le closed, yes, first⟩
-    · obtain ⟨j, fromStart, latest, yes⟩ := witness
-      have last : j = bound + 1 := by
-        by_cases le : j ≤ bound
-        · exact (earlier ⟨j, fromStart, le, yes⟩).elim
-        · omega
-      exact ⟨j, fromStart, latest, yes, fun k fromStart earlierThan yes =>
-        earlier ⟨k, fromStart, by omega, yes⟩⟩
-
 /-- If the channel is eventually received from, the first receive on it
 consumes the message that was initially at its head. -/
 theorem Execution.first_receive_head {step : Event n Message → State → State → Prop}
@@ -91,7 +71,7 @@ theorem Execution.first_receive_head {step : Event n Message → State → State
     ∃ j, start ≤ j ∧ j ≤ later ∧ execution.events j = some ⟨.receive, channel, head⟩ := by
   let receivesAt i : Prop := ∃ message, execution.events i = some ⟨.receive, channel, message⟩
   obtain ⟨j, fromStart, before, ⟨message, emitted⟩, earliest⟩ :=
-    first_index (holds := receivesAt) (bound := later) ⟨later, waited, Nat.le_refl _, consumed, received⟩
+    exists_first_index (holds := receivesAt) (bound := later) ⟨later, waited, Nat.le_refl _, consumed, received⟩
   have retained : ∀ offset, start + offset ≤ j →
       ∃ rest, queues (execution.states (start + offset)) channel = head :: rest := by
     intro offset

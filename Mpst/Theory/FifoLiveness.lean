@@ -18,6 +18,26 @@ structure Execution (step : Event n Message → State → State → Prop) where
   events : Nat → Option (Event n Message)
   follows : ∀ i, ExecutionStep step (events i) (states i) (states (i + 1))
 
+theorem exists_first_index {holds : Nat → Prop} {start bound : Nat}
+    (witness : ∃ j, start ≤ j ∧ j ≤ bound ∧ holds j) :
+    ∃ j, start ≤ j ∧ j ≤ bound ∧ holds j ∧ ∀ k, start ≤ k → k < j → ¬ holds k := by
+  classical
+  induction bound with
+  | zero =>
+    obtain ⟨j, earlier, bound, yes⟩ := witness
+    exact ⟨j, earlier, bound, yes, fun k _ before => by omega⟩
+  | succ bound ih =>
+    by_cases earlier : ∃ j, start ≤ j ∧ j ≤ bound ∧ holds j
+    · obtain ⟨j, start, closed, yes, first⟩ := ih earlier
+      exact ⟨j, start, Nat.le_succ_of_le closed, yes, first⟩
+    · obtain ⟨j, fromStart, latest, yes⟩ := witness
+      have last : j = bound + 1 := by
+        by_cases le : j ≤ bound
+        · exact (earlier ⟨j, fromStart, le, yes⟩).elim
+        · omega
+      exact ⟨j, fromStart, latest, yes, fun k fromStart earlierThan yes =>
+        earlier ⟨k, fromStart, by omega, yes⟩⟩
+
 namespace Execution
 
 /-- The maximal execution of a state that has no outgoing transition. -/

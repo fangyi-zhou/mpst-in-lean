@@ -137,8 +137,19 @@ private theorem unfoldAt_staysEnded {State : Type} (advance : State → Option (
       simp only [unfoldAt, choice] at ended ⊢
       exact unfoldAt_staysEnded advance index move.2 ended
 
-private def unfold {State : Type} (advance : State → Option (Act × State)) (state : State) : Linear :=
+/-- Read a possibly infinite linear path from a deterministic transition function. -/
+def unfold {State : Type} (advance : State → Option (Act × State)) (state : State) : Linear :=
   ⟨fun index => unfoldAt advance index state, fun index => unfoldAt_staysEnded advance index state⟩
+
+@[simp] theorem unfold_head {State : Type} (advance : State → Option (Act × State)) (state : State) :
+    (unfold advance state).atIndex 0 = (advance state).map Prod.fst := rfl
+
+theorem unfold_tail {State : Type} {advance : State → Option (Act × State)} {state next : State}
+    {action : Act} (step : advance state = some (action, next)) :
+    (unfold advance state).tail = unfold advance next := by
+  apply Path.ext
+  funext index
+  simp [Path.tail, unfold, unfoldAt, step]
 
 end Path
 
@@ -160,9 +171,7 @@ private theorem Follows.of_unfold {State : Type} {observe : Observe Role Label S
     obtain ⟨action, next⟩ := chosen
     refine .inr ⟨action, project next, by simp [Path.unfold, Path.unfoldAt, step], ?_, next, rfl, ?_⟩
     · simpa [step] using move
-    · apply Path.ext
-      funext index
-      simp [Path.tail, Path.unfold, Path.unfoldAt, step]
+    · exact Path.unfold_tail step
 
 /-- Definition 3.7 of Ghilezan et al. over observations. A path through a
 single-output tree resolves its remaining input choices, and a path
