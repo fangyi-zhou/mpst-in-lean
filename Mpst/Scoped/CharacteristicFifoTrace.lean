@@ -225,6 +225,112 @@ private theorem characteristic_fifo_reference {hole : Fin n} {tester testerNext 
     characteristic_fifo_prefix_exact distinct (show before hole = tester by simp [before]) views testRun testRun
   exact ⟨before, after, same, projectedAfter, run⟩
 
+/-- Replay only the matched part of a characteristic trace. The cut
+contains the replacement continuation, the peers' actual residual
+controls, and the buffers needed for the remaining tester actions. -/
+theorem characteristic_fifo_matched_cut {hole : Fin n}
+    {tester testerNext candidate candidateNext : L} {endpoints : Ends}
+    {tested performed : List LocalAct} {pending : List Act}
+    (peers : peersDistinct hole tester) (atHole : endpoints hole = candidate)
+    (projected : CharacteristicPeers hole tester endpoints)
+    (testRun : Run localStep tested tester testerNext)
+    (ownRun : Run localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map LocalAction.toAsyncAction)
+      (tested.map LocalAction.toAsyncAction) pending) :
+    ∃ (first remaining : List Fifo) (cut : Types) (finalPeers : Ends),
+      Run Async.Configuration.step first (.initial endpoints) cut ∧
+      cut.endpoints hole = candidateNext ∧
+      Run Cfsm.QueueStep remaining cut.queues Cfsm.emptyQueues ∧
+      Async.endpointTrace hole remaining = pending ∧ CharacteristicPeers hole testerNext finalPeers ∧
+      ∀ role, role ≠ hole → Run
+        (fun (action : Act) => Scoped.Local.Step action.direction action.peer action.label action.sorts)
+        (Async.endpointTrace role remaining) (cut.endpoints role) (finalPeers role) := by
+  classical
+  obtain ⟨before, after, beforePeers, afterProjected, ordered⟩ :=
+    characteristic_fifo_reference peers projected testRun
+  have exactTrace := endpointTrace_rounds_hole hole tested (distinct_in_local_trace testRun peers)
+  obtain ⟨first, remaining, buffers, early, late, atOwnTrace, pendingOrder, atPeerTrace⟩ :=
+    Async.exists_fifo_queue_cut_of_matches hole (Async.Configuration.queue_run ordered) exactTrace matched
+  have controls (role : Fin n) :
+      ∃ next, (role = hole → next = candidateNext) ∧
+        Run (fun (action : Act) => Scoped.Local.Step action.direction action.peer action.label action.sorts)
+          (Async.endpointTrace role first) (endpoints role) next ∧
+        (role ≠ hole → Run
+          (fun (action : Act) => Scoped.Local.Step action.direction action.peer action.label action.sorts)
+          (Async.endpointTrace role remaining) next (after role)) := by
+    by_cases active : role = hole
+    · subst role
+      refine ⟨candidateNext, fun _ => rfl, ?_, fun absent => (absent rfl).elim⟩
+      simpa only [atOwnTrace, atHole] using map_local_run ownRun
+    · have reference := Async.Configuration.endpoint_run ordered role
+      simp only [Async.Configuration.initial, beforePeers role active, ← atPeerTrace role active,
+        Async.endpointTrace_append] at reference
+      obtain ⟨mid, front, rest⟩ := Run.split_append (Async.endpointTrace role first) reference
+      exact ⟨mid, fun same => (active same).elim, front, fun _ => rest⟩
+  let cut : Types := ⟨fun role => (controls role).choose, buffers⟩
+  have firstRun : Run Async.Configuration.step first (.initial endpoints) cut :=
+    Async.Configuration.run_of_endpoint_runs early (fun role => (controls role).choose_spec.2.1)
+  exact ⟨first, remaining, cut, after, firstRun, (controls hole).choose_spec.1 rfl, late, pendingOrder,
+    afterProjected, fun role outside => (controls role).choose_spec.2.2 outside⟩
+
+private def fromAction (action : Act) : LocalAct :=
+  (action.direction, action.peer, action.label, action.sorts)
+
+private theorem follows_local_prefix {type : L} {trace : List Act}
+    {tail : Scoped.Local.Async.Path Act}
+    (follows : Scoped.Local.Async.Follows Scoped.Local.observes type
+      (Scoped.Local.Async.Path.prepend trace tail)) :
+    ∃ after, Run localStep (trace.map fromAction) type after ∧
+      Scoped.Local.Async.Follows Scoped.Local.observes after tail := by
+  obtain ⟨after, walked, remaining⟩ := follows.split_prefix
+  refine ⟨after, ?_, remaining⟩
+  clear follows remaining
+  induction walked with
+  | empty => exact .empty
+  | cons moved _ ih => exact .cons (Scoped.Local.observes_step_iff.mp moved) ih
+
+private theorem mapped_actions (trace : List Act) :
+    (trace.map fromAction).map LocalAction.toAsyncAction = trace := by
+  induction trace with
+  | nil => rfl
+  | cons action rest ih => simp [fromAction, LocalAction.toAsyncAction, ih]
+
+/-- A SISO refutation can be replayed up to its terminal failure in the
+characteristic environment. At that cut the unmatched tester actions
+are recorded alongside their feasible queue trace and peer continuations. -/
+theorem characteristic_fifo_refutation_cut {hole : Fin n} {tester candidate : L} {endpoints : Ends}
+    {left right : Scoped.Local.Async.Path Act}
+    (peers : peersDistinct hole tester) (atHole : endpoints hole = candidate)
+    (projected : CharacteristicPeers hole tester endpoints)
+    (followsLeft : Scoped.Local.Async.Follows Scoped.Local.observes candidate left)
+    (followsRight : Scoped.Local.Async.Follows Scoped.Local.observes tester right)
+    (refutes : Scoped.Local.Async.Refutes left right) :
+    ∃ (first remaining : List Fifo) (cut : Types) (finalPeers : Ends)
+      (testerTail : L) (leftTail rightTail : Scoped.Local.Async.Path Act),
+      Run Async.Configuration.step first (.initial endpoints) cut ∧
+      Scoped.Local.Async.Follows Scoped.Local.observes (cut.endpoints hole) leftTail ∧
+      Scoped.Local.Async.Follows Scoped.Local.observes testerTail rightTail ∧
+      Scoped.Local.Async.TerminalFailure leftTail
+        (Scoped.Local.Async.Path.prepend (Async.endpointTrace hole remaining) rightTail) ∧
+      Run Cfsm.QueueStep remaining cut.queues Cfsm.emptyQueues ∧
+      CharacteristicPeers hole testerTail finalPeers ∧
+      ∀ role, role ≠ hole → Run
+        (fun (action : Act) => Scoped.Local.Step action.direction action.peer action.label action.sorts)
+        (Async.endpointTrace role remaining) (cut.endpoints role) (finalPeers role) := by
+  obtain ⟨performed, tested, pending, leftTail, rightTail, leftEq, rightEq, matched, terminal⟩ :=
+    refutes.exists_terminal_prefix
+  obtain ⟨candidateTail, ownRun, followsLeftTail⟩ := follows_local_prefix (leftEq ▸ followsLeft)
+  obtain ⟨testerTail, testRun, followsRightTail⟩ := follows_local_prefix (rightEq ▸ followsRight)
+  have matchRuns : Scoped.Local.Async.Refinement.MatchesPrefix
+      ((performed.map fromAction).map LocalAction.toAsyncAction)
+      ((tested.map fromAction).map LocalAction.toAsyncAction) pending := by
+    simpa only [mapped_actions] using matched
+  obtain ⟨first, remaining, cut, finalPeers, reached, atCut, queueRun, pendingOrder, expectedPeers, peerRuns⟩ :=
+    characteristic_fifo_matched_cut peers atHole projected testRun ownRun matchRuns
+  exact ⟨first, remaining, cut, finalPeers, testerTail, leftTail, rightTail, reached,
+    atCut.symm ▸ followsLeftTail, followsRightTail, pendingOrder.symm ▸ terminal, queueRun,
+    expectedPeers, peerRuns⟩
+
 /-- A finite block of tester rounds can be replayed in the replacement's
 SISO action order. Every peer reaches its original round continuation and
 all queues are empty again at the end of the block. -/
@@ -240,25 +346,19 @@ theorem characteristic_fifo_finite_refines {hole : Fin n}
     ∃ (next : Ends) (fifo : List Fifo),
       next hole = candidateNext ∧ CharacteristicPeers hole testerNext next ∧
       Run Async.Configuration.step fifo (.initial endpoints) (.initial next) := by
-  obtain ⟨before, after, beforePeers, afterProjected, ordered⟩ :=
-    characteristic_fifo_reference peers projected testRun
-  have exactTrace := endpointTrace_rounds_hole hole tested (distinct_in_local_trace testRun peers)
-  obtain ⟨replay, queueReplay, atOwnTrace, atPeerTrace⟩ :=
-    Async.exists_fifo_queue_replay_of_refines hole (performed.map LocalAction.toAsyncAction)
-      (Async.Configuration.queue_run ordered) (exactTrace.symm ▸ related)
+  obtain ⟨first, remaining, cut, after, early, atCandidate, buffers, noMore, afterProjected, peerRuns⟩ :=
+    characteristic_fifo_matched_cut peers atHole projected testRun ownRun related.matches_finite
   let next (role : Fin n) := if role = hole then candidateNext else after role
-  refine ⟨next, replay, by simp [next], fun role outside => ?_, ?_⟩
-  · simpa only [next, ite_eq_right outside] using afterProjected role outside
-  · refine Async.Configuration.run_of_endpoint_runs
-      (before := .initial endpoints) (after := .initial next) queueReplay ?_
+  have finish : Run Async.Configuration.step remaining cut (.initial next) := by
+    apply Async.Configuration.run_of_endpoint_runs buffers
     intro role
     by_cases active : role = hole
     · subst role
-      have atNext : next hole = candidateNext := by simp [next]
-      simpa only [Async.Configuration.initial, atOwnTrace, atHole, atNext] using map_local_run ownRun
-    · have atNext : next role = after role := by simp [next, active]
-      simpa only [Async.Configuration.initial, atPeerTrace role active, atNext, beforePeers role active] using
-        Async.Configuration.endpoint_run ordered role
+      simp only [Async.Configuration.initial, atCandidate, next, ite_true, noMore]
+      exact .empty
+    · simpa only [Async.Configuration.initial, next, ite_eq_right active] using peerRuns role active
+  exact ⟨next, first ++ remaining, by simp [next], fun role outside => by
+    simpa only [next, ite_eq_right outside] using afterProjected role outside, early.append finish⟩
 
 /-- One legal SISO anticipation can be replayed across a finite block of
 characteristic rounds, reaching the same boundary at every peer. -/

@@ -144,6 +144,24 @@ theorem FollowTrace.prepend_path {observe : Observe Role Label SortName A}
     refine .inr ⟨action, middle, rfl, move, ?_⟩
     simpa only [Path.prepend_cons, Path.cons_tail] using ih follows
 
+/-- Split a maximal path at a finite prefix, keeping both the observed
+steps and the remaining maximal path. -/
+theorem Follows.split_prefix {observe : Observe Role Label SortName A}
+    {trace : List Act} {before : A} {path : Path Act}
+    (follows : Follows observe before (Path.prepend trace path)) :
+    ∃ after, FollowTrace observe trace before after ∧ Follows observe after path := by
+  induction trace generalizing before with
+  | nil => exact ⟨before, .empty, follows⟩
+  | cons action rest ih =>
+    rcases (Follows.eq_1 _ _ _).mp follows with ⟨done, _⟩ | ⟨first, next, visible, moved, suffix⟩
+    · cases done
+    · have same : first = action := Option.some.inj visible.symm
+      subst first
+      have remaining : Follows observe next (Path.prepend rest path) := by
+        simpa only [Path.prepend_cons, Path.cons_tail] using suffix
+      obtain ⟨after, steps, ends⟩ := ih remaining
+      exact ⟨after, .cons moved steps, ends⟩
+
 end Mpst.Scoped.Local.Async
 
 namespace Mpst.Scoped.Async

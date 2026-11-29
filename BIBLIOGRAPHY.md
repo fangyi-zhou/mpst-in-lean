@@ -137,7 +137,7 @@
   [Lean matched prefixes and residuals of SISO refutations](Mpst/Scoped/AsyncMatchedPrefix.lean) ·
   [Lean FIFO replay of finite SISO prefixes](Mpst/Scoped/AsyncFiniteReplay.lean) ·
   [Lean characteristic FIFO rounds](Mpst/Scoped/CharacteristicFairRound.lean) ·
-  [Lean replay of characteristic prefixes and input or output anticipation](Mpst/Scoped/CharacteristicFifoTrace.lean) ·
+  [Lean characteristic replay through the terminal cut of a SISO refutation](Mpst/Scoped/CharacteristicFifoTrace.lean) ·
   [Lean distinguishing contexts for unequal termination and signature mismatch](Mpst/Process/AsyncCharacteristicFailure.lean) ·
   [Lean liveness of characteristic sessions](Mpst/Scoped/CharacteristicLiveness.lean) ·
   [Lean acceptance of characteristic contexts](Mpst/Process/AsyncCharacteristic.lean) ·
