@@ -104,10 +104,11 @@
 106. Realize finite local and rendezvous traces with typed processes, including different output choices on successive recursive visits.
 107. Project each selected characteristic round to the corresponding endpoint steps and verify its exact residual projections.
 
+102. Realize a finite subtyping refutation with typed processes and show their characteristic session gets stuck.
+92. Prove synchronous operational preciseness for validated scoped local types and check a recursive three-role counterexample.
+
 ## To do
 
-102. Realize a finite subtyping refutation with typed processes and show their characteristic session gets stuck.
-92. Construct typed characteristic multiparty contexts and prove synchronous operational completeness.
 93. Formalize asynchronous single-input and single-output decomposition and permutation refinement.
 94. Define asynchronous contextual replacement and its FIFO error observations.
 95. Prove asynchronous operational soundness.

@@ -174,6 +174,50 @@ mutual
       return .cons label sorts (relay ring label continuation) (← characteristicAlternatives hole ring rest)
 end
 
+mutual
+  /-- A local type uses only peers distinct from the distinguished role. -/
+  def peersDistinct (hole : Fin n) : {depth : Nat} → L n Label SortName depth → Prop
+    | _, .end | _, .var _ => True
+    | _, .mu body => peersDistinct hole body
+    | _, .branch (_, peer) _ _ first rest =>
+      hole ≠ peer ∧ peersDistinct hole first ∧ alternativesPeersDistinct hole rest
+
+  private def alternativesPeersDistinct (hole : Fin n) :
+      {depth : Nat} → Scoped.Branches (Direction × Fin n) Label SortName depth → Prop
+    | _, .nil => True
+    | _, .cons _ _ first rest => peersDistinct hole first ∧ alternativesPeersDistinct hole rest
+end
+
+mutual
+  /-- The characteristic encoding succeeds for types without self-communication. -/
+  theorem characteristic_defined (hole : Fin n) :
+      ∀ {depth : Nat} {type : L n Label SortName depth},
+      peersDistinct hole type → ∃ global, characteristic hole type = some global
+    | _, .end, _ => ⟨_, rfl⟩
+    | _, .var _, _ => ⟨_, rfl⟩
+    | _, .mu body, valid => by
+      obtain ⟨lowered, encoded⟩ := characteristic_defined hole (type := body) valid
+      exact ⟨.mu lowered, by simp [characteristic, encoded]⟩
+    | _, .branch (direction, peer) label sorts first rest, valid => by
+      obtain ⟨different, active, inactive⟩ := valid
+      obtain ⟨continuation, head⟩ := characteristic_defined hole active
+      obtain ⟨remaining, tail⟩ := characteristicAlternatives_defined hole (relayRing hole peer) inactive
+      exact ⟨.branch (characteristicChannel hole direction peer different) label sorts
+        (relay (relayRing hole peer) label continuation) remaining,
+        by simp [characteristic, different, head, tail]⟩
+
+  private theorem characteristicAlternatives_defined (hole : Fin n) (ring : List (Channel (Fin n))) :
+      ∀ {depth : Nat} {rest : Scoped.Branches (Direction × Fin n) Label SortName depth},
+      alternativesPeersDistinct hole rest → ∃ globals, characteristicAlternatives hole ring rest = some globals
+    | _, .nil, _ => ⟨_, rfl⟩
+    | _, .cons label sorts first rest, valid => by
+      obtain ⟨active, inactive⟩ := valid
+      obtain ⟨continuation, head⟩ := characteristic_defined hole active
+      obtain ⟨remaining, tail⟩ := characteristicAlternatives_defined hole ring inactive
+      exact ⟨.cons label sorts (relay ring label continuation) remaining,
+        by simp [characteristicAlternatives, head, tail]⟩
+end
+
 private theorem relay_rename {source target : Nat} (channels : List (Channel (Fin n)))
     (label : Label) (next : G n Label SortName source) (f : Fin source → Fin target) :
     (relay channels label next).rename f = relay channels label (next.rename f) := by

@@ -5,7 +5,7 @@ namespace Mpst.Scoped.Local
 
 variable {Role Label SortName A B : Type}
 
-private def Head.action (head : Head Role Label SortName A) : Option (Direction × Role) :=
+def Head.action (head : Head Role Label SortName A) : Option (Direction × Role) :=
   match head with
   | .end => none
   | .choice dir peer _ _ => some (dir, peer)

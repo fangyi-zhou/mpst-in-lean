@@ -4,7 +4,7 @@ namespace Mpst.Process
 
 variable {Role Label SortName : Type} {Value : SortName → Type}
 
-private def defaultPayload (value : ∀ sort, Value sort) : (sorts : List SortName) → Payload Value sorts
+def defaultPayload (value : ∀ sort, Value sort) : (sorts : List SortName) → Payload Value sorts
   | [] => ()
   | sort :: sorts => (value sort, defaultPayload value sorts)
 

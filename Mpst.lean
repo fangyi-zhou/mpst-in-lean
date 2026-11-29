@@ -7,4 +7,4 @@ import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility
 import Mpst.Process.Conformance
 import Mpst.Scribble.Pipeline
-import Mpst.Process.SyncCharacteristic
+import Mpst.Process.SyncFailure
