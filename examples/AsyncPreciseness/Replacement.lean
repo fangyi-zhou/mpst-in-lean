@@ -1,0 +1,82 @@
+import Mpst.Process.AsyncRealization
+
+namespace Mpst.Examples.AsyncPreciseness
+
+open Mpst
+open Mpst.Process (Proc Typed)
+open Mpst.Process.Async
+
+private abbrev Endpoint := Scoped.Async.Endpoint 2 String Unit
+private abbrev Types := Scoped.Async.Configuration 2 String Unit
+private abbrev Value (_ : Unit) := Unit
+
+private def channel : Cfsm.Channel 2 := ⟨0, 1, by decide⟩
+private def candidate : Endpoint := .branch (.send, 1) "Unexpected" [] .end .nil
+private def original : Types := Scoped.Async.Configuration.initial (fun _ => .end)
+private def sent : Scoped.Async.FifoEvent 2 String Unit := ⟨.send, channel, ("Unexpected", [])⟩
+private def after : Types := ⟨fun _ => .end, fun other => if other = channel then [sent.message] else []⟩
+
+private theorem original_live : TypeLive original := by
+  intro run starts _
+  have constant : ∀ i, run.states i = original := by
+    intro i
+    induction i with
+    | zero => exact starts
+    | succ i ih =>
+      have legal := run.follows i
+      cases dispatched : run.events i with
+      | none =>
+        simp only [Cfsm.ExecutionStep, dispatched] at legal
+        exact legal.1.trans ih
+      | some action =>
+        simp only [Cfsm.ExecutionStep, dispatched] at legal
+        have localStep := legal.1
+        rw [ih] at localStep
+        cases localStep
+  constructor
+  · intro i channel message tail queued
+    rw [constant i] at queued
+    cases queued
+  · intro i channel waiting
+    rw [constant i] at waiting
+    obtain ⟨_, _, _, step⟩ := waiting
+    cases step
+
+private theorem emits : Scoped.Async.Configuration.step sent (replaceEndpoint original 0 candidate) after := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · exact .selectHead
+  · intro role inactive
+    have different : role ≠ (0 : Fin 2) := inactive
+    simp [after, replaceEndpoint, original, Scoped.Async.Configuration.initial, different]
+  · have h : after.queues channel = [sent.message] := by simp [after]
+    exact h
+  · intro other different
+    have notChannel : other ≠ channel := different
+    simp [replaceEndpoint, original, Scoped.Async.Configuration.initial, Cfsm.emptyQueues, after, notChannel]
+
+-- Replacing a finished endpoint with an unsolicited send leaves an orphan.
+example : ∃ (context : Process.Sync.Context 2 String Value) (program : Proc (Fin 2) String Value 0),
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues (.end : Endpoint) ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  let programs : Process.Programs 2 String Value := fun _ => .stop
+  have err : Error ⟨programs, defaultQueues (fun _ => ()) after⟩ := by
+    apply Error.orphan channel
+    · simp [defaultQueues, after]
+    · intro may
+      obtain ⟨trace, state, message, next, ran, localStep⟩ := may
+      have impossible : ∀ trace (state : Proc (Fin 2) String Value 0),
+          Run (fun event before after => Process.Step event.2.1 event.2.2 event.1 before after)
+            (trace : List (Direction × Fin 2 × Process.Message String Value)) .stop state → state = .stop := by
+        intro trace state ran
+        cases ran with
+        | empty => rfl
+        | @cons event _ _ _ _ step _ =>
+          obtain ⟨direction, peer, payload⟩ := event
+          cases direction <;> cases step
+      obtain rfl := impossible trace state ran
+      cases localStep
+  exact exists_error_replacement_of_fifo_run (original := original) (fun _ => ())
+    (fun _ => ⟨rfl, rfl, trivial⟩) original_live (fun _ _ => rfl)
+    (.cons emits .empty) (fun _ => .stop) err
+
+end Mpst.Examples.AsyncPreciseness

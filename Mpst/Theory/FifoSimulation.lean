@@ -1,5 +1,20 @@
 import Mpst.Theory.FifoLiveness
 
+namespace Mpst.Cfsm
+
+/-- Applying a payload map preserves the append and consumption operations
+of a FIFO step. -/
+theorem QueueStep.map_messages {n : Nat} {M N : Type} (map : M → N)
+    {event : Event n M} {before after : Queues n M} (move : QueueStep event before after) :
+    QueueStep ⟨event.direction, event.channel, map event.message⟩
+      (fun channel => (before channel).map map) (fun channel => (after channel).map map) := by
+  refine ⟨?_, fun channel other => congrArg (List.map map) (move.2 channel other)⟩
+  have active := move.1
+  cases direction : event.direction <;> simp only [direction] at active <;>
+    simpa [direction] using congrArg (List.map map) active
+
+end Mpst.Cfsm
+
 namespace Mpst.Cfsm.Execution
 
 variable {n : Nat} {A B M N : Type}

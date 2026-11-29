@@ -1,4 +1,5 @@
 import Mpst.Process.Typing
+import Mpst.Theory.FifoSimulation
 
 namespace Mpst.Process
 
@@ -48,12 +49,8 @@ private theorem erase_queue_step {event : Event n Label Value}
     {before after : Cfsm.Queues n (Message Label Value)}
     (move : Cfsm.QueueStep event before after) :
     Cfsm.QueueStep event.erase (fun channel => (before channel).map Message.erase)
-      (fun channel => (after channel).map Message.erase) := by
-  refine ⟨?_, fun channel distinct => congrArg (List.map Message.erase) (move.2 channel distinct)⟩
-  have active := move.1
-  cases direction : event.direction <;>
-    simp only [direction] at active <;>
-    simpa [Event.erase, direction] using congrArg (List.map Message.erase) active
+      (fun channel => (after channel).map Message.erase) :=
+  move.map_messages Message.erase
 
 /-- One process step preserves the network typing and simulates a local FIFO
 step, including the erased contents of all message queues. -/

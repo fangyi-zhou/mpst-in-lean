@@ -124,6 +124,7 @@
 123. Extend an entire fair FIFO endpoint execution to a maximal path of one pruning, covering infinite recursive choices and blocked inputs.
 124. Prove compatibility of queued heads in live sessions and replay fair FIFO runs under synchronous structural refinement.
 125. Prove commutation of enabled FIFO actions across participants and move a first action ahead of an unrelated finite prefix.
+126. Realize finite FIFO type traces with concrete processes and lift a terminal error to an accepted replacement context.
 
 ## To do
 
