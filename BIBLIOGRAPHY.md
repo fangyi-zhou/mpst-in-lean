@@ -134,6 +134,7 @@
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean fair rescheduling](Mpst/Scoped/AsyncFairReplay.lean) ·
   [Lean characteristic FIFO rounds](Mpst/Scoped/CharacteristicFairRound.lean) ·
+  [Lean replay of shared characteristic prefixes](Mpst/Scoped/CharacteristicFifoTrace.lean) ·
   [Lean liveness of characteristic sessions](Mpst/Scoped/CharacteristicLiveness.lean) ·
   [Lean acceptance of characteristic contexts](Mpst/Process/AsyncCharacteristic.lean) ·
   [Lean pruning along unbounded runs](Mpst/Scoped/AsyncPruningSchedule.lean) ·

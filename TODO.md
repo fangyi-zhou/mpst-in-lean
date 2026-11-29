@@ -139,6 +139,7 @@
 139. Regularize refuting pruning pairs with finitely many maximal paths using uniform cuts.
 140. Check an infinite family of refutations for which no common finite cut preserves failure under suffix action-set restrictions.
 141. Lift signature-level FIFO errors and replacement traces to concrete distinguishing processes.
+142. Replay a finite local trace shared by the tester and candidate as complete characteristic FIFO rounds.
 
 ## To do
 

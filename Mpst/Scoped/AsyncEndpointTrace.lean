@@ -33,6 +33,54 @@ theorem Configuration.endpoint_run {before after : Configuration n Label SortNam
     · have idle := move.2.1 role (Ne.symm active)
       simpa [endpointTrace, active, idle] using ih
 
+/-- Erasing endpoint control leaves the queue transitions of the same run. -/
+theorem Configuration.queue_run {before after : Configuration n Label SortName}
+    {trace : List Fifo} (run : Run Configuration.step trace before after) :
+    Run Cfsm.QueueStep trace before.queues after.queues := by
+  induction run with
+  | empty => exact .empty
+  | cons move _ ih => exact .cons move.2.2 ih
+
+/-- An interleaving is feasible when each role can perform its part and the
+same interleaving respects the FIFO queues. -/
+theorem Configuration.run_of_endpoint_runs {before after : Configuration n Label SortName} {trace : List Fifo}
+    (queues : Run Cfsm.QueueStep trace before.queues after.queues)
+    (endpoints : ∀ role, Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
+      (endpointTrace role trace) (before.endpoints role) (after.endpoints role)) :
+    Run Configuration.step trace before after := by
+  obtain ⟨source, beforeQueues⟩ := before
+  obtain ⟨target, afterQueues⟩ := after
+  change Run Cfsm.QueueStep trace beforeQueues afterQueues at queues
+  induction queues generalizing source target with
+  | empty =>
+    have same : source = target := by
+      funext role
+      have path := endpoints role
+      change Run _ [] (source role) (target role) at path
+      generalize target role = final at path ⊢
+      cases path
+      rfl
+    subst target
+    exact .empty
+  | @cons event first middle last rest queue _ ih =>
+    have performed := endpoints event.subject
+    simp only [endpointTrace, List.filterMap_cons, ite_true] at performed
+    cases performed with
+    | @cons _ _ next _ _ action remaining =>
+      let controls (role : Fin n) := if role = event.subject then next else source role
+      let state : Configuration n Label SortName := ⟨controls, middle⟩
+      have moved : Configuration.step event ⟨source, first⟩ state := by
+        refine ⟨?_, fun role idle => by simp [state, controls, idle], queue⟩
+        simpa [state, controls, EndpointStep, endpointAction] using action
+      refine .cons moved (ih (source := controls) (target := target) ?_)
+      intro role
+      by_cases active : role = event.subject
+      · subst role
+        simpa only [controls, ite_true, endpointTrace] using remaining
+      · have idle := endpoints role
+        simp only [endpointTrace, List.filterMap_cons, ite_eq_right (Ne.symm active)] at idle
+        simpa [controls, active, endpointTrace] using idle
+
 /-- Read a peer-specific subsequence of an endpoint trace. -/
 def endpointMessages (direction : Direction) (other : Fin n) (trace : List Act) :
     List (Label × List SortName) :=
