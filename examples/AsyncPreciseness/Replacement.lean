@@ -139,4 +139,22 @@ example : ∃ (context : Process.Sync.Context 2 String Value) (program : Proc (F
     exact .inl rfl
   · exact .inl ⟨.end, .receive, 1, "More", [], .end, .selectHead⟩
 
+private def expectsPayload : Endpoint := .branch (.send, 1) "Unexpected" [()] .end .nil
+
+-- The label matches, but the receiver rejects the empty payload signature.
+example : ∃ (context : Process.Sync.Context 2 String Value) (program : Proc (Fin 2) String Value 0),
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues expectsPayload ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  have valid : expectsPayload.guarded ∧ expectsPayload.distinctLabels ∧
+      Scoped.Global.peersDistinct (0 : Fin 2) expectsPayload :=
+    ⟨by decide, by decide, ⟨by decide, trivial, trivial⟩⟩
+  have observed : Scoped.Local.observes expectsPayload (.choice .send 1 ⟨"Unexpected", [()], .end⟩ []) :=
+    ⟨_, .branch, rfl⟩
+  apply exists_error_replacement_after_characteristic_prefix (fun _ => ()) valid valid (.inl rfl)
+    .empty (show Run Scoped.Global.localStep [] candidate candidate from .empty)
+  intro endpoints atHole projected
+  exact characteristic_failure_output_signature (by decide) atHole projected observed
+    (show Scoped.Local.Step .send 1 "Unexpected" [] candidate .end from .selectHead)
+    (by decide)
+
 end Mpst.Examples.AsyncPreciseness

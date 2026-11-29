@@ -1,6 +1,7 @@
 import Mpst.Process.AsyncCharacteristic
 import Mpst.Process.AsyncTypeError
 import Mpst.Scoped.CharacteristicFifoTrace
+import Mpst.Scoped.CharacteristicBoundary
 
 namespace Mpst.Process.Async
 
@@ -13,45 +14,12 @@ local notation "Ends" => Scoped.Async.Endpoints n Label SortName
 local notation "Types" => Scoped.Async.Configuration n Label SortName
 local notation "Fifo" => Scoped.Async.FifoEvent n Label SortName
 
-private theorem peer_exposes {hole role : Fin n} {tester endpoint front : L}
-    (exposed : Local.Exposes tester front) (encoded : Global.characteristicPeer hole role tester = some endpoint) :
-    ∃ head, Global.characteristicPeer hole role front = some head ∧ Local.Exposes endpoint head := by
-  induction exposed generalizing endpoint with
-  | «end» =>
-    simp only [Global.characteristicPeer, Option.some.injEq] at encoded
-    subst endpoint
-    exact ⟨.end, rfl, .end⟩
-  | @branch guard label sorts first rest =>
-    obtain ⟨direction, peer⟩ := guard
-    have reflected := encoded
-    cases plan : Global.characteristicPeerChoice hole role peer direction with
-    | none => simp [Global.characteristicPeer, plan] at encoded
-    | some choice =>
-      obtain ⟨key, keep, remaining⟩ := choice
-      cases firstBuilt : Global.characteristicPeer hole role first with
-      | none => simp [Global.characteristicPeer, plan, firstBuilt] at encoded
-      | some continuation =>
-        cases tail : Global.characteristicPeerAlternatives hole role keep remaining rest with
-        | none => simp [Global.characteristicPeer, plan, firstBuilt, tail] at encoded
-        | some alts =>
-          simp [Global.characteristicPeer, plan, firstBuilt, tail] at encoded
-          subst endpoint
-          exact ⟨_, reflected, .branch⟩
-  | @unfold _ body _ ih =>
-    cases projected : Global.characteristicPeer hole role body with
-    | none => simp [Global.characteristicPeer, projected] at encoded
-    | some inner =>
-      simp [Global.characteristicPeer, projected] at encoded
-      subst endpoint
-      obtain ⟨head, lowered, seen⟩ := ih (Global.characteristicPeer_unfold hole role projected)
-      exact ⟨head, lowered, .unfold seen⟩
-
 private theorem peer_exposes_end {hole role : Fin n} {tester endpoint : L}
     (done : Local.Exposes tester .end) (encoded : Global.characteristicPeer hole role tester = some endpoint) :
     Local.Exposes endpoint .end := by
-  obtain ⟨head, built, seen⟩ := peer_exposes done encoded
-  simp only [Global.characteristicPeer, Option.some.injEq] at built
-  exact built.symm ▸ seen
+  obtain ⟨head, exposed, visible⟩ := Global.characteristicPeer_end_head ⟨.end, done, rfl⟩ encoded
+  cases head <;> simp [Local.headView] at visible
+  exact exposed
 
 private theorem peer_initial_action {hole role peer : Fin n} {tester endpoint : L}
     {direction : Direction} {label : Label} {sorts : List SortName} {first : L}
@@ -61,16 +29,12 @@ private theorem peer_initial_action {hole role peer : Fin n} {tester endpoint : 
     (encoded : Global.characteristicPeer hole role tester = some endpoint)
     (plan : Global.characteristicPeerChoice hole role peer direction = some (guard, keep, remaining)) :
     ∃ next, Local.Step guard.1 guard.2 label (Global.characteristicPeerPayload keep sorts) endpoint next := by
-  obtain ⟨head, built, visible⟩ := peer_exposes exposed encoded
-  cases firstBuilt : Global.characteristicPeer hole role first with
-  | none => simp [Global.characteristicPeer, plan, firstBuilt] at built
-  | some continuation =>
-    cases tail : Global.characteristicPeerAlternatives hole role keep remaining rest with
-    | none => simp [Global.characteristicPeer, plan, firstBuilt, tail] at built
-    | some alternatives =>
-      simp [Global.characteristicPeer, plan, firstBuilt, tail] at built
-      subst head
-      exact ⟨_, visible.step (.select .here)⟩
+  obtain ⟨⟨chosen, payload, next⟩, _, visible, signatures⟩ :=
+    Global.characteristicPeer_choice_head ⟨_, exposed, rfl⟩ encoded plan
+  have same : (chosen, payload) = (label, Global.characteristicPeerPayload keep sorts) :=
+    (List.cons.inj signatures).1
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj same
+  exact ⟨next, Local.observes_step_iff.mp ⟨_, visible, .choose List.mem_cons_self⟩⟩
 
 private theorem no_action_of_exposes_end {type : L} (done : Local.Exposes type .end)
     (direction : Direction) (peer : Fin n) : ¬ TypeMayAct type direction peer := by
@@ -162,6 +126,94 @@ theorem characteristic_failure_tester_ended {hole : Fin n} {tester candidate : L
     have waiting : Local.Ready (endpoints hole) .receive peer := ⟨_, _, _, atHole.symm ▸ move⟩
     exact ⟨[], .initial endpoints, .empty, .starvation ⟨peer, hole, distinct.symm⟩ waiting rfl
       (no_action_of_exposes_end peerDone _ _)⟩
+
+private theorem send_to_refusing_peer {source : Types} {channel : Cfsm.Channel n}
+    {label : Label} {sorts : List SortName} {next : L}
+    (sending : Local.Step .send channel.receiver label sorts (source.endpoints channel.sender) next)
+    (waiting : TypeWaitsFor source channel) (empty : source.queues channel = [])
+    (refused : ∀ next, ¬ Local.Step .receive channel.sender label sorts (source.endpoints channel.receiver) next) :
+    ∃ trace after, Run Scoped.Async.Configuration.step trace source after ∧ TypeError after := by
+  let event : Fifo := ⟨.send, channel, (label, sorts)⟩
+  obtain ⟨after, moved⟩ := Scoped.Async.Configuration.enabled_of_endpoint_step (event := event)
+    sending (fun impossible => nomatch impossible)
+  have queued : after.queues channel = source.queues channel ++ [(label, sorts)] := moved.2.2.1
+  have idle := moved.2.1 channel.receiver channel.distinct.symm
+  refine ⟨[event], after, .cons moved .empty, ?_⟩
+  refine .mismatch channel label sorts [] ?_ ?_ ?_
+  · simpa only [empty, List.nil_append] using queued
+  · change Local.Ready (after.endpoints channel.receiver) .receive channel.sender
+    rw [idle]
+    exact waiting
+  · simpa only [idle] using refused
+
+private theorem refuses_absent_signature {endpoint : L} {direction : Direction} {peer : Fin n}
+    {label : Label} {sorts : List SortName}
+    {first : Scoped.Local.Alternative Label SortName L} {rest : List (Scoped.Local.Alternative Label SortName L)}
+    (head : Local.observes endpoint (.choice direction peer first rest))
+    (missing : (label, sorts) ∉ (first :: rest).map Global.signature) :
+    ∀ next, ¬ Local.Step direction peer label sorts endpoint next := by
+  intro next moved
+  obtain ⟨_, exposed, step⟩ := Local.observes_step_iff.mpr moved
+  have same := Local.observes_functional exposed head
+  rw [same] at step
+  cases step with
+  | choose offered => exact missing (List.mem_map_of_mem offered)
+
+/-- Sending a signature outside the expected output menu leaves an
+unacceptable message at the active peer's FIFO head. -/
+theorem characteristic_failure_output_signature {hole peer : Fin n} {tester candidate : L}
+    {endpoints : Ends} {label : Label} {sorts : List SortName} {next : L}
+    {first : Scoped.Local.Alternative Label SortName L} {rest : List (Scoped.Local.Alternative Label SortName L)}
+    (different : hole ≠ peer) (atHole : endpoints hole = candidate)
+    (projected : Global.CharacteristicPeers hole tester endpoints)
+    (observed : Local.observes tester (.choice .send peer first rest))
+    (sending : Local.Step .send peer label sorts candidate next)
+    (missing : (label, sorts) ∉ (first :: rest).map Global.signature) :
+    ∃ trace after, Run Scoped.Async.Configuration.step trace (.initial endpoints) after ∧ TypeError after := by
+  have atPeer := projected peer different.symm
+  simp only [Global.characteristicEndpoint, ite_eq_right different.symm] at atPeer
+  have planned : Global.characteristicPeerChoice hole peer peer .send =
+      some ((.receive, hole), true, Global.relayRing hole peer) := by
+    simp [Global.characteristicPeerChoice, different.symm, Global.opposite]
+  obtain ⟨input, inputs, ready, same⟩ := Global.characteristicPeer_choice_head observed atPeer planned
+  have waiting : Local.Ready (endpoints peer) .receive hole :=
+    ⟨input.label, input.sorts, input.next, Local.observes_step_iff.mp ⟨_, ready, by
+      cases input
+      exact .choose List.mem_cons_self⟩⟩
+  have absent : (label, sorts) ∉ (input :: inputs).map Global.signature := by
+    rw [same]
+    exact missing
+  exact send_to_refusing_peer (source := .initial endpoints) (channel := ⟨hole, peer, different⟩)
+    (show Local.Step .send peer label sorts (endpoints hole) next from atHole.symm ▸ sending)
+    waiting rfl (refuses_absent_signature ready absent)
+
+/-- A tester input missing from the candidate's receive menu can be sent
+by the active characteristic peer and rejected at the hole. -/
+theorem characteristic_failure_input_signature {hole peer : Fin n} {tester candidate : L}
+    {endpoints : Ends} {label : Label} {sorts : List SortName}
+    {first : Scoped.Local.Alternative Label SortName L} {rest : List (Scoped.Local.Alternative Label SortName L)}
+    (different : hole ≠ peer) (atHole : endpoints hole = candidate)
+    (projected : Global.CharacteristicPeers hole tester endpoints)
+    (observed : Local.observes tester (.choice .receive peer first rest))
+    (offered : (label, sorts) ∈ (first :: rest).map Global.signature)
+    (waiting : Local.Ready candidate .receive peer)
+    (refused : ∀ next, ¬ Local.Step .receive peer label sorts candidate next) :
+    ∃ trace after, Run Scoped.Async.Configuration.step trace (.initial endpoints) after ∧ TypeError after := by
+  have atPeer := projected peer different.symm
+  simp only [Global.characteristicEndpoint, ite_eq_right different.symm] at atPeer
+  have planned : Global.characteristicPeerChoice hole peer peer .receive =
+      some ((.send, hole), true, Global.relayRing hole peer) := by
+    simp [Global.characteristicPeerChoice, different.symm, Global.opposite]
+  obtain ⟨output, outputs, visible, same⟩ := Global.characteristicPeer_choice_head observed atPeer planned
+  have available : (label, sorts) ∈ (output :: outputs).map Global.signature := by
+    rw [same]
+    exact offered
+  obtain ⟨⟨chosen, payload, next⟩, member, signature⟩ := List.mem_map.mp available
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (show (chosen, payload) = (label, sorts) from signature)
+  have sending := Local.observes_step_iff.mp ⟨_, visible, Local.Head.Step.choose member⟩
+  exact send_to_refusing_peer (source := .initial endpoints) (channel := ⟨peer, hole, different.symm⟩) sending
+    (show Local.Ready (endpoints hole) .receive peer from atHole.symm ▸ waiting) rfl
+    (show ∀ next, ¬ Local.Step .receive peer chosen payload (endpoints hole) next from atHole.symm ▸ refused)
 
 private theorem exists_error_replacement_after_characteristic_replay [DecidableEq Label]
     (value : ∀ sort, Value sort) {hole : Fin n}

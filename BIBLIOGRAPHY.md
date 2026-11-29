@@ -136,7 +136,7 @@
   [Lean queue replay under channel-preserving reordering](Mpst/Theory/FifoQueueReplay.lean) ·
   [Lean characteristic FIFO rounds](Mpst/Scoped/CharacteristicFairRound.lean) ·
   [Lean replay of characteristic prefixes and anticipated outputs](Mpst/Scoped/CharacteristicFifoTrace.lean) ·
-  [Lean distinguishing contexts for unequal termination](Mpst/Process/AsyncCharacteristicFailure.lean) ·
+  [Lean distinguishing contexts for unequal termination and signature mismatch](Mpst/Process/AsyncCharacteristicFailure.lean) ·
   [Lean liveness of characteristic sessions](Mpst/Scoped/CharacteristicLiveness.lean) ·
   [Lean acceptance of characteristic contexts](Mpst/Process/AsyncCharacteristic.lean) ·
   [Lean pruning along unbounded runs](Mpst/Scoped/AsyncPruningSchedule.lean) ·
