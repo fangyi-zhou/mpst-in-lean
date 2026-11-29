@@ -1,5 +1,5 @@
 import Mpst.Scoped.AsyncFairReplay
-import Mpst.Scoped.AsyncRefutation
+import Mpst.Scoped.AsyncMatchedPrefix
 
 namespace Mpst.Scoped.Async
 
@@ -10,30 +10,6 @@ variable {n : Nat} {Label SortName : Type}
 local notation "Act" => Action (Fin n) Label SortName
 local notation "Fifo" => FifoEvent n Label SortName
 local notation "Buffers" => Cfsm.Queues n (Label × List SortName)
-local notation "Linear" => Path Act
-
-private theorem split_finite_path {actions skipped : List Act} {action : Act} {tail : Linear}
-    (matched : Path.prepend actions .end = Path.prepend skipped (.cons action tail)) :
-    ∃ remaining, actions = skipped ++ action :: remaining ∧ tail = Path.prepend remaining .end := by
-  induction skipped generalizing actions with
-  | nil =>
-    cases actions with
-    | nil =>
-      have impossible : (none : Option Act) = some action := congrArg (·.atIndex 0) matched
-      cases impossible
-    | cons head rest =>
-      obtain ⟨rfl, suffix⟩ := Path.cons_injective matched
-      exact ⟨rest, rfl, suffix.symm⟩
-  | cons first rest ih =>
-    cases actions with
-    | nil =>
-      have impossible : (none : Option Act) = some first := congrArg (·.atIndex 0) matched
-      cases impossible
-    | cons head later =>
-      obtain ⟨rfl, same⟩ := Path.cons_injective matched
-      obtain ⟨remaining, rfl, suffix⟩ := ih same
-      exact ⟨remaining, rfl, suffix⟩
-
 private theorem split_at_endpoint_action (hole : Fin n) {trace : List Fifo}
     {skipped rest : List Act} {action : Act}
     (view : endpointTrace hole trace = skipped ++ action :: rest) :
@@ -155,6 +131,36 @@ private theorem expose_matched_action {hole : Fin n} {segment suffix : List Fifo
         List.nil_append, List.append_nil]
       simp only [endpointTrace, List.filterMap_append, List.filterMap_cons, actor, ite_eq_right (Ne.symm away)]
 
+/-- Replay the matched actions up to a cut, retaining the unmatched
+actions in the remaining queue trace. The entire replay preserves the
+other participants' traces and final buffers. -/
+theorem exists_fifo_queue_cut_of_matches (hole : Fin n)
+    {performed tested pending : List Act} {trace : List Fifo} {before after : Buffers}
+    (run : Run Cfsm.QueueStep trace before after) (view : endpointTrace hole trace = tested)
+    (matched : Local.Async.Refinement.MatchesPrefix performed tested pending) :
+    ∃ first last middle, Run Cfsm.QueueStep first before middle ∧ Run Cfsm.QueueStep last middle after ∧
+      endpointTrace hole first = performed ∧ endpointTrace hole last = pending ∧
+      ∀ role, role ≠ hole → endpointTrace role (first ++ last) = endpointTrace role trace := by
+  induction matched generalizing trace before with
+  | empty tested => exact ⟨[], trace, before, .empty, run, rfl, view, fun _ _ => rfl⟩
+  | advance action skipped later legal _ ih =>
+    obtain ⟨segment, event, suffix, rfl, actor, actionEq, beforeOrder, afterOrder⟩ :=
+      split_at_endpoint_action hole view
+    have couldCross (prior : Act) (belongs : prior ∈ endpointTrace hole segment) :
+        (endpointAction event).CanOvertake prior := by
+      rw [actionEq]
+      exact legal prior (beforeOrder ▸ belongs)
+    obtain ⟨starts, remaining, _, early, rest, earlyOrder, restOrder, otherRoles⟩ :=
+      expose_matched_action actor run couldCross
+    rw [beforeOrder, afterOrder] at restOrder
+    obtain ⟨first, last, cut, placed, pendingRun, firstOrder, pendingOrder, peersUnchanged⟩ := ih rest restOrder
+    refine ⟨starts ++ first, last, cut, early.append placed, pendingRun, ?_, pendingOrder, ?_⟩
+    · rw [endpointTrace_append, earlyOrder, firstOrder, actionEq]
+      rfl
+    · intro role away
+      rw [List.append_assoc, endpointTrace_append, peersUnchanged role away, ← endpointTrace_append]
+      exact otherRoles role away
+
 /-- A finite SISO refinement can replay the queues of a finite execution.
 The replacement has the refined action order, the other participants
 retain their traces, and the final buffers agree. -/
@@ -163,38 +169,9 @@ theorem exists_fifo_queue_replay_of_refines (hole : Fin n) (desired : List Act)
     (related : Refines (Path.prepend desired .end) (Path.prepend (endpointTrace hole trace) .end)) :
     ∃ replay, Run Cfsm.QueueStep replay before after ∧ endpointTrace hole replay = desired ∧
       ∀ role, role ≠ hole → endpointTrace role replay = endpointTrace role trace := by
-  induction desired generalizing trace before with
-  | nil =>
-    refine ⟨trace, run, ?_, fun _ _ => rfl⟩
-    cases front : endpointTrace hole trace with
-    | nil => rfl
-    | cons action remaining =>
-      have occurs : (Path.prepend (endpointTrace hole trace) .end).Occurs
-          (fun a => a.direction = action.direction ∧ a.peer = action.peer) := by
-        rw [front]
-        exact ⟨0, action, rfl, rfl, rfl⟩
-      obtain ⟨_, _, impossible, _⟩ := (related.sameActions action.direction action.peer).mpr occurs
-      cases impossible
-  | cons first more ih =>
-    obtain ⟨skipped, tail, right, legal, _, residual⟩ := related.step.match_of_cons
-    obtain ⟨later, localOrder, rfl⟩ := split_finite_path right
-    obtain ⟨segment, event, suffix, rfl, actor, actionEq, beforeOrder, afterOrder⟩ :=
-      split_at_endpoint_action hole localOrder
-    have couldCross (action : Act) (belongs : action ∈ endpointTrace hole segment) :
-        (endpointAction event).CanOvertake action := by
-      rw [actionEq]
-      exact legal action (beforeOrder ▸ belongs)
-    obtain ⟨starts, remaining, _, early, rest, earlyOrder, restOrder, otherRoles⟩ :=
-      expose_matched_action actor run couldCross
-    have shrinks : Refines (Path.prepend more .end) (Path.prepend (endpointTrace hole remaining) .end) := by
-      change Refines (Path.prepend more .end) (Path.prepend skipped (Path.prepend later .end)) at residual
-      rw [restOrder, beforeOrder, afterOrder, Path.prepend_append]
-      exact residual
-    obtain ⟨last, ordered, lastOrder, peersUnchanged⟩ := ih rest shrinks
-    refine ⟨starts ++ last, early.append ordered, ?_, ?_⟩
-    · rw [endpointTrace_append, earlyOrder, lastOrder, actionEq]
-      rfl
-    · intro role away
-      simpa only [endpointTrace_append, peersUnchanged role away] using otherRoles role away
+  obtain ⟨first, last, _, placed, remaining, firstOrder, lastOrder, peers⟩ :=
+    exists_fifo_queue_cut_of_matches hole run rfl related.matches_finite
+  refine ⟨first ++ last, placed.append remaining, ?_, peers⟩
+  rw [endpointTrace_append, firstOrder, lastOrder, List.append_nil]
 
 end Mpst.Scoped.Async
