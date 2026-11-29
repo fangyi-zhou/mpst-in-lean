@@ -8,6 +8,5 @@ import Mpst.Theory.Compatibility
 import Mpst.Process.Conformance
 import Mpst.Scribble.Pipeline
 import Mpst.Process.SyncSafety
-import Mpst.Scoped.SyncRefutation
 import Mpst.Process.Characteristic
 import Mpst.Scoped.CharacteristicGlobal

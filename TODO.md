@@ -97,6 +97,7 @@
 98. Construct characteristic global protocols with cyclic branch relays and verify that every peer is notified without involving the hole.
 99. Prove that recursive unfolding commutes with characteristic encoding and that a local step lifts to a complete global relay round.
 100. Prove that characteristic encoding preserves guardedness and unique labels for global compilation.
+103. Discharge the synchronous soundness and finite refutation hypotheses with the existing local type validators.
 
 ## To do
 

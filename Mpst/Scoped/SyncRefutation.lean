@@ -141,11 +141,21 @@ section ScopedTypes
 
 local notation "L" => Scoped.Local Role Label SortName 0
 
+private theorem menu_labels {State : Type} {related : L → State → Prop}
+    {offered : List (Alternative Label SortName State)}
+    {branches : Scoped.Branches (Direction × Role) Label SortName 0}
+    (menu : Control.MenuMatches related offered branches) :
+    offered.map Alternative.label = branches.alternatives.map Alternative.label := by
+  induction menu with
+  | nil => rfl
+  | cons _ _ ih => simp only [List.map_cons, Branches.alternatives, ih]
+
 private theorem compile_observations [DecidableEq Label] {type : L}
     {graph : Control.Graph (Direction × Role) Label SortName}
     (compiled : Control.compile type = .ok graph) :
     ∃ invariant : L → Prop, invariant type ∧ ∀ current, invariant current →
-      ∃ head, observes current head ∧ ∀ alt ∈ head.alternatives, invariant alt.next := by
+      ∃ head, observes current head ∧ (head.alternatives.map Alternative.label).Nodup ∧
+        ∀ alt ∈ head.alternatives, invariant alt.next := by
   obtain ⟨view, initial, heads⟩ := Control.compile_respects_heads compiled
   refine ⟨fun current => ∃ state, Exposes current (view state), ⟨graph.start, initial⟩, ?_⟩
   rintro current ⟨state, visible⟩
@@ -154,18 +164,23 @@ private theorem compile_observations [DecidableEq Label] {type : L}
   generalize view state = exposedHead at matched visible
   cases matched with
   | «end» =>
-    exact ⟨.end, ⟨_, visible, rfl⟩, fun _ impossible => (List.not_mem_nil impossible).elim⟩
-  | @branch continuation offered branches action first _ next rest =>
+    exact ⟨.end, ⟨_, visible, rfl⟩, List.nodup_nil,
+      fun _ impossible => (List.not_mem_nil impossible).elim⟩
+  | @branch continuation offered branches action first distinct next rest =>
     rcases action with ⟨direction, peer⟩
-    refine ⟨.choice direction peer ⟨first.label, first.sorts, continuation⟩ branches.alternatives,
-      ⟨_, visible, rfl⟩, ?_⟩
-    intro alt present
-    change alt ∈ ⟨first.label, first.sorts, continuation⟩ :: branches.alternatives at present
     have menu : Control.MenuMatches
         (fun term target => Exposes term (view target)) (first :: offered)
         (.cons first.label first.sorts continuation branches) := .cons next rest
-    obtain ⟨target, _, _, _, exposed⟩ := menu.same_offers.1 alt present
-    exact ⟨target.next, exposed⟩
+    refine ⟨.choice direction peer ⟨first.label, first.sorts, continuation⟩ branches.alternatives,
+      ⟨_, visible, rfl⟩, ?_, ?_⟩
+    · change ((Scoped.Branches.cons first.label first.sorts continuation branches).alternatives.map
+          Alternative.label).Nodup
+      rw [← menu_labels menu]
+      exact distinct
+    · intro alt present
+      change alt ∈ ⟨first.label, first.sorts, continuation⟩ :: branches.alternatives at present
+      obtain ⟨target, _, _, _, exposed⟩ := menu.same_offers.1 alt present
+      exact ⟨target.next, exposed⟩
 
 /-- Compilable recursive local types have finite refutations exactly when
 synchronous subtyping fails. The control graph supplies total observations,
@@ -176,8 +191,42 @@ theorem not_syncSubtype_iff_refutes_of_compiled [DecidableEq Label] {left right 
     ¬ SyncSubtype left right ↔ SyncRefutes observes observes left right := by
   obtain ⟨_, leftValid, leftProgress⟩ := compile_observations leftCompiled
   obtain ⟨_, rightValid, rightProgress⟩ := compile_observations rightCompiled
-  exact not_sync_sub_iff_refutes observes_functional observes_functional leftProgress rightProgress
-    leftValid rightValid
+  apply not_sync_sub_iff_refutes observes_functional observes_functional ?_ ?_ leftValid rightValid
+  · intro _ valid
+    obtain ⟨_, observed, _, next⟩ := leftProgress _ valid
+    exact ⟨_, observed, next⟩
+  · intro _ valid
+    obtain ⟨_, observed, _, next⟩ := rightProgress _ valid
+    exact ⟨_, observed, next⟩
+
+theorem not_syncSubtype_iff_refutes_of_validated [DecidableEq Label] {left right : L}
+    (leftGuarded : left.guarded) (leftDistinct : left.distinctLabels)
+    (rightGuarded : right.guarded) (rightDistinct : right.distinctLabels) :
+    ¬ SyncSubtype left right ↔ SyncRefutes observes observes left right := by
+  obtain ⟨_, first⟩ := Control.compile_accepts leftGuarded leftDistinct
+  obtain ⟨_, last⟩ := Control.compile_accepts rightGuarded rightDistinct
+  exact not_syncSubtype_iff_refutes_of_compiled first last
+
+theorem Unambiguous.of_compiled [DecidableEq Label] {type : L}
+    {graph : Control.Graph (Direction × Role) Label SortName}
+    (compiled : Control.compile type = .ok graph) : Unambiguous type := by
+  obtain ⟨invariant, initial, progress⟩ := compile_observations compiled
+  apply Unambiguous.coinduct invariant ?_ type initial
+  intro current valid
+  obtain ⟨_, observed, distinct, next⟩ := progress current valid
+  constructor
+  · intro _ view
+    exact (observes_functional observed view) ▸ distinct
+  · intro _ _ _ _ _ move
+    obtain ⟨_, view, step⟩ := observes_step_iff.mpr move
+    obtain rfl := observes_functional observed view
+    cases step with
+    | choose present => exact next _ present
+
+theorem Unambiguous.of_validated [DecidableEq Label] {type : L}
+    (guarded : type.guarded) (distinct : type.distinctLabels) : Unambiguous type := by
+  obtain ⟨_, compiled⟩ := Control.compile_accepts guarded distinct
+  exact Unambiguous.of_compiled compiled
 
 end ScopedTypes
 

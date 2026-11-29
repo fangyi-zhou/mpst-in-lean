@@ -1,5 +1,5 @@
 import Mpst.Process.Synchronous
-import Mpst.Scoped.SyncSubtyping
+import Mpst.Scoped.SyncRefutation
 
 namespace Mpst.Process.Sync
 
@@ -236,5 +236,12 @@ theorem Context.safeReplacementAt_of_subtype (context : Context n Label Value) {
     (wellFormed : Scoped.Local.Unambiguous candidate) :
     context.SafeReplacementAt candidate expected :=
   context.safeReplacementAt_of_refines (.inr ⟨subtype, wellFormed⟩)
+
+theorem Context.safeReplacementAt_of_validated_subtype [DecidableEq Label]
+    (context : Context n Label Value) {candidate expected : L}
+    (subtype : Scoped.Local.SyncSubtype candidate expected)
+    (guarded : candidate.guarded) (distinct : candidate.distinctLabels) :
+    context.SafeReplacementAt candidate expected :=
+  context.safeReplacementAt_of_subtype subtype (Scoped.Local.Unambiguous.of_validated guarded distinct)
 
 end Mpst.Process.Sync
