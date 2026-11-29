@@ -93,10 +93,10 @@
 89. Give endpoint processes a synchronous rendezvous semantics and connect its steps and termination to local typing.
 90. Define operational contextual replacement and prove synchronous soundness.
 91. Characterize failed synchronous subtyping by finite distinguishing derivations.
+97. Construct characteristic endpoint inhabitants at every scoped local type with inhabited payload sorts.
 
 ## To do
 
-97. Construct characteristic endpoint inhabitants at every scoped local type with inhabited payload sorts.
 92. Construct typed characteristic multiparty contexts and prove synchronous operational completeness.
 93. Formalize asynchronous single-input and single-output decomposition and permutation refinement.
 94. Define asynchronous contextual replacement and its FIFO error observations.
