@@ -22,7 +22,7 @@ private def pongForever : Path Event :=
   ⟨fun _ => some pong, fun _ stopped => by cases stopped⟩
 
 -- Repeating Pong forever cannot forget an initial input from another peer.
-example : ¬ Refines pongForever (.cons notice pongForever) := by
+private theorem forgot_notice : ¬ Refines pongForever (.cons notice pongForever) := by
   intro related
   have present : (Path.cons notice pongForever).Occurs (fun a => a.direction = .receive ∧ a.peer = 2) :=
     ⟨0, notice, rfl, rfl, rfl⟩
@@ -30,6 +30,63 @@ example : ¬ Refines pongForever (.cons notice pongForever) := by
   have same : pong = event := Option.some.inj found
   subst event
   exact (by decide : (1 : Fin 3) ≠ 2) peer
+
+private def delayedNotice (count : Nat) : Path Event :=
+  Path.prepend (List.replicate count pong) (.cons notice pongForever)
+
+private theorem pongForever_cons : Path.cons pong pongForever = pongForever := by
+  apply Path.ext
+  funext index
+  cases index <;> rfl
+
+private theorem delayedNotice_occurs (count : Nat) (test : Event → Prop) :
+    (delayedNotice count).Occurs test ↔ (Path.cons notice pongForever).Occurs test := by
+  rw [delayedNotice, Path.occurs_prepend]
+  constructor
+  · rintro (⟨event, queued, satisfies⟩ | already)
+    · obtain rfl := List.eq_of_mem_replicate queued
+      exact ⟨1, pong, rfl, satisfies⟩
+    · exact already
+  · exact Or.inr
+
+private theorem delayedNotice_refines (count : Nat) :
+    Refines (delayedNotice count) (Path.cons notice pongForever) := by
+  induction count with
+  | zero => exact Refines.refl _
+  | succ count ih =>
+    rw [delayedNotice, List.replicate_succ, Path.prepend_cons]
+    change Refines (Path.cons pong (delayedNotice count)) (Path.cons notice pongForever)
+    have reordered : Path.prepend [notice] (Path.cons pong pongForever) =
+        Path.cons notice pongForever := by rw [pongForever_cons]; rfl
+    rw [← reordered]
+    apply Refines.of_step
+    refine .matchAction pong [notice] (delayedNotice count) pongForever ?_ ?_ ih
+    · intro action present
+      obtain rfl := List.mem_singleton.mp present
+      exact ⟨rfl, by decide⟩
+    · intro _ direction peer
+      exact delayedNotice_occurs count (fun action => action.direction = direction ∧ action.peer = peer)
+
+private theorem delayedNotice_prefix (count : Nat) :
+    ∀ index, index < count → (delayedNotice count).atIndex index = pongForever.atIndex index := by
+  induction count with
+  | zero => intro index impossible; omega
+  | succ count ih =>
+    intro index before
+    cases index with
+    | zero => rfl
+    | succ index =>
+      change (delayedNotice count).atIndex index = pongForever.atIndex index
+      exact ih index (Nat.lt_of_succ_lt_succ before)
+
+-- A missing input may be delayed past any finite inspection bound.
+-- The original refutation then disappears despite agreement up to that bound.
+example :
+    ¬ Refines pongForever (Path.cons notice pongForever) ∧
+      ∀ count, ∃ replacement : Path Event,
+        (∀ index, index < count → replacement.atIndex index = pongForever.atIndex index) ∧
+        Refines replacement (Path.cons notice pongForever) :=
+  ⟨forgot_notice, fun count => ⟨delayedNotice count, delayedNotice_prefix count, delayedNotice_refines count⟩⟩
 
 private def stop : Event := ⟨.send, 1, "Stop", []⟩
 

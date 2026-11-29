@@ -106,7 +106,9 @@
   linear-path anticipation rules and their action-set condition. Definition 3.7 specifies
   the asynchronous subtyping relation through path refinement. The FIFO model
   follows Definition 4.4 for liveness and Table 3 for communication errors.
-  Lean uses equal payload signatures when matching actions.
+  Lean uses equal payload signatures when matching actions. Appendix C.2
+  motivates regular witnesses. The Lean example checks a missing-input
+  refutation that agrees with valid refinements to arbitrary finite depth.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·
@@ -117,6 +119,7 @@
   [Lean pruning and structural variance](Mpst/Scoped/AsyncPruningProperties.lean) ·
   [Lean finite refinement refutations](Mpst/Scoped/AsyncRefutation.lean) ·
   [Lean classification of terminal failures](Mpst/Scoped/AsyncFailure.lean) ·
+  [Lean finite-prefix counterexample](examples/AsyncPreciseness/Refinement.lean) ·
   [Lean preservation of FIFO order](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean fair rescheduling](Mpst/Scoped/AsyncFairReplay.lean) ·

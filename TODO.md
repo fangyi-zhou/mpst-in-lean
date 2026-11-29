@@ -130,6 +130,7 @@
 129. Prove FIFO liveness from the empty-queue checkpoints of characteristic rounds.
 130. Verify validation of characteristic endpoints and package accepted FIFO contexts, including contexts built from a selected input pruning.
 131. Reify finite pruning graphs as validated scoped types with the same maximal paths and obtain accepted FIFO contexts from regular input prunings.
+133. Check an absence-based refinement failure with valid refinements that agree to arbitrary finite depth.
 
 ## To do
 
