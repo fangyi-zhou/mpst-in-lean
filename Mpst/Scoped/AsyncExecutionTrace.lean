@@ -36,7 +36,7 @@ even if it still has an exposed input. -/
 noncomputable def endpointPath (run : Exec) (role : Fin n) (start : Nat) : Local.Async.Path Act :=
   Local.Async.Path.unfold (advanceEndpoint run role) start
 
-private theorem endpoint_idle {run : Exec} {role : Fin n} {start stop : Nat}
+theorem endpoint_idle {run : Exec} {role : Fin n} {start stop : Nat}
     (bounded : start ≤ stop)
     (inactive : ∀ index, start ≤ index → index < stop →
       ∀ (event : Fifo), run.events index = some event → event.subject ≠ role) :

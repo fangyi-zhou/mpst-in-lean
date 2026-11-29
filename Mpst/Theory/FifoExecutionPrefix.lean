@@ -33,6 +33,16 @@ theorem mem_traceBefore_iff {run : Execution step} {time : Nat} {event : Event n
     event ∈ run.traceBefore time ↔ ∃ i < time, run.events i = some event := by
   simp [traceBefore, List.mem_filterMap]
 
+theorem traceBefore_prefix (run : Execution step) {first last : Nat} (ranges : first ≤ last) :
+    run.traceBefore first <+: run.traceBefore last := by
+  obtain ⟨gap, rfl⟩ := Nat.exists_eq_add_of_le ranges
+  rw [traceBefore_add]
+  exact List.prefix_append _ _
+
+theorem traceBefore_length_le (run : Execution step) (time : Nat) :
+    (run.traceBefore time).length ≤ time := by
+  simpa [traceBefore] using List.length_filterMap_le run.events (List.range time)
+
 theorem traceBefore_runs (run : Execution step) (time : Nat) :
     Run step (run.traceBefore time) (run.states 0) (run.states time) := by
   induction time with
