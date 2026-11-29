@@ -135,6 +135,7 @@
 135. Preserve both prescribed finite pruning prefixes and absence constraints when constructing regular witnesses.
 136. Derive finite prefix and suffix action-absence constraints that preserve every SISO refutation.
 137. Regularize finite pruning prefixes with separate action-absence constraints at each branch cut.
+138. Convert refuting pairs of single-path prunings into finite graph witnesses.
 
 ## To do
 
