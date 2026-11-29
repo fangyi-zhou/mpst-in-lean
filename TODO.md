@@ -95,6 +95,7 @@
 91. Characterize failed synchronous subtyping by finite distinguishing derivations.
 97. Construct characteristic endpoint inhabitants at every scoped local type with inhabited payload sorts.
 98. Construct characteristic global protocols with cyclic branch relays and verify that every peer is notified without involving the hole.
+99. Prove that recursive unfolding commutes with characteristic encoding and that a local step lifts to a complete global relay round.
 
 ## To do
 

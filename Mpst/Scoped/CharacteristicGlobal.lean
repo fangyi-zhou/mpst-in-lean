@@ -1,5 +1,5 @@
 import Mpst.Scoped.Reduction
-import Mpst.Scoped.Local
+import Mpst.Scoped.AsyncLocal
 
 namespace Mpst.Scoped.Global
 
@@ -94,6 +94,19 @@ theorem relay_run (channels : List (Channel (Fin n))) (label : Label)
   | nil => exact .empty
   | cons channel _ ih => exact .cons .selectHead ih
 
+private def holeChannel (hole : Fin n) (direction : Direction) (peer : Fin n)
+    (distinct : hole ≠ peer) : Channel (Fin n) :=
+  match direction with
+  | .send => ⟨hole, peer, distinct⟩
+  | .receive => ⟨peer, hole, distinct.symm⟩
+
+/-- The global communication for a local action at the distinguished role. -/
+def characteristicAction (hole : Fin n) (direction : Direction) (peer : Fin n)
+    (distinct : hole ≠ peer) (label : Label) (sorts : List SortName) :
+    Communication (Fin n) Label SortName :=
+  let channel := holeChannel hole direction peer distinct
+  ⟨channel.sender, channel.receiver, channel.distinct, label, sorts⟩
+
 mutual
   /-- Turn a local type at the hole into a global type. Each choice is followed
   by a round relaying the selected label among the other participants. -/
@@ -104,9 +117,7 @@ mutual
     | _, .mu body => .mu <$> characteristic hole body
     | _, .branch (direction, peer) label sorts next rest => do
       if distinct : hole ≠ peer then
-        let channel : Channel (Fin n) := match direction with
-          | .send => ⟨hole, peer, distinct⟩
-          | .receive => ⟨peer, hole, distinct.symm⟩
+        let channel := holeChannel hole direction peer distinct
         let ring := relayRing hole peer
         let head ← characteristic hole next
         let tail ← characteristicAlternatives hole ring rest
@@ -121,5 +132,242 @@ mutual
       let continuation ← characteristic hole next
       return .cons label sorts (relay ring label continuation) (← characteristicAlternatives hole ring rest)
 end
+
+private theorem relay_rename {source target : Nat} (channels : List (Channel (Fin n)))
+    (label : Label) (next : G n Label SortName source) (f : Fin source → Fin target) :
+    (relay channels label next).rename f = relay channels label (next.rename f) := by
+  induction channels with
+  | nil => rfl
+  | cons first rest ih =>
+    change (message (relayMessage label first) (relay rest label next)).rename f =
+      message (relayMessage label first) (relay rest label (next.rename f))
+    simp [message, Term.rename, Branches.rename, ih]
+
+mutual
+  theorem characteristic_rename (hole : Fin n) :
+      ∀ {source target : Nat} {type : L n Label SortName source} {global : G n Label SortName source},
+      characteristic hole type = some global → (f : Fin source → Fin target) →
+      characteristic hole (type.rename f) = some (global.rename f)
+    | _, _, .end, global, built, _ => by simp [characteristic] at built; subst global; rfl
+    | _, _, .var index, global, built, f => by simp [characteristic] at built; subst global; rfl
+    | _, _, .mu body, global, built, f => by
+      cases run : characteristic hole body with
+      | none => simp [characteristic, run] at built
+      | some lowered =>
+        simp [characteristic, run] at built
+        subst global
+        simp [Term.rename, characteristic, characteristic_rename hole run (liftRenaming f)]
+    | _, _, .branch (direction, peer) label sorts next rest, global, built, f => by
+      by_cases distinct : hole ≠ peer
+      · cases head : characteristic hole next with
+        | none => simp [characteristic, distinct, head] at built
+        | some first =>
+          cases tail : characteristicAlternatives hole (relayRing hole peer) rest with
+          | none => simp [characteristic, distinct, head, tail] at built
+          | some remaining =>
+            simp [characteristic, distinct, head, tail] at built
+            subst global
+            simp [Term.rename, characteristic, distinct, relay_rename,
+              characteristic_rename hole head f, characteristicAlternatives_rename hole _ tail f]
+      · simp [characteristic, distinct] at built
+
+  private theorem characteristicAlternatives_rename (hole : Fin n) (ring : List (Channel (Fin n))) :
+      ∀ {source target : Nat} {rest : Scoped.Branches (Direction × Fin n) Label SortName source}
+        {lowered : Scoped.Branches (Channel (Fin n)) Label SortName source},
+      characteristicAlternatives hole ring rest = some lowered → (f : Fin source → Fin target) →
+      characteristicAlternatives hole ring (rest.rename f) = some (lowered.rename f)
+    | _, _, .nil, lowered, built, _ => by simp [characteristicAlternatives] at built; subst lowered; rfl
+    | _, _, .cons label sorts next rest, lowered, built, f => by
+      cases head : characteristic hole next with
+      | none => simp [characteristicAlternatives, head] at built
+      | some first =>
+        cases tail : characteristicAlternatives hole ring rest with
+        | none => simp [characteristicAlternatives, head, tail] at built
+        | some remaining =>
+          simp [characteristicAlternatives, head, tail] at built
+          subst lowered
+          simp [Branches.rename, characteristicAlternatives, relay_rename,
+            characteristic_rename hole head f, characteristicAlternatives_rename hole ring tail f]
+end
+
+private theorem relay_substitute {source target : Nat} (channels : List (Channel (Fin n)))
+    (label : Label) (next : G n Label SortName source) (sigma : Fin source → G n Label SortName target) :
+    (relay channels label next).substitute sigma = relay channels label (next.substitute sigma) := by
+  induction channels with
+  | nil => rfl
+  | cons first rest ih =>
+    change (message (relayMessage label first) (relay rest label next)).substitute sigma =
+      message (relayMessage label first) (relay rest label (next.substitute sigma))
+    simp [message, Term.substitute, Branches.substitute, ih]
+
+private theorem lift_characteristic (hole : Fin n) {source target : Nat}
+    {locals : Fin source → L n Label SortName target} {globals : Fin source → G n Label SortName target}
+    (encoded : ∀ i, characteristic hole (locals i) = some (globals i)) :
+    ∀ i : Fin (source + 1),
+      characteristic hole (liftSubstitution locals i) = some (liftSubstitution globals i) := by
+  intro i
+  refine Fin.cases ?_ (fun index => ?_) i
+  · rfl
+  · simpa using characteristic_rename hole (encoded index) Fin.succ
+
+mutual
+  theorem characteristic_substitute (hole : Fin n) :
+      ∀ {source target : Nat} {type : L n Label SortName source} {global : G n Label SortName source},
+      characteristic hole type = some global →
+      {locals : Fin source → L n Label SortName target} →
+      {globals : Fin source → G n Label SortName target} →
+      (∀ i, characteristic hole (locals i) = some (globals i)) →
+      characteristic hole (type.substitute locals) = some (global.substitute globals)
+    | _, _, .end, global, built, _, _, _ => by simp [characteristic] at built; subst global; rfl
+    | _, _, .var index, global, built, _, _, aligned => by
+      simp [characteristic] at built
+      subst global
+      exact aligned index
+    | _, _, .mu body, global, built, _, _, aligned => by
+      cases run : characteristic hole body with
+      | none => simp [characteristic, run] at built
+      | some lowered =>
+        simp [characteristic, run] at built
+        subst global
+        simp [Term.substitute, characteristic, characteristic_substitute hole run (lift_characteristic hole aligned)]
+    | _, _, .branch (direction, peer) label sorts next rest, global, built, _, _, aligned => by
+      by_cases distinct : hole ≠ peer
+      · cases head : characteristic hole next with
+        | none => simp [characteristic, distinct, head] at built
+        | some first =>
+          cases tail : characteristicAlternatives hole (relayRing hole peer) rest with
+          | none => simp [characteristic, distinct, head, tail] at built
+          | some remaining =>
+            simp [characteristic, distinct, head, tail] at built
+            subst global
+            simp [Term.substitute, characteristic, distinct, relay_substitute,
+              characteristic_substitute hole head aligned, characteristicAlternatives_substitute hole _ tail aligned]
+      · simp [characteristic, distinct] at built
+
+  private theorem characteristicAlternatives_substitute (hole : Fin n) (ring : List (Channel (Fin n))) :
+      ∀ {source target : Nat} {rest : Scoped.Branches (Direction × Fin n) Label SortName source}
+        {lowered : Scoped.Branches (Channel (Fin n)) Label SortName source},
+      characteristicAlternatives hole ring rest = some lowered →
+      {locals : Fin source → L n Label SortName target} →
+      {globals : Fin source → G n Label SortName target} →
+      (∀ i, characteristic hole (locals i) = some (globals i)) →
+      characteristicAlternatives hole ring (rest.substitute locals) = some (lowered.substitute globals)
+    | _, _, .nil, lowered, built, _, _, _ => by simp [characteristicAlternatives] at built; subst lowered; rfl
+    | _, _, .cons label sorts next rest, lowered, built, _, _, aligned => by
+      cases head : characteristic hole next with
+      | none => simp [characteristicAlternatives, head] at built
+      | some first =>
+        cases tail : characteristicAlternatives hole ring rest with
+        | none => simp [characteristicAlternatives, head, tail] at built
+        | some remaining =>
+          simp [characteristicAlternatives, head, tail] at built
+          subst lowered
+          simp [Branches.substitute, characteristicAlternatives, relay_substitute,
+            characteristic_substitute hole head aligned, characteristicAlternatives_substitute hole ring tail aligned]
+end
+
+/-- Unfolding the local input commutes with unfolding its generated global protocol. -/
+theorem characteristic_unfold (hole : Fin n) {body : L n Label SortName (depth + 1)}
+    {global : G n Label SortName (depth + 1)} (encoded : characteristic hole body = some global) :
+    characteristic hole body.unfold = some global.unfold := by
+  unfold Term.unfold
+  apply characteristic_substitute hole encoded
+  intro index
+  refine Fin.cases ?_ (fun outer => ?_) index
+  · simp [characteristic, encoded]
+  · rfl
+
+private theorem characteristicAlternatives_selects (hole : Fin n) (ring : List (Channel (Fin n)))
+    {rest : Scoped.Branches (Direction × Fin n) Label SortName depth}
+    {output : Scoped.Branches (Channel (Fin n)) Label SortName depth}
+    {label : Label} {sorts : List SortName} {next : L n Label SortName depth}
+    (choice : Scoped.Branches.Selects label sorts next rest)
+    (encoded : characteristicAlternatives hole ring rest = some output) :
+    ∃ continuation, characteristic hole next = some continuation ∧
+      Scoped.Branches.Selects label sorts (relay ring label continuation) output := by
+  induction choice generalizing output with
+  | here =>
+    rename_i rest
+    cases run : characteristic hole next with
+    | none => simp [characteristicAlternatives, run] at encoded
+    | some continuation =>
+      cases tail : characteristicAlternatives hole ring rest with
+      | none => simp [characteristicAlternatives, run, tail] at encoded
+      | some lowered =>
+        simp [characteristicAlternatives, run, tail] at encoded
+        subst output
+        exact ⟨continuation, rfl, .here⟩
+  | there selected ih =>
+    rename_i rest other payload before
+    cases run : characteristic hole before with
+    | none => simp [characteristicAlternatives, run] at encoded
+    | some first =>
+      cases tail : characteristicAlternatives hole ring rest with
+      | none => simp [characteristicAlternatives, run, tail] at encoded
+      | some lowered =>
+        simp [characteristicAlternatives, run, tail] at encoded
+        subst output
+        obtain ⟨continuation, converted, receives⟩ := ih tail
+        exact ⟨continuation, converted, .there receives⟩
+
+/-- Every step at the hole corresponds to a global step followed by a relay
+round, including when the local step unfolds recursion. -/
+theorem characteristic_step (hole : Fin n) {before after : L n Label SortName depth}
+    {global : G n Label SortName depth} {direction : Direction} {peer : Fin n}
+    {label : Label} {sorts : List SortName}
+    (move : Scoped.Local.Step direction peer label sorts before after)
+    (encoded : characteristic hole before = some global) :
+    ∃ (distinct : hole ≠ peer) (continuation : G n Label SortName depth),
+      characteristic hole after = some continuation ∧
+      Step (characteristicAction hole direction peer distinct label sorts) global
+        (relay (relayRing hole peer) label continuation) := by
+  induction move generalizing global with
+  | @selectHead next rest =>
+    by_cases distinct : hole ≠ peer
+    · cases head : characteristic hole next with
+      | none => simp [characteristic, distinct, head] at encoded
+      | some continuation =>
+        cases tail : characteristicAlternatives hole (relayRing hole peer) rest with
+        | none => simp [characteristic, distinct, head, tail] at encoded
+        | some lowered =>
+          simp [characteristic, distinct, head, tail] at encoded
+          subst global
+          exact ⟨distinct, continuation, rfl, .selectHead⟩
+    · simp [characteristic, distinct] at encoded
+  | selectTail selected =>
+    rename_i rest other payload first
+    by_cases distinct : hole ≠ peer
+    · cases head : characteristic hole first with
+      | none => simp [characteristic, distinct, head] at encoded
+      | some firstLowered =>
+        cases tail : characteristicAlternatives hole (relayRing hole peer) rest with
+        | none => simp [characteristic, distinct, head, tail] at encoded
+        | some lowered =>
+          simp [characteristic, distinct, head, tail] at encoded
+          subst global
+          obtain ⟨continuation, converted, choice⟩ :=
+            characteristicAlternatives_selects hole _ selected tail
+          exact ⟨distinct, continuation, converted, .selectTail choice⟩
+    · simp [characteristic, distinct] at encoded
+  | @unfold body _ _ ih =>
+    cases run : characteristic hole body with
+    | none => simp [characteristic, run] at encoded
+    | some unfolded =>
+      simp [characteristic, run] at encoded
+      subst global
+      obtain ⟨distinct, next, converted, moved⟩ := ih (characteristic_unfold hole run)
+      exact ⟨distinct, next, converted, .unfold moved⟩
+
+theorem characteristic_round (hole : Fin n) {before after : L n Label SortName depth}
+    {global : G n Label SortName depth} {direction : Direction} {peer : Fin n}
+    {label : Label} {sorts : List SortName}
+    (move : Scoped.Local.Step direction peer label sorts before after)
+    (encoded : characteristic hole before = some global) :
+    ∃ (distinct : hole ≠ peer) (continuation : G n Label SortName depth),
+      characteristic hole after = some continuation ∧
+      Run Step (characteristicAction hole direction peer distinct label sorts ::
+        (relayRing hole peer).map (relayMessage label)) global continuation := by
+  obtain ⟨distinct, continuation, aligned, moved⟩ := characteristic_step hole move encoded
+  exact ⟨distinct, continuation, aligned, .cons moved (relay_run _ _ _)⟩
 
 end Mpst.Scoped.Global
