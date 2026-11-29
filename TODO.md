@@ -123,6 +123,7 @@
 122. Extract per-participant action streams from fair FIFO executions and prove maximality under liveness.
 123. Extend an entire fair FIFO endpoint execution to a maximal path of one pruning, covering infinite recursive choices and blocked inputs.
 124. Prove compatibility of queued heads in live sessions and replay fair FIFO runs under synchronous structural refinement.
+125. Prove commutation of enabled FIFO actions across participants and move a first action ahead of an unrelated finite prefix.
 
 ## To do
 
