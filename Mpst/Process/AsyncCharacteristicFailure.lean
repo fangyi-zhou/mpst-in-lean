@@ -1,0 +1,240 @@
+import Mpst.Process.AsyncCharacteristic
+import Mpst.Process.AsyncTypeError
+import Mpst.Scoped.CharacteristicFifoTrace
+
+namespace Mpst.Process.Async
+
+open Scoped (Local Global)
+
+variable {n : Nat} {Label SortName : Type} {Value : SortName → Type}
+
+local notation "L" => Scoped.Async.Endpoint n Label SortName
+local notation "Ends" => Scoped.Async.Endpoints n Label SortName
+local notation "Types" => Scoped.Async.Configuration n Label SortName
+local notation "Fifo" => Scoped.Async.FifoEvent n Label SortName
+
+private theorem peer_exposes {hole role : Fin n} {tester endpoint front : L}
+    (exposed : Local.Exposes tester front) (encoded : Global.characteristicPeer hole role tester = some endpoint) :
+    ∃ head, Global.characteristicPeer hole role front = some head ∧ Local.Exposes endpoint head := by
+  induction exposed generalizing endpoint with
+  | «end» =>
+    simp only [Global.characteristicPeer, Option.some.injEq] at encoded
+    subst endpoint
+    exact ⟨.end, rfl, .end⟩
+  | @branch guard label sorts first rest =>
+    obtain ⟨direction, peer⟩ := guard
+    have reflected := encoded
+    cases plan : Global.characteristicPeerChoice hole role peer direction with
+    | none => simp [Global.characteristicPeer, plan] at encoded
+    | some choice =>
+      obtain ⟨key, keep, remaining⟩ := choice
+      cases firstBuilt : Global.characteristicPeer hole role first with
+      | none => simp [Global.characteristicPeer, plan, firstBuilt] at encoded
+      | some continuation =>
+        cases tail : Global.characteristicPeerAlternatives hole role keep remaining rest with
+        | none => simp [Global.characteristicPeer, plan, firstBuilt, tail] at encoded
+        | some alts =>
+          simp [Global.characteristicPeer, plan, firstBuilt, tail] at encoded
+          subst endpoint
+          exact ⟨_, reflected, .branch⟩
+  | @unfold _ body _ ih =>
+    cases projected : Global.characteristicPeer hole role body with
+    | none => simp [Global.characteristicPeer, projected] at encoded
+    | some inner =>
+      simp [Global.characteristicPeer, projected] at encoded
+      subst endpoint
+      obtain ⟨head, lowered, seen⟩ := ih (Global.characteristicPeer_unfold hole role projected)
+      exact ⟨head, lowered, .unfold seen⟩
+
+private theorem peer_exposes_end {hole role : Fin n} {tester endpoint : L}
+    (done : Local.Exposes tester .end) (encoded : Global.characteristicPeer hole role tester = some endpoint) :
+    Local.Exposes endpoint .end := by
+  obtain ⟨head, built, seen⟩ := peer_exposes done encoded
+  simp only [Global.characteristicPeer, Option.some.injEq] at built
+  exact built.symm ▸ seen
+
+private theorem peer_initial_action {hole role peer : Fin n} {tester endpoint : L}
+    {direction : Direction} {label : Label} {sorts : List SortName} {first : L}
+    {rest : Scoped.Branches (Direction × Fin n) Label SortName 0}
+    {guard : Direction × Fin n} {keep : Bool} {remaining : List (Scoped.Channel (Fin n))}
+    (exposed : Local.Exposes tester (.branch (direction, peer) label sorts first rest))
+    (encoded : Global.characteristicPeer hole role tester = some endpoint)
+    (plan : Global.characteristicPeerChoice hole role peer direction = some (guard, keep, remaining)) :
+    ∃ next, Local.Step guard.1 guard.2 label (Global.characteristicPeerPayload keep sorts) endpoint next := by
+  obtain ⟨head, built, visible⟩ := peer_exposes exposed encoded
+  cases firstBuilt : Global.characteristicPeer hole role first with
+  | none => simp [Global.characteristicPeer, plan, firstBuilt] at built
+  | some continuation =>
+    cases tail : Global.characteristicPeerAlternatives hole role keep remaining rest with
+    | none => simp [Global.characteristicPeer, plan, firstBuilt, tail] at built
+    | some alternatives =>
+      simp [Global.characteristicPeer, plan, firstBuilt, tail] at built
+      subst head
+      exact ⟨_, visible.step (.select .here)⟩
+
+private theorem no_action_of_exposes_end {type : L} (done : Local.Exposes type .end)
+    (direction : Direction) (peer : Fin n) : ¬ TypeMayAct type direction peer := by
+  have blocked : ∀ a b label sorts next, ¬ Local.Step a b label sorts type next := by
+    intro a b label sorts next move
+    cases done.step_iff.mp move
+  rintro ⟨trace, current, moves, ready⟩
+  cases moves with
+  | empty =>
+    obtain ⟨label, sorts, next, action⟩ := ready
+    exact blocked _ _ label sorts next action
+  | cons action _ => exact blocked _ _ _ _ _ action
+
+private theorem send_to_ended {source : Types} {channel : Cfsm.Channel n}
+    {label : Label} {sorts : List SortName} {next : L}
+    (sending : Local.Step .send channel.receiver label sorts (source.endpoints channel.sender) next)
+    (done : Local.Exposes (source.endpoints channel.receiver) .end) :
+    ∃ trace after, Run Scoped.Async.Configuration.step trace source after ∧ TypeError after := by
+  let event : Fifo := ⟨.send, channel, (label, sorts)⟩
+  obtain ⟨after, moved⟩ := Scoped.Async.Configuration.enabled_of_endpoint_step (event := event)
+    sending (fun impossible => nomatch impossible)
+  have queued : after.queues channel = source.queues channel ++ [(label, sorts)] := moved.2.2.1
+  have ended := moved.2.1 channel.receiver channel.distinct.symm
+  exact ⟨[event], after, .cons moved .empty,
+    .orphan channel (by rw [queued]; simp) (no_action_of_exposes_end (ended.symm ▸ done) _ _)⟩
+
+/-- If the candidate has terminated and the tester still has an action,
+the characteristic peers either deadlock or send an orphan message. -/
+theorem characteristic_failure_candidate_ended {hole : Fin n} {tester candidate : L} {endpoints : Ends}
+    (atHole : endpoints hole = candidate) (projected : Global.CharacteristicPeers hole tester endpoints)
+    (done : Local.Exposes candidate .end)
+    (validPeers : Global.peersDistinct hole tester) (active : ∃ direction peer, Local.Ready tester direction peer) :
+    ∃ trace after, Run Scoped.Async.Configuration.step trace (.initial endpoints) after ∧ TypeError after := by
+  obtain ⟨direction, peer, label, sorts, next, move⟩ := active
+  have distinct := (Global.peersDistinct_step validPeers move).1
+  obtain ⟨_, exposed, choose⟩ := move.exposes
+  cases choose with
+  | @select _ firstLabel firstSorts first rest selection =>
+    have atPeer := projected peer distinct.symm
+    simp only [Global.characteristicEndpoint, ite_eq_right distinct.symm] at atPeer
+    have holeDone : Local.Exposes (endpoints hole) .end := atHole.symm ▸ done
+    cases direction with
+    | send =>
+      have plan : Global.characteristicPeerChoice hole peer peer .send =
+          some ((.receive, hole), true, Global.relayRing hole peer) := by
+        simp [Global.characteristicPeerChoice, distinct.symm, Global.opposite]
+      obtain ⟨_, activeWaits⟩ := peer_initial_action exposed atPeer plan
+      refine ⟨[], .initial endpoints, .empty, .deadlock (fun role => ?_)
+        ⟨peer, hole, _, _, _, activeWaits⟩ (fun _ _ => rfl)⟩
+      by_cases here : role = hole
+      · subst role
+        exact .inl holeDone
+      · by_cases selected : role = peer
+        · subst role
+          exact .inr ⟨hole, _, _, _, activeWaits⟩
+        · obtain ⟨sender, remaining, front⟩ := Global.relayRing_first_receive here selected
+          have plan : Global.characteristicPeerChoice hole role peer .send =
+              some ((.receive, sender), false, remaining) := by
+            simp [Global.characteristicPeerChoice, here, selected, front]
+          have peerType := projected role here
+          simp only [Global.characteristicEndpoint, ite_eq_right here] at peerType
+          obtain ⟨_, waits⟩ := peer_initial_action exposed peerType plan
+          exact .inr ⟨sender, _, _, _, waits⟩
+    | receive =>
+      have plan : Global.characteristicPeerChoice hole peer peer .receive =
+          some ((.send, hole), true, Global.relayRing hole peer) := by
+        simp [Global.characteristicPeerChoice, distinct.symm, Global.opposite]
+      obtain ⟨_, send⟩ := peer_initial_action exposed atPeer plan
+      exact send_to_ended (source := .initial endpoints) (channel := ⟨peer, hole, distinct.symm⟩)
+        send holeDone
+
+/-- If the tester has terminated and the candidate still has an action,
+the candidate either sends an orphan or waits for a terminated peer. -/
+theorem characteristic_failure_tester_ended {hole : Fin n} {tester candidate : L} {endpoints : Ends}
+    (atHole : endpoints hole = candidate) (projected : Global.CharacteristicPeers hole tester endpoints)
+    (done : Local.Exposes tester .end)
+    (validPeers : Global.peersDistinct hole candidate) (active : ∃ direction peer, Local.Ready candidate direction peer) :
+    ∃ trace after, Run Scoped.Async.Configuration.step trace (.initial endpoints) after ∧ TypeError after := by
+  obtain ⟨direction, peer, label, sorts, next, move⟩ := active
+  have distinct := (Global.peersDistinct_step validPeers move).1
+  have atPeer := projected peer distinct.symm
+  simp only [Global.characteristicEndpoint, ite_eq_right distinct.symm] at atPeer
+  have peerDone := peer_exposes_end done atPeer
+  cases direction with
+  | send =>
+    exact send_to_ended (source := .initial endpoints) (channel := ⟨hole, peer, distinct⟩)
+      (atHole.symm ▸ move) peerDone
+  | receive =>
+    have waiting : Local.Ready (endpoints hole) .receive peer := ⟨_, _, _, atHole.symm ▸ move⟩
+    exact ⟨[], .initial endpoints, .empty, .starvation ⟨peer, hole, distinct.symm⟩ waiting rfl
+      (no_action_of_exposes_end peerDone _ _)⟩
+
+/-- An error from a characteristic round boundary after a shared prefix
+yields an erroneous typed replacement in a context that accepts the
+original expected type. The tester may be an input pruning of that type. -/
+theorem exists_error_replacement_after_characteristic_prefix [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {tester testerNext expected candidate candidateNext : L}
+    {trace : List (Global.LocalAction (Fin n) Label SortName)}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (testRun : Run Global.localStep trace tester testerNext)
+    (ownRun : Run Global.localStep trace candidate candidateNext)
+    (fails : ∀ endpoints : Ends, endpoints hole = candidateNext →
+      Global.CharacteristicPeers hole testerNext endpoints →
+      ∃ suffix after, Run Scoped.Async.Configuration.step suffix (.initial endpoints) after ∧ TypeError after) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  obtain ⟨global, encoded⟩ := Global.characteristic_defined hole testerValid.2.2
+  obtain ⟨endpoints, _, projected, aligned⟩ :=
+    Global.characteristic_configuration encoded testerValid.1 testerValid.2.1
+  let original := replaceEndpoint (.initial endpoints) hole expected
+  let replaced := replaceEndpoint original hole candidate
+  have atHole : replaced.endpoints hole = candidate := by simp [replaced, replaceEndpoint]
+  have peers : Global.CharacteristicPeers hole tester replaced.endpoints := by
+    intro role outside
+    simpa [replaced, original, replaceEndpoint, outside, Scoped.Async.Configuration.initial] using projected role
+  obtain ⟨boundary, _, atBoundary, boundaryPeers, prefixRun⟩ :=
+    Global.characteristic_fifo_prefix testerValid.2.2 atHole peers testRun ownRun
+  obtain ⟨suffix, after, suffixRun, failed⟩ := fails boundary atBoundary boundaryPeers
+  obtain ⟨valid, live⟩ := characteristic_fifo_environment encoded testerValid.1 testerValid.2.1 testerValid.2.2
+    expectedValid refines projected aligned
+  have run : Run Scoped.Async.Configuration.step _ replaced after := prefixRun.append suffixRun
+  obtain ⟨context, program, atContext, accepted, typed, reachesError⟩ :=
+    exists_error_replacement_of_type_run value (hole := hole) (original := original) valid live
+      (fun _ _ => rfl) run failed
+  have noQueues : defaultQueues value original = Cfsm.emptyQueues := rfl
+  have originalAtHole : original.endpoints hole = expected := by simp [original, replaceEndpoint]
+  rw [noQueues, originalAtHole] at accepted
+  rw [noQueues] at reachesError
+  exact ⟨context, program, atContext, accepted, typed, reachesError⟩
+
+private theorem peers_distinct_after_local_run {hole : Fin n} {before after : L}
+    {trace : List (Global.LocalAction (Fin n) Label SortName)}
+    (moves : Run Global.localStep trace before after) (valid : Global.peersDistinct hole before) :
+    Global.peersDistinct hole after := by
+  induction moves with
+  | empty => exact valid
+  | cons front _ ih => exact ih (Global.peersDistinct_step valid front).2
+
+/-- Unequal termination after a shared prefix has a distinguishing FIFO
+context, in both directions. -/
+theorem exists_error_replacement_of_termination_at_prefix [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {tester testerNext expected candidate candidateNext : L}
+    {trace : List (Global.LocalAction (Fin n) Label SortName)}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester) (candidatePeers : Global.peersDistinct hole candidate)
+    (testRun : Run Global.localStep trace tester testerNext)
+    (ownRun : Run Global.localStep trace candidate candidateNext)
+    (unequal : (Local.Exposes candidateNext .end ∧ ∃ direction peer, Local.Ready testerNext direction peer) ∨
+      (Local.Exposes testerNext .end ∧ ∃ direction peer, Local.Ready candidateNext direction peer)) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_after_characteristic_prefix value testerValid expectedValid refines testRun ownRun
+  intro endpoints atHole projected
+  rcases unequal with ⟨done, active⟩ | ⟨done, active⟩
+  · exact characteristic_failure_candidate_ended atHole projected done
+      (peers_distinct_after_local_run testRun testerValid.2.2) active
+  · exact characteristic_failure_tester_ended atHole projected done
+      (peers_distinct_after_local_run ownRun candidatePeers) active
+
+end Mpst.Process.Async

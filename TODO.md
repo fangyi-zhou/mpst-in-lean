@@ -140,6 +140,7 @@
 140. Check an infinite family of refutations for which no common finite cut preserves failure under suffix action-set restrictions.
 141. Lift signature-level FIFO errors and replacement traces to concrete distinguishing processes.
 142. Replay a finite local trace shared by the tester and candidate as complete characteristic FIFO rounds.
+143. Construct distinguishing FIFO contexts for unequal termination after a shared prefix.
 
 ## To do
 

@@ -1,5 +1,5 @@
 import Mpst.Process.AsyncRealization
-import Mpst.Process.AsyncCharacteristic
+import Mpst.Process.AsyncCharacteristicFailure
 
 namespace Mpst.Examples.AsyncPreciseness
 
@@ -89,5 +89,26 @@ example : ∃ context : Process.Sync.Context 3 String Value,
   have peers : Scoped.Global.peersDistinct (0 : Fin 3) recursive :=
     ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩
   exact exists_characteristic_fifo_context (fun _ => ()) (by decide) (by decide) peers
+
+private def stopsAfterGo : Scoped.Async.Endpoint 3 String Unit :=
+  .branch (.send, 1) "Go" [] .end .nil
+
+-- The candidate completes the first round and then stops. The tester's
+-- next input lets the third participant leave an orphan Reply.
+example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (Fin 3) String Value 0),
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues recursive ∧
+      Typed program stopsAfterGo ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  have peers : Scoped.Global.peersDistinct (0 : Fin 3) recursive :=
+    ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩
+  have valid : recursive.guarded ∧ recursive.distinctLabels ∧ Scoped.Global.peersDistinct (0 : Fin 3) recursive :=
+    ⟨by decide, by decide, peers⟩
+  let following : Scoped.Async.Endpoint 3 String Unit :=
+    .branch (.receive, 2) "Reply" [] recursive .nil
+  have trace : Run Scoped.Global.localStep [(.send, 1, "Go", [])] recursive following :=
+    .cons (Scoped.Local.Step.unfold .selectHead) .empty
+  apply exists_error_replacement_of_termination_at_prefix (fun _ => ()) valid valid (.inl rfl)
+    (show Scoped.Global.peersDistinct (0 : Fin 3) stopsAfterGo from ⟨by decide, trivial, trivial⟩)
+    trace (.cons (Scoped.Local.Step.selectHead (next := .end)) .empty)
+  exact .inl ⟨.end, .receive, 2, "Reply", [], recursive, .selectHead⟩
 
 end Mpst.Examples.AsyncPreciseness
