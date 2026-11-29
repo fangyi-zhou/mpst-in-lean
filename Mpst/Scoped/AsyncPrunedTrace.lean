@@ -15,8 +15,8 @@ def FollowTrace (observe : Observe Role Label SortName A) (trace : List Act) (be
 
 namespace Pruning.Menu
 
-theorem map_children {related : A → BranchTree → Prop}
-    (child : Alternative Label SortName A → BranchTree) (alternatives : List (Alternative Label SortName A))
+theorem map_children {B : Type} {related : A → B → Prop}
+    (child : Alternative Label SortName A → B) (alternatives : List (Alternative Label SortName A))
     (valid : ∀ alt ∈ alternatives, related alt.next (child alt)) :
     Pruning.Menu related alternatives (alternatives.map fun alt => alt.map (fun _ => child alt)) := by
   induction alternatives with

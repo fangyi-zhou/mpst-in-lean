@@ -153,7 +153,7 @@ theorem unfold_tail {State : Type} {advance : State → Option (Act × State)} {
 
 end Path
 
-private theorem Follows.of_unfold {State : Type} {observe : Observe Role Label SortName A}
+theorem Follows.of_unfold {State : Type} {observe : Observe Role Label SortName A}
     (advance : State → Option (Act × State)) (project : State → A)
     (valid : ∀ state, match advance state with
       | none => observe (project state) .end

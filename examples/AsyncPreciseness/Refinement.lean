@@ -1,5 +1,5 @@
 import Mpst.Scoped.AsyncFailure
-import Mpst.Scoped.AsyncPrunedTrace
+import Mpst.Scoped.AsyncPruningSchedule
 
 namespace Mpst.Examples.AsyncPreciseness
 
@@ -52,5 +52,28 @@ example : ∃ tree residual, Prunes .send Mpst.Scoped.Local.observes loopingSend
       [ping, stop] loopingSender loopingSender :=
     .cons (.unfold .selectHead) (.cons (.unfold (.selectTail .here)) .empty)
   exact exists_pruning_of_local_run (by decide) (by decide) chosen
+
+private def alternating (index : Nat) : Option (Event × Nat) :=
+  some ((if index % 2 = 0 then ping else stop), index + 1)
+
+-- A single pruning can retain the choices along the entire infinite run.
+example : ∃ tree path, Prunes .send Mpst.Scoped.Local.observes loopingSender tree ∧
+    Follows Tree.observes tree path ∧ path.Extends (Path.unfold alternating 0) := by
+  obtain ⟨invariant, active, validated⟩ := Mpst.Scoped.Local.validated_observations (type := loopingSender)
+    (by decide) (by decide)
+  apply Prunes.exists_following_schedule (invariant := invariant) Mpst.Scoped.Local.observes_functional
+    ?_ .send (fun _ => loopingSender) alternating ?_ 0 active
+  · intro state ready
+    obtain ⟨head, visible, _, continuations⟩ := validated state ready
+    exact ⟨head, visible, continuations⟩
+  · intro i event next fired
+    have same := (Prod.mk.inj (Option.some.inj fired)).1
+    by_cases parity : i % 2 = 0
+    · rw [ite_eq_left parity] at same
+      subst event
+      exact Mpst.Scoped.Local.observes_step_iff.mpr (.unfold .selectHead)
+    · rw [ite_eq_right parity] at same
+      subst event
+      exact Mpst.Scoped.Local.observes_step_iff.mpr (.unfold (.selectTail .here))
 
 end Mpst.Examples.AsyncPreciseness

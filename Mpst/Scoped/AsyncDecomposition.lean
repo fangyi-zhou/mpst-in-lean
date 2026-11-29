@@ -77,6 +77,23 @@ private theorem ofHeads_menu {heads : A → Head Role Label SortName A} {state :
       rw [visible]
       exact List.mem_cons_of_mem _ (List.mem_iff_getElem?.mpr ⟨i, present⟩)
 
+private theorem numberAlternatives_map (f : A → B) (index : Nat)
+    (choices : List (Alternative Label SortName A)) :
+    numberAlternatives index (choices.map (Alternative.map f)) = numberAlternatives index choices := by
+  induction choices generalizing index with
+  | nil => rfl
+  | cons first rest ih =>
+    cases first
+    simp [numberAlternatives, Alternative.map, ih]
+
+private theorem numberHead_map (f : A → B) (head : Head Role Label SortName A) :
+    numberHead (head.map f) = numberHead head := by
+  cases head with
+  | «end» => rfl
+  | choice _ _ first rest =>
+    cases first
+    simp [Head.map, Alternative.map, numberHead, numberAlternatives_map]
+
 /-- Form a tree from one head whose alternatives already contain unfolded children. -/
 def graft (head : Head Role Label SortName BranchTree) : BranchTree
   | [] => numberHead head
@@ -118,6 +135,19 @@ private theorem child_graft {head : Head Role Label SortName BranchTree}
     cases first
     simp [Alternative.map, firstChild]
 
+
+/-- An unfolding exposes the coalgebra head with unfolded continuations. -/
+theorem head_ofHeads (heads : A → Head Role Label SortName A) (state : A) :
+    (ofHeads heads state).head = (heads state).map (ofHeads heads) := by
+  have unf : ofHeads heads state = graft ((heads state).map (ofHeads heads)) := by
+    funext history
+    cases history with
+    | nil => simp [ofHeads, graft, numberHead_map]
+    | cons index rest =>
+      simp only [ofHeads, graft, Head.alternatives_map, List.getElem?_map]
+      cases selected : (heads state).alternatives[index]? <;> rfl
+  have shape := head_graft ((heads state).map (ofHeads heads))
+  rwa [← unf] at shape
 
 end Tree
 

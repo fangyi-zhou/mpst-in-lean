@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncPruningProperties
+import Mpst.Scoped.AsyncPruningSchedule
 import Mpst.Theory.FifoSelection
 import Mpst.Scoped.CharacteristicGlobal
 
@@ -147,5 +148,28 @@ theorem endpointPath_follows_of_live (run : Exec) (role : Fin n)
       obtain ⟨j, later, message, served⟩ := live.2 index channel ⟨_, _, _, action⟩
       exact no_enabled_of_endpointPath_ended fair ended later
         (event := ⟨.receive, channel, message⟩) rfl (Cfsm.Execution.event_step served)
+
+/-- A single-input or single-output pruning can retain a participant's
+entire FIFO execution, including varying choices on recursive visits. -/
+theorem exists_pruning_of_execution [DecidableEq Label] (run : Exec) (role : Fin n) (resolve : Direction)
+    (start : Nat) (guarded : ((run.states start).endpoints role).guarded)
+    (distinct : ((run.states start).endpoints role).distinctLabels) :
+    ∃ tree path, Local.Async.Prunes resolve Local.observes ((run.states start).endpoints role) tree ∧
+      Local.Async.Follows Local.Async.Tree.observes tree path ∧ path.Extends (endpointPath run role start) := by
+  obtain ⟨invariant, valid, guards⟩ := Local.validated_observations guarded distinct
+  have progress : ∀ state, invariant state →
+      ∃ head, Local.observes state head ∧ ∀ alt ∈ head.alternatives, invariant alt.next := by
+    intro state active
+    obtain ⟨head, visible, _, ready⟩ := guards state active
+    exact ⟨head, visible, ready⟩
+  have scheduled (i : Nat) (action : Act) (j : Nat)
+      (selected : advanceEndpoint run role i = some (action, j)) :
+      Local.ObservedStep Local.observes action.direction action.peer action.label action.sorts
+        ((run.states i).endpoints role) ((run.states j).endpoints role) := by
+    obtain ⟨⟨index, event⟩, dispatched, same⟩ := Option.map_eq_some_iff.mp selected
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj same
+    exact Local.observes_step_iff.mpr (endpointPath_step dispatched).2.1
+  exact Local.Async.Prunes.exists_following_schedule Local.observes_functional progress resolve
+    (fun i => (run.states i).endpoints role) (advanceEndpoint run role) scheduled start valid
 
 end Mpst.Scoped.Async
