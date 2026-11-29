@@ -88,5 +88,16 @@
 84. Expose named Scribble projection and CFSM compilation through a public Lean API.
 85. Expose both stages as JSON through the CLI and document the public interfaces.
 86. Update the walkthroughs to exercise the shared API and remove manual role numbering.
+87. Define coinductive synchronous subtyping on recursive local types and prove its variance, transitivity, and the embedding of half subtyping.
+88. Add the synchronous operational preciseness reference to the bibliography.
 
 ## To do
+
+89. Give endpoint processes a synchronous rendezvous semantics and connect its steps and termination to local typing.
+90. Define operational contextual replacement and prove synchronous soundness.
+91. Characterize failed synchronous subtyping by finite distinguishing derivations.
+92. Construct typed characteristic multiparty contexts and prove synchronous operational completeness.
+93. Formalize asynchronous single-input and single-output decomposition and permutation refinement.
+94. Define asynchronous contextual replacement and its FIFO error observations.
+95. Prove asynchronous operational soundness.
+96. Construct asynchronous distinguishing processes and prove operational completeness.

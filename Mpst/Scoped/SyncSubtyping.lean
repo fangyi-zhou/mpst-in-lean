@@ -1,0 +1,126 @@
+import Mpst.Scoped.HalfSubtyping
+
+namespace Mpst.Scoped.Local
+
+variable {Role Label SortName : Type} {A B C : Type}
+
+/-- The synchronous structural subtyping rule. Outputs may be restricted and
+inputs may be extended. Matching branches carry the same payload signature. -/
+inductive Head.Sync (related : A → B → Prop) :
+    Head Role Label SortName A → Head Role Label SortName B → Prop where
+  | end : Sync related .end .end
+  | send : Includes related (first :: rest) (other :: more) →
+      Sync related (.choice .send peer first rest) (.choice .send peer other more)
+  | receive : Includes (fun b a => related a b) (other :: more) (first :: rest) →
+      Sync related (.choice .receive peer first rest) (.choice .receive peer other more)
+
+theorem Head.Sync.mono {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {rel rel' : A → B → Prop} (heads : Head.Sync rel left right)
+    (strengthen : ∀ {a b}, rel a b → rel' a b) : Head.Sync rel' left right := by
+  cases heads with
+  | «end» => exact .end
+  | send offers => exact .send (offers.mono strengthen)
+  | receive accepts => exact .receive (accepts.mono strengthen)
+
+theorem Head.Half.sync {left : Head Role Label SortName A} {right : Head Role Label SortName B}
+    {rel : A → B → Prop} (heads : Head.Half rel left right) : Head.Sync rel left right := by
+  cases heads with
+  | «end» => exact .end
+  | send offers _ => exact .send offers
+  | receive accepts => exact .receive accepts
+
+theorem Head.Sync.refl {head : Head Role Label SortName A} {rel : A → A → Prop}
+    (successors : ∀ alt ∈ head.alternatives, rel alt.next alt.next) : Head.Sync rel head head :=
+  (Head.Half.refl successors).sync
+
+theorem Head.Sync.trans {first : Head Role Label SortName A} {middle : Head Role Label SortName B}
+    {last : Head Role Label SortName C} {rel : A → B → Prop} {rel' : B → C → Prop}
+    {result : A → C → Prop} (left : Head.Sync rel first middle) (right : Head.Sync rel' middle last)
+    (compose : ∀ {a b c}, rel a b → rel' b c → result a c) : Head.Sync result first last := by
+  cases left with
+  | «end» => cases right; exact .end
+  | send offers =>
+    cases right with
+    | send offers' => exact .send (offers.trans offers' compose)
+  | receive accepts =>
+    cases right with
+    | receive accepts' => exact .receive (accepts'.trans accepts (fun b a => compose a b))
+
+/-- Coinductive synchronous subtyping on observed local types. Taking the
+observations as arguments lets the relation compare syntax and finite graphs. -/
+def SyncSub (left : Observe Role Label SortName A) (right : Observe Role Label SortName B)
+    (a : A) (b : B) : Prop :=
+  ∃ first last, left a first ∧ right b last ∧ Head.Sync (SyncSub left right) first last
+coinductive_fixpoint monotonicity by
+  intro rel rel' more a b related
+  obtain ⟨first, last, exposesFirst, exposesLast, heads⟩ := related
+  exact ⟨first, last, exposesFirst, exposesLast, heads.mono (fun step => more _ _ step)⟩
+
+theorem SyncSub.heads {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}
+    {a : A} {b : B} (related : SyncSub left right a b) :
+    ∃ first last, left a first ∧ right b last ∧ Head.Sync (SyncSub left right) first last :=
+  SyncSub.eq_1 left right a b ▸ related
+
+theorem HalfSub.sync {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}
+    {a : A} {b : B} (related : HalfSub left right a b) : SyncSub left right a b := by
+  apply SyncSub.coinduct left right (HalfSub left right) ?_ a b related
+  intro first last witness
+  obtain ⟨firstHead, lastHead, firstView, lastView, heads⟩ := witness.heads
+  exact ⟨firstHead, lastHead, firstView, lastView, heads.sync⟩
+
+theorem SyncSub.trans {left : Observe Role Label SortName A} {middle : Observe Role Label SortName B}
+    {right : Observe Role Label SortName C} (functional : middle.Functional) {a : A} {b : B} {c : C}
+    (first : SyncSub left middle a b) (second : SyncSub middle right b c) : SyncSub left right a c := by
+  apply SyncSub.coinduct left right (fun a c => ∃ b, SyncSub left middle a b ∧ SyncSub middle right b c)
+    ?_ a c ⟨b, first, second⟩
+  rintro _ _ ⟨_, first, second⟩
+  obtain ⟨firstHead, mid, firstView, midView, leftHeads⟩ := first.heads
+  obtain ⟨mid', lastHead, midView', lastView, rightHeads⟩ := second.heads
+  obtain rfl := functional midView midView'
+  exact ⟨firstHead, lastHead, firstView, lastView, leftHeads.trans rightHeads (fun x y => ⟨_, x, y⟩)⟩
+
+theorem SyncSub.refl {observe : Observe Role Label SortName A} {invariant : A → Prop}
+    (progress : ∀ a, invariant a →
+      ∃ head, observe a head ∧ ∀ alt ∈ head.alternatives, invariant alt.next)
+    {a : A} (valid : invariant a) : SyncSub observe observe a a :=
+  (HalfSub.refl progress valid).sync
+
+/-- A send offered by the subtype is offered by the supertype, with related
+continuations. -/
+theorem SyncSub.send {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}
+    (functional : left.Functional) {a : A} {b : B} {next : A}
+    {peer : Role} {label : Label} {sorts : List SortName}
+    (typed : SyncSub left right a b) (move : ObservedStep left .send peer label sorts a next) :
+    ∃ after, ObservedStep right .send peer label sorts b after ∧ SyncSub left right next after := by
+  obtain ⟨_, _, leftView, rightView, heads⟩ := typed.heads
+  obtain ⟨_, actionView, action⟩ := move
+  obtain rfl := functional actionView leftView
+  cases action with
+  | choose present =>
+    cases heads with
+    | send offers =>
+      obtain ⟨⟨otherLabel, otherSorts, after⟩, offered, rfl, rfl, residual⟩ := offers _ present
+      exact ⟨after, ⟨_, rightView, .choose offered⟩, residual⟩
+
+/-- A receive accepted by the supertype is accepted by the subtype, with
+related continuations. -/
+theorem SyncSub.receive {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}
+    (functional : right.Functional) {a : A} {b : B} {next : B}
+    {peer : Role} {label : Label} {sorts : List SortName}
+    (typed : SyncSub left right a b) (move : ObservedStep right .receive peer label sorts b next) :
+    ∃ after, ObservedStep left .receive peer label sorts a after ∧ SyncSub left right after next := by
+  obtain ⟨_, _, leftView, rightView, heads⟩ := typed.heads
+  obtain ⟨_, actionView, action⟩ := move
+  obtain rfl := functional actionView rightView
+  cases action with
+  | choose present =>
+    cases heads with
+    | receive accepts =>
+      obtain ⟨⟨otherLabel, otherSorts, after⟩, offered, rfl, rfl, residual⟩ := accepts _ present
+      exact ⟨after, ⟨_, leftView, .choose offered⟩, residual⟩
+
+/-- Synchronous subtyping on closed scoped local types. -/
+abbrev SyncSubtype (left right : Local Role Label SortName 0) : Prop :=
+  SyncSub observes observes left right
+
+end Mpst.Scoped.Local

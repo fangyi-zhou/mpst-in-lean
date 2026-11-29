@@ -90,6 +90,15 @@
   a comparison for the shared-send regression.
   [Open journal article](https://lmcs.episciences.org/924) ·
   [Regression tests](Tests.lean)
+- Silvia Ghilezan, Svetlana Jakšić, Jovanka Pantović, Alceste Scalas, and Nobuko
+  Yoshida. **Precise Subtyping for Synchronous Multiparty Sessions.** *Journal of
+  Logical and Algebraic Methods in Programming* 104, pp. 127–173, 2019.
+  Definition 3.15 gives the structural subtyping rules. Section 4 characterizes
+  operational preciseness through safe replacement and characteristic multiparty
+  contexts.
+  [Publisher](https://doi.org/10.1016/j.jlamp.2018.12.002) ·
+  [Author copy](https://mrg.cs.ox.ac.uk/publications/precise_subtyping_for_synchronous_multiparty_sessions/paper.pdf) ·
+  [Lean synchronous subtyping](Mpst/Scoped/SyncSubtyping.lean)
 - Silvia Ghilezan, Jovanka Pantović, Ivan Prokić, Alceste Scalas, and Nobuko Yoshida.
   **Precise Subtyping for Asynchronous Multiparty Sessions.** POPL 2021. Expanded in
   *ACM Transactions on Computational Logic* 24(2), article 14, 2023. Gives the precise
