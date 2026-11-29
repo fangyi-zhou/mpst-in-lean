@@ -2,17 +2,6 @@ import Mpst
 
 open Mpst Mpst.Scribble
 
-private def roleId : String → Option (Fin 3)
-  | "Buyer1" => some 0
-  | "Buyer2" => some 1
-  | "Seller" => some 2
-  | _ => none
-
-private def roleName : Fin 3 → String
-  | 0 => "Buyer1"
-  | 1 => "Buyer2"
-  | 2 => "Seller"
-
 private def summarizeControl : Control → List String
   | .transfer action next =>
       s!"{action.sender} → {action.receiver}: {action.label}({String.intercalate ", " action.payloads})" ::
@@ -36,18 +25,16 @@ def main : IO Unit := do
   IO.println (String.intercalate "\n" (summarizeControl control.erase))
   let .ok [protocol] := lower doc | throw (IO.userError "lowering failed")
   IO.println (repr protocol.type)
-  for role in protocol.roles do
-    let some endpoint := Scoped.Global.project role protocol.type | throw (IO.userError s!"failed projection for {role}")
+  let projected ← IO.ofExcept (protocol.project .plain)
+  let compiled ← IO.ofExcept projected.compile
+  for (role, endpoint) in projected.endpoints do
     IO.println s!"PROJECT {role} {repr endpoint}"
-    let some owner := roleId role | throw (IO.userError "unknown role")
-    let some numbered := Scoped.Local.mapRole roleId endpoint | throw (IO.userError "unknown peer")
-    let .ok machine := Cfsm.compileLocal owner numbered | throw (IO.userError "failed CFSM compilation")
-    IO.println s!"CFSM {role} states {machine.size}, start {machine.start.val}"
-    for (before, event, after) in machine.edges do
-      let dir := match event.direction with
+    let some checked := compiled.machine? role
+      | throw (IO.userError s!"missing compiled endpoint for {role}")
+    IO.println s!"CFSM {role} states {checked.machine.size}, start {checked.machine.start.val}"
+    for edge in checked.transitions do
+      let direction := match edge.direction with
         | .send => "!"
         | .receive => "?"
-      let peer := match event.direction with
-        | .send => event.channel.receiver
-        | .receive => event.channel.sender
-      IO.println s!"{before.val} -- {dir}{roleName peer} {event.message.1}({String.intercalate ", " event.message.2}) --> {after.val}"
+      let payloads := String.intercalate ", " edge.payloads
+      IO.println s!"{edge.source} -- {direction}{edge.peer} {edge.label}({payloads}) --> {edge.target}"

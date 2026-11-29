@@ -9,8 +9,8 @@ address, and the seller replies with a delivery date.
 - [TwoBuyer.core.txt](TwoBuyer.core.txt) shows the lowered MPST global type.
 - [TwoBuyer.stages.txt](TwoBuyer.stages.txt) shows the lexer summary, resolved
   control, global type, local projections, and compiled CFSMs.
-- [Walkthrough.lean](Walkthrough.lean) generates the stage transcript. It assigns
-  Buyer 1, Buyer 2, and Seller role indices `0`, `1`, and `2` for the CFSM compiler.
+- [Walkthrough.lean](Walkthrough.lean) generates the stage transcript. It uses
+  plain projection and the shared Lean API to compile and display named CFSMs.
 
 Run these commands from the repository root to regenerate the outputs.
 

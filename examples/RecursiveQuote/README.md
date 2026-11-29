@@ -8,8 +8,8 @@ replies, or send Leave to end the protocol.
   to the nearest enclosing `mu`.
 - [Quote.stages.txt](Quote.stages.txt) shows a single global unfolding, both
   projected recursive local types, and their compiled control states.
-- [Walkthrough.lean](Walkthrough.lean) runs the stages. It assigns Buyer and
-  Seller role indices `0` and `1` before compiling the projected types.
+- [Walkthrough.lean](Walkthrough.lean) generates the stage transcript. It uses
+  plain projection and the shared Lean API to compile and display named CFSMs.
 
 For Buyer, state 0 can send Request and move to state 1, where receiving Offer
 takes it back to state 0. Sending Leave from state 0 takes it to terminal state 2.

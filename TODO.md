@@ -87,7 +87,6 @@
 83. Cite MPSTMerge as the direct reference for derived half merge and the regular merge solver.
 84. Expose named Scribble projection and CFSM compilation through a public Lean API.
 85. Expose both stages as JSON through the CLI and document the public interfaces.
+86. Update the walkthroughs to exercise the shared API and remove manual role numbering.
 
 ## To do
-
-86. Update the walkthroughs to exercise the shared API and remove manual role numbering.
