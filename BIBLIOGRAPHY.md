@@ -110,7 +110,9 @@
   motivates regular witnesses. The Lean example checks a missing-input
   refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together
-  with a uniform action-absence constraint on all maximal paths.
+  with a uniform action-absence constraint on all maximal paths. Each failed
+  linear refinement has finite prefix observations and suffix action-absence
+  constraints sufficient to preserve the failure.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·
@@ -122,6 +124,7 @@
   [Lean pruning and structural variance](Mpst/Scoped/AsyncPruningProperties.lean) ·
   [Lean finite refinement refutations](Mpst/Scoped/AsyncRefutation.lean) ·
   [Lean classification of terminal failures](Mpst/Scoped/AsyncFailure.lean) ·
+  [Lean preservation of linear refutations](Mpst/Scoped/AsyncRefutationPrefix.lean) ·
   [Lean finite-prefix counterexample](examples/AsyncPreciseness/Refinement.lean) ·
   [Lean preservation of FIFO order](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
