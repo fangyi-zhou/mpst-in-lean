@@ -106,10 +106,11 @@
 
 102. Realize a finite subtyping refutation with typed processes and show their characteristic session gets stuck.
 92. Prove synchronous operational preciseness for validated scoped local types and check a recursive three-role counterexample.
+108. Define asynchronous SISO refinement and prove that anticipation preserves the participant/direction action set.
 
 ## To do
 
-93. Formalize asynchronous single-input and single-output decomposition and permutation refinement.
+93. Formalize single-input and single-output decomposition and define asynchronous local subtyping.
 94. Define asynchronous contextual replacement and its FIFO error observations.
 95. Prove asynchronous operational soundness.
 96. Construct asynchronous distinguishing processes and prove operational completeness.

@@ -8,3 +8,4 @@ import Mpst.Theory.Compatibility
 import Mpst.Process.Conformance
 import Mpst.Scribble.Pipeline
 import Mpst.Process.SyncFailure
+import Mpst.Scoped.AsyncRefinement
