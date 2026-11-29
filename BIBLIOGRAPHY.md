@@ -137,6 +137,7 @@
   [Lean liveness of characteristic sessions](Mpst/Scoped/CharacteristicLiveness.lean) ·
   [Lean acceptance of characteristic contexts](Mpst/Process/AsyncCharacteristic.lean) ·
   [Lean pruning along unbounded runs](Mpst/Scoped/AsyncPruningSchedule.lean) ·
+  [Lean realization of FIFO type errors](Mpst/Process/AsyncTypeError.lean) ·
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·

@@ -12,4 +12,4 @@ import Mpst.Scoped.AsyncChannelOrder
 import Mpst.Process.AsyncCharacteristic
 import Mpst.Scoped.AsyncRegularRefutation
 import Mpst.Scoped.AsyncExecutionTrace
-import Mpst.Process.AsyncRealization
+import Mpst.Process.AsyncTypeError
