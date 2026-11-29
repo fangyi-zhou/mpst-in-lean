@@ -118,10 +118,10 @@
 115. Classify the terminal failures of linear refinement for asynchronous distinguishing contexts.
 116. Account for every send and receive along a FIFO run and verify its projections to endpoint traces.
 117. Construct prunings that extend a FIFO endpoint trace to a maximal path, including different choices on successive recursive visits.
+118. Connect pruning to synchronous subtyping and recover source endpoint paths from pruned paths.
 
 ## To do
 
-118. Connect pruning to structural variance and recover source endpoint paths from pruned paths.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 95. Prove asynchronous operational soundness.
