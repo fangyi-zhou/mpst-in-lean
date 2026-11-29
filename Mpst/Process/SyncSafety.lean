@@ -99,10 +99,10 @@ local notation "L" => Scoped.Async.Endpoint n Label SortName
 
 /-- The unchanged case covers peers outside the hole. A changed local type
 must have unique labels so a received message determines its continuation. -/
-private def Refines (actual expected : L) : Prop :=
+def Refines (actual expected : L) : Prop :=
   actual = expected ∨ (Scoped.Local.SyncSubtype actual expected ∧ Scoped.Local.Unambiguous actual)
 
-private theorem Refines.send {actual expected next : L} {peer : Fin n} {label : Label}
+theorem Refines.send {actual expected next : L} {peer : Fin n} {label : Label}
     {sorts : List SortName} (related : Refines actual expected)
     (move : Scoped.Local.Step .send peer label sorts actual next) :
     ∃ after, Scoped.Local.Step .send peer label sorts expected after ∧ Refines next after := by
@@ -111,7 +111,7 @@ private theorem Refines.send {actual expected next : L} {peer : Fin n} {label : 
   · obtain ⟨after, sent, residual⟩ := subtype.send move
     exact ⟨after, sent, .inr ⟨residual, unique.step move⟩⟩
 
-private theorem Refines.receive {actual expected next : L} {peer : Fin n} {label : Label}
+theorem Refines.receive {actual expected next : L} {peer : Fin n} {label : Label}
     {sorts : List SortName} (related : Refines actual expected)
     (move : Scoped.Local.Step .receive peer label sorts expected next) :
     ∃ after, Scoped.Local.Step .receive peer label sorts actual after ∧ Refines after next := by
@@ -120,12 +120,26 @@ private theorem Refines.receive {actual expected next : L} {peer : Fin n} {label
   · obtain ⟨after, received, residual⟩ := subtype.receive move
     exact ⟨after, received, .inr ⟨residual, unique.step received⟩⟩
 
-private theorem Refines.ready {actual expected : L} {dir : Direction} {peer : Fin n}
+theorem Refines.ready {actual expected : L} {dir : Direction} {peer : Fin n}
     (related : Refines actual expected) :
     Scoped.Local.Ready actual dir peer ↔ Scoped.Local.Ready expected dir peer := by
   rcases related with rfl | ⟨subtype, _⟩
   · exact Iff.rfl
   · exact subtype.ready_iff
+
+/-- If the expected type accepts a matching receive, its continuation
+relates to the actual next state used by the receive. -/
+theorem Refines.match_receive {actual expected next : L} {peer : Fin n} {label : Label}
+    {sorts : List SortName} (related : Refines actual expected)
+    (actualMove : Scoped.Local.Step .receive peer label sorts actual next)
+    (expectedMove : ∃ after, Scoped.Local.Step .receive peer label sorts expected after) :
+    ∃ after, Scoped.Local.Step .receive peer label sorts expected after ∧ Refines next after := by
+  rcases related with same | ⟨subtype, unique⟩
+  · exact ⟨_, same ▸ actualMove, .inl rfl⟩
+  · obtain ⟨after, receives⟩ := expectedMove
+    obtain ⟨_, corresponding, residual⟩ := subtype.receive receives
+    obtain same := unique.step_unique corresponding actualMove
+    exact ⟨after, receives, .inr ⟨same ▸ residual, unique.step actualMove⟩⟩
 
 private theorem Refines.terminates {actual expected : L} (related : Refines actual expected)
     (done : Scoped.Local.Exposes expected .end) : Scoped.Local.Exposes actual .end := by
@@ -146,16 +160,7 @@ private theorem simulate_replacement {actual expected next : Ts}
   obtain ⟨_, send, sent⟩ := (related channel.sender).send move.send
   have receiverReady := (related channel.receiver).ready.mp ⟨label, sorts, _, move.receive⟩
   obtain ⟨receiveNext, receive⟩ := compatible channel label sorts _ send receiverReady
-  -- An unchanged receiver follows the actual step, even if its type has
-  -- two identical input labels. A changed receiver uses its unique branch.
-  have matchedReceive : ∃ nextExpected, Scoped.Local.Step .receive channel.sender label sorts
-      (expected channel.receiver) nextExpected ∧ Refines (next channel.receiver) nextExpected := by
-    rcases related channel.receiver with same | ⟨subtype, unique⟩
-    · exact ⟨_, same ▸ move.receive, .inl rfl⟩
-    · obtain ⟨_, corresponding, residual⟩ := subtype.receive receive
-      obtain same := unique.step_unique corresponding move.receive
-      exact ⟨receiveNext, receive, .inr ⟨same ▸ residual, unique.step move.receive⟩⟩
-  obtain ⟨_, recv, received⟩ := matchedReceive
+  obtain ⟨_, recv, received⟩ := (related channel.receiver).match_receive move.receive ⟨receiveNext, receive⟩
   obtain ⟨after, moved, sender, receiver⟩ := rendezvous_of_moves
     (channel := channel) (before := expected) (message := (label, sorts))
     (move := fun dir peer payload => Scoped.Local.Step dir peer payload.1 payload.2) send recv

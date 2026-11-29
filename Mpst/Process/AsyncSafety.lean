@@ -1,4 +1,5 @@
 import Mpst.Process.AsyncExecution
+import Mpst.Scoped.AsyncExecutionTrace
 
 namespace Mpst.Process.Async
 
@@ -208,6 +209,54 @@ theorem TypeLive.noReachableError {network : Network} {types : Types} (live : Ty
   apply ((live.after_run progressed).processLive preserved).noError _ err
   intro role peer waiting
   exact waiting.distinct (preserved.1 role) (peers role)
+
+/-- At a live state, a receiver already waiting on a channel accepts its
+queued head. The role cannot change its menu before its first receive,
+and that receive must consume the current queue head. -/
+theorem TypeLive.receive_compatible {types : Types} (live : TypeLive types)
+    {channel : Cfsm.Channel n} {label : Label} {sorts : List SortName}
+    {rest : List (Label × List SortName)}
+    (queued : types.queues channel = (label, sorts) :: rest) (waiting : TypeWaitsFor types channel) :
+    ∃ after, Scoped.Local.Step .receive channel.sender label sorts (types.endpoints channel.receiver) after := by
+  obtain ⟨run, begins, fair⟩ := Scoped.Async.Configuration.exists_fair types
+  have progress := live run begins fair
+  obtain ⟨later, _, didReceive⟩ := progress.1 0 channel (label, sorts) rest (begins.symm ▸ queued)
+  let test := fun (event : Scoped.Async.FifoEvent n Label SortName) => event.subject = channel.receiver
+  cases first : run.nextSelected test 0 with
+  | none =>
+    exact ((Cfsm.Execution.nextSelected_none_iff run test 0).mp first
+      later (Nat.zero_le _) ⟨.receive, channel, (label, sorts)⟩ didReceive rfl).elim
+  | some picked =>
+    obtain ⟨index, event⟩ := picked
+    obtain ⟨_, actual, receiver, earliest⟩ := Cfsm.Execution.nextSelected_spec first
+    obtain ⟨_, localStep, _⟩ := Scoped.Async.endpointPath_step (role := channel.receiver) first
+    rw [begins] at localStep
+    obtain ⟨otherLabel, otherSorts, next, waitingStep⟩ := waiting
+    have nextAction : Scoped.Local.Step event.direction (Scoped.Async.peer event) event.message.1 event.message.2
+        (types.endpoints channel.receiver) ((run.states (index + 1)).endpoints channel.receiver) := localStep
+    obtain ⟨direction, otherPeer⟩ := nextAction.direction_peer waitingStep
+    let expected : Scoped.Async.FifoEvent n Label SortName := ⟨.receive, channel, (label, sorts)⟩
+    have keys := Cfsm.Event.key_of_subject_peer (second := expected) direction receiver otherPeer
+    have onChannel : event.channel = channel := congrArg Prod.snd keys
+    have received : run.events index = some ⟨.receive, channel, event.message⟩ := by
+      obtain ⟨actualDir, actualChannel, payload⟩ := event
+      change actualDir = .receive at direction
+      change actualChannel = channel at onChannel
+      subst actualDir
+      subst actualChannel
+      exact actual
+    obtain ⟨before, _, ordered, consumed⟩ := run.first_receive_head
+      Scoped.Async.Configuration.queues (fun moved => moved.2.2)
+      (begins.symm ▸ queued) (Nat.zero_le index) received
+    have atFirst : before = index := by
+      apply Nat.le_antisymm ordered
+      apply Classical.byContradiction
+      intro unequal
+      exact earliest before (Nat.zero_le _) (by omega) expected consumed rfl
+    subst before
+    have sent : event = expected := Option.some.inj (actual.symm.trans consumed)
+    subst event
+    exact ⟨_, localStep⟩
 
 /-- Replace one endpoint, keeping every other endpoint and FIFO buffer. -/
 def replaceEndpoint (types : Types) (hole : Fin n) (replacement : Scoped.Async.Endpoint n Label SortName) :

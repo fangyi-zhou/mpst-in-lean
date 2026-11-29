@@ -1,4 +1,5 @@
 import Mpst.Process.AsyncPreciseness
+import Mpst.Theory.FifoSimulation
 
 namespace Mpst.Process
 
@@ -61,27 +62,10 @@ theorem Configuration.execution_preservation (run : Cfsm.Execution ProcStep)
     ∃ erased : Cfsm.Execution TypeStep,
       erased.states 0 = types ∧ (∀ i, erased.events i = (run.events i).map Event.erase) ∧
       ∀ i, (run.states i).Implements (erased.states i) := by
-  let Residual i := {types : Types // (run.states i).Implements types}
-  have advance (i : Nat) (current : Residual i) : ∃ next : Residual (i + 1),
-      Cfsm.ExecutionStep TypeStep ((run.events i).map Event.erase) current.val next.val := by
-    have follows := run.follows i
-    cases dispatched : run.events i with
-    | none =>
-      simp only [Cfsm.ExecutionStep, dispatched] at follows
-      refine ⟨⟨current.val, follows.1.symm ▸ current.property⟩, rfl, ?_⟩
-      intro action after enabled
-      obtain ⟨served, next, move, _⟩ := Configuration.canServe current.property enabled
-      exact follows.2 served next move
-    | some action =>
-      simp only [Cfsm.ExecutionStep, dispatched] at follows
-      obtain ⟨next, move, preserved⟩ := Configuration.step_preservation follows current.property
-      exact ⟨⟨next, preserved⟩, move⟩
-  let residual : ∀ i, Residual i :=
-    Nat.rec ⟨types, typed⟩ (fun i current => (advance i current).choose)
-  let erased : Cfsm.Execution TypeStep :=
-    ⟨fun i => (residual i).val, fun i => (run.events i).map Event.erase,
-      fun i => (advance i (residual i)).choose_spec⟩
-  exact ⟨erased, rfl, fun _ => rfl, fun i => (residual i).property⟩
+  apply run.simulate Event.erase Configuration.Implements Configuration.step_preservation ?_ typed
+  intro _ _ event after implements ready
+  obtain ⟨moved, residual, performed, _⟩ := Configuration.canServe implements ready
+  exact ⟨moved, residual, performed⟩
 
 /-- Fairness survives erasure. Every enabled type request has a concrete
 request on the same channel and in the same direction. -/
@@ -89,15 +73,9 @@ theorem Configuration.erased_fair {run : Cfsm.Execution ProcStep}
     {erased : Cfsm.Execution TypeStep}
     (fair : run.Fair) (events : ∀ i, erased.events i = (run.events i).map Event.erase)
     (typed : ∀ i, (run.states i).Implements (erased.states i)) : erased.Fair := by
-  intro i requested next enabled
-  obtain ⟨concrete, after, canStep, serves⟩ := Configuration.canServe (typed i) enabled
-  obtain ⟨j, later, performed, dispatched, direction, channel, same⟩ := fair i concrete after canStep
-  refine ⟨j, later, Event.erase performed, ?_, direction.trans serves.1, channel.trans serves.2.1, ?_⟩
-  · rw [events, dispatched]
-    rfl
-  · intro receive
-    have concreteReceive : concrete.direction = .receive := serves.1.trans receive
-    exact (congrArg Message.erase (same concreteReceive)).trans (serves.2.2 receive)
+  apply fair.simulate events typed Configuration.canServe
+  intro later requested serves
+  exact ⟨serves.1, serves.2.1, fun receives => congrArg Message.erase (serves.2.2 receives)⟩
 
 namespace Async
 
