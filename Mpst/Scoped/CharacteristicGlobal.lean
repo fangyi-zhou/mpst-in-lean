@@ -135,7 +135,7 @@ theorem relay_run (channels : List (Channel (Fin n))) (label : Label)
   | nil => exact .empty
   | cons channel _ ih => exact .cons .selectHead ih
 
-private def holeChannel (hole : Fin n) (direction : Direction) (peer : Fin n)
+def characteristicChannel (hole : Fin n) (direction : Direction) (peer : Fin n)
     (distinct : hole ≠ peer) : Channel (Fin n) :=
   match direction with
   | .send => ⟨hole, peer, distinct⟩
@@ -145,7 +145,7 @@ private def holeChannel (hole : Fin n) (direction : Direction) (peer : Fin n)
 def characteristicAction (hole : Fin n) (direction : Direction) (peer : Fin n)
     (distinct : hole ≠ peer) (label : Label) (sorts : List SortName) :
     Communication (Fin n) Label SortName :=
-  let channel := holeChannel hole direction peer distinct
+  let channel := characteristicChannel hole direction peer distinct
   ⟨channel.sender, channel.receiver, channel.distinct, label, sorts⟩
 
 mutual
@@ -158,7 +158,7 @@ mutual
     | _, .mu body => .mu <$> characteristic hole body
     | _, .branch (direction, peer) label sorts next rest => do
       if distinct : hole ≠ peer then
-        let channel := holeChannel hole direction peer distinct
+        let channel := characteristicChannel hole direction peer distinct
         let ring := relayRing hole peer
         let head ← characteristic hole next
         let tail ← characteristicAlternatives hole ring rest

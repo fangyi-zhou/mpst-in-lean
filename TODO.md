@@ -102,10 +102,10 @@
 105. Construct characteristic peer projections, prove they exist for every encoded protocol, and preserve recursive unfolding.
 101. Verify characteristic peer projections and synchronous safety for their rendezvous configurations.
 106. Realize finite local and rendezvous traces with typed processes, including different output choices on successive recursive visits.
+107. Project each selected characteristic round to the corresponding endpoint steps and verify its exact residual projections.
 
 ## To do
 
-107. Project each selected characteristic round to the corresponding endpoint steps and verify its exact residual projections.
 102. Realize a finite subtyping refutation with typed processes and show their characteristic session gets stuck.
 92. Construct typed characteristic multiparty contexts and prove synchronous operational completeness.
 93. Formalize asynchronous single-input and single-output decomposition and permutation refinement.
