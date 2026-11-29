@@ -1,5 +1,6 @@
 import Mpst.Scoped.Reduction
 import Mpst.Scoped.AsyncLocal
+import Mpst.Scoped.Validation
 
 namespace Mpst.Scoped.Global
 
@@ -369,5 +370,101 @@ theorem characteristic_round (hole : Fin n) {before after : L n Label SortName d
         (relayRing hole peer).map (relayMessage label)) global continuation := by
   obtain ⟨distinct, continuation, aligned, moved⟩ := characteristic_step hole move encoded
   exact ⟨distinct, continuation, aligned, .cons moved (relay_run _ _ _)⟩
+
+private theorem relay_guarded (channels : List (Channel (Fin n))) (label : Label)
+    (next : G n Label SortName depth) :
+    (relay channels label next).guarded = next.guarded := by
+  induction channels with
+  | nil => rfl
+  | cons first rest ih =>
+    change (message (relayMessage label first) (relay rest label next)).guarded = next.guarded
+    simpa [Term.guarded, Term.guardedFrom, Branches.guardedContinuations, message] using ih
+
+private theorem relay_distinct [DecidableEq Label] (channels : List (Channel (Fin n))) (label : Label)
+    (next : G n Label SortName depth) :
+    (relay channels label next).distinctLabels = next.distinctLabels := by
+  induction channels with
+  | nil => rfl
+  | cons first rest ih =>
+    change (message (relayMessage label first) (relay rest label next)).distinctLabels = next.distinctLabels
+    simpa [Term.distinctLabels, Branches.distinctAlternatives, Branches.labels, message] using ih
+
+section Validation
+
+variable [DecidableEq Label]
+
+mutual
+  private theorem characteristic_checks (hole : Fin n) :
+      ∀ {depth : Nat} {type : L n Label SortName depth} {global : G n Label SortName depth},
+      characteristic hole type = some global →
+        (∀ flags, global.guardedFrom flags = type.guardedFrom flags) ∧
+        global.distinctLabels = type.distinctLabels
+    | _, .end, global, built => by simp [characteristic] at built; subst global; exact ⟨fun _ => rfl, rfl⟩
+    | _, .var _, global, built => by simp [characteristic] at built; subst global; exact ⟨fun _ => rfl, rfl⟩
+    | _, .mu body, global, built => by
+      cases run : characteristic hole body with
+      | none => simp [characteristic, run] at built
+      | some lowered =>
+        simp [characteristic, run] at built
+        subst global
+        obtain ⟨guarded, distinct⟩ := characteristic_checks hole run
+        exact ⟨fun _ => guarded _, distinct⟩
+    | _, .branch (direction, peer) label sorts next rest, global, built => by
+      by_cases different : hole ≠ peer
+      · cases head : characteristic hole next with
+        | none => simp [characteristic, different, head] at built
+        | some first =>
+          cases tail : characteristicAlternatives hole (relayRing hole peer) rest with
+          | none => simp [characteristic, different, head, tail] at built
+          | some remaining =>
+            simp [characteristic, different, head, tail] at built
+            subst global
+            obtain ⟨firstGuarded, firstDistinct⟩ := characteristic_checks hole head
+            obtain ⟨restGuarded, restLabels, restDistinct⟩ := characteristicAlternatives_checks hole _ tail
+            constructor
+            · intro flags
+              change ((relay (relayRing hole peer) label first).guarded && remaining.guarded) =
+                (next.guarded && rest.guarded)
+              rw [relay_guarded, restGuarded, Term.guarded, firstGuarded]
+              rfl
+            · simp [Term.distinctLabels, restLabels, relay_distinct, firstDistinct, restDistinct]
+      · simp [characteristic, different] at built
+
+  private theorem characteristicAlternatives_checks (hole : Fin n) (ring : List (Channel (Fin n))) :
+      ∀ {depth : Nat} {rest : Scoped.Branches (Direction × Fin n) Label SortName depth}
+        {lowered : Scoped.Branches (Channel (Fin n)) Label SortName depth},
+      characteristicAlternatives hole ring rest = some lowered →
+        lowered.guarded = rest.guarded ∧ lowered.labels = rest.labels ∧
+        lowered.distinctAlternatives = rest.distinctAlternatives
+    | _, .nil, lowered, built => by
+      simp [characteristicAlternatives] at built
+      subst lowered
+      exact ⟨rfl, rfl, rfl⟩
+    | _, .cons label sorts next rest, lowered, built => by
+      cases head : characteristic hole next with
+      | none => simp [characteristicAlternatives, head] at built
+      | some first =>
+        cases tail : characteristicAlternatives hole ring rest with
+        | none => simp [characteristicAlternatives, head, tail] at built
+        | some remaining =>
+          simp [characteristicAlternatives, head, tail] at built
+          subst lowered
+          obtain ⟨firstGuarded, firstDistinct⟩ := characteristic_checks hole head
+          obtain ⟨restGuarded, restLabels, restDistinct⟩ := characteristicAlternatives_checks hole ring tail
+          refine ⟨?_, ?_, ?_⟩
+          · rw [Branches.guarded_cons, Branches.guarded_cons, relay_guarded, restGuarded, Term.guarded, firstGuarded]
+            rfl
+          · simp [Branches.labels, restLabels]
+          · simp [Branches.distinctAlternatives, relay_distinct, firstDistinct, restDistinct]
+end
+
+/-- The characteristic encoding preserves guardedness and uniqueness of labels. -/
+theorem characteristic_preserves_validation (hole : Fin n) {type : L n Label SortName depth}
+    {global : G n Label SortName depth} (encoded : characteristic hole type = some global) :
+    global.guarded = type.guarded ∧ global.distinctLabels = type.distinctLabels := by
+  obtain ⟨guarded, distinct⟩ := characteristic_checks hole encoded
+  exact ⟨guarded _, distinct⟩
+
+end Validation
 
 end Mpst.Scoped.Global

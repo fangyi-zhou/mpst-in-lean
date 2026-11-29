@@ -96,9 +96,12 @@
 97. Construct characteristic endpoint inhabitants at every scoped local type with inhabited payload sorts.
 98. Construct characteristic global protocols with cyclic branch relays and verify that every peer is notified without involving the hole.
 99. Prove that recursive unfolding commutes with characteristic encoding and that a local step lifts to a complete global relay round.
+100. Prove that characteristic encoding preserves guardedness and unique labels for global compilation.
 
 ## To do
 
+101. Verify characteristic peer projections and synchronous safety for their rendezvous configurations.
+102. Realize a finite subtyping refutation with typed processes and show their characteristic session gets stuck.
 92. Construct typed characteristic multiparty contexts and prove synchronous operational completeness.
 93. Formalize asynchronous single-input and single-output decomposition and permutation refinement.
 94. Define asynchronous contextual replacement and its FIFO error observations.
