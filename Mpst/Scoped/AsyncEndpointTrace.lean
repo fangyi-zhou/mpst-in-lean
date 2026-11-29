@@ -1,4 +1,4 @@
-import Mpst.Theory.FifoTrace
+import Mpst.Theory.FifoQueueReplay
 import Mpst.Theory.FifoProduct
 import Mpst.Scoped.AsyncRefinement
 
@@ -80,6 +80,34 @@ theorem Configuration.run_of_endpoint_runs {before after : Configuration n Label
       · have idle := endpoints role
         simp only [endpointTrace, List.filterMap_cons, ite_eq_right (Ne.symm active)] at idle
         simpa [controls, active, endpointTrace] using idle
+
+/-- Moving an action ahead of events on other channels changes only its
+subject's local trace. If a replacement has that local trace, the whole
+reordered execution is feasible and retains the original final buffers. -/
+theorem Configuration.move_earlier_with_endpoint_run
+    {before after replacement residual : Configuration n Label SortName}
+    {segment suffix : List Fifo} {event : Fifo}
+    (run : Run Configuration.step (segment ++ event :: suffix) before after)
+    (untouched : ∀ other ∈ segment, other.channel ≠ event.channel)
+    (initialQueues : replacement.queues = before.queues) (finalQueues : residual.queues = after.queues)
+    (otherEndpoints : ∀ role, role ≠ event.subject →
+      replacement.endpoints role = before.endpoints role ∧ residual.endpoints role = after.endpoints role)
+    (localRun : Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
+      (endpointTrace event.subject (event :: segment ++ suffix))
+      (replacement.endpoints event.subject) (residual.endpoints event.subject)) :
+    Run Configuration.step (event :: segment ++ suffix) replacement residual := by
+  apply Configuration.run_of_endpoint_runs
+  · rw [initialQueues, finalQueues]
+    exact Cfsm.QueueStep.move_earlier (Configuration.queue_run run) untouched
+  · intro role
+    by_cases active : role = event.subject
+    · subst role
+      exact localRun
+    · obtain ⟨initial, final⟩ := otherEndpoints role active
+      rw [initial, final]
+      have old := Configuration.endpoint_run run role
+      simpa only [List.cons_append, endpointTrace, List.filterMap_cons, List.filterMap_append,
+        ite_eq_right (Ne.symm active)] using old
 
 /-- Read a peer-specific subsequence of an endpoint trace. -/
 def endpointMessages (direction : Direction) (other : Fin n) (trace : List Act) :

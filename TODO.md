@@ -141,6 +141,7 @@
 141. Lift signature-level FIFO errors and replacement traces to concrete distinguishing processes.
 142. Replay a finite local trace shared by the tester and candidate as complete characteristic FIFO rounds.
 143. Construct distinguishing FIFO contexts for unequal termination after a shared prefix.
+144. Replay a FIFO action before an untouched-channel segment when the replacement admits the reordered local trace.
 
 ## To do
 
