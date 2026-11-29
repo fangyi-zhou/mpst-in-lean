@@ -9,4 +9,4 @@ import Mpst.Process.Conformance
 import Mpst.Scribble.Pipeline
 import Mpst.Process.SyncFailure
 import Mpst.Scoped.AsyncSubtyping
-import Mpst.Process.AsyncPreciseness
+import Mpst.Process.AsyncExecution

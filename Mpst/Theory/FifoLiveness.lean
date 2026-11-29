@@ -4,15 +4,19 @@ namespace Mpst.Cfsm
 
 variable {n : Nat} {Message State : Type} {step : Event n Message → State → State → Prop}
 
+def ExecutionStep (step : Event n Message → State → State → Prop)
+    (event : Option (Event n Message)) (before after : State) : Prop :=
+  match event with
+  | some action => step action before after
+  | none => after = before ∧ ∀ action next, ¬ step action before next
+
 /-- An unbounded FIFO execution. Once it ends at a state without a step, the
 state repeats with no event. This includes both finite maximal executions and
 infinite executions in the same representation. -/
 structure Execution (step : Event n Message → State → State → Prop) where
   states : Nat → State
   events : Nat → Option (Event n Message)
-  follows : ∀ i, match events i with
-    | some event => step event (states i) (states (i + 1))
-    | none => states (i + 1) = states i ∧ ∀ event next, ¬ step event (states i) next
+  follows : ∀ i, ExecutionStep step (events i) (states i) (states (i + 1))
 
 namespace Execution
 
@@ -36,10 +40,10 @@ theorem runsTo (execution : Execution step) (i : Nat) :
     have follows := execution.follows i
     cases emitted : execution.events i with
     | none =>
-      simp only [emitted] at follows
+      simp only [ExecutionStep, emitted] at follows
       exact ⟨events, follows.1.symm ▸ ran⟩
     | some event =>
-      simp only [emitted] at follows
+      simp only [ExecutionStep, emitted] at follows
       exact ⟨events ++ [event], ran.append (.cons follows .empty)⟩
 
 /-- Selecting any branch discharges an enabled send. An enabled receive

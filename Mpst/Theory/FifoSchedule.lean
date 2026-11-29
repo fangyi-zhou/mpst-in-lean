@@ -70,10 +70,10 @@ private noncomputable def schedule (agenda : Nat → Option (ScheduleKey n)) (in
   follows i := by
     have picked := (choose_spec (step := step) agenda i (scheduleStates (step := step) agenda initial i)).1
     cases chosen : choose (step := step) agenda i (scheduleStates (step := step) agenda initial i) with
-    | none => simpa [scheduleStates, chosen] using picked
+    | none => simpa [ExecutionStep, scheduleStates, chosen] using picked
     | some pair =>
       obtain ⟨event, next⟩ := pair
-      simpa [scheduleStates, chosen] using picked
+      simpa [ExecutionStep, scheduleStates, chosen] using picked
 
 private theorem Execution.enabled_until_served (persistent : Persistent step) (execution : Execution step)
     {i : Nat} {event : Event n Message} {next : State} (enabled : step event (execution.states i) next)
@@ -87,10 +87,10 @@ private theorem Execution.enabled_until_served (persistent : Persistent step) (e
     have follows := execution.follows (i + offset)
     cases dispatch : execution.events (i + offset) with
     | none =>
-      simp only [dispatch] at follows
+      simp only [ExecutionStep, dispatch] at follows
       exact (follows.2 event after available).elim
     | some action =>
-      simp only [dispatch] at follows
+      simp only [ExecutionStep, dispatch] at follows
       exact persistent follows available (unserved _ (Nat.le_add_right i offset) action dispatch)
 
 /-- A recurring agenda gives a fair execution whenever enabled requests

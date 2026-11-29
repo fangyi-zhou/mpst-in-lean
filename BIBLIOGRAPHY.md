@@ -113,6 +113,7 @@
   [Lean SISO refinement](Mpst/Scoped/AsyncRefinement.lean) ·
   [Lean asynchronous subtyping](Mpst/Scoped/AsyncSubtyping.lean) ·
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
+  [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
   [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)
 - Elaine Li, Felix Stutz, and Thomas Wies. **Deciding Subtyping for Asynchronous

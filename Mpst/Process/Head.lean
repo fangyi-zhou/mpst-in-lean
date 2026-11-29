@@ -176,4 +176,49 @@ theorem Step.send_only {program firstAfter secondAfter : Proc Role Label Value d
   | roll _ ih => cases second with | roll moved => exact ih sending moved
   | unfold _ ih => cases second with | unfold moved => exact ih sending moved
 
+theorem Exposes.typed_head {program head : Proc Role Label Value depth}
+    {type : Scoped.Local Role Label SortName depth} (exposed : Exposes program head)
+    (typed : Typed program type) :
+    ∃ visible, Scoped.Local.Exposes type visible ∧ Typed head visible := by
+  induction exposed generalizing type with
+  | stop =>
+    cases typed
+    exact ⟨_, .end, .stop⟩
+  | send | recv =>
+    cases typed
+    exact ⟨_, .branch, by constructor <;> assumption⟩
+  | condTrue _ ih =>
+    cases typed with | cond yes _ => exact ih yes
+  | condFalse _ ih =>
+    cases typed with | cond _ no => exact ih no
+  | roll _ ih =>
+    cases typed with
+    | roll body =>
+      obtain ⟨_, visible, typing⟩ := ih body
+      exact ⟨_, .unfold visible, typing⟩
+  | unfold _ ih =>
+    cases typed with
+    | mu body =>
+      obtain ⟨_, visible, typing⟩ := ih body.unfold
+      exact ⟨_, .unfold visible, typing⟩
+
+theorem Exposes.step_iff {program head after : Proc Role Label Value depth} {direction : Direction}
+    {peer : Role} {message : Message Label Value} (exposed : Exposes program head) :
+    Step peer message direction program after ↔ Step peer message direction head after := by
+  refine ⟨?_, exposed.step⟩
+  induction exposed with
+  | stop | send | recv => exact id
+  | condTrue _ ih =>
+    intro move
+    cases move with | condTrue move => exact ih move
+  | condFalse _ ih =>
+    intro move
+    cases move with | condFalse move => exact ih move
+  | roll _ ih =>
+    intro move
+    cases move with | roll move => exact ih move
+  | unfold _ ih =>
+    intro move
+    cases move with | unfold move => exact ih move
+
 end Mpst.Process
