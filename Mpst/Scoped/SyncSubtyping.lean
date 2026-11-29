@@ -123,4 +123,98 @@ theorem SyncSub.receive {left : Observe Role Label SortName A} {right : Observe 
 abbrev SyncSubtype (left right : Local Role Label SortName 0) : Prop :=
   SyncSub observes observes left right
 
+section ScopedTypes
+
+local notation "L" => Local Role Label SortName 0
+
+theorem SyncSubtype.send {left right after : L} {peer : Role} {label : Label}
+    {sorts : List SortName} (related : SyncSubtype left right)
+    (sent : Step .send peer label sorts left after) :
+    ∃ next, Step .send peer label sorts right next ∧ SyncSubtype after next := by
+  obtain ⟨_, moved, residual⟩ := SyncSub.send observes_functional related (observes_step_iff.mpr sent)
+  exact ⟨_, observes_step_iff.mp moved, residual⟩
+
+theorem SyncSubtype.receive {left right after : L} {peer : Role} {label : Label}
+    {sorts : List SortName} (related : SyncSubtype left right)
+    (received : Step .receive peer label sorts right after) :
+    ∃ next, Step .receive peer label sorts left next ∧ SyncSubtype next after := by
+  obtain ⟨_, moved, residual⟩ :=
+    SyncSub.receive observes_functional related (observes_step_iff.mpr received)
+  exact ⟨_, observes_step_iff.mp moved, residual⟩
+
+abbrev Ready (type : L) (direction : Direction) (peer : Role) : Prop :=
+  ∃ label sorts after, Step direction peer label sorts type after
+
+private theorem Head.Sync.right_ready {left : Head Role Label SortName L}
+    {right : Head Role Label SortName L} {rel : L → L → Prop} {dir : Direction}
+    {peer : Role} {label : Label} {sorts : List SortName} {after : L}
+    (related : Head.Sync rel left right) (moved : Head.Step dir peer label sorts left after) :
+    ∃ l s next, Head.Step dir peer l s right next := by
+  cases related with
+  | «end» => cases moved
+  | send _ | receive _ =>
+    cases moved
+    exact ⟨_, _, _, .choose List.mem_cons_self⟩
+
+private theorem Head.Sync.left_ready {left : Head Role Label SortName L}
+    {right : Head Role Label SortName L} {rel : L → L → Prop} {dir : Direction}
+    {peer : Role} {label : Label} {sorts : List SortName} {after : L}
+    (related : Head.Sync rel left right) (moved : Head.Step dir peer label sorts right after) :
+    ∃ l s next, Head.Step dir peer l s left next := by
+  cases related with
+  | «end» => cases moved
+  | send _ | receive _ =>
+    cases moved
+    exact ⟨_, _, _, .choose List.mem_cons_self⟩
+
+theorem SyncSubtype.ready_iff {left right : L} {dir : Direction} {peer : Role}
+    (related : SyncSubtype left right) : Ready left dir peer ↔ Ready right dir peer := by
+  obtain ⟨_, _, leftView, rightView, heads⟩ := SyncSub.heads related
+  constructor
+  · rintro ⟨_, _, _, move⟩
+    obtain ⟨_, observed, action⟩ := observes_step_iff.mpr move
+    obtain rfl := observes_functional observed leftView
+    obtain ⟨_, _, _, next⟩ := heads.right_ready action
+    exact ⟨_, _, _, observes_step_iff.mp ⟨_, rightView, next⟩⟩
+  · rintro ⟨_, _, _, move⟩
+    obtain ⟨_, observed, action⟩ := observes_step_iff.mpr move
+    obtain rfl := observes_functional observed rightView
+    obtain ⟨_, _, _, next⟩ := heads.left_ready action
+    exact ⟨_, _, _, observes_step_iff.mp ⟨_, leftView, next⟩⟩
+
+theorem SyncSubtype.exposes_end {left right : L} (related : SyncSubtype left right)
+    (done : Exposes right .end) : Exposes left .end := by
+  obtain ⟨_, _, leftView, rightView, heads⟩ := SyncSub.heads related
+  have observed : observes right .end := ⟨_, done, rfl⟩
+  obtain rfl := observes_functional observed rightView
+  cases heads
+  obtain ⟨head, exposed, shape⟩ := leftView
+  cases head <;> simp [headView] at shape
+  exact exposed
+
+/-- Every reachable local head has unique labels. This invariant concerns
+all continuations, including extra input branches. -/
+def Unambiguous (type : L) : Prop :=
+  (∀ head, observes type head → (head.alternatives.map Alternative.label).Nodup) ∧
+    ∀ dir peer label sorts next, Step dir peer label sorts type next → Unambiguous next
+coinductive_fixpoint monotonicity by
+  intro first second preserves type hypothesis
+  exact ⟨hypothesis.1, fun _ _ _ _ next step => preserves _ (hypothesis.2 _ _ _ _ next step)⟩
+
+theorem Unambiguous.step {type next : L} {dir : Direction} {peer : Role}
+    {label : Label} {sorts : List SortName} (valid : Unambiguous type)
+    (move : Step dir peer label sorts type next) : Unambiguous next :=
+  (Unambiguous.eq_1 type ▸ valid).2 _ _ _ _ _ move
+
+theorem Unambiguous.step_unique {type first second : L} {dir : Direction} {peer : Role}
+    {label : Label} {sorts : List SortName} (valid : Unambiguous type)
+    (left : Step dir peer label sorts type first) (right : Step dir peer label sorts type second) :
+    first = second := by
+  obtain ⟨_, observed, action⟩ := observes_step_iff.mpr left
+  obtain ⟨_, other, next⟩ := observes_step_iff.mpr right
+  obtain rfl := observes_functional other observed
+  exact action.deterministic ((Unambiguous.eq_1 type ▸ valid).1 _ observed) next
+
+end ScopedTypes
+
 end Mpst.Scoped.Local

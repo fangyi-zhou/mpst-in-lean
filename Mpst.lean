@@ -7,5 +7,4 @@ import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility
 import Mpst.Process.Conformance
 import Mpst.Scribble.Pipeline
-import Mpst.Scoped.SyncSubtyping
-import Mpst.Process.Synchronous
+import Mpst.Process.SyncSafety
