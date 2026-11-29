@@ -183,7 +183,8 @@ mutual
     | _, .branch (_, peer) _ _ first rest =>
       hole ≠ peer ∧ peersDistinct hole first ∧ alternativesPeersDistinct hole rest
 
-  private def alternativesPeersDistinct (hole : Fin n) :
+  /-- All alternative continuations avoid self-communication. -/
+  def alternativesPeersDistinct (hole : Fin n) :
       {depth : Nat} → Scoped.Branches (Direction × Fin n) Label SortName depth → Prop
     | _, .nil => True
     | _, .cons _ _ first rest => peersDistinct hole first ∧ alternativesPeersDistinct hole rest

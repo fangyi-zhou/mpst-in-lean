@@ -128,10 +128,11 @@
 127. Promote an enabled request to the start of a fair FIFO execution, preserving per-role traces and the common suffix.
 128. Normalize the first characteristic round of any fair run and verify empty buffers and action coverage for every role.
 129. Prove FIFO liveness from the empty-queue checkpoints of characteristic rounds.
+130. Verify validation of characteristic endpoints and package accepted FIFO contexts, including contexts built from a selected input pruning.
 
 ## To do
 
-130. Verify validation of characteristic endpoints and package their accepted FIFO contexts.
+131. Reify regular single-input and single-output decomposition witnesses as scoped local types.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 95. Prove asynchronous operational soundness.

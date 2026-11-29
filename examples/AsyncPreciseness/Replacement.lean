@@ -1,4 +1,5 @@
 import Mpst.Process.AsyncRealization
+import Mpst.Process.AsyncCharacteristic
 
 namespace Mpst.Examples.AsyncPreciseness
 
@@ -78,5 +79,15 @@ example : ∃ (context : Process.Sync.Context 2 String Value) (program : Proc (F
   exact exists_error_replacement_of_fifo_run (original := original) (fun _ => ())
     (fun _ => ⟨rfl, rfl, trivial⟩) original_live (fun _ _ => rfl)
     (.cons emits .empty) (fun _ => .stop) err
+
+private def recursive : Scoped.Async.Endpoint 3 String Unit :=
+  .mu (.branch (.send, 1) "Go" [] (.branch (.receive, 2) "Reply" [] (.var 0) .nil) .nil)
+
+-- The relay ring yields a live characteristic context for the recursive endpoint.
+example : ∃ context : Process.Sync.Context 3 String Value,
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues recursive := by
+  have peers : Scoped.Global.peersDistinct (0 : Fin 3) recursive :=
+    ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩
+  exact exists_characteristic_fifo_context (fun _ => ()) (by decide) (by decide) peers
 
 end Mpst.Examples.AsyncPreciseness
