@@ -26,6 +26,8 @@ mutual
     | cond {depth : Nat} (test : Bool) (whenTrue whenFalse : Proc Role Label Value depth) :
         Proc Role Label Value depth
     | mu {depth : Nat} (body : Proc Role Label Value (depth + 1)) : Proc Role Label Value depth
+    /-- Implement a recursive type using code for one unfolding of that type. -/
+    | roll {depth : Nat} (program : Proc Role Label Value depth) : Proc Role Label Value depth
     | var {depth : Nat} (index : Fin depth) : Proc Role Label Value depth
 
   /-- Each external-choice continuation is bound over its own payload signature. -/
@@ -47,6 +49,7 @@ mutual
     | _, _, f, .send peer message next => .send peer message (next.rename f)
     | _, _, f, .recv peer inputs => .recv peer (inputs.rename f)
     | _, _, f, .cond test yes no => .cond test (yes.rename f) (no.rename f)
+    | _, _, f, .roll program => .roll (program.rename f)
     | _, _, f, .mu body => .mu (body.rename (Scoped.liftRenaming f))
     | _, _, f, .var index => .var (f index)
 
@@ -65,6 +68,7 @@ mutual
     | _, _, sigma, .send peer message next => .send peer message (next.substitute sigma)
     | _, _, sigma, .recv peer inputs => .recv peer (inputs.substitute sigma)
     | _, _, sigma, .cond test yes no => .cond test (yes.substitute sigma) (no.substitute sigma)
+    | _, _, sigma, .roll program => .roll (program.substitute sigma)
     | _, _, sigma, .mu body => .mu (body.substitute (Proc.liftSubstitution sigma))
     | _, _, sigma, .var index => sigma index
 
@@ -91,6 +95,7 @@ inductive Step (peer : Role) (message : Message Label Value) :
       Step peer message direction (.cond true yes no) next
   | condFalse : Step peer message direction no next →
       Step peer message direction (.cond false yes no) next
+  | roll : Step peer message direction program next → Step peer message direction (.roll program) next
   | unfold : Step peer message direction body.unfold next →
       Step peer message direction (.mu body) next
 

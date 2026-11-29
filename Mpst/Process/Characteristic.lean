@@ -1,4 +1,4 @@
-import Mpst.Process.Typing
+import Mpst.Process.Head
 
 namespace Mpst.Process
 
@@ -45,5 +45,76 @@ mutual
     | _, .cons _ _ next rest =>
       .cons (fun _ => characteristic_typed value next) (characteristicInputs_typed value rest)
 end
+
+variable {depth : Nat}
+
+local notation "L" => Scoped.Local Role Label SortName depth
+local notation "P" => Proc Role Label Value depth
+
+private theorem receive_menu_with_tail (value : ∀ sort, Value sort)
+    {label : Label} {sorts : List SortName} {payload : Payload Value sorts}
+    {types : Scoped.Branches (Direction × Role) Label SortName depth}
+    {tailType : L} {tail : P} (typed : Typed tail tailType)
+    (selected : Scoped.Branches.Selects label sorts tailType types) :
+    ∃ inputs, TypedInputs inputs types ∧ Inputs.Selects ⟨label, sorts, payload⟩ tail inputs := by
+  induction selected with
+  | here =>
+    exact ⟨_, .cons (fun _ => typed) (characteristicInputs_typed value _),
+      .here (Value := Value) (sorts := sorts) (continuation := fun _ => tail) (payload := payload)⟩
+  | there _ ih =>
+    obtain ⟨inputs, aligned, action⟩ := ih
+    exact ⟨_, .cons (fun _ => characteristic_typed value _) aligned, .there action⟩
+
+private theorem realizes_head_step (value : ∀ sort, Value sort) {peer : Role}
+    {direction : Direction} {message : Message Label Value} {type after : L}
+    {continuation : P} (typed : Typed continuation after)
+    (move : Scoped.Local.HeadStep direction peer message.label message.sorts type after) :
+    ∃ program, Typed program type ∧ Step peer message direction program continuation := by
+  cases move with
+  | select selection =>
+    cases direction with
+    | send => exact ⟨_, .send selection typed, .send⟩
+    | receive =>
+      obtain ⟨_, aligned, received⟩ := receive_menu_with_tail value typed selection (payload := message.payload)
+      exact ⟨_, .recv aligned, .recv received⟩
+
+/-- A requested local action can be implemented before a given continuation.
+Other receive branches use the canonical inhabitant. Each recursive
+unfolding is reflected by a roll, so the program retains its original type. -/
+theorem realize_step (value : ∀ sort, Value sort) {peer : Role} {direction : Direction}
+    {message : Message Label Value} {type after : L}
+    {continuation : P} (typed : Typed continuation after)
+    (move : Scoped.Local.Step direction peer message.label message.sorts type after) :
+    ∃ program, Typed program type ∧ Step peer message direction program continuation := by
+  obtain ⟨_, visible, headMove⟩ := move.exposes
+  have seed := realizes_head_step value typed headMove
+  clear move headMove
+  induction visible with
+  | «end» | branch => exact seed
+  | unfold _ ih =>
+    obtain ⟨_, program, action⟩ := ih seed
+    exact ⟨_, .roll program, .roll action⟩
+
+/-- Runtime values are included in a script so peers can realize the same
+rendezvous independently. -/
+abbrev LocalAction (Role Label : Type) {SortName : Type} (Value : SortName → Type) :=
+  Direction × Role × Message Label Value
+
+def LocalAction.typeStep (action : LocalAction Role Label Value) (before after : L) : Prop :=
+  Scoped.Local.Step action.1 action.2.1 action.2.2.label action.2.2.sorts before after
+
+def LocalAction.processStep (action : LocalAction Role Label Value) (before after : P) : Prop :=
+  Step action.2.1 action.2.2 action.1 before after
+
+theorem realize_run (value : ∀ sort, Value sort) {trace : List (LocalAction Role Label Value)}
+    {before after : L} {continuation : P} (typed : Typed continuation after)
+    (moves : Run LocalAction.typeStep trace before after) :
+    ∃ program, Typed program before ∧ Run LocalAction.processStep trace program continuation := by
+  induction moves with
+  | empty => exact ⟨continuation, typed, .empty⟩
+  | cons first _ ih =>
+    obtain ⟨_, middleTyped, remainder⟩ := ih typed
+    obtain ⟨_, beforeTyped, action⟩ := realize_step value middleTyped (move := first)
+    exact ⟨_, beforeTyped, .cons action remainder⟩
 
 end Mpst.Process

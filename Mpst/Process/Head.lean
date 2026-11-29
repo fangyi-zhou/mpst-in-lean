@@ -12,6 +12,7 @@ inductive Exposes : Proc Role Label Value depth → Proc Role Label Value depth 
   | recv : Exposes (.recv peer inputs) (.recv peer inputs)
   | condTrue : Exposes yes head → Exposes (.cond true yes no) head
   | condFalse : Exposes no head → Exposes (.cond false yes no) head
+  | roll : Exposes program head → Exposes (.roll program) head
   | unfold : Exposes body.unfold head → Exposes (.mu body) head
 
 abbrev Terminates (program : Proc Role Label Value depth) : Prop := Exposes program .stop
@@ -26,6 +27,7 @@ theorem Terminates.exposes_end {program : Proc Role Label Value depth}
   | send | recv => cases same
   | condTrue _ ih => cases typed with | cond yes _ => exact ih yes same
   | condFalse _ ih => cases typed with | cond _ no => exact ih no same
+  | roll _ ih => cases typed with | roll body => exact .unfold (ih body same)
   | unfold _ ih => cases typed with | mu body => exact .unfold (ih body.unfold same)
 
 theorem Exposes.step {program head after : Proc Role Label Value depth} {direction : Direction}
@@ -35,6 +37,7 @@ theorem Exposes.step {program head after : Proc Role Label Value depth} {directi
   | stop | send | recv => exact step
   | condTrue _ ih => exact .condTrue (ih step)
   | condFalse _ ih => exact .condFalse (ih step)
+  | roll _ ih => exact .roll (ih step)
   | unfold _ ih => exact .unfold (ih step)
 
 private inductive Conditions : Proc Role Label Value depth → Proc Role Label Value depth → Prop where
@@ -57,7 +60,7 @@ private theorem Exposes.nonConditional {program head : Proc Role Label Value dep
     (exposed : Exposes program head) : nonConditional head = true := by
   induction exposed with
   | stop | send | recv => rfl
-  | condTrue _ ih | condFalse _ ih | unfold _ ih => exact ih
+  | condTrue _ ih | condFalse _ ih | roll _ ih | unfold _ ih => exact ih
 
 private theorem Typed.resolveConditions : ∀ {program : Proc Role Label Value depth}
     {type : Scoped.Local Role Label SortName depth}, Typed program type →
@@ -66,6 +69,7 @@ private theorem Typed.resolveConditions : ∀ {program : Proc Role Label Value d
   | _, _, .send selection next => ⟨_, .refl, .send selection next, rfl⟩
   | _, _, .recv inputs => ⟨_, .refl, .recv inputs, rfl⟩
   | _, _, .mu body => ⟨_, .refl, .mu body, rfl⟩
+  | _, _, .roll typed => ⟨_, .refl, .roll typed, rfl⟩
   | _, _, .var => ⟨_, .refl, .var, rfl⟩
   | _, _, .cond (test := true) yes _ =>
     let ⟨_, branch, typed, normal⟩ := yes.resolveConditions
@@ -98,6 +102,9 @@ theorem Typed.exposes {program : Proc Role Label Value depth}
     | mu body =>
       obtain ⟨_, hot, headTyping⟩ := ih body.unfold
       exact ⟨_, evaluated.exposes (.unfold hot), headTyping⟩
+    | roll body =>
+      obtain ⟨_, hot, headTyping⟩ := ih body
+      exact ⟨_, evaluated.exposes (.roll hot), headTyping⟩
     | cond => cases normal
 
 theorem Typed.terminates {program : Proc Role Label Value depth}

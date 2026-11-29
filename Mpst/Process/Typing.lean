@@ -26,6 +26,7 @@ mutual
         Typed (.recv peer inputs) (.branch (.receive, peer) label sorts first rest)
     | cond : Typed yes type → Typed no type → Typed (.cond test yes no) type
     | mu : Typed body typeBody → Typed (.mu body) (.mu typeBody)
+    | roll : Typed program (Scoped.Term.unfold typeBody) → Typed (.roll program) (.mu typeBody)
     | var : Typed (.var index) (.var index)
 
   inductive TypedInputs : {depth : Nat} → I depth → Alts depth → Prop where
@@ -61,6 +62,9 @@ mutual
     | _, _, _, _, .recv typed, f => .recv (typed.rename f)
     | _, _, _, _, .cond yes no, f => .cond (yes.rename f) (no.rename f)
     | _, _, _, _, .mu body, f => .mu (body.rename (Scoped.liftRenaming f))
+    | _, _, _, _, .roll typed, f => .roll (by
+        rw [← Scoped.Term.rename_unfold]
+        exact typed.rename f)
     | _, _, _, _, .var, _ => .var
 
   theorem TypedInputs.rename : ∀ {source target : Nat} {inputs : I source} {types : Alts source},
@@ -87,6 +91,9 @@ mutual
     | _, _, _, _, .cond yes no, _, _, related =>
         .cond (yes.substitute related) (no.substitute related)
     | _, _, _, _, .mu body, _, _, related => .mu (body.substitute (lift_typed related))
+    | _, _, _, _, .roll typed, _, _, related => .roll (by
+        rw [← Scoped.Term.substitute_unfold]
+        exact typed.substitute related)
     | _, _, _, _, @Typed.var _ _ _ _ _ index, _, _, related => related index
 
   theorem TypedInputs.substitute : ∀ {source target : Nat} {inputs : I source} {types : Alts source},
@@ -146,6 +153,11 @@ theorem Step.preservation {peer : Role} {message : Message Label Value} {directi
   | condFalse _ ih =>
     cases typed with
     | cond _ no => exact ih no
+  | roll _ ih =>
+    cases typed with
+    | roll body =>
+      obtain ⟨_, move, derivation⟩ := ih body
+      exact ⟨_, .unfold move, derivation⟩
   | unfold _ ih =>
     cases typed with
     | mu body =>
