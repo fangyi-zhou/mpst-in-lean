@@ -77,6 +77,48 @@ private theorem ofHeads_menu {heads : A → Head Role Label SortName A} {state :
       rw [visible]
       exact List.mem_cons_of_mem _ (List.mem_iff_getElem?.mpr ⟨i, present⟩)
 
+/-- Form a tree from one head whose alternatives already contain unfolded children. -/
+def graft (head : Head Role Label SortName BranchTree) : BranchTree
+  | [] => numberHead head
+  | index :: history =>
+    match head.alternatives[index]? with
+    | some alt => alt.next history
+    | none => .end
+
+private theorem Menu.eq {choices retained : List (Alternative Label SortName A)}
+    (same : Pruning.Menu Eq choices retained) : choices = retained := by
+  induction same with
+  | nil => rfl
+  | cons label sorts next _ ih => cases label; cases sorts; cases next; cases ih; rfl
+
+private theorem child_graft {head : Head Role Label SortName BranchTree}
+    {index : Nat} {alt : Alternative Label SortName BranchTree}
+    (lookup : head.alternatives[index]? = some alt) : (graft head).child index = alt.next := by
+  funext history
+  simp [graft, child, lookup]
+
+@[simp] theorem head_graft (head : Head Role Label SortName BranchTree) : (graft head).head = head := by
+  change (numberHead head).map (graft head).child = head
+  cases head with
+  | «end» => rfl
+  | choice dir peer first rest =>
+    let root : Head Role Label SortName BranchTree := Head.choice dir peer first rest
+    have firstChild : (graft root).child 0 = first.next := child_graft (head := root) rfl
+    have restChildren : (rest : List (Alternative Label SortName BranchTree)) =
+        (numberAlternatives 1 rest).map (Alternative.map (graft root).child) := by
+      apply Menu.eq (numberedMenu _ _ _ ?_)
+      intro index alt lookup
+      have successor : root.alternatives[1 + index]? = some alt := by
+        rw [Nat.add_comm]
+        exact lookup
+      exact (child_graft successor).symm
+    change Head.choice dir peer ((first.map (fun _ => 0)).map (graft root).child)
+      ((numberAlternatives 1 rest).map (Alternative.map (graft root).child)) = Head.choice dir peer first rest
+    rw [← restChildren]
+    cases first
+    simp [Alternative.map, firstChild]
+
+
 end Tree
 
 private def restrictFirst (resolve : Direction) (head : Head Role Label SortName A) : Head Role Label SortName A :=

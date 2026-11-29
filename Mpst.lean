@@ -11,4 +11,4 @@ import Mpst.Process.SyncFailure
 import Mpst.Scoped.AsyncChannelOrder
 import Mpst.Process.AsyncSafety
 import Mpst.Scoped.AsyncFailure
-import Mpst.Scoped.AsyncEndpointTrace
+import Mpst.Scoped.AsyncPrunedTrace

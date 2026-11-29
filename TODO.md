@@ -117,9 +117,12 @@
 114. Prove that asynchronous linear refinement preserves every finite ordered projection of sends or receives on an individual channel.
 115. Classify the terminal failures of linear refinement for asynchronous distinguishing contexts.
 116. Account for every send and receive along a FIFO run and verify its projections to endpoint traces.
+117. Construct prunings that extend a FIFO endpoint trace to a maximal path, including different choices on successive recursive visits.
 
 ## To do
 
-117. Construct prunings that follow prescribed endpoint trace prefixes, including different choices on successive recursive visits.
+118. Connect pruning to structural variance and recover source endpoint paths from pruned paths.
+119. Replay fair executions across replacement with buffered, per-participant trace alignment.
+120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 95. Prove asynchronous operational soundness.
 96. Construct asynchronous distinguishing processes and prove operational completeness.

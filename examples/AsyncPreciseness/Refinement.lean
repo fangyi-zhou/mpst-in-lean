@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncFailure
+import Mpst.Scoped.AsyncPrunedTrace
 
 namespace Mpst.Examples.AsyncPreciseness
 
@@ -39,5 +40,17 @@ example : ¬ Refines (Path.prepend [ping, stop] .end) (Path.prepend [stop, ping]
       (by simp) (by simp [Action.CanOvertake, ping, stop])
       (fun same => (by decide : ("Stop" : String) ≠ "Ping") (congrArg Action.label same))
   exact (Refutes.blocked failed.no_rule).not_refines
+
+private def loopingSender : Mpst.Scoped.Local (Fin 3) String Unit 0 :=
+  .mu (.branch (.send, 1) "Ping" [] (.var 0) (.cons "Stop" [] (.var 0) .nil))
+
+-- A single-output pruning can select different labels on recursive visits.
+example : ∃ tree residual, Prunes .send Mpst.Scoped.Local.observes loopingSender tree ∧
+    FollowTrace Tree.observes [ping, stop] tree residual := by
+  have chosen : Mpst.Run (fun (event : Event) =>
+      Mpst.Scoped.Local.Step event.direction event.peer event.label event.sorts)
+      [ping, stop] loopingSender loopingSender :=
+    .cons (.unfold .selectHead) (.cons (.unfold (.selectTail .here)) .empty)
+  exact exists_pruning_of_local_run (by decide) (by decide) chosen
 
 end Mpst.Examples.AsyncPreciseness
