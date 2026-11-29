@@ -94,6 +94,7 @@
 90. Define operational contextual replacement and prove synchronous soundness.
 91. Characterize failed synchronous subtyping by finite distinguishing derivations.
 97. Construct characteristic endpoint inhabitants at every scoped local type with inhabited payload sorts.
+98. Construct characteristic global protocols with cyclic branch relays and verify that every peer is notified without involving the hole.
 
 ## To do
 
