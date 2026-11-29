@@ -110,7 +110,7 @@
   motivates regular witnesses. The Lean example checks a missing-input
   refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together
-  with a uniform action-absence constraint on all maximal paths. Each failed
+  with action-absence constraints chosen separately at each branch cut. Each failed
   linear refinement has finite prefix observations and suffix action-absence
   constraints sufficient to preserve the failure.
   [Conference paper](https://doi.org/10.1145/3434297) ·

@@ -132,9 +132,9 @@
 131. Reify finite pruning graphs as validated scoped types with the same maximal paths and obtain accepted FIFO contexts from regular input prunings.
 133. Check an absence-based refinement failure with valid refinements that agree to arbitrary finite depth.
 134. Construct regular counterexample prunings under a specified set of forbidden action keys and prove absence along every maximal path.
-
 135. Preserve both prescribed finite pruning prefixes and absence constraints when constructing regular witnesses.
 136. Derive finite prefix and suffix action-absence constraints that preserve every SISO refutation.
+137. Regularize finite pruning prefixes with separate action-absence constraints at each branch cut.
 
 ## To do
 
