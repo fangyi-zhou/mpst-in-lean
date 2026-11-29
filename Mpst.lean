@@ -13,3 +13,4 @@ import Mpst.Process.AsyncCharacteristic
 import Mpst.Scoped.AsyncFailure
 import Mpst.Scoped.AsyncExecutionTrace
 import Mpst.Process.AsyncRealization
+import Mpst.Scoped.AsyncAvoidingPruning

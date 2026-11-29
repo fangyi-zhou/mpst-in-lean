@@ -131,9 +131,11 @@
 130. Verify validation of characteristic endpoints and package accepted FIFO contexts, including contexts built from a selected input pruning.
 131. Reify finite pruning graphs as validated scoped types with the same maximal paths and obtain accepted FIFO contexts from regular input prunings.
 133. Check an absence-based refinement failure with valid refinements that agree to arbitrary finite depth.
+134. Construct regular counterexample prunings under a specified set of forbidden action keys and prove absence along every maximal path.
 
 ## To do
 
+135. Preserve both prescribed finite pruning prefixes and absence constraints when constructing regular witnesses.
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
