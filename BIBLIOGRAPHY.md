@@ -120,7 +120,7 @@
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
-  [Lean exclusion of reachable errors](Mpst/Process/AsyncSafety.lean) ·
+  [Lean error exclusion and soundness reduction](Mpst/Process/AsyncSafety.lean) ·
   [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)
 - Elaine Li, Felix Stutz, and Thomas Wies. **Deciding Subtyping for Asynchronous
   Multiparty Sessions.** ESOP 2024, LNCS 14576, pp. 176–205. Gives an automata-based

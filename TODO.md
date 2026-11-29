@@ -119,6 +119,7 @@
 116. Account for every send and receive along a FIFO run and verify its projections to endpoint traces.
 117. Construct prunings that extend a FIFO endpoint trace to a maximal path, including different choices on successive recursive visits.
 118. Connect pruning to synchronous subtyping and recover source endpoint paths from pruned paths.
+121. Reduce operational replacement soundness to liveness preservation at the replaced endpoint.
 
 ## To do
 
