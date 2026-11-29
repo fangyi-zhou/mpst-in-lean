@@ -144,6 +144,7 @@
 144. Replay a FIFO action before an untouched-channel segment when the replacement admits the reordered local trace.
 145. Replay one legally anticipated output across a finite characteristic prefix and distinguish unequal termination afterwards.
 146. Realize refused input and output signatures as FIFO head mismatches at characteristic round boundaries.
+147. Defer FIFO receives across sends and independent receives while preserving each channel’s receive order.
 
 ## To do
 

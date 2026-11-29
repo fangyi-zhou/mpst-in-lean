@@ -1,4 +1,5 @@
 import Mpst.Theory.FifoTrace
+import Mpst.Theory.FifoDiamond
 
 namespace Mpst.Cfsm
 
@@ -98,5 +99,89 @@ theorem QueueStep.move_earlier {segment suffix : List Fifo} {event : Fifo} {befo
     change channelTrace channel (event :: (segment ++ suffix)) = channelTrace channel (segment ++ event :: suffix)
     rw [kept, appendTrace, appendTrace, kept, absent, List.nil_append, List.nil_append]
   · simp only [channelTrace, List.filterMap_cons, ite_eq_right tracked, List.filterMap_append]
+
+private theorem QueueStep.swap_receive_later {first second : Fifo} {before middle after : Buffers}
+    (read : first.direction = .receive)
+    (firstMove : QueueStep first before middle) (secondMove : QueueStep second middle after)
+    (keepsOrder : second.direction = .receive → second.channel ≠ first.channel) :
+    ∃ next, QueueStep second before next ∧ QueueStep first next after := by
+  by_cases shared : second.channel = first.channel
+  · have sends : second.direction = .send := by
+      cases direction : second.direction with
+      | send => rfl
+      | receive => exact (keepsOrder direction shared).elim
+    obtain ⟨sent, ready⟩ := QueueStep.exists_of_enabled second before (fun cannot => by rw [sends] at cannot; cases cannot)
+    have different : first.subject ≠ second.subject := by
+      simpa only [Event.subject, read, sends, shared] using first.channel.distinct.symm
+    obtain ⟨last, fromRead, fromSend⟩ := firstMove.diamond ready different
+    have same := fromRead.unique secondMove
+    exact ⟨sent, ready, same ▸ fromSend⟩
+  · have original : Run QueueStep ([first] ++ second :: []) before after :=
+      .cons firstMove (.cons secondMove .empty)
+    have swapped := QueueStep.move_earlier original (fun event member => by
+      obtain rfl := List.mem_singleton.mp member
+      exact Ne.symm shared)
+    cases swapped with
+    | cons send rest =>
+      cases rest with
+      | cons receive rest =>
+        cases rest
+        exact ⟨_, send, receive⟩
+
+/-- An enabled receive can be delayed across sends, including sends on its
+own channel, and across receives on other channels. -/
+theorem QueueStep.move_receive_later {segment suffix : List Fifo} {event : Fifo} {before after : Buffers}
+    (read : event.direction = .receive)
+    (run : Run QueueStep (event :: (segment ++ suffix)) before after)
+    (keepsOrder : ∀ other ∈ segment, other.direction = .receive → other.channel ≠ event.channel) :
+    Run QueueStep (segment ++ event :: suffix) before after := by
+  induction segment generalizing before with
+  | nil => exact run
+  | cons first rest ih =>
+    cases run with
+    | cons receives remainder =>
+      cases remainder with
+      | cons moves tail =>
+        obtain ⟨_, action, delayed⟩ := receives.swap_receive_later read moves (keepsOrder first List.mem_cons_self)
+        exact .cons action (ih (.cons delayed tail)
+          (fun other member => keepsOrder other (List.mem_cons_of_mem _ member)))
+
+/-- Defer selected receives until after the suffix. All sends stay in
+place and each channel's receive order is preserved. -/
+theorem QueueStep.defer_receives {segment suffix : List Fifo} {before after : Buffers}
+    (defer : Fifo → Bool) (run : Run QueueStep (segment ++ suffix) before after)
+    (receives : ∀ event ∈ segment, defer event = true → event.direction = .receive)
+    (keepsOrder : ∀ event ∈ segment, defer event = true →
+      ∀ other ∈ segment.filter (fun action => !defer action) ++ suffix,
+        other.direction = .receive → other.channel ≠ event.channel) :
+    Run QueueStep (segment.filter (fun action => !defer action) ++ suffix ++ segment.filter defer) before after := by
+  induction segment generalizing before with
+  | nil => simpa using run
+  | cons event rest ih =>
+    cases run with
+    | cons first remainder =>
+      have stillInPrefix (other : Fifo)
+          (member : other ∈ rest.filter (fun action => !defer action) ++ suffix) :
+          other ∈ (event :: rest).filter (fun action => !defer action) ++ suffix := by
+        rcases List.mem_append.mp member with kept | later
+        · obtain ⟨present, retained⟩ := List.mem_filter.mp kept
+          exact List.mem_append_left _ (List.mem_filter.mpr ⟨List.mem_cons_of_mem _ present, retained⟩)
+        · exact List.mem_append_right _ later
+      have continues := ih remainder
+        (fun other member => receives other (List.mem_cons_of_mem _ member))
+        (fun other member chosen next present => keepsOrder other (List.mem_cons_of_mem _ member) chosen next
+          (stillInPrefix next present))
+      cases chosen : defer event with
+      | false =>
+        simpa only [List.filter_cons, chosen, Bool.not_false, Bool.false_eq_true, ite_true, ite_false, List.cons_append] using
+          Run.cons first continues
+      | true =>
+        have ordered (other : Fifo) (member : other ∈ rest.filter (fun action => !defer action) ++ suffix) :
+            other.direction = .receive → other.channel ≠ event.channel := by
+          apply keepsOrder event List.mem_cons_self chosen other
+          simpa only [List.filter_cons, chosen, Bool.not_true, Bool.false_eq_true, ite_false] using member
+        have lifted := QueueStep.move_receive_later (segment := rest.filter (fun action => !defer action) ++ suffix)
+          (suffix := rest.filter defer) (receives event List.mem_cons_self chosen) (.cons first continues) ordered
+        simpa only [List.filter_cons, chosen, Bool.not_true, Bool.false_eq_true, ite_true, ite_false] using lifted
 
 end Mpst.Cfsm
