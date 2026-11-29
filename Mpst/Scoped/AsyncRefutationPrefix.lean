@@ -54,6 +54,13 @@ private theorem Restricts.weaken {depth : Nat} {witness candidate : Linear}
   | zero => exact restricts.actionSubset
   | succ depth ih => exact ⟨restricts.1, ih restricts.2⟩
 
+theorem Restricts.of_le {low high : Nat} {witness candidate : Linear}
+    (restricts : Restricts high witness candidate) (le : low ≤ high) :
+    Restricts low witness candidate := by
+  induction le with
+  | refl => exact restricts
+  | step _ ih => exact ih restricts.weaken
+
 private theorem Restricts.prepend {depth : Nat} {witness candidate : Linear}
     (restricts : Restricts depth witness candidate) (segment : List Act) :
     Restricts depth (Path.prepend segment witness) (Path.prepend segment candidate) := by

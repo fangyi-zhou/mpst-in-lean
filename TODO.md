@@ -136,6 +136,7 @@
 136. Derive finite prefix and suffix action-absence constraints that preserve every SISO refutation.
 137. Regularize finite pruning prefixes with separate action-absence constraints at each branch cut.
 138. Convert refuting pairs of single-path prunings into finite graph witnesses.
+139. Regularize refuting pruning pairs with finitely many maximal paths using uniform cuts.
 
 ## To do
 

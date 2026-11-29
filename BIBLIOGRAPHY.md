@@ -112,8 +112,9 @@
   The regularization lemma preserves any prescribed finite menu prefix together
   with action-absence constraints chosen separately at each branch cut. Each failed
   linear refinement has finite prefix observations and suffix action-absence
-  constraints sufficient to preserve the failure. For single-path prunings,
-  these criteria give finite graph witnesses of non-subtyping.
+  constraints sufficient to preserve the failure. When each pruning has finitely
+  many maximal paths, common finite cuts give finite graph witnesses of
+  non-subtyping.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·
@@ -126,7 +127,7 @@
   [Lean finite refinement refutations](Mpst/Scoped/AsyncRefutation.lean) ·
   [Lean classification of terminal failures](Mpst/Scoped/AsyncFailure.lean) ·
   [Lean preservation of linear refutations](Mpst/Scoped/AsyncRefutationPrefix.lean) ·
-  [Lean regular refutation witnesses for single-path prunings](Mpst/Scoped/AsyncRegularRefutation.lean) ·
+  [Lean regular refutation witnesses for finite path families](Mpst/Scoped/AsyncRegularRefutation.lean) ·
   [Lean finite-prefix counterexample](examples/AsyncPreciseness/Refinement.lean) ·
   [Lean preservation of FIFO order](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·

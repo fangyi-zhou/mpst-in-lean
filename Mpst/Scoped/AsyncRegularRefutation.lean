@@ -147,27 +147,118 @@ theorem exists_regular_refutation_of_cut_restrictions
   obtain ⟨last, followsLast, targetRestricted⟩ := comparesInput target followsTarget
   exact rejects first last followsFirst followsLast candidate target candidateRestricted targetRestricted
 
-private theorem covering_at_cut_of_unique {tree : BranchTree}
-    (unique : ∀ first last, Follows Tree.observes tree first → Follows Tree.observes tree last → first = last)
-    (depth : Nat) : tree.ForallAtCut Tree.HasCoveringPath depth := by
+private theorem covering_at_cut_of_separation {tree : BranchTree} (depth : Nat)
+    (separates : ∀ first last, Follows Tree.observes tree first → Follows Tree.observes tree last →
+      (∀ index, index < depth → first.atIndex index = last.atIndex index) → first = last) :
+    tree.ForallAtCut Tree.HasCoveringPath depth := by
   induction depth generalizing tree with
   | zero =>
     obtain ⟨reference, follows⟩ := Tree.exists_path tree
     refine ⟨reference, follows, fun path compared => ?_⟩
-    rw [unique path reference compared follows]
+    rw [separates path reference compared follows (fun _ absent => (Nat.not_lt_zero _ absent).elim)]
     exact fun _ _ present => present
   | succ depth ih =>
     intro alt present
     apply ih
-    intro first last followsFirst followsLast
+    intro first last followsFirst followsLast agrees
     cases visible : tree.head with
     | «end» =>
       rw [visible] at present
       exact (List.not_mem_nil present).elim
     | choice direction peer firstAlt rest =>
       rw [visible] at present
-      exact (Path.cons_injective (unique _ _
-        (follows_cons visible present followsFirst) (follows_cons visible present followsLast))).2
+      apply (Path.cons_injective (separates _ _ (follows_cons visible present followsFirst)
+        (follows_cons visible present followsLast) ?_)).2
+      intro index inside
+      cases index with
+      | zero => rfl
+      | succ index => exact agrees index (Nat.lt_of_succ_lt_succ inside)
+
+private theorem exists_list_bound {A : Type} (items : List A) (measure : A → Nat) :
+    ∃ upper, ∀ item ∈ items, measure item ≤ upper := by
+  induction items with
+  | nil => exact ⟨0, fun _ absent => (List.not_mem_nil absent).elim⟩
+  | cons first rest ih =>
+    obtain ⟨upper, bounds⟩ := ih
+    refine ⟨max (measure first) upper, fun item present => ?_⟩
+    rcases List.mem_cons.mp present with rfl | later
+    · exact Nat.le_max_left _ _
+    · exact Nat.le_trans (bounds item later) (Nat.le_max_right _ _)
+
+private theorem exists_separating_depth (paths : List Linear) :
+    ∃ depth, ∀ first ∈ paths, ∀ last ∈ paths,
+      (∀ index, index < depth → first.atIndex index = last.atIndex index) → first = last := by
+  classical
+  have differentIndex {first last : Linear} (different : first ≠ last) :
+      ∃ index, first.atIndex index ≠ last.atIndex index :=
+    Classical.not_forall.mp (fun same => different (Path.ext (funext same)))
+  let measure (pair : Linear × Linear) :=
+    if different : pair.1 ≠ pair.2 then (differentIndex different).choose + 1 else 0
+  let pairs := paths.flatMap fun first => paths.map (fun last => (first, last))
+  obtain ⟨depth, bound⟩ := exists_list_bound pairs measure
+  refine ⟨depth, fun first firstMem last lastMem agrees => ?_⟩
+  apply Classical.byContradiction
+  intro different
+  have upper := bound (first, last) (List.mem_flatMap.mpr ⟨first, firstMem, List.mem_map_of_mem lastMem⟩)
+  have inside : (differentIndex different).choose < depth := by
+    change (differentIndex different).choose + 1 ≤ depth
+    simpa only [measure, dite_eq_left different] using upper
+  exact (differentIndex different).choose_spec (agrees _ inside)
+
+/-- Finite families of maximal paths admit a uniform cut that both
+distinguishes their paths and preserves every cross-family refutation. -/
+theorem exists_regular_refutation_of_finite_paths
+    (left right : TypeGraph) (a : left.State) (b : right.State)
+    (leftForm : left.WellFormed) (rightForm : right.WellFormed) {output input : BranchTree}
+    (prunesOutput : Prunes .send left.observe a output) (prunesInput : Prunes .receive right.observe b input)
+    (firstPaths lastPaths : List Linear)
+    (listsOutput : ∀ path, Follows Tree.observes output path → path ∈ firstPaths)
+    (listsInput : ∀ path, Follows Tree.observes input path → path ∈ lastPaths)
+    (rejects : ∀ first last, Follows Tree.observes output first →
+      Follows Tree.observes input last → ¬ Refines first last) :
+    ∃ (so : TypeGraph) (soRoot : so.State) (si : TypeGraph) (siRoot : si.State),
+      so.WellFormed ∧ si.WellFormed ∧
+        Prunes .send left.observe a (Tree.ofHeads so.head soRoot) ∧
+        Prunes .receive right.observe b (Tree.ofHeads si.head siRoot) ∧
+        ∀ first last, Follows Tree.observes (Tree.ofHeads so.head soRoot) first →
+          Follows Tree.observes (Tree.ofHeads si.head siRoot) last → ¬ Refines first last := by
+  classical
+  let remains (p : Linear × Linear) (ld rd : Nat) : Prop := ∀ first last,
+    Path.Restricts ld p.1 first → Path.Restricts rd p.2 last → ¬ Refines first last
+  have certificate (p : Linear × Linear) (failed : ¬ Refines p.1 p.2) :
+      ∃ ld rd, remains p ld rd := (not_refines_iff_refutes.mp failed).exists_restrictions
+  let measure (p : Linear × Linear) :=
+    if failed : ¬ Refines p.1 p.2 then
+      max (certificate p failed).choose (certificate p failed).choose_spec.choose
+    else 0
+  let pairs := firstPaths.flatMap fun first => lastPaths.map (fun last => (first, last))
+  obtain ⟨bound, bounds⟩ := exists_list_bound pairs measure
+  obtain ⟨sepFirst, separatesFirst⟩ := exists_separating_depth firstPaths
+  obtain ⟨sepLast, separatesLast⟩ := exists_separating_depth lastPaths
+  let ld := max bound sepFirst
+  let rd := max bound sepLast
+  apply exists_regular_refutation_of_cut_restrictions left right a b leftForm rightForm ld rd
+    prunesOutput prunesInput
+  · refine covering_at_cut_of_separation ld (fun first last followsFirst followsLast agrees => ?_)
+    exact separatesFirst first (listsOutput first followsFirst) last (listsOutput last followsLast)
+      (fun index inside => agrees index (Nat.lt_of_lt_of_le inside (Nat.le_max_right _ _)))
+  · refine covering_at_cut_of_separation rd (fun first last followsFirst followsLast agrees => ?_)
+    exact separatesLast first (listsInput first followsFirst) last (listsInput last followsLast)
+      (fun index inside => agrees index (Nat.lt_of_lt_of_le inside (Nat.le_max_right _ _)))
+  · intro first last followsFirst followsLast candidate target restrictFirst restrictLast
+    let pair := (first, last)
+    have fails : ¬ Refines pair.1 pair.2 := rejects first last followsFirst followsLast
+    have member : pair ∈ pairs :=
+      List.mem_flatMap.mpr ⟨first, listsOutput first followsFirst,
+        List.mem_map_of_mem (listsInput last followsLast)⟩
+    have upper : max (certificate pair fails).choose (certificate pair fails).choose_spec.choose ≤ bound := by
+      simpa only [measure, dite_eq_left fails] using bounds pair member
+    have leftBound : (certificate pair fails).choose ≤ ld :=
+      Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans upper (Nat.le_max_left _ _))
+    have rightBound : (certificate pair fails).choose_spec.choose ≤ rd :=
+      Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans upper (Nat.le_max_left _ _))
+    exact (certificate pair fails).choose_spec.choose_spec candidate target
+      (restrictFirst.of_le leftBound) (restrictLast.of_le rightBound)
 
 /-- A refuting pair of single-path prunings of finite graphs has regular
 witnesses, even if its original pruning choices depend on unbounded history. -/
@@ -185,15 +276,11 @@ theorem exists_regular_refutation_of_unique_paths
         Prunes .receive right.observe b (Tree.ofHeads si.head siRoot) ∧
         ∀ first last, Follows Tree.observes (Tree.ofHeads so.head soRoot) first →
           Follows Tree.observes (Tree.ofHeads si.head siRoot) last → ¬ Refines first last := by
-  obtain ⟨ld, rd, remains⟩ := (not_refines_iff_refutes.mp rejects).exists_restrictions
-  apply exists_regular_refutation_of_cut_restrictions left right a b leftForm rightForm ld rd
-    prunesOutput prunesInput
-  · exact covering_at_cut_of_unique
-      (fun p q fp fq => (uniqueOutput p fp).trans (uniqueOutput q fq).symm) ld
-  · exact covering_at_cut_of_unique
-      (fun p q fp fq => (uniqueInput p fp).trans (uniqueInput q fq).symm) rd
+  apply exists_regular_refutation_of_finite_paths left right a b leftForm rightForm prunesOutput prunesInput
+    [first] [last]
+  · exact fun path follows => List.mem_singleton.mpr (uniqueOutput path follows)
+  · exact fun path follows => List.mem_singleton.mpr (uniqueInput path follows)
   · intro p q fp fq
-    rw [uniqueOutput p fp, uniqueInput q fq]
-    exact remains
+    rwa [uniqueOutput p fp, uniqueInput q fq]
 
 end Mpst.Scoped.Local.Async
