@@ -1,5 +1,5 @@
 import Mpst.Process.SyncSafety
-import Mpst.Theory.FifoLiveness
+import Mpst.Process.AsyncSchedule
 import Mpst.Scoped.CharacteristicGlobal
 
 namespace Mpst.Process.Async
@@ -19,6 +19,10 @@ def TypeWaitsFor (types : Types) (channel : Cfsm.Channel n) : Prop :=
 /-- Liveness of an asynchronous typing environment, including its queues. -/
 def TypeLive (types : Types) : Prop :=
   Cfsm.Live Scoped.Async.Configuration.step Scoped.Async.Configuration.queues TypeWaitsFor types
+
+theorem TypeLive.after_run {before after : Types} {events : List (Scoped.Async.FifoEvent n Label SortName)}
+    (live : TypeLive before) (run : Run Scoped.Async.Configuration.step events before after) : TypeLive after :=
+  Cfsm.Live.after_run Scoped.Async.Configuration.persistent live run
 
 /-- A local action can be reached by following a program in isolation,
 supplying any payload accepted by its inputs. -/

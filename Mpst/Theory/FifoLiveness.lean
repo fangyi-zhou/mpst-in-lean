@@ -44,18 +44,21 @@ theorem runsTo (execution : Execution step) (i : Nat) :
 
 /-- Selecting any branch discharges an enabled send. An enabled receive
 must consume the queued message on the specified channel. -/
+def _root_.Mpst.Cfsm.Event.Serves (later enabled : Event n Message) : Prop :=
+  later.direction = enabled.direction ∧ later.channel = enabled.channel ∧
+    (enabled.direction = .receive → later.message = enabled.message)
+
 def Fair (execution : Execution step) : Prop :=
   ∀ i event next, step event (execution.states i) next →
     ∃ j, i ≤ j ∧ ∃ later, execution.events j = some later ∧
-      later.direction = event.direction ∧ later.channel = event.channel ∧
-      (event.direction = .receive → later.message = event.message)
+      later.Serves event
 
 theorem Fair.suffix {execution : Execution step} (fair : execution.Fair) (start : Nat) :
     (execution.suffix start).Fair := by
   intro i event next ready
-  obtain ⟨j, later, emitted, action, direction, channel, same⟩ := fair (start + i) event next ready
+  obtain ⟨j, later, emitted, action, matching⟩ := fair (start + i) event next ready
   have starts : start ≤ j := by omega
-  refine ⟨j - start, by omega, emitted, ?_, direction, channel, same⟩
+  refine ⟨j - start, by omega, emitted, ?_, matching⟩
   simpa [Execution.suffix, Nat.add_sub_of_le starts] using action
 
 theorem stopped_fair (state : State) (stuck : ∀ event next, ¬ step event state next) :
@@ -72,7 +75,58 @@ def Live (execution : Execution step) (queues : State → Queues n Message)
   (∀ i channel, waiting (execution.states i) channel →
     ∃ j, i ≤ j ∧ ∃ message, execution.events j = some ⟨.receive, channel, message⟩)
 
+/-- Add one transition before an execution beginning at its residual state. -/
+def prepend {before : State} {event : Event n Message} (execution : Execution step)
+    (move : step event before (execution.states 0)) : Execution step where
+  states
+    | 0 => before
+    | i + 1 => execution.states i
+  events
+    | 0 => some event
+    | i + 1 => execution.events i
+  follows
+    | 0 => move
+    | i + 1 => execution.follows i
+
+theorem Live.suffix {queues : State → Queues n Message} {waiting : State → Channel n → Prop}
+    {execution : Execution step} (live : execution.Live queues waiting) (start : Nat) :
+    (execution.suffix start).Live queues waiting := by
+  constructor
+  · intro i channel message rest queued
+    obtain ⟨j, later, action⟩ := live.1 (start + i) channel message rest queued
+    have starts : start ≤ j := by omega
+    refine ⟨j - start, by omega, ?_⟩
+    simpa [Execution.suffix, Nat.add_sub_of_le starts] using action
+  · intro i channel waiting
+    obtain ⟨j, later, message, action⟩ := live.2 (start + i) channel waiting
+    have starts : start ≤ j := by omega
+    refine ⟨j - start, by omega, message, ?_⟩
+    simpa [Execution.suffix, Nat.add_sub_of_le starts] using action
+
 end Execution
+
+/-- A transition cannot disable a different enabled action. This property
+depends on single-peer local menus and point-to-point FIFO queues. -/
+def Persistent (step : Event n Message → State → State → Prop) : Prop :=
+  ∀ ⦃before after ready : State⦄ ⦃performed pending : Event n Message⦄,
+    step performed before after → step pending before ready →
+    ¬ performed.Serves pending → ∃ next, step pending after next
+
+theorem Execution.Fair.prepend (persistent : Persistent step) {execution : Execution step}
+    (fair : execution.Fair) {before : State} {event : Event n Message}
+    (move : step event before (execution.states 0)) : (execution.prepend move).Fair := by
+  intro i pending ready enabled
+  cases i with
+  | zero =>
+    by_cases served : event.Serves pending
+    · exact ⟨0, Nat.le_refl _, event, rfl, served⟩
+    · obtain ⟨next, stillEnabled⟩ := persistent move enabled served
+      obtain ⟨j, _, later, emitted, matching⟩ := fair 0 pending next stillEnabled
+      exact ⟨j + 1, Nat.zero_le _, later, emitted, matching⟩
+  | succ i =>
+    obtain ⟨j, later, action, emitted, matching⟩ := fair i pending ready enabled
+    exact ⟨j + 1, Nat.succ_le_succ later, action, emitted, matching⟩
+
 
 /-- Every fair schedule from the state must satisfy both FIFO liveness
 obligations. -/
@@ -80,6 +134,27 @@ def Live (step : Event n Message → State → State → Prop)
     (queues : State → Queues n Message) (waiting : State → Channel n → Prop) (state : State) : Prop :=
   ∀ execution : Execution step, execution.states 0 = state →
     execution.Fair → execution.Live queues waiting
+
+theorem Live.after_step {queues : State → Queues n Message} {waiting : State → Channel n → Prop}
+    (persistent : Persistent step) {before after : State} {event : Event n Message}
+    (live : Live step queues waiting before) (move : step event before after) :
+    Live step queues waiting after := by
+  intro execution starts fair
+  have first : step event before (execution.states 0) := starts.symm ▸ move
+  have prefixed := live (execution.prepend first) rfl (fair.prepend persistent first)
+  have residual := prefixed.suffix 1
+  have same : (execution.prepend first).suffix 1 = execution := by
+    cases execution
+    simp only [Execution.suffix, Execution.prepend, Nat.one_add]
+  exact same ▸ residual
+
+theorem Live.after_run {queues : State → Queues n Message} {waiting : State → Channel n → Prop}
+    (persistent : Persistent step) {before after : State} {events : List (Event n Message)}
+    (live : Live step queues waiting before) (run : Run step events before after) :
+    Live step queues waiting after := by
+  induction run with
+  | empty => exact live
+  | cons move _ ih => exact ih (live.after_step persistent move)
 
 theorem Live.hasStep_of_waiting {queues : State → Queues n Message} {waiting : State → Channel n → Prop}
     {state : State} {channel : Channel n} (live : Live step queues waiting state)
