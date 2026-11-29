@@ -317,6 +317,32 @@ theorem exists_error_replacement_of_termination_at_prefix [DecidableEq Label]
     (peers_distinct_after_local_run testRun testerValid.2.2)
     (peers_distinct_after_local_run ownRun candidatePeers) unequal
 
+/-- Unequal termination after one legal SISO anticipation has a
+distinguishing FIFO context. -/
+theorem exists_error_replacement_of_termination_after_anticipation [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole peer : Fin n} {direction : Direction}
+    {tester testerNext expected candidate candidateNext : L} {label : Label} {sorts : List SortName}
+    {skipped : List (Global.LocalAction (Fin n) Label SortName)}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester) (candidatePeers : Global.peersDistinct hole candidate)
+    (canCross : ∀ action ∈ skipped, (Global.LocalAction.toAsyncAction (direction, peer, label, sorts)).CanOvertake
+      action.toAsyncAction)
+    (testRun : Run Global.localStep (skipped ++ [(direction, peer, label, sorts)]) tester testerNext)
+    (ownRun : Run Global.localStep ((direction, peer, label, sorts) :: skipped) candidate candidateNext)
+    (unequal : (Local.Exposes candidateNext .end ∧ ∃ direction peer, Local.Ready testerNext direction peer) ∨
+      (Local.Exposes testerNext .end ∧ ∃ direction peer, Local.Ready candidateNext direction peer)) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_after_characteristic_replay value testerValid expectedValid refines
+    (fun _ atHole projected =>
+      Global.characteristic_fifo_anticipation testerValid.2.2 atHole projected canCross testRun ownRun)
+  intro endpoints atHole projected
+  exact termination_failure_at_boundary atHole projected
+    (peers_distinct_after_local_run testRun testerValid.2.2)
+    (peers_distinct_after_local_run ownRun candidatePeers) unequal
+
 /-- Unequal termination after one legally anticipated output has a
 distinguishing FIFO context with the early send buffered across its prefix. -/
 theorem exists_error_replacement_of_termination_after_anticipated_send [DecidableEq Label]
@@ -333,13 +359,8 @@ theorem exists_error_replacement_of_termination_after_anticipated_send [Decidabl
       (Local.Exposes testerNext .end ∧ ∃ direction peer, Local.Ready candidateNext direction peer)) :
     ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
       context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
-      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
-  apply exists_error_replacement_after_characteristic_replay value testerValid expectedValid refines
-    (fun _ atHole projected =>
-      Global.characteristic_fifo_anticipated_send testerValid.2.2 atHole projected canCross testRun ownRun)
-  intro endpoints atHole projected
-  exact termination_failure_at_boundary atHole projected
-    (peers_distinct_after_local_run testRun testerValid.2.2)
-    (peers_distinct_after_local_run ownRun candidatePeers) unequal
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ :=
+  exists_error_replacement_of_termination_after_anticipation value testerValid expectedValid refines candidatePeers
+    canCross testRun ownRun unequal
 
 end Mpst.Process.Async

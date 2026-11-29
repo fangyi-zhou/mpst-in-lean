@@ -145,6 +145,7 @@
 145. Replay one legally anticipated output across a finite characteristic prefix and distinguish unequal termination afterwards.
 146. Realize refused input and output signatures as FIFO head mismatches at characteristic round boundaries.
 147. Defer FIFO receives across sends and independent receives while preserving each channel’s receive order.
+148. Replay a legal anticipated input across characteristic rounds and distinguish unequal termination afterward.
 
 ## To do
 

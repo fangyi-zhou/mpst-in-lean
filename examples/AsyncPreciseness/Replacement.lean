@@ -157,4 +157,40 @@ example : ∃ (context : Process.Sync.Context 2 String Value) (program : Proc (F
     (show Scoped.Local.Step .send 1 "Unexpected" [] candidate .end from .selectHead)
     (by decide)
 
+private abbrev ThreePartyEndpoint := Scoped.Async.Endpoint 3 String Unit
+
+private def input (peer : Fin 3) (label : String) (next : ThreePartyEndpoint) : ThreePartyEndpoint :=
+  .branch (.receive, peer) label [] next .nil
+
+private def missingInput : ThreePartyEndpoint := input 1 "More" .end
+private def expectsABFirst : ThreePartyEndpoint := input 1 "A" (input 1 "B" (input 2 "Later" missingInput))
+private def receivesLaterFirst : ThreePartyEndpoint := input 2 "Later" (input 1 "A" (input 1 "B" .end))
+
+-- A and B queue on the same channel while the peers advance to Later.
+-- The replacement consumes Later, A, and B, then stops before More.
+example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (Fin 3) String Value 0),
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues expectsABFirst ∧
+      Typed program receivesLaterFirst ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  have valid : expectsABFirst.guarded ∧ expectsABFirst.distinctLabels ∧
+      Scoped.Global.peersDistinct (0 : Fin 3) expectsABFirst :=
+    ⟨by decide, by decide,
+      ⟨by decide, ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩, trivial⟩⟩
+  have candidatePeers : Scoped.Global.peersDistinct (0 : Fin 3) receivesLaterFirst :=
+    ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩
+  have testRun :
+      Run Scoped.Global.localStep [(.receive, 1, "A", []), (.receive, 1, "B", []), (.receive, 2, "Later", [])]
+        expectsABFirst missingInput := .cons .selectHead (.cons .selectHead (.cons .selectHead .empty))
+  have candidateRun :
+      Run Scoped.Global.localStep [(.receive, 2, "Later", []), (.receive, 1, "A", []), (.receive, 1, "B", [])]
+        receivesLaterFirst .end := .cons .selectHead (.cons .selectHead (.cons .selectHead .empty))
+  refine exists_error_replacement_of_termination_after_anticipation
+    (skipped := [(.receive, 1, "A", []), (.receive, 1, "B", [])])
+    (fun _ => ()) valid valid (.inl rfl) candidatePeers ?_ testRun candidateRun ?_
+  · intro action belongs
+    rcases List.mem_cons.mp belongs with rfl | later
+    · exact ⟨rfl, by decide⟩
+    · obtain rfl := List.mem_singleton.mp later
+      exact ⟨rfl, by decide⟩
+  · exact .inl ⟨.end, .receive, 1, "More", [], .end, .selectHead⟩
+
 end Mpst.Examples.AsyncPreciseness
