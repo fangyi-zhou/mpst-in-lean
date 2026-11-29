@@ -1,5 +1,6 @@
 import Mpst.Scoped.RegularLocal
 import Mpst.Scoped.RecursiveProjection
+import Mpst.Scoped.LocalPeers
 
 namespace Mpst.Scoped.Local
 
@@ -141,6 +142,74 @@ private theorem reifyFrom_guarded {depth : Nat} (scope : Fin depth → graph.Sta
 theorem Graph.reify_guarded (state : graph.State) : (graph.reify state).guarded :=
   reifyFrom_guarded graph _ _ _ state
 
+private theorem branchesOf_labels {State : Type} {depth : Nat} (resume : State → L depth)
+    (alternatives : List (Alternative Label SortName State)) :
+    (branchesOf resume alternatives).labels = alternatives.map Alternative.label := by
+  induction alternatives with
+  | nil => rfl
+  | cons alt rest ih => simp [branchesOf, Branches.labels, ih]
+
+private theorem branchesOf_distinct {State : Type} {depth : Nat} [DecidableEq Label]
+    (resume : State → L depth) (distinct : ∀ state, (resume state).distinctLabels)
+    (alternatives : List (Alternative Label SortName State)) : (branchesOf resume alternatives).distinctAlternatives := by
+  induction alternatives with
+  | nil => rfl
+  | cons alt rest ih => exact Bool.and_eq_true_iff.mpr ⟨distinct alt.next, ih⟩
+
+private theorem reifyFrom_distinct [DecidableEq Label] (form : graph.WellFormed)
+    {depth : Nat} (scope : Fin depth → graph.State) (remaining : List graph.State)
+    (covered : Covered graph scope remaining) (state : graph.State) :
+    (reifyFrom graph scope remaining covered state).distinctLabels := by
+  induction depth, scope, remaining, covered, state using reifyFrom.induct graph with
+  | case1 _ _ _ covered _ _ found =>
+    rw [reifyFrom_seen graph covered found]
+    rfl
+  | case2 _ _ _ covered _ missing visible =>
+    rw [reifyFrom_fresh graph covered missing, visible]
+    rfl
+  | case3 depth scope remaining covered state missing direction peer first rest visible ih =>
+    rw [reifyFrom_fresh graph covered missing, visible]
+    have nodup := form state
+    rw [visible] at nodup
+    simp only [Head.alternatives, List.map_cons] at nodup
+    simp [Term.distinctLabels, branchesOf_labels, nodup, ih,
+      branchesOf_distinct _ ih rest]
+
+/-- Reification preserves uniqueness of labels in every menu. -/
+theorem Graph.reify_distinct [DecidableEq Label] (form : graph.WellFormed) (state : graph.State) :
+    (graph.reify state).distinctLabels := reifyFrom_distinct graph form _ _ _ _
+
+private theorem branchesOf_distinct_peers {n : Nat} {State : Type} {depth : Nat}
+    (owner : Fin n) (resume : State → Local (Fin n) Label SortName depth)
+    (valid : ∀ state, Global.peersDistinct owner (resume state))
+    (alternatives : List (Alternative Label SortName State)) :
+    Global.alternativesPeersDistinct owner (branchesOf resume alternatives) := by
+  induction alternatives with
+  | nil => trivial
+  | cons alt rest ih => exact ⟨valid alt.next, ih⟩
+
+private theorem reifyFrom_peersDistinct {n : Nat} (graph : Graph (Fin n) Label SortName) (owner : Fin n)
+    (form : ∀ state direction peer first rest, graph.head state = .choice direction peer first rest → owner ≠ peer)
+    {depth : Nat} (scope : Fin depth → graph.State) (remaining : List graph.State)
+    (covered : Covered graph scope remaining) (state : graph.State) :
+    Global.peersDistinct owner (reifyFrom graph scope remaining covered state) := by
+  induction depth, scope, remaining, covered, state using reifyFrom.induct graph with
+  | case1 _ _ _ covered _ _ found =>
+    rw [reifyFrom_seen graph covered found]
+    trivial
+  | case2 _ _ _ covered _ missing visible =>
+    rw [reifyFrom_fresh graph covered missing, visible]
+    trivial
+  | case3 depth scope remaining covered state missing direction peer first rest visible ih =>
+    rw [reifyFrom_fresh graph covered missing, visible]
+    exact ⟨form state direction peer first rest visible, ih first.next, branchesOf_distinct_peers owner _ ih rest⟩
+
+/-- Reification preserves the distinctness of the addressed peers. -/
+theorem Graph.reify_peersDistinct {n : Nat} (graph : Graph (Fin n) Label SortName) (owner : Fin n)
+    (form : ∀ state direction peer first rest, graph.head state = .choice direction peer first rest → owner ≠ peer)
+    (state : graph.State) : Global.peersDistinct owner (graph.reify state) :=
+  reifyFrom_peersDistinct graph owner form _ _ _ _
+
 /-- A reified subterm closed with representations of the binders in its scope. -/
 private inductive Reified : L 0 → graph.State → Prop where
   | close {depth : Nat} {scope : Fin depth → graph.State} {remaining : List graph.State}
@@ -227,7 +296,7 @@ private theorem includes_unmap {State Target : Type} (resume : State → Target)
   obtain ⟨alternative, member, rfl⟩ := List.mem_map.mp present
   exact ⟨alternative, member, rfl, rfl, next _⟩
 
-private theorem Head.half_map {State Target : Type} (head : Head Role Label SortName State)
+theorem Head.half_map {State Target : Type} (head : Head Role Label SortName State)
     (resume : State → Target) {related : State → Target → Prop} (next : ∀ s, related s (resume s)) :
     Head.Half related head (head.map resume) := by
   cases head with
@@ -237,7 +306,7 @@ private theorem Head.half_map {State Target : Type} (head : Head Role Label Sort
     · exact .send (includes_map resume (first :: rest) next) (includes_unmap resume (first :: rest) next)
     · exact .receive (includes_unmap resume (first :: rest) next)
 
-private theorem Head.map_half {State Target : Type} (head : Head Role Label SortName State)
+theorem Head.map_half {State Target : Type} (head : Head Role Label SortName State)
     (resume : State → Target) {related : State → Target → Prop} (next : ∀ s, related s (resume s)) :
     Head.Half (fun b a => related a b) (head.map resume) head := by
   cases head with

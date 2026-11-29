@@ -2,6 +2,7 @@ import Mpst.Process.AsyncSynchronousRefinement
 import Mpst.Process.Characteristic
 import Mpst.Scoped.CharacteristicLiveness
 import Mpst.Scoped.CharacteristicValidation
+import Mpst.Scoped.AsyncRegularDecomposition
 
 namespace Mpst.Process.Async
 
@@ -62,5 +63,29 @@ theorem exists_characteristic_fifo_context (value : ∀ sort, Value sort)
   exact ⟨⟨hole, fun role _ => characteristic value (endpoints role)⟩, rfl,
     characteristic_fifo_accepts value encoded guarded unique peers ⟨guarded, unique, peers⟩
       (.inl rfl) projected aligned⟩
+
+/-- Reify a finite presentation of a single-input pruning and use its
+characteristic peers to test the original expected type. -/
+theorem exists_characteristic_fifo_context_of_regular_input (value : ∀ sort, Value sort)
+    {hole : Fin n} {expected : L} (graph : Scoped.Local.Graph (Fin n) Label SortName) (state : graph.State)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Scoped.Global.peersDistinct hole expected)
+    (wellFormed : graph.WellFormed)
+    (noSelf : ∀ state direction peer first rest, graph.head state = .choice direction peer first rest → hole ≠ peer)
+    (decomposition : Scoped.Local.Async.Prunes .receive Scoped.Local.observes expected
+      (Scoped.Local.Async.Tree.ofHeads graph.head state)) :
+    ∃ endpoints : Scoped.Async.Endpoints n Label SortName,
+      (∀ role, Scoped.Global.characteristicEndpoint hole role (graph.reify state) = some (endpoints role)) ∧
+        Accepts (⟨hole, fun role _ => characteristic value (endpoints role)⟩ : Sync.Context n Label Value)
+          Cfsm.emptyQueues expected := by
+  have guarded := graph.reify_guarded state
+  have labels := graph.reify_distinct wellFormed state
+  have peers := graph.reify_peersDistinct hole noSelf state
+  obtain ⟨global, encoded⟩ := Scoped.Global.characteristic_defined hole peers
+  obtain ⟨endpoints, _, projected, aligned⟩ :=
+    Scoped.Global.characteristic_configuration encoded guarded labels
+  refine ⟨endpoints, projected, characteristic_fifo_accepts value encoded guarded labels peers expectedValid ?_
+      projected aligned⟩
+  exact .inr ⟨decomposition.receive_reified_sync,
+    Scoped.Local.Unambiguous.of_validated expectedValid.1 expectedValid.2.1⟩
 
 end Mpst.Process.Async

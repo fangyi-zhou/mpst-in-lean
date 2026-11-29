@@ -129,10 +129,11 @@
 128. Normalize the first characteristic round of any fair run and verify empty buffers and action coverage for every role.
 129. Prove FIFO liveness from the empty-queue checkpoints of characteristic rounds.
 130. Verify validation of characteristic endpoints and package accepted FIFO contexts, including contexts built from a selected input pruning.
+131. Reify finite pruning graphs as validated scoped types with the same maximal paths and obtain accepted FIFO contexts from regular input prunings.
 
 ## To do
 
-131. Reify regular single-input and single-output decomposition witnesses as scoped local types.
+132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 95. Prove asynchronous operational soundness.
