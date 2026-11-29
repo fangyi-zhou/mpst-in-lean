@@ -55,17 +55,28 @@ private theorem Configuration.idle_after_run {source after : Types} {trace : Lis
 
 /-- Move the first action of a role ahead of a finite prefix if it was
 already enabled. The role's continuation and all queues are preserved. -/
+theorem Configuration.move_first_earlier_of_unique {source other final : Types} {event : Fifo} {trace : List Fifo}
+    (run : Run Configuration.step trace source other) (observed : Configuration.step event other final)
+    (enabled : ∃ after, Configuration.step event source after)
+    (otherRoles : ∀ action ∈ trace, event.subject ≠ action.subject)
+    (unique : ∀ {left right}, EndpointStep event (source.endpoints event.subject) left →
+      EndpointStep event (source.endpoints event.subject) right → left = right) :
+    Run Configuration.step (event :: trace) source final := by
+  obtain ⟨left, starts⟩ := enabled
+  obtain ⟨after, reordered, last⟩ := Configuration.run_diamond starts run otherRoles
+  have idle := Configuration.idle_after_run run otherRoles
+  have same := Configuration.step_unique_of
+    (fun left right => unique (idle ▸ left) (idle ▸ right)) last observed
+  exact .cons starts (same ▸ reordered)
+
+/-- Move the first action of a role ahead of a finite prefix if it was
+already enabled. The role's continuation and all queues are preserved. -/
 theorem Configuration.move_first_earlier {source other final : Types} {event : Fifo} {trace : List Fifo}
     (run : Run Configuration.step trace source other) (observed : Configuration.step event other final)
     (enabled : ∃ after, Configuration.step event source after)
     (otherRoles : ∀ action ∈ trace, event.subject ≠ action.subject)
     (unique : Local.Unambiguous (source.endpoints event.subject)) :
-    Run Configuration.step (event :: trace) source final := by
-  obtain ⟨left, starts⟩ := enabled
-  obtain ⟨after, reordered, last⟩ := Configuration.run_diamond starts run otherRoles
-  have idle := Configuration.idle_after_run run otherRoles
-  have uniqueOther : Local.Unambiguous (other.endpoints event.subject) := idle.symm ▸ unique
-  have same := Configuration.step_unique_of (fun left right => uniqueOther.step_unique left right) last observed
-  exact .cons starts (same ▸ reordered)
+    Run Configuration.step (event :: trace) source final :=
+  Configuration.move_first_earlier_of_unique run observed enabled otherRoles (fun first second => unique.step_unique first second)
 
 end Mpst.Scoped.Async

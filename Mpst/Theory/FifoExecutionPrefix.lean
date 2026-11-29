@@ -1,0 +1,120 @@
+import Mpst.Theory.FifoSelection
+
+namespace Mpst.Cfsm.Execution
+
+variable {n : Nat} {M State : Type} {step : Event n M → State → State → Prop}
+
+/-- The finite sequence of emitted events strictly before the given time. -/
+def traceBefore (run : Execution step) (time : Nat) : List (Event n M) :=
+  (List.range time).filterMap run.events
+
+theorem traceBefore_succ (run : Execution step) (time : Nat) :
+    run.traceBefore (time + 1) = run.traceBefore time ++ (run.events time).toList := by
+  cases fired : run.events time <;> simp [traceBefore, List.range_succ, fired]
+
+theorem suffix_add (run : Execution step) (start count : Nat) :
+    run.suffix (start + count) = (run.suffix start).suffix count := by
+  cases run
+  simp [suffix, Nat.add_assoc]
+
+theorem suffix_zero (run : Execution step) : run.suffix 0 = run := by
+  cases run
+  simp [suffix]
+
+theorem traceBefore_add (run : Execution step) (start count : Nat) :
+    run.traceBefore (start + count) =
+      run.traceBefore start ++ (run.suffix start).traceBefore count := by
+  induction count with
+  | zero => simp [traceBefore]
+  | succ count ih =>
+    simp only [Nat.add_succ, traceBefore_succ, ih, suffix, List.append_assoc]
+
+theorem mem_traceBefore_iff {run : Execution step} {time : Nat} {event : Event n M} :
+    event ∈ run.traceBefore time ↔ ∃ i < time, run.events i = some event := by
+  simp [traceBefore, List.mem_filterMap]
+
+theorem traceBefore_runs (run : Execution step) (time : Nat) :
+    Run step (run.traceBefore time) (run.states 0) (run.states time) := by
+  induction time with
+  | zero => exact .empty
+  | succ time ih =>
+    rw [traceBefore_succ]
+    cases emitted : run.events time with
+    | none =>
+      have stopped := run.follows time
+      simp only [ExecutionStep, emitted] at stopped
+      have extended : Run step (run.traceBefore time) (run.states 0) (run.states (time + 1)) :=
+        stopped.1.symm ▸ ih
+      simpa using extended
+    | some event =>
+      exact ih.append (.cons (event_step emitted) .empty)
+
+/-- After a stopped slot the execution stays stopped at that same state. -/
+theorem stopped_after {run : Execution step} {start : Nat} (stopped : run.events start = none) (time : Nat)
+    (later : start ≤ time) : run.events time = none ∧ run.states time = run.states start := by
+  have steady : ∀ offset, run.events (start + offset) = none ∧
+      run.states (start + offset) = run.states start := by
+    intro offset
+    induction offset with
+    | zero => exact ⟨stopped, rfl⟩
+    | succ offset ih =>
+      have still := run.follows (start + offset)
+      simp only [ExecutionStep, ih.1] at still
+      have same : run.states (start + (offset + 1)) = run.states start := still.1.trans ih.2
+      constructor
+      · cases fired : run.events (start + (offset + 1)) with
+        | none => rfl
+        | some event =>
+          have moved := event_step fired
+          have stateEq : run.states (start + (offset + 1)) = run.states (start + offset) :=
+            same.trans ih.2.symm
+          rw [stateEq] at moved
+          exact (still.2 _ _ moved).elim
+      · exact same
+  simpa only [Nat.add_sub_of_le later] using steady (time - start)
+
+theorem traceBefore_length_of_fired {run : Execution step} {time : Nat} {event : Event n M}
+    (fired : run.events time = some event) : (run.traceBefore time).length = time := by
+  induction time generalizing event with
+  | zero => rfl
+  | succ time ih =>
+    cases preceding : run.events time with
+    | none =>
+      have stopped := (stopped_after preceding (time + 1) (Nat.le_succ time)).1
+      rw [fired] at stopped
+      cases stopped
+    | some earlier =>
+      simp [traceBefore_succ, preceding, ih preceding]
+
+/-- A finite prefix ending at the start of a fair execution can be followed
+by that execution while retaining fairness and recording its exact events. -/
+theorem exists_prepend_run (persistent : Persistent step)
+    {before after : State} {trace : List (Event n M)} (prefixRun : Run step trace before after)
+    (rest : Execution step) (starts : rest.states 0 = after) (fair : rest.Fair) :
+    ∃ run : Execution step, run.states 0 = before ∧ run.Fair ∧
+      run.traceBefore trace.length = trace ∧
+      (∀ index, index < trace.length → run.events index = trace[index]?) ∧
+      run.suffix trace.length = rest := by
+  induction prefixRun with
+  | empty =>
+    refine ⟨rest, starts, fair, rfl, (fun _ impossible => nomatch impossible), ?_⟩
+    exact suffix_zero rest
+  | @cons event start middle tail finish move _ ih =>
+    obtain ⟨later, begins, fairLater, emitted, slots, suffixEq⟩ := ih starts
+    have stepToStart : step event start (later.states 0) := begins.symm ▸ move
+    refine ⟨later.prepend stepToStart, rfl, fairLater.prepend persistent stepToStart, ?_, ?_, ?_⟩
+    · unfold traceBefore at emitted ⊢
+      rw [List.length_cons, List.range_succ_eq_map, List.filterMap_cons, List.filterMap_map]
+      change event :: (List.range tail.length).filterMap later.events = event :: tail
+      rw [emitted]
+    · intro index bound
+      cases index with
+      | zero => rfl
+      | succ index => exact slots index (Nat.lt_of_succ_lt_succ bound)
+    · have aligned : (later.prepend stepToStart).suffix (event :: tail).length = later.suffix tail.length := by
+        cases later
+        -- The first slot was prepended, so every later slot is offset by one.
+        simp [Execution.prepend, Execution.suffix, Nat.succ_add]
+      exact aligned.trans suffixEq
+
+end Mpst.Cfsm.Execution

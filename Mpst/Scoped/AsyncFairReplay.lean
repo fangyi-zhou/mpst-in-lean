@@ -1,0 +1,195 @@
+import Mpst.Scoped.AsyncDiamond
+import Mpst.Scoped.AsyncExecutionTrace
+import Mpst.Process.AsyncSchedule
+import Mpst.Theory.FifoExecutionPrefix
+
+namespace Mpst.Scoped.Async
+
+variable {n : Nat} {Label SortName : Type}
+local notation "Types" => Configuration n Label SortName
+local notation "Fifo" => FifoEvent n Label SortName
+local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := Label) (SortName := SortName))
+
+theorem endpointTrace_append (role : Fin n) (first second : List Fifo) :
+    endpointTrace role (first ++ second) = endpointTrace role first ++ endpointTrace role second := by
+  simp [endpointTrace]
+
+private theorem endpointTrace_move_head {trace : List Fifo} {event : Fifo}
+    (idle : ∀ action ∈ trace, event.subject ≠ action.subject) (role : Fin n) :
+    endpointTrace role (event :: trace) = endpointTrace role (trace ++ [event]) := by
+  rw [endpointTrace_append]
+  by_cases active : event.subject = role
+  · subst role
+    have silent : endpointTrace event.subject trace = [] := by
+      apply List.eq_nil_iff_forall_not_mem.mpr
+      intro action present
+      obtain ⟨other, belongs, selected⟩ := List.mem_filterMap.mp present
+      have different := Ne.symm (idle other belongs)
+      simp [different] at selected
+    have head : endpointTrace event.subject (event :: trace) =
+        endpointAction event :: endpointTrace event.subject trace := by
+      simp [endpointTrace]
+    rw [head, silent]
+    simp [endpointTrace]
+  · simp [endpointTrace, active]
+
+/-- A finite rescheduling has the same per-role traces before a common
+cut and the same execution afterward. -/
+def Reschedules (first second : Exec) : Prop :=
+  ∃ cut, (∀ role, endpointTrace role (first.traceBefore cut) = endpointTrace role (second.traceBefore cut)) ∧
+    first.suffix cut = second.suffix cut
+
+theorem Reschedules.refl (run : Exec) : Reschedules run run := ⟨0, fun _ => rfl, rfl⟩
+
+theorem Reschedules.after {first second : Exec} {cut : Nat}
+    (same : ∀ role, endpointTrace role (first.traceBefore cut) = endpointTrace role (second.traceBefore cut))
+    (suffix : first.suffix cut = second.suffix cut) {i : Nat} (later : cut ≤ i) :
+    (∀ role, endpointTrace role (first.traceBefore i) = endpointTrace role (second.traceBefore i)) ∧
+      first.suffix i = second.suffix i := by
+  obtain ⟨gap, rfl⟩ := Nat.exists_eq_add_of_le later
+  constructor
+  · intro role
+    simp only [Cfsm.Execution.traceBefore_add, endpointTrace_append, suffix, same role]
+  · simp only [Cfsm.Execution.suffix_add, suffix]
+
+theorem Reschedules.trans {first middle last : Exec}
+    (left : Reschedules first middle) (right : Reschedules middle last) : Reschedules first last := by
+  obtain ⟨i, first, commonFirst⟩ := left
+  obtain ⟨j, second, commonSecond⟩ := right
+  obtain ⟨left, leftSuffix⟩ := Reschedules.after first commonFirst (Nat.le_max_left i j)
+  obtain ⟨right, rightSuffix⟩ := Reschedules.after second commonSecond (Nat.le_max_right i j)
+  exact ⟨max i j, fun role => (left role).trans (right role), leftSuffix.trans rightSuffix⟩
+
+/-- Rescheduling a suffix keeps the preceding finite trace unchanged. -/
+theorem reschedule_suffix {run rest : Exec} {start : Nat}
+    (follows : Reschedules rest (run.suffix start)) (starts : rest.states 0 = run.states start)
+    (fair : rest.Fair) (length : (run.traceBefore start).length = start) :
+    ∃ ordered : Exec, ordered.states 0 = run.states 0 ∧ ordered.Fair ∧
+      ordered.traceBefore start = run.traceBefore start ∧
+      ordered.suffix start = rest ∧ Reschedules ordered run := by
+  obtain ⟨ordered, initial, scheduled, upto, _, later⟩ :=
+    Cfsm.Execution.exists_prepend_run Configuration.persistent (run.traceBefore_runs start) rest starts fair
+  rw [length] at upto later
+  obtain ⟨time, traceEq, tail⟩ := follows
+  refine ⟨ordered, initial, scheduled, upto, later, start + time, ?_, ?_⟩
+  · intro role
+    simp only [Cfsm.Execution.traceBefore_add ordered start time, Cfsm.Execution.traceBefore_add run start time,
+      endpointTrace_append, upto, later, traceEq role]
+  · rw [Cfsm.Execution.suffix_add ordered start time, Cfsm.Execution.suffix_add run start time, later, tail]
+
+/-- Promote the first action of one role to the start of a fair execution
+when that action was already enabled. Fairness and each role's trace
+are preserved, as is the suffix after the promoted action's old slot. -/
+theorem fair_move_first_earlier {run : Exec} {time : Nat} {event : Fifo} {after : Types}
+    (fair : run.Fair) (fired : run.events time = some event)
+    (idle : ∀ i < time, ∀ action, run.events i = some action → event.subject ≠ action.subject)
+    (enabled : Configuration.step event (run.states 0) after)
+    (unique : ∀ {first second}, EndpointStep event ((run.states 0).endpoints event.subject) first →
+      EndpointStep event ((run.states 0).endpoints event.subject) second → first = second) :
+    ∃ ordered : Exec, ordered.states 0 = run.states 0 ∧ ordered.events 0 = some event ∧
+      ordered.states 1 = after ∧ ordered.Fair ∧ Reschedules ordered run ∧
+      ordered.suffix (time + 1) = run.suffix (time + 1) := by
+  have otherRoles : ∀ action ∈ run.traceBefore time, event.subject ≠ action.subject := by
+    intro action member
+    obtain ⟨i, before, emitted⟩ := Cfsm.Execution.mem_traceBefore_iff.mp member
+    exact idle i before action emitted
+  have normalized := Configuration.move_first_earlier_of_unique (run.traceBefore_runs time)
+    (Cfsm.Execution.event_step fired) ⟨after, enabled⟩ otherRoles unique
+  have length : (event :: run.traceBefore time).length = time + 1 := by
+    simp [Cfsm.Execution.traceBefore_length_of_fired fired]
+  obtain ⟨ordered, starts, scheduled, trace, slots, tail⟩ :=
+    Cfsm.Execution.exists_prepend_run Configuration.persistent normalized
+      (run.suffix (time + 1)) (by simp [Cfsm.Execution.suffix]) (fair.suffix _)
+  rw [length] at trace tail
+  have atZero : ordered.events 0 = some event := slots 0 (Nat.zero_lt_succ _)
+  have firstStep : Configuration.step event (run.states 0) (ordered.states 1) :=
+    starts ▸ Cfsm.Execution.event_step atZero
+  refine ⟨ordered, starts, atZero, Configuration.step_unique_of unique firstStep enabled,
+    scheduled, ⟨time + 1, ?_, tail⟩, tail⟩
+  intro role
+  rw [trace, Cfsm.Execution.traceBefore_succ, fired]
+  exact endpointTrace_move_head otherRoles role
+
+private theorem first_actor_services {run : Exec} {requested fired : Fifo} {requestedAfter : Types}
+    {time : Nat} (ready : Configuration.step requested (run.states 0) requestedAfter)
+    (selected : run.nextSelected (fun event => event.subject = requested.subject) 0 = some (time, fired)) :
+    fired.Serves requested ∧ ∃ firstAfter, Configuration.step fired (run.states 0) firstAfter := by
+  obtain ⟨_, emitted, owner, earliest⟩ := Cfsm.Execution.nextSelected_spec selected
+  obtain ⟨_, localMove, _⟩ := endpointPath_step selected
+  have expected : Local.Step requested.direction (peer requested) requested.message.1 requested.message.2
+      ((run.states 0).endpoints requested.subject) (requestedAfter.endpoints requested.subject) :=
+    ready.1
+  have performed : Local.Step fired.direction (peer fired) fired.message.1 fired.message.2
+      ((run.states 0).endpoints requested.subject) ((run.states (time + 1)).endpoints requested.subject) := localMove
+  obtain ⟨direction, samePeer⟩ := performed.direction_peer expected
+  have sameChannel : fired.channel = requested.channel :=
+    congrArg Prod.snd (Cfsm.Event.key_of_subject_peer direction owner samePeer)
+  have accepts : requested.direction = .receive →
+      fired.message = requested.message := by
+    intro receive
+    have queued : (run.states 0).queues requested.channel =
+        requested.message :: requestedAfter.queues requested.channel := by
+      simpa only [receive] using ready.2.2.1
+    have observed : run.events time = some ⟨.receive, requested.channel, fired.message⟩ := by
+      obtain ⟨side, channel, message⟩ := fired
+      change side = requested.direction at direction
+      change channel = requested.channel at sameChannel
+      rw [receive] at direction
+      subst side channel
+      exact emitted
+    obtain ⟨when, _, noLater, matchesHead⟩ :=
+      run.first_receive_head Configuration.queues (fun move => move.2.2)
+        queued (Nat.zero_le time) observed
+    have sameTime : when = time := by
+      apply Nat.le_antisymm noLater
+      apply Classical.byContradiction
+      intro earlier
+      have belongs : (⟨.receive, requested.channel, requested.message⟩ : Fifo).subject = requested.subject := by
+        simp [Cfsm.Event.subject, receive]
+      exact earliest when (Nat.zero_le _) (by omega) _ matchesHead belongs
+    rw [sameTime] at matchesHead
+    have same : fired = ⟨.receive, requested.channel, requested.message⟩ :=
+      Option.some.inj (emitted.symm.trans matchesHead)
+    have message := congrArg Cfsm.Event.message same
+    exact message
+  refine ⟨⟨direction, sameChannel, accepts⟩, ?_⟩
+  apply Configuration.enabled_of_endpoint_step (next := (run.states (time + 1)).endpoints requested.subject)
+  · rw [owner]
+    exact localMove
+  · intro onInput
+    have expectedInput := direction.symm.trans onInput
+    have head : (run.states 0).queues requested.channel =
+        requested.message :: requestedAfter.queues requested.channel := by
+      simpa only [expectedInput] using ready.2.2.1
+    exact ⟨requestedAfter.queues requested.channel, by rwa [sameChannel, accepts expectedInput]⟩
+
+/-- An enabled request is served at the start of some fair rescheduling.
+For an output this may be a different offered label on the same channel.
+A receive still consumes the original head. -/
+theorem fair_start_with_service {run : Exec} {request : Fifo} {after : Types}
+    (fair : run.Fair) (ready : Configuration.step request (run.states 0) after)
+    (unique : ∀ {event first second}, event.subject = request.subject →
+      EndpointStep event ((run.states 0).endpoints event.subject) first →
+      EndpointStep event ((run.states 0).endpoints event.subject) second → first = second) :
+    ∃ ordered : Exec, ∃ performed : Fifo,
+      ordered.states 0 = run.states 0 ∧ ordered.events 0 = some performed ∧ performed.Serves request ∧
+        ordered.Fair ∧ Reschedules ordered run := by
+  obtain ⟨later, _, served, emitted, direction, channel, _⟩ := fair 0 request after ready
+  have owner : served.subject = request.subject := by simp [Cfsm.Event.subject, direction, channel]
+  cases selected : run.nextSelected (fun event => event.subject = request.subject) 0 with
+  | none =>
+    exact ((Cfsm.Execution.nextSelected_none_iff _ _ _).mp selected
+      later (Nat.zero_le _) served emitted owner).elim
+  | some picked =>
+    obtain ⟨time, performed⟩ := picked
+    obtain ⟨_, moved, atRole, earliest⟩ := Cfsm.Execution.nextSelected_spec selected
+    obtain ⟨service, firstAfter, readyFirst⟩ := first_actor_services ready selected
+    have idle (i : Nat) (earlier : i < time) (event : Fifo) (witness : run.events i = some event) :
+        performed.subject ≠ event.subject := by
+      intro same
+      exact earliest i (Nat.zero_le _) earlier event witness (same.symm.trans atRole)
+    obtain ⟨ordered, starts, first, _, stillFair, preserves, _⟩ :=
+      fair_move_first_earlier fair moved idle readyFirst (unique atRole)
+    exact ⟨ordered, performed, starts, first, service, stillFair, preserves⟩
+
+end Mpst.Scoped.Async

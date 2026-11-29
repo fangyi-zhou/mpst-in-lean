@@ -125,6 +125,7 @@
 124. Prove compatibility of queued heads in live sessions and replay fair FIFO runs under synchronous structural refinement.
 125. Prove commutation of enabled FIFO actions across participants and move a first action ahead of an unrelated finite prefix.
 126. Realize finite FIFO type traces with concrete processes and lift a terminal error to an accepted replacement context.
+127. Promote an enabled request to the start of a fair FIFO execution, preserving per-role traces and the common suffix.
 
 ## To do
 
