@@ -9,4 +9,4 @@ import Mpst.Process.Conformance
 import Mpst.Scribble.Pipeline
 import Mpst.Process.SyncProjection
 import Mpst.Process.Characteristic
-import Mpst.Scoped.CharacteristicGlobal
+import Mpst.Scoped.CharacteristicPeer

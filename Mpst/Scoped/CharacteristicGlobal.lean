@@ -75,6 +75,46 @@ theorem relayRing_visits {hole peer role : Fin n} (outside : role ≠ hole) (oth
   exact List.mem_filter.mpr ⟨List.mem_finRange _, Bool.and_eq_true_iff.mpr
     ⟨bne_iff_ne.mpr outside, bne_iff_ne.mpr other⟩⟩
 
+/-- The first relay visible to this role, together with the unconsumed
+suffix. The result is independent of the message label. -/
+def relayFront (role : Fin n) : List (Channel (Fin n)) →
+    Option ((Direction × Fin n) × List (Channel (Fin n)))
+  | [] => none
+  | channel :: rest =>
+    if role = channel.sender then some ((.send, channel.receiver), rest)
+    else if role = channel.receiver then some ((.receive, channel.sender), rest)
+    else relayFront role rest
+
+private theorem routeFrom_first_to {first role : Fin n} {destinations : List (Fin n)}
+    (different : role ≠ first) (visits : role ∈ destinations) :
+    ∃ peer remaining,
+      relayFront role (routeFrom first destinations) = some ((.receive, peer), remaining) := by
+  induction destinations generalizing first with
+  | nil => exact (List.not_mem_nil visits).elim
+  | cons next rest ih =>
+    by_cases arrives : role = next
+    · subst next
+      rw [routeFrom, dite_eq_left different.symm]
+      exact ⟨first, routeFrom role rest, by simp [relayFront, different]⟩
+    · obtain ⟨peer, remaining, shown⟩ := ih arrives ((List.mem_cons.mp visits).resolve_left arrives)
+      refine ⟨peer, remaining, ?_⟩
+      by_cases distinct : first ≠ next
+      · rw [routeFrom, dite_eq_left distinct]
+        simpa [relayFront, different, arrives] using shown
+      · rw [routeFrom, dite_eq_right distinct]
+        exact shown
+
+/-- A nonactive peer first learns the choice by receiving a notification.
+All branches of a characteristic choice use this same incoming channel. -/
+theorem relayRing_first_receive {hole active role : Fin n} (outside : role ≠ hole)
+    (waiting : role ≠ active) :
+    ∃ peer remaining,
+      relayFront role (relayRing hole active) = some ((.receive, peer), remaining) := by
+  apply routeFrom_first_to waiting
+  apply List.mem_append_left
+  exact List.mem_filter.mpr ⟨List.mem_finRange _, Bool.and_eq_true_iff.mpr
+    ⟨bne_iff_ne.mpr outside, bne_iff_ne.mpr waiting⟩⟩
+
 private abbrev L (n : Nat) (Label SortName : Type) :=
   Scoped.Local (Fin n) Label SortName
 private abbrev G (n : Nat) (Label SortName : Type) :=
@@ -125,7 +165,7 @@ mutual
         return .branch channel label sorts (relay ring label head) tail
       else none
 
-  private def characteristicAlternatives (hole : Fin n) (ring : List (Channel (Fin n))) :
+  def characteristicAlternatives (hole : Fin n) (ring : List (Channel (Fin n))) :
       {depth : Nat} → Scoped.Branches (Direction × Fin n) Label SortName depth →
       Option (Scoped.Branches (Channel (Fin n)) Label SortName depth)
     | _, .nil => some .nil
