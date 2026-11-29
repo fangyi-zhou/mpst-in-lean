@@ -1,0 +1,109 @@
+import Mpst.Theory.AsyncCfsm
+
+namespace Mpst.Cfsm
+
+variable {n : Nat} {Message State : Type} {step : Event n Message → State → State → Prop}
+
+/-- An unbounded FIFO execution. Once it ends at a state without a step, the
+state repeats with no event. This includes both finite maximal executions and
+infinite executions in the same representation. -/
+structure Execution (step : Event n Message → State → State → Prop) where
+  states : Nat → State
+  events : Nat → Option (Event n Message)
+  follows : ∀ i, match events i with
+    | some event => step event (states i) (states (i + 1))
+    | none => states (i + 1) = states i ∧ ∀ event next, ¬ step event (states i) next
+
+namespace Execution
+
+/-- The maximal execution of a state that has no outgoing transition. -/
+def stopped (state : State) (stuck : ∀ event next, ¬ step event state next) : Execution step where
+  states _ := state
+  events _ := none
+  follows _ := ⟨rfl, stuck⟩
+
+def suffix (execution : Execution step) (start : Nat) : Execution step where
+  states i := execution.states (start + i)
+  events i := execution.events (start + i)
+  follows i := execution.follows (start + i)
+
+theorem runsTo (execution : Execution step) (i : Nat) :
+    ∃ events, Run step events (execution.states 0) (execution.states i) := by
+  induction i with
+  | zero => exact ⟨[], .empty⟩
+  | succ i ih =>
+    obtain ⟨events, ran⟩ := ih
+    have follows := execution.follows i
+    cases emitted : execution.events i with
+    | none =>
+      simp only [emitted] at follows
+      exact ⟨events, follows.1.symm ▸ ran⟩
+    | some event =>
+      simp only [emitted] at follows
+      exact ⟨events ++ [event], ran.append (.cons follows .empty)⟩
+
+/-- Selecting any branch discharges an enabled send. An enabled receive
+must consume the queued message on the specified channel. -/
+def Fair (execution : Execution step) : Prop :=
+  ∀ i event next, step event (execution.states i) next →
+    ∃ j, i ≤ j ∧ ∃ later, execution.events j = some later ∧
+      later.direction = event.direction ∧ later.channel = event.channel ∧
+      (event.direction = .receive → later.message = event.message)
+
+theorem Fair.suffix {execution : Execution step} (fair : execution.Fair) (start : Nat) :
+    (execution.suffix start).Fair := by
+  intro i event next ready
+  obtain ⟨j, later, emitted, action, direction, channel, same⟩ := fair (start + i) event next ready
+  have starts : start ≤ j := by omega
+  refine ⟨j - start, by omega, emitted, ?_, direction, channel, same⟩
+  simpa [Execution.suffix, Nat.add_sub_of_le starts] using action
+
+theorem stopped_fair (state : State) (stuck : ∀ event next, ¬ step event state next) :
+    (stopped state stuck).Fair := by
+  intro i event next move
+  exact (stuck event next move).elim
+
+/-- The two progress obligations of a FIFO execution. A queued head must
+eventually be consumed, as must every exposed input. -/
+def Live (execution : Execution step) (queues : State → Queues n Message)
+    (waiting : State → Channel n → Prop) : Prop :=
+  (∀ i channel message rest, queues (execution.states i) channel = message :: rest →
+    ∃ j, i ≤ j ∧ execution.events j = some ⟨.receive, channel, message⟩) ∧
+  (∀ i channel, waiting (execution.states i) channel →
+    ∃ j, i ≤ j ∧ ∃ message, execution.events j = some ⟨.receive, channel, message⟩)
+
+end Execution
+
+/-- Every fair schedule from the state must satisfy both FIFO liveness
+obligations. -/
+def Live (step : Event n Message → State → State → Prop)
+    (queues : State → Queues n Message) (waiting : State → Channel n → Prop) (state : State) : Prop :=
+  ∀ execution : Execution step, execution.states 0 = state →
+    execution.Fair → execution.Live queues waiting
+
+theorem Live.hasStep_of_waiting {queues : State → Queues n Message} {waiting : State → Channel n → Prop}
+    {state : State} {channel : Channel n} (live : Live step queues waiting state)
+    (pending : waiting state channel) : ∃ event next, step event state next := by
+  classical
+  apply Classical.byContradiction
+  intro cannot
+  have stuck : ∀ event next, ¬ step event state next :=
+    fun event next move => cannot ⟨event, next, move⟩
+  obtain ⟨_, _, message, sent⟩ :=
+    (live _ rfl (Execution.stopped_fair state stuck)).2 0 channel pending
+  cases sent
+
+theorem Live.hasStep_of_queued {queues : State → Queues n Message} {waiting : State → Channel n → Prop}
+    {state : State} {channel : Channel n} {message : Message} {rest : List Message}
+    (live : Live step queues waiting state) (pending : queues state channel = message :: rest) :
+    ∃ event next, step event state next := by
+  classical
+  apply Classical.byContradiction
+  intro cannot
+  have stuck : ∀ event next, ¬ step event state next :=
+    fun event next move => cannot ⟨event, next, move⟩
+  obtain ⟨_, _, sent⟩ :=
+    (live _ rfl (Execution.stopped_fair state stuck)).1 0 channel message rest pending
+  cases sent
+
+end Mpst.Cfsm

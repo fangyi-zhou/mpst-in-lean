@@ -104,13 +104,16 @@
   **Precise Subtyping for Asynchronous Multiparty Sessions.** POPL 2021. Expanded in
   *ACM Transactions on Computational Logic* 24(2), article 14, 2023. Definition 3.2 gives the
   linear-path anticipation rules and their action-set condition. Definition 3.7 specifies
-  the asynchronous subtyping relation through path refinement.
+  the asynchronous subtyping relation through path refinement. The FIFO model
+  follows Definition 4.4 for liveness and Table 3 for communication errors.
   Lean uses equal payload signatures when matching actions.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·
   [Lean SISO refinement](Mpst/Scoped/AsyncRefinement.lean) ·
   [Lean asynchronous subtyping](Mpst/Scoped/AsyncSubtyping.lean) ·
+  [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
+  [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
   [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)
 - Elaine Li, Felix Stutz, and Thomas Wies. **Deciding Subtyping for Asynchronous
   Multiparty Sessions.** ESOP 2024, LNCS 14576, pp. 176–205. Gives an automata-based

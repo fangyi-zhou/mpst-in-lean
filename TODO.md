@@ -108,10 +108,12 @@
 92. Prove synchronous operational preciseness for validated scoped local types and check a recursive three-role counterexample.
 108. Define asynchronous SISO refinement and prove that anticipation preserves the participant/direction action set.
 93. Formalize single-input and single-output decomposition, define asynchronous local subtyping, and prove the synchronous embedding.
+94. Define fair FIFO execution, type liveness, asynchronous contextual replacement, and the process errors it observes.
 
 ## To do
 
 109. Prove that guarded observable types admit the required single-input and single-output decompositions.
-94. Define asynchronous contextual replacement and its FIFO error observations.
+110. Construct fair FIFO schedules and prove liveness is preserved by steps.
+111. Transfer FIFO environment liveness to typed processes and exclude their communication errors.
 95. Prove asynchronous operational soundness.
 96. Construct asynchronous distinguishing processes and prove operational completeness.
