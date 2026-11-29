@@ -15,6 +15,44 @@ theorem Path.cons_injective {first other : A} {rest remaining : Path A}
 theorem Action.cannot_overtake_itself (action : Act) : ¬ action.CanOvertake action := by
   cases side : action.direction <;> simp [Action.CanOvertake, side]
 
+def Action.StopsAt (action : Act) (path : Linear) : Prop :=
+  ∀ first, path.atIndex 0 = some first → ¬ action.CanOvertake first
+
+theorem Action.stops_at_end (action : Act) : action.StopsAt .end := by
+  intro first exposed
+  cases exposed
+
+theorem Action.stops_at_cons {action first : Act} {next : Linear} (cannot : ¬ action.CanOvertake first) :
+    action.StopsAt (.cons first next) := by
+  intro other exposed
+  obtain rfl := Option.some.inj exposed
+  exact cannot
+
+theorem Path.stopped_prefix_unique (action : Act)
+    {skipped other : List Act} {first last : Linear}
+    (legal : ∀ prior ∈ skipped, action.CanOvertake prior)
+    (otherLegal : ∀ prior ∈ other, action.CanOvertake prior)
+    (firstStopped : action.StopsAt first) (lastStopped : action.StopsAt last)
+    (same : Path.prepend skipped first = Path.prepend other last) :
+    skipped = other ∧ first = last := by
+  induction skipped generalizing other with
+  | nil =>
+    cases other with
+    | nil => exact ⟨rfl, same⟩
+    | cons crossing rest =>
+      have head : first.atIndex 0 = some crossing := congrArg (·.atIndex 0) same
+      exact (firstStopped crossing head (otherLegal _ List.mem_cons_self)).elim
+  | cons crossing rest ih =>
+    cases other with
+    | nil =>
+      have head : last.atIndex 0 = some crossing := (congrArg (·.atIndex 0) same).symm
+      exact (lastStopped crossing head (legal _ List.mem_cons_self)).elim
+    | cons next remainder =>
+      obtain ⟨rfl, equal⟩ := Path.cons_injective same
+      obtain ⟨rfl, sameTail⟩ := ih (fun prior present => legal prior (List.mem_cons_of_mem _ present))
+        (fun prior present => otherLegal prior (List.mem_cons_of_mem _ present)) equal
+      exact ⟨rfl, sameTail⟩
+
 /-- With FIFO ordering, a match cannot skip another occurrence of the same
 action. A legal factorization at the matching action is unique. -/
 theorem Path.matching_prefix_unique (action : Act)
@@ -23,26 +61,9 @@ theorem Path.matching_prefix_unique (action : Act)
     (rightLegal : ∀ prior ∈ otherBefore, action.CanOvertake prior)
     (same : Path.prepend before (.cons action after) = Path.prepend otherBefore (.cons action otherAfter)) :
     before = otherBefore ∧ after = otherAfter := by
-  induction before generalizing otherBefore with
-  | nil =>
-    cases otherBefore with
-    | nil => exact ⟨rfl, (Path.cons_injective same).2⟩
-    | cons first rest =>
-      obtain equal := (Path.cons_injective same).1
-      subst first
-      exact (action.cannot_overtake_itself (rightLegal _ List.mem_cons_self)).elim
-  | cons first rest ih =>
-    cases otherBefore with
-    | nil =>
-      obtain equal := (Path.cons_injective same).1
-      subst first
-      exact (action.cannot_overtake_itself (leftLegal _ List.mem_cons_self)).elim
-    | cons other otherRest =>
-      obtain ⟨rfl, equal⟩ := Path.cons_injective same
-      obtain ⟨rfl, rfl⟩ := ih
-        (fun prior present => leftLegal prior (List.mem_cons_of_mem _ present))
-        (fun prior present => rightLegal prior (List.mem_cons_of_mem _ present)) equal
-      exact ⟨rfl, rfl⟩
+  obtain ⟨prefixes, remainders⟩ := Path.stopped_prefix_unique action leftLegal rightLegal
+    (Action.stops_at_cons action.cannot_overtake_itself) (Action.stops_at_cons action.cannot_overtake_itself) same
+  exact ⟨prefixes, (Path.cons_injective remainders).2⟩
 
 namespace Refinement
 

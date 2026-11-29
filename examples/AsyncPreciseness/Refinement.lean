@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncRefinement
+import Mpst.Scoped.AsyncFailure
 
 namespace Mpst.Examples.AsyncPreciseness
 
@@ -29,5 +29,15 @@ example : ¬ Refines pongForever (.cons notice pongForever) := by
   have same : pong = event := Option.some.inj found
   subst event
   exact (by decide : (1 : Fin 3) ≠ 2) peer
+
+private def stop : Event := ⟨.send, 1, "Stop", []⟩
+
+-- Two distinct labels on one outgoing channel cannot change FIFO order.
+example : ¬ Refines (Path.prepend [ping, stop] .end) (Path.prepend [stop, ping] .end) := by
+  have failed : TerminalFailure (Path.prepend [ping, stop] .end) (Path.prepend [stop, ping] .end) :=
+    .barrier ping stop (.cons stop .end) (.cons ping .end) []
+      (by simp) (by simp [Action.CanOvertake, ping, stop])
+      (fun same => (by decide : ("Stop" : String) ≠ "Ping") (congrArg Action.label same))
+  exact (Refutes.blocked failed.no_rule).not_refines
 
 end Mpst.Examples.AsyncPreciseness
