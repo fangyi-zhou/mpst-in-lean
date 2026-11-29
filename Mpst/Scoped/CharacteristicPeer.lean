@@ -47,16 +47,17 @@ theorem relayLocal_hidden {role : Fin n} {channels : List (Channel (Fin n))}
     simpa [relayLocal, here.1, here.2] using
       ih (fun later member => outside later (List.mem_cons_of_mem _ member))
 
-private def opposite : Direction → Direction
+def opposite : Direction → Direction
   | .send => .receive
   | .receive => .send
 
-private def onChoice (hole role peer : Fin n) (direction : Direction) :
+def characteristicPeerChoice (hole role peer : Fin n) (direction : Direction) :
     Option ((Direction × Fin n) × Bool × List (Channel (Fin n))) :=
-  if role = peer then some ((opposite direction, hole), true, relayRing hole peer)
+  if role = hole then some ((direction, peer), true, relayRing hole peer)
+  else if role = peer then some ((opposite direction, hole), true, relayRing hole peer)
   else (relayFront role (relayRing hole peer)).map fun (guard, remaining) => (guard, false, remaining)
 
-private def choicePayload (keep : Bool) (sorts : List SortName) : List SortName :=
+def characteristicPeerPayload (keep : Bool) (sorts : List SortName) : List SortName :=
   if keep then sorts else []
 
 mutual
@@ -68,18 +69,18 @@ mutual
     | _, .var index => some (.var index)
     | _, .mu body => .mu <$> characteristicPeer hole role body
     | _, .branch (direction, peer) label sorts next rest => do
-      let (guard, keep, remaining) ← onChoice hole role peer direction
+      let (guard, keep, remaining) ← characteristicPeerChoice hole role peer direction
       let first ← characteristicPeer hole role next
       let tail ← characteristicPeerAlternatives hole role keep remaining rest
-      return .branch guard label (choicePayload keep sorts) (relayLocal role remaining label first) tail
+      return .branch guard label (characteristicPeerPayload keep sorts) (relayLocal role remaining label first) tail
 
-  private def characteristicPeerAlternatives (hole role : Fin n) (keep : Bool)
+  def characteristicPeerAlternatives (hole role : Fin n) (keep : Bool)
       (remaining : List (Channel (Fin n))) : {depth : Nat} → LAlts depth → Option (LAlts depth)
     | _, .nil => some .nil
     | _, .cons label sorts next rest => do
       let first ← characteristicPeer hole role next
       let tail ← characteristicPeerAlternatives hole role keep remaining rest
-      return .cons label (choicePayload keep sorts) (relayLocal role remaining label first) tail
+      return .cons label (characteristicPeerPayload keep sorts) (relayLocal role remaining label first) tail
 end
 
 /-- The hole keeps its original local type. Every other role follows its
@@ -87,12 +88,12 @@ characteristic peer projection. -/
 def characteristicEndpoint (hole role : Fin n) (type : L depth) : Option (L depth) :=
   if role = hole then some type else characteristicPeer hole role type
 
-private theorem onChoice_exists {hole role peer : Fin n} {direction : Direction} (outside : role ≠ hole) :
-    ∃ plan, onChoice hole role peer direction = some plan := by
+private theorem characteristicPeerChoice_exists {hole role peer : Fin n} {direction : Direction} (outside : role ≠ hole) :
+    ∃ plan, characteristicPeerChoice hole role peer direction = some plan := by
   by_cases active : role = peer
-  · exact ⟨((opposite direction, hole), true, relayRing hole peer), by simp [onChoice, active]⟩
+  · exact ⟨((opposite direction, hole), true, relayRing hole peer), by simp only [characteristicPeerChoice, ite_eq_right outside, ite_eq_left active]⟩
   · obtain ⟨other, remaining, front⟩ := relayRing_first_receive outside active
-    exact ⟨((.receive, other), false, remaining), by simp [onChoice, active, front]⟩
+    exact ⟨((.receive, other), false, remaining), by simp [characteristicPeerChoice, outside, active, front]⟩
 
 mutual
   /-- Every encoded characteristic protocol has a peer projection. -/
@@ -115,11 +116,11 @@ mutual
           cases tail : characteristicAlternatives hole (relayRing hole peer) rest with
           | none => simp [characteristic, distinct, first, tail] at encoded
           | some branches =>
-            obtain ⟨⟨guard, keep, remaining⟩, plan⟩ := onChoice_exists (direction := direction) (peer := peer) outside
+            obtain ⟨⟨guard, keep, remaining⟩, plan⟩ := characteristicPeerChoice_exists (direction := direction) (peer := peer) outside
             obtain ⟨projected, projection⟩ := characteristicPeer_defined hole role outside first
             obtain ⟨restProjected, restProjection⟩ :=
               characteristicPeerAlternatives_defined hole role outside keep remaining tail
-            exact ⟨.branch guard label (choicePayload keep sorts) (relayLocal role remaining label projected) restProjected,
+            exact ⟨.branch guard label (characteristicPeerPayload keep sorts) (relayLocal role remaining label projected) restProjected,
               by simp [characteristicPeer, plan, projection, restProjection]⟩
       · simp [characteristic, distinct] at encoded
 
@@ -139,7 +140,7 @@ mutual
           obtain ⟨projected, projection⟩ := characteristicPeer_defined hole role outside first
           obtain ⟨restProjected, restProjection⟩ :=
             characteristicPeerAlternatives_defined hole role outside keep remaining tail
-          exact ⟨.cons label (choicePayload keep sorts) (relayLocal role remaining label projected) restProjected,
+          exact ⟨.cons label (characteristicPeerPayload keep sorts) (relayLocal role remaining label projected) restProjected,
             by simp [characteristicPeerAlternatives, projection, restProjection]⟩
 end
 
@@ -150,6 +151,60 @@ theorem characteristicEndpoint_defined {hole role : Fin n} {type : L depth} {glo
   · exact ⟨type, by simp [characteristicEndpoint, same]⟩
   · obtain ⟨endpoint, found⟩ := characteristicPeer_defined hole role same encoded
     exact ⟨endpoint, by simpa [characteristicEndpoint, same] using found⟩
+
+mutual
+  /-- Projecting the generated protocol back to the hole recovers its type. -/
+  theorem characteristicPeer_at_hole (hole : Fin n) :
+      ∀ {depth : Nat} {type : L depth} {global : G depth},
+      characteristic hole type = some global → characteristicPeer hole hole type = some type
+    | _, .end, _, _ => rfl
+    | _, .var _, _, _ => rfl
+    | _, .mu body, _, encoded => by
+      cases built : characteristic hole body with
+      | none => simp [characteristic, built] at encoded
+      | some resume =>
+        simp [characteristicPeer, characteristicPeer_at_hole hole built]
+    | _, .branch (direction, peer) label sorts next rest, _, encoded => by
+      by_cases distinct : hole ≠ peer
+      · cases first : characteristic hole next with
+        | none => simp [characteristic, distinct, first] at encoded
+        | some resume =>
+          cases tail : characteristicAlternatives hole (relayRing hole peer) rest with
+          | none => simp [characteristic, distinct, first, tail] at encoded
+          | some branches =>
+            have outside (channel : Channel (Fin n)) (member : channel ∈ relayRing hole peer) :
+                hole ≠ channel.sender ∧ hole ≠ channel.receiver :=
+              let avoids := relayRing_avoids distinct.symm member
+              ⟨avoids.1.symm, avoids.2.symm⟩
+            simp [characteristicPeer, characteristicPeerChoice, characteristicPeerPayload,
+              characteristicPeer_at_hole hole first, characteristicPeerAlternatives_at_hole hole tail outside,
+              relayLocal_hidden outside]
+      · simp [characteristic, distinct] at encoded
+
+  private theorem characteristicPeerAlternatives_at_hole (hole : Fin n) :
+      ∀ {depth : Nat} {rest : LAlts depth} {global : GAlts depth} {ring : List (Channel (Fin n))},
+      characteristicAlternatives hole ring rest = some global →
+      (∀ channel ∈ ring, hole ≠ channel.sender ∧ hole ≠ channel.receiver) →
+      characteristicPeerAlternatives hole hole true ring rest = some rest
+    | _, .nil, _, _, _, _ => rfl
+    | _, .cons label sorts next rest, _, ring, encoded, outside => by
+      cases first : characteristic hole next with
+      | none => simp [characteristicAlternatives, first] at encoded
+      | some resume =>
+        cases tail : characteristicAlternatives hole ring rest with
+        | none => simp [characteristicAlternatives, first, tail] at encoded
+        | some branches =>
+          simp [characteristicPeerAlternatives, characteristicPeerPayload, characteristicPeer_at_hole hole first,
+            characteristicPeerAlternatives_at_hole hole tail outside, relayLocal_hidden outside]
+end
+
+theorem characteristicEndpoint_agrees {hole role : Fin n} {type : L depth} {global : G depth}
+    (encoded : characteristic hole type = some global) :
+    characteristicEndpoint hole role type = characteristicPeer hole role type := by
+  by_cases same : role = hole
+  · subst role
+    simp [characteristicEndpoint, characteristicPeer_at_hole hole encoded]
+  · simp [characteristicEndpoint, same]
 
 private theorem relayLocal_rename {source target : Nat} (role : Fin n)
     (channels : List (Channel (Fin n))) (label : Label) (next : L source)
@@ -186,7 +241,7 @@ mutual
         subst endpoint
         simp [characteristicPeer, Term.rename, characteristicPeer_rename hole role encoded (liftRenaming rename)]
     | _, _, .branch (direction, peer) label sorts first rest, endpoint, projected, rename => by
-      cases planned : onChoice hole role peer direction with
+      cases planned : characteristicPeerChoice hole role peer direction with
       | none => simp [characteristicPeer, planned] at projected
       | some plan =>
         obtain ⟨guard, keep, remaining⟩ := plan
@@ -273,7 +328,7 @@ mutual
         subst endpoint
         simp [characteristicPeer, Term.substitute, characteristicPeer_substitute hole role encoded (lift_characteristicPeer hole role aligned)]
     | _, _, .branch (direction, peer) label sorts first rest, endpoint, projected, _, _, aligned => by
-      cases planned : onChoice hole role peer direction with
+      cases planned : characteristicPeerChoice hole role peer direction with
       | none => simp [characteristicPeer, planned] at projected
       | some plan =>
         obtain ⟨guard, keep, remaining⟩ := plan

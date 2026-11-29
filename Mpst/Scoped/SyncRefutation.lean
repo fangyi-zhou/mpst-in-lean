@@ -228,6 +228,16 @@ theorem Unambiguous.of_validated [DecidableEq Label] {type : L}
   obtain ⟨_, compiled⟩ := Control.compile_accepts guarded distinct
   exact Unambiguous.of_compiled compiled
 
+/-- The existing validators provide a set of states closed under local
+observations, with a unique label for each branch of every exposed choice. -/
+theorem validated_observations [DecidableEq Label] {type : L}
+    (guarded : type.guarded) (distinct : type.distinctLabels) :
+    ∃ invariant : L → Prop, invariant type ∧ ∀ current, invariant current →
+      ∃ head, observes current head ∧ (head.alternatives.map Alternative.label).Nodup ∧
+        ∀ alt ∈ head.alternatives, invariant alt.next := by
+  obtain ⟨_, compiled⟩ := Control.compile_accepts guarded distinct
+  exact compile_observations compiled
+
 end ScopedTypes
 
 end Mpst.Scoped.Local

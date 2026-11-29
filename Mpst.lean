@@ -7,6 +7,4 @@ import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility
 import Mpst.Process.Conformance
 import Mpst.Scribble.Pipeline
-import Mpst.Process.SyncProjection
-import Mpst.Process.Characteristic
-import Mpst.Scoped.CharacteristicPeer
+import Mpst.Process.SyncCharacteristic
