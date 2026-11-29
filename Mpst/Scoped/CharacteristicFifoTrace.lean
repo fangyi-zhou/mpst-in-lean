@@ -130,6 +130,37 @@ theorem characteristic_fifo_round {hole peer : Fin n} {tester testerNext candida
   rw [endpointTrace_rendezvous]
   exact map_local_run (continues role).choose_spec.2.2
 
+private def fifoRound (hole : Fin n) (action : LocalAct) : List Fifo :=
+  if different : hole ≠ action.2.1 then
+    Async.rendezvousTrace (roundTrace hole action.1 action.2.1 different action.2.2.1 action.2.2.2)
+  else []
+
+private def fifoRounds (hole : Fin n) (trace : List LocalAct) : List Fifo :=
+  trace.flatMap (fifoRound hole)
+
+private theorem characteristic_fifo_prefix_exact {hole : Fin n}
+    {tester testerNext candidate candidateNext : L} {trace : List LocalAct} {endpoints : Ends}
+    (peers : peersDistinct hole tester)
+    (atHole : endpoints hole = candidate) (projected : CharacteristicPeers hole tester endpoints)
+    (testRun : Run localStep trace tester testerNext)
+    (ownRun : Run localStep trace candidate candidateNext) :
+    ∃ (next : Ends),
+      next hole = candidateNext ∧ CharacteristicPeers hole testerNext next ∧
+        Run Async.Configuration.step (fifoRounds hole trace) (.initial endpoints) (.initial next) := by
+  induction testRun generalizing endpoints candidate candidateNext with
+  | empty =>
+    cases ownRun
+    exact ⟨endpoints, atHole, projected, .empty⟩
+  | @cons action before middle after rest testStep _ ih =>
+    cases ownRun with
+    | cons ownStep remaining =>
+      obtain ⟨different, stillDistinct⟩ := peersDistinct_step peers testStep
+      obtain ⟨next, continues, peersNext, round⟩ :=
+        characteristic_fifo_round different atHole projected testStep ownStep
+      obtain ⟨last, atLast, peersLast, rests⟩ := ih stillDistinct continues peersNext remaining
+      refine ⟨last, atLast, peersLast, ?_⟩
+      simpa only [fifoRounds, List.flatMap_cons, fifoRound, dite_eq_left different] using round.append rests
+
 /-- An arbitrary finite local trace shared by the tester and replacement
 can be replayed as complete characteristic rounds from empty queues. -/
 theorem characteristic_fifo_prefix {hole : Fin n} {tester testerNext candidate candidateNext : L}
@@ -141,17 +172,132 @@ theorem characteristic_fifo_prefix {hole : Fin n} {tester testerNext candidate c
     ∃ (next : Ends) (fifo : List Fifo),
       next hole = candidateNext ∧ CharacteristicPeers hole testerNext next ∧
         Run Async.Configuration.step fifo (.initial endpoints) (.initial next) := by
-  induction testRun generalizing endpoints candidate candidateNext with
-  | empty =>
-    cases ownRun
-    exact ⟨endpoints, [], atHole, projected, .empty⟩
-  | @cons action before middle after rest testStep _ ih =>
-    cases ownRun with
-    | cons ownStep remaining =>
-      obtain ⟨different, stillDistinct⟩ := peersDistinct_step peers testStep
-      obtain ⟨next, continues, peersNext, round⟩ :=
-        characteristic_fifo_round different atHole projected testStep ownStep
-      obtain ⟨last, _, atLast, peersLast, rests⟩ := ih stillDistinct continues peersNext remaining
-      exact ⟨last, _, atLast, peersLast, round.append rests⟩
+  obtain ⟨next, atNext, peersNext, run⟩ := characteristic_fifo_prefix_exact peers atHole projected testRun ownRun
+  exact ⟨next, _, atNext, peersNext, run⟩
+
+private theorem distinct_in_local_trace {hole : Fin n} {trace : List LocalAct} {before after : L}
+    (run : Run localStep trace before after) (peers : peersDistinct hole before) :
+    ∀ action ∈ trace, hole ≠ action.2.1 := by
+  induction run with
+  | empty => exact fun _ missing => (List.not_mem_nil missing).elim
+  | cons moved _ ih =>
+    obtain ⟨different, stillDistinct⟩ := peersDistinct_step peers moved
+    intro action member
+    rcases List.mem_cons.mp member with rfl | later
+    · exact different
+    · exact ih stillDistinct action later
+
+private theorem endpointTrace_rounds_hole (hole : Fin n) (trace : List LocalAct)
+    (distinct : ∀ action ∈ trace, hole ≠ action.2.1) :
+    Async.endpointTrace hole (fifoRounds hole trace) = trace.map toAction := by
+  induction trace with
+  | nil => rfl
+  | cons action rest ih =>
+    have different := distinct action List.mem_cons_self
+    have follows : Async.endpointTrace hole (fifoRound hole action) = [toAction action] := by
+      rw [fifoRound, dite_eq_left different, endpointTrace_rendezvous, traceAt_round_hole]
+      cases action
+      rfl
+    have appendTrace (first last : List Fifo) :
+        Async.endpointTrace hole (first ++ last) =
+          Async.endpointTrace hole first ++ Async.endpointTrace hole last := List.filterMap_append
+    change Async.endpointTrace hole (fifoRound hole action ++ fifoRounds hole rest) = _
+    rw [appendTrace, follows, ih (fun other mem => distinct other (List.mem_cons_of_mem _ mem))]
+    rfl
+
+private theorem round_avoids_overtaking_send {hole receiver : Fin n} (different : hole ≠ receiver)
+    {action : LocalAct} (canCross : action.1 = .receive ∨ receiver ≠ action.2.1)
+    {event : Fifo} (present : event ∈ fifoRound hole action) :
+    event.channel ≠ ⟨hole, receiver, different⟩ := by
+  by_cases distinct : hole ≠ action.2.1
+  · simp only [fifoRound, dite_eq_left distinct, Async.rendezvousTrace, List.mem_flatMap] at present
+    obtain ⟨message, inRound, performs⟩ := present
+    have channel : event.channel = ⟨message.sender, message.receiver, message.distinct⟩ := by
+      rcases List.mem_cons.mp performs with rfl | last
+      · rfl
+      · obtain rfl := List.mem_singleton.mp last
+        rfl
+    intro same
+    have sender : message.sender = hole := congrArg Cfsm.Channel.sender (channel.symm.trans same)
+    have target : message.receiver = receiver := congrArg Cfsm.Channel.receiver (channel.symm.trans same)
+    rcases List.mem_cons.mp inRound with rfl | relay
+    · rcases action with ⟨direction, peer, label, sorts⟩
+      cases direction with
+      | receive => exact distinct sender.symm
+      | send => exact (canCross.resolve_left (by intro h; cases h)) target.symm
+    · obtain ⟨channel, onRing, rfl⟩ := List.mem_map.mp relay
+      exact (relayRing_avoids distinct.symm onRing).1 sender
+  · simp [fifoRound, distinct] at present
+
+/-- A tester can see its original rounds when the replacement moves a send
+ahead of legally overtaken actions. The send is enqueued early, and the
+receiver takes it at its original round without changing any relay order. -/
+theorem characteristic_fifo_anticipated_send {hole peer : Fin n}
+    {tester testerNext candidate candidateNext : L}
+    {label : Label} {sorts : List SortName} {skipped : List LocalAct} {endpoints : Ends}
+    (peers : peersDistinct hole tester) (atHole : endpoints hole = candidate)
+    (projected : CharacteristicPeers hole tester endpoints)
+    (canCross : ∀ action ∈ skipped, action.1 = .receive ∨ peer ≠ action.2.1)
+    (testRun : Run localStep (skipped ++ [(.send, peer, label, sorts)]) tester testerNext)
+    (ownRun : Run localStep ((.send, peer, label, sorts) :: skipped) candidate candidateNext) :
+    ∃ (next : Ends) (fifo : List Fifo),
+      next hole = candidateNext ∧ CharacteristicPeers hole testerNext next ∧
+      Run Async.Configuration.step fifo (.initial endpoints) (.initial next) := by
+  let sending : LocalAct := (.send, peer, label, sorts)
+  have distinct := distinct_in_local_trace testRun peers
+  have different : hole ≠ peer := distinct sending (List.mem_append_right _ List.mem_cons_self)
+  let message := characteristicAction hole .send peer different label sorts
+  let event : Fifo := Async.Event.toCfsm ⟨.send, message⟩
+  let remaining := Async.Event.toCfsm ⟨.receive, message⟩ ::
+    Async.rendezvousTrace ((relayRing hole peer).map (relayMessage label))
+  have opening : fifoRound hole sending = event :: remaining := by
+    rw [fifoRound, dite_eq_left different]
+    rfl
+  let before (role : Fin n) := if role = hole then tester else endpoints role
+  have alsoProjected : CharacteristicPeers hole tester before := by
+    intro role outside
+    simpa only [before, ite_eq_right outside] using projected role outside
+  obtain ⟨after, _, afterProjected, ordered⟩ :=
+    characteristic_fifo_prefix_exact peers (show before hole = tester by simp [before]) alsoProjected testRun testRun
+  have orderedTrace : fifoRounds hole (skipped ++ [sending]) = fifoRounds hole skipped ++ event :: remaining := by
+    simp only [fifoRounds, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
+      List.append_nil, opening]
+  rw [orderedTrace] at ordered
+  let next (role : Fin n) := if role = hole then candidateNext else after role
+  refine ⟨next, event :: fifoRounds hole skipped ++ remaining, by simp [next], ?_, ?_⟩
+  · intro role outside
+    simpa only [next, ite_eq_right outside] using afterProjected role outside
+  · refine Async.Configuration.move_earlier_with_endpoint_run
+      (replacement := .initial endpoints) (residual := .initial next) ordered ?_ rfl rfl ?_ ?_
+    · intro other member
+      obtain ⟨action, skippedAction, eventInRound⟩ := List.mem_flatMap.mp member
+      exact round_avoids_overtaking_send different (canCross action skippedAction) eventInRound
+    · intro role inactive
+      have outside : role ≠ hole := inactive
+      exact ⟨by simp [before, outside, Async.Configuration.initial],
+        by simp [next, outside, Async.Configuration.initial]⟩
+    · change Run _ (Async.endpointTrace hole (event :: fifoRounds hole skipped ++ remaining))
+        (endpoints hole) (next hole)
+      rw [atHole, show next hole = candidateNext by simp [next]]
+      have eventSubject : event.subject = hole := rfl
+      have selected : Async.endpointAction event = toAction sending := rfl
+      have silent : Async.endpointTrace hole remaining = [] := by
+        have onlySend := endpointTrace_rounds_hole hole [sending]
+          (fun action present => distinct action (List.mem_append_right _ present))
+        simp only [fifoRounds, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+          List.map_cons, List.map_nil] at onlySend
+        rw [opening] at onlySend
+        simpa only [Async.endpointTrace, List.filterMap_cons, eventSubject, ite_true, selected,
+          List.cons.injEq, true_and] using onlySend
+      have skippedTrace := endpointTrace_rounds_hole hole skipped
+        (fun action member => distinct action (List.mem_append_left _ member))
+      have traceEq : Async.endpointTrace hole (event :: fifoRounds hole skipped ++ remaining) =
+          (sending :: skipped).map toAction := by
+        change Async.endpointTrace hole ((event :: fifoRounds hole skipped) ++ remaining) = _
+        rw [Async.endpointTrace_append, silent, List.append_nil]
+        simp only [Async.endpointTrace, List.filterMap_cons, eventSubject, ite_true, selected]
+        exact congrArg (_ :: ·) skippedTrace
+      rw [traceEq]
+      exact map_local_run ownRun
 
 end Mpst.Scoped.Global

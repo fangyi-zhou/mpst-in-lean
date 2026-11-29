@@ -142,6 +142,7 @@
 142. Replay a finite local trace shared by the tester and candidate as complete characteristic FIFO rounds.
 143. Construct distinguishing FIFO contexts for unequal termination after a shared prefix.
 144. Replay a FIFO action before an untouched-channel segment when the replacement admits the reordered local trace.
+145. Replay one legally anticipated output across a finite characteristic prefix and distinguish unequal termination afterwards.
 
 ## To do
 

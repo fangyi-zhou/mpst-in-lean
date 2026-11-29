@@ -111,4 +111,32 @@ example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (F
     trace (.cons (Scoped.Local.Step.selectHead (next := .end)) .empty)
   exact .inl ⟨.end, .receive, 2, "Reply", [], recursive, .selectHead⟩
 
+private def awaitsMore : Endpoint := .branch (.receive, 1) "More" [] .end .nil
+private def expectsPongFirst : Endpoint :=
+  .branch (.receive, 1) "Pong" [] (.branch (.send, 1) "Ping" [] awaitsMore .nil) .nil
+private def sendsPingFirst : Endpoint :=
+  .branch (.send, 1) "Ping" [] (.branch (.receive, 1) "Pong" [] .end .nil) .nil
+
+-- Ping legally overtakes Pong on the reverse channel. The candidate then
+-- stops, leaving the additional input More unconsumed.
+example : ∃ (context : Process.Sync.Context 2 String Value) (program : Proc (Fin 2) String Value 0),
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues expectsPongFirst ∧
+      Typed program sendsPingFirst ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  have valid : expectsPongFirst.guarded ∧ expectsPongFirst.distinctLabels ∧
+      Scoped.Global.peersDistinct (0 : Fin 2) expectsPongFirst :=
+    ⟨by decide, by decide, ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩⟩
+  have candidatePeers : Scoped.Global.peersDistinct (0 : Fin 2) sendsPingFirst :=
+    ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩
+  have expectedRun : Run Scoped.Global.localStep [(.receive, 1, "Pong", []), (.send, 1, "Ping", [])]
+      expectsPongFirst awaitsMore := .cons .selectHead (.cons .selectHead .empty)
+  have candidateRun : Run Scoped.Global.localStep [(.send, 1, "Ping", []), (.receive, 1, "Pong", [])]
+      sendsPingFirst .end := .cons .selectHead (.cons .selectHead .empty)
+  refine exists_error_replacement_of_termination_after_anticipated_send
+    (skipped := [(.receive, 1, "Pong", [])]) (fun _ => ()) valid valid (.inl rfl) candidatePeers
+    ?_ expectedRun candidateRun ?_
+  · intro action member
+    obtain rfl := List.mem_singleton.mp member
+    exact .inl rfl
+  · exact .inl ⟨.end, .receive, 1, "More", [], .end, .selectHead⟩
+
 end Mpst.Examples.AsyncPreciseness
