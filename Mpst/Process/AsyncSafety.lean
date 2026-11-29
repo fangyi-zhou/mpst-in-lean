@@ -1,0 +1,212 @@
+import Mpst.Process.AsyncExecution
+
+namespace Mpst.Process.Async
+
+variable {n : Nat} {Label SortName : Type} {Value : SortName → Type}
+
+local notation "Network" => Configuration n Label Value
+local notation "Types" => Scoped.Async.Configuration n Label SortName
+local notation "ProcEvent" => Event n Label Value
+local notation "ProcStep" => Configuration.step (n := n) (Label := Label) (Value := Value)
+
+private theorem WaitsFor.step_direction_peer {program after : Proc (Fin n) Label Value 0}
+    {peer other : Fin n} {message : Message Label Value} {direction : Direction}
+    (waiting : WaitsFor program peer) (move : Step other message direction program after) :
+    direction = .receive ∧ other = peer := by
+  obtain ⟨_, exposed⟩ := waiting
+  have action := exposed.step_iff.mp move
+  cases action
+  exact ⟨rfl, rfl⟩
+
+private theorem MayAct.of_network_step {network next : Network} {event : ProcEvent}
+    (move : ProcStep event network next) :
+    MayAct (network.programs event.subject) event.direction (Scoped.Async.peer event.erase) :=
+  ⟨[], _, _, _, .empty, move.1⟩
+
+private theorem MayAct.before_step {network next : Network} {event : ProcEvent}
+    {role peer : Fin n} {direction : Direction}
+    (move : ProcStep event network next) (acts : MayAct (next.programs role) direction peer) :
+    MayAct (network.programs role) direction peer := by
+  by_cases active : role = event.subject
+  · subst role
+    obtain ⟨trace, current, message, after, steps, action⟩ := acts
+    exact ⟨(event.direction, Scoped.Async.peer event.erase, event.message) :: trace, current, message, after,
+      .cons move.1 steps, action⟩
+  · rwa [move.2.1 role active] at acts
+
+private theorem MayAct.before_run {network next : Network} {trace : List ProcEvent}
+    {role peer : Fin n} {direction : Direction}
+    (run : Run ProcStep trace network next) (acts : MayAct (next.programs role) direction peer) :
+    MayAct (network.programs role) direction peer := by
+  induction run with
+  | empty => exact acts
+  | cons move _ ih => exact (ih acts).before_step move
+
+private theorem remains_empty_of_no_send {network next : Network} {trace : List ProcEvent} {channel : Cfsm.Channel n}
+    (run : Run ProcStep trace network next) (empty : network.queues channel = [])
+    (noSend : ¬ MayAct (network.programs channel.sender) .send channel.receiver) :
+    next.queues channel = [] := by
+  induction run with
+  | empty => exact empty
+  | @cons event first middle last remaining moved _ ih =>
+    apply ih ?_ (fun action => noSend (action.before_step moved))
+    by_cases onChannel : channel = event.channel
+    · subst channel
+      cases direction : event.direction with
+      | send =>
+        have acts := MayAct.of_network_step moved
+        have send : MayAct (first.programs event.channel.sender) .send event.channel.receiver := by
+          simpa [Cfsm.Event.subject, Scoped.Async.peer, Event.erase, direction] using acts
+        exact (noSend send).elim
+      | receive =>
+        have queued := moved.2.2.1
+        simp only [direction, empty] at queued
+        cases queued
+    · exact (moved.2.2.2 _ onChannel).trans empty
+
+private def BlockedHead (network : Network) (channel : Cfsm.Channel n) (message : Message Label Value) : Prop :=
+  (∃ rest, network.queues channel = message :: rest) ∧
+  WaitsFor (network.programs channel.receiver) channel.sender ∧
+  ∀ next, ¬ Step channel.sender message .receive (network.programs channel.receiver) next
+
+private theorem BlockedHead.no_receive {network next : Network} {channel : Cfsm.Channel n}
+    {message other : Message Label Value} (blocked : BlockedHead network channel message)
+    (move : ProcStep ⟨.receive, channel, other⟩ network next) : False := by
+  obtain ⟨⟨rest, queued⟩, _, cannot⟩ := blocked
+  have received : network.queues channel = other :: next.queues channel := move.2.2.1
+  obtain rfl := (List.cons.inj (received.symm.trans queued)).1
+  exact cannot _ move.1
+
+private theorem BlockedHead.after_step {network next : Network} {channel : Cfsm.Channel n}
+    {message : Message Label Value} {event : ProcEvent}
+    (blocked : BlockedHead network channel message) (move : ProcStep event network next) :
+    BlockedHead next channel message := by
+  have ⟨⟨_, queued⟩, waiting, cannot⟩ := blocked
+  have inactive : channel.receiver ≠ event.subject := by
+    intro subject
+    have ownMove := move.1
+    rw [← subject] at ownMove
+    obtain ⟨receive, peer⟩ := waiting.step_direction_peer ownMove
+    obtain ⟨direction, actualChannel, payload⟩ := event
+    change direction = .receive at receive
+    subst direction
+    have sender : actualChannel.sender = channel.sender := peer
+    have receiver : channel.receiver = actualChannel.receiver := subject
+    have same : actualChannel = channel := by
+      cases actualChannel
+      cases channel
+      cases sender
+      cases receiver
+      rfl
+    subst actualChannel
+    exact blocked.no_receive move
+  refine ⟨move.2.2.retain_head queued ?_, ?_⟩
+  · intro direction same
+    apply inactive
+    simp [Cfsm.Event.subject, direction, same]
+  · rw [move.2.1 _ inactive]
+    exact ⟨waiting, cannot⟩
+
+private theorem BlockedHead.after_run {network next : Network} {channel : Cfsm.Channel n}
+    {message : Message Label Value} {trace : List ProcEvent}
+    (blocked : BlockedHead network channel message) (run : Run ProcStep trace network next) :
+    BlockedHead next channel message := by
+  induction run with
+  | empty => exact blocked
+  | cons moved _ ih => exact ih (blocked.after_step moved)
+
+/-- A role with a local receive at a valid type waits for a distinct peer. -/
+private theorem WaitsFor.distinct {role peer : Fin n} {program : Proc (Fin n) Label Value 0}
+    {type : Scoped.Async.Endpoint n Label SortName} (waiting : WaitsFor program peer)
+    (typed : Typed program type) (valid : Scoped.Global.peersDistinct role type) : role ≠ peer := by
+  obtain ⟨_, _, _, input⟩ := waiting.type_ready typed
+  exact (Scoped.Global.peersDistinct_step valid input).1
+
+private theorem deadlock_has_no_step {network : Network}
+    (blocked : ∀ role, Terminates (network.programs role) ∨ ∃ peer, WaitsFor (network.programs role) peer)
+    (empty : ∀ channel : Cfsm.Channel n,
+      (∃ peer, WaitsFor (network.programs channel.receiver) peer) → network.queues channel = []) :
+    ∀ event next, ¬ ProcStep event network next := by
+  intro event next move
+  rcases blocked event.subject with done | ⟨peer, waiting⟩
+  · have notStopped := done.step_iff.mp move.1
+    obtain ⟨direction, channel, message⟩ := event
+    cases direction <;> cases notStopped
+  · have receive := (waiting.step_direction_peer move.1).1
+    have receiver : event.subject = event.channel.receiver := by simp [Cfsm.Event.subject, receive]
+    have queue := move.2.2.1
+    have noMessage := empty event.channel ⟨peer, receiver ▸ waiting⟩
+    simp only [receive, noMessage] at queue
+    cases queue
+
+private theorem action_at {run : Cfsm.Execution ProcStep} {i : Nat} {event : ProcEvent}
+    (emitted : run.events i = some event) : ProcStep event (run.states i) (run.states (i + 1)) := by
+  have follows := run.follows i
+  simpa only [Cfsm.ExecutionStep, emitted] using follows
+
+theorem ProcessLive.noError {network : Network}
+    (live : ProcessLive network)
+    (distinct : ∀ role peer, WaitsFor (network.programs role) peer → role ≠ peer) :
+    ¬ Error network := by
+  intro err
+  obtain ⟨run, starts, fair⟩ := network.exists_fair
+  have progresses := live run starts fair
+  cases err with
+  | mismatch channel message rest queued waiting cannot =>
+    obtain ⟨i, _, emitted⟩ := progresses.1 0 channel message rest (starts.symm ▸ queued)
+    obtain ⟨_, ran⟩ := run.runsTo i
+    rw [starts] at ran
+    have blocked : BlockedHead network channel message := ⟨⟨rest, queued⟩, waiting, cannot⟩
+    exact (blocked.after_run ran).no_receive (action_at emitted)
+  | orphan channel nonempty cannot =>
+    cases queue : network.queues channel with
+    | nil => exact nonempty queue
+    | cons message rest =>
+      obtain ⟨i, _, emitted⟩ := progresses.1 0 channel message rest (starts.symm ▸ queue)
+      obtain ⟨_, ran⟩ := run.runsTo i
+      rw [starts] at ran
+      exact cannot ((MayAct.of_network_step (action_at emitted)).before_run ran)
+  | starvation channel waiting empty cannot =>
+    obtain ⟨i, _, message, emitted⟩ := progresses.2 0 channel (starts.symm ▸ waiting)
+    obtain ⟨_, ran⟩ := run.runsTo i
+    rw [starts] at ran
+    have queue : (run.states i).queues channel = message :: (run.states (i + 1)).queues channel :=
+      (action_at emitted).2.2.1
+    rw [remains_empty_of_no_send ran empty cannot] at queue
+    cases queue
+  | deadlock blocked pending empty =>
+    obtain ⟨role, peer, waiting⟩ := pending
+    let channel : Cfsm.Channel n := ⟨peer, role, Ne.symm (distinct role peer waiting)⟩
+    have enabled := Cfsm.Live.hasStep_of_waiting live (channel := channel) waiting
+    obtain ⟨event, next, move⟩ := enabled
+    exact deadlock_has_no_step blocked empty event next move
+
+private theorem distinct_peers_after_run {before after : Types} {trace : List (Scoped.Async.FifoEvent n Label SortName)}
+    (run : Run Scoped.Async.Configuration.step trace before after)
+    (valid : ∀ role, Scoped.Global.peersDistinct role (before.endpoints role)) :
+    ∀ role, Scoped.Global.peersDistinct role (after.endpoints role) := by
+  induction run with
+  | empty => exact valid
+  | @cons event source middle finish rest move _ ih =>
+    apply ih
+    intro role
+    by_cases active : role = event.subject
+    · subst role
+      exact (Scoped.Global.peersDistinct_step (valid event.subject) move.1).2
+    · rw [move.2.1 role active]
+      exact valid role
+
+/-- Queue typing in a live environment rules out all reachable process
+communication errors for endpoints that do not address themselves. -/
+theorem TypeLive.noReachableError {network : Network} {types : Types} (live : TypeLive types)
+    (typed : network.Implements types)
+    (valid : ∀ role, Scoped.Global.peersDistinct role (types.endpoints role)) :
+    ¬ CanReachError network := by
+  rintro ⟨trace, after, run, err⟩
+  obtain ⟨typeAfter, progressed, preserved⟩ := Configuration.run_preservation run typed
+  have peers := distinct_peers_after_run progressed valid
+  apply ((live.after_run progressed).processLive preserved).noError _ err
+  intro role peer waiting
+  exact waiting.distinct (preserved.1 role) (peers role)
+
+end Mpst.Process.Async

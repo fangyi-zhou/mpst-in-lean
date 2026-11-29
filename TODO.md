@@ -111,10 +111,10 @@
 94. Define fair FIFO execution, type liveness, asynchronous contextual replacement, and the process errors it observes.
 110. Construct fair FIFO schedules for local types and processes and prove type liveness is preserved by finite runs.
 112. Preserve typing and fairness along maximal FIFO runs and transfer type liveness to concrete processes.
+111. Prove that live typed FIFO processes cannot reach a communication error.
 
 ## To do
 
 109. Prove that guarded observable types admit the required single-input and single-output decompositions.
-111. Prove that live typed FIFO processes cannot reach a communication error.
 95. Prove asynchronous operational soundness.
 96. Construct asynchronous distinguishing processes and prove operational completeness.
