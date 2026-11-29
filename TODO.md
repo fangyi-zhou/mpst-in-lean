@@ -112,9 +112,10 @@
 110. Construct fair FIFO schedules for local types and processes and prove type liveness is preserved by finite runs.
 112. Preserve typing and fairness along maximal FIFO runs and transfer type liveness to concrete processes.
 111. Prove that live typed FIFO processes cannot reach a communication error.
+109. Construct decompositions for validated recursive endpoints, maximal paths through them, and decomposition witnesses for non-subtyping.
 
 ## To do
 
-109. Prove that guarded observable types admit the required single-input and single-output decompositions.
+113. Characterize failed single-input single-output refinement by finite derivations.
 95. Prove asynchronous operational soundness.
 96. Construct asynchronous distinguishing processes and prove operational completeness.

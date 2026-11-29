@@ -229,6 +229,55 @@ private theorem Follows.common {first : Observe Role Label SortName A} {last : O
   let initial : State := ⟨(a, b), valid⟩
   exact ⟨_, Follows.of_unfold advance left leftMoves initial, Follows.of_unfold advance right rightMoves initial⟩
 
+/-- An observation with a head at each reachable state has a maximal path. -/
+theorem Follows.exists_of_progress {observe : Observe Role Label SortName A}
+    {invariant : A → Prop}
+    (progress : ∀ state, invariant state →
+      ∃ head, observe state head ∧ ∀ alt ∈ head.alternatives, invariant alt.next)
+    {state : A} (valid : invariant state) : ∃ path, Follows observe state path := by
+  let related := fun a b => a = b ∧ invariant a
+  have moves : ∀ a b, related a b → Together observe observe related a b := by
+    rintro a _ ⟨rfl, valid⟩
+    obtain ⟨head, observed, continues⟩ := progress a valid
+    cases head with
+    | «end» => exact .inl ⟨observed, observed⟩
+    | choice dir peer alt rest =>
+      have move : ObservedStep observe dir peer alt.label alt.sorts a alt.next :=
+        ⟨_, observed, .choose (by cases alt; exact List.mem_cons_self)⟩
+      exact .inr ⟨⟨dir, peer, alt.label, alt.sorts⟩, alt.next, alt.next, move, move,
+        rfl, continues alt List.mem_cons_self⟩
+  obtain ⟨path, follows, _⟩ := Follows.common moves (a := state) (b := state) ⟨rfl, valid⟩
+  exact ⟨path, follows⟩
+
+theorem Tree.exists_path (tree : Tree Role Label SortName) :
+    ∃ path, Follows Tree.observes tree path :=
+  Follows.exists_of_progress (invariant := fun _ => True) (fun node _ => ⟨node.head, rfl, fun _ _ => trivial⟩)
+    trivial
+
+/-- Failed asynchronous subtyping gives a single-output and a single-input
+decomposition whose maximal paths are pairwise unrelated. -/
+theorem AsyncSub.not_iff {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}
+    {a : A} {b : B} :
+    ¬ AsyncSub left right a b ↔
+      ∃ outputTree, Prunes .send left a outputTree ∧
+        ∃ inputTree, Prunes .receive right b inputTree ∧
+          ∀ first last, Follows Tree.observes outputTree first → Follows Tree.observes inputTree last →
+            ¬ Refines first last := by
+  constructor
+  · intro rejects
+    apply Classical.byContradiction
+    intro noPair
+    apply rejects
+    intro outputTree leftPruned inputTree rightPruned
+    apply Classical.byContradiction
+    intro noMatch
+    apply noPair
+    exact ⟨outputTree, leftPruned, inputTree, rightPruned,
+      fun first last leftPath rightPath related => noMatch ⟨first, last, leftPath, rightPath, related⟩⟩
+  · rintro ⟨outputTree, leftPruned, inputTree, rightPruned, noMatch⟩ related
+    obtain ⟨first, last, leftPath, rightPath, refines⟩ := related outputTree leftPruned inputTree rightPruned
+    exact noMatch first last leftPath rightPath refines
+
 section Sync
 
 variable {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}

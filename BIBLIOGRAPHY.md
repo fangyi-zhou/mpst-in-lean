@@ -112,6 +112,7 @@
   [Preprint](https://arxiv.org/abs/2010.13925) ·
   [Lean SISO refinement](Mpst/Scoped/AsyncRefinement.lean) ·
   [Lean asynchronous subtyping](Mpst/Scoped/AsyncSubtyping.lean) ·
+  [Lean decomposition existence](Mpst/Scoped/AsyncDecomposition.lean) ·
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
