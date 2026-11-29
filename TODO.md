@@ -133,9 +133,10 @@
 133. Check an absence-based refinement failure with valid refinements that agree to arbitrary finite depth.
 134. Construct regular counterexample prunings under a specified set of forbidden action keys and prove absence along every maximal path.
 
+135. Preserve both prescribed finite pruning prefixes and absence constraints when constructing regular witnesses.
+
 ## To do
 
-135. Preserve both prescribed finite pruning prefixes and absence constraints when constructing regular witnesses.
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.

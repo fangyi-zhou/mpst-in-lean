@@ -1,5 +1,6 @@
 import Mpst.Scoped.AsyncRegularDecomposition
 import Mpst.Scoped.AsyncPruningSchedule
+import Mpst.Scoped.AsyncRegularGraft
 
 namespace Mpst.Scoped.Local.Async
 
@@ -187,5 +188,126 @@ theorem exists_regular_avoiding_pruning (graph : Graph Role Label SortName) (sta
     intro alt present
     obtain ⟨before, original, rfl⟩ := List.mem_map.mp present
     exact ⟨before.next, continues before original, rfl⟩
+
+/-- The trees have the same menus through the given depth, with alternatives
+in the same order. At depth zero their continuations may differ. -/
+def Tree.AgreesThrough : Nat → BranchTree → BranchTree → Prop
+  | 0, _, _ => True
+  | depth + 1, left, right =>
+    match left.head, right.head with
+    | .end, .end => True
+    | .choice direction peer first rest, .choice otherDirection otherPeer otherFirst otherRest =>
+      direction = otherDirection ∧ peer = otherPeer ∧
+        Pruning.Menu (Tree.AgreesThrough depth) (first :: rest) (otherFirst :: otherRest)
+    | _, _ => False
+
+private theorem Pruning.Menu.replace {A B C : Type} {before : A → B → Prop}
+    {rel : A → C → Prop} {agrees : C → B → Prop}
+    {valid : C → Prop} {left : List (Alternative Label SortName A)}
+    {right : List (Alternative Label SortName B)}
+    (menu : Pruning.Menu before left right)
+    (replace : ∀ a alt, alt ∈ right → before a alt.next → ∃ c, rel a c ∧ agrees c alt.next ∧ valid c) :
+    ∃ new, Pruning.Menu rel left new ∧ Pruning.Menu agrees new right ∧ ∀ alt ∈ new, valid alt.next := by
+  induction menu with
+  | nil => exact ⟨[], .nil, .nil, fun _ missing => (List.not_mem_nil missing).elim⟩
+  | @cons label otherLabel sorts otherSorts a b left right labels payload next _ ih =>
+    obtain ⟨after, pruned, same, allowed⟩ := replace a _ List.mem_cons_self next
+    obtain ⟨rest, prunedRest, sameRest, allowedRest⟩ :=
+      ih (fun a alt member => replace a alt (List.mem_cons_of_mem _ member))
+    refine ⟨⟨otherLabel, otherSorts, after⟩ :: rest,
+      .cons labels payload pruned prunedRest, .cons rfl rfl same sameRest, ?_⟩
+    intro alt belongs
+    rcases List.mem_cons.mp belongs with rfl | later
+    · exact allowed
+    · exact allowedRest alt later
+
+private theorem graft_pruning {graph : Graph Role Label SortName} {state : graph.State} {resolve : Direction}
+    {forbidden : Direction → Role → Prop} {head : Local.Head Role Label SortName BranchTree}
+    (form : graph.WellFormed)
+    (rule : Pruning.Rule resolve (Prunes resolve graph.observe) (graph.head state) head)
+    (allowed : Head.avoids head forbidden)
+    (continues : ∀ alt ∈ head.alternatives, alt.next.Avoids forbidden ∧ alt.next.HasRegularPresentation) :
+    Prunes resolve graph.observe state (Tree.graft head) ∧
+      (Tree.graft head).Avoids forbidden ∧ (Tree.graft head).HasRegularPresentation := by
+  refine ⟨(Prunes.eq_1 _ _ _ _).mpr ⟨_, rfl, ?_⟩, (Tree.Avoids.eq_1 _ _).mpr ?_, ?_⟩
+  · simpa only [Tree.head_graft] using rule
+  · rw [Tree.head_graft]
+    exact ⟨allowed, fun alt present => (continues alt present).1⟩
+  · exact Tree.hasRegularPresentation_graft head (rule.unique (form state))
+      (fun alt present => (continues alt present).2)
+
+private theorem regular_pruning_prefix (graph : Graph Role Label SortName) (resolve : Direction)
+    (forbidden : Direction → Role → Prop) (form : graph.WellFormed) (depth : Nat)
+    {state : graph.State} {tree : BranchTree}
+    (pruned : Prunes resolve graph.observe state tree) (avoids : tree.Avoids forbidden) :
+    ∃ after, Prunes resolve graph.observe state after ∧ after.AgreesThrough depth tree ∧
+      after.Avoids forbidden ∧ after.HasRegularPresentation := by
+  induction depth generalizing state tree with
+  | zero =>
+    obtain ⟨regular, root, wellFormed, stillPruned, stillAvoids⟩ :=
+      exists_regular_avoiding_pruning graph state resolve forbidden form ⟨tree, pruned, avoids⟩
+    exact ⟨_, stillPruned, trivial, stillAvoids, regular, root, wellFormed, rfl⟩
+  | succ depth ih =>
+    obtain ⟨_, atSource, rule⟩ := pruned.heads
+    change graph.head state = _ at atSource
+    rw [← atSource] at rule
+    obtain ⟨allowed, continues⟩ := (Tree.Avoids.eq_1 _ _).mp avoids
+    generalize original : graph.head state = source at rule
+    generalize visible : tree.head = target at rule allowed continues
+    have finish {head : Local.Head Role Label SortName BranchTree}
+        (valid : Pruning.Rule resolve (Prunes resolve graph.observe) source head)
+        (root : Head.avoids head forbidden)
+        (children : ∀ alt ∈ head.alternatives, alt.next.Avoids forbidden ∧ alt.next.HasRegularPresentation)
+        (agreement : (Tree.graft head).AgreesThrough (depth + 1) tree) :
+        ∃ after, Prunes resolve graph.observe state after ∧ after.AgreesThrough (depth + 1) tree ∧
+          after.Avoids forbidden ∧ after.HasRegularPresentation := by
+      obtain ⟨afterPruned, afterAvoids, regular⟩ := graft_pruning form (original ▸ valid) root children
+      exact ⟨_, afterPruned, agreement, afterAvoids, regular⟩
+    cases rule with
+    | «end» =>
+      apply finish .end trivial (fun _ missing => (List.not_mem_nil missing).elim)
+      simp only [Tree.AgreesThrough, Tree.head_graft, visible]
+    | select covered =>
+      rename_i selected first rest peer
+      obtain ⟨alt, found, labels, sorts, next⟩ := covered _ List.mem_cons_self
+      obtain ⟨after, valid, same, child⟩ := ih next (continues _ List.mem_cons_self)
+      let alt' := selected.map fun _ => after
+      refine finish (head := .choice resolve peer alt' []) (.select ?_) allowed ?_ ?_
+      · intro branch member
+        obtain rfl := List.mem_singleton.mp member
+        exact ⟨alt, found, labels, sorts, valid⟩
+      · intro branch member
+        obtain rfl := List.mem_singleton.mp member
+        exact child
+      · simp only [Tree.AgreesThrough, Tree.head_graft, visible]
+        exact ⟨trivial, trivial, .cons rfl rfl same .nil⟩
+    | retain other menu =>
+      rename_i direction first rest selected more peer
+      have next (a : graph.State) (alt : Alternative Label SortName BranchTree)
+          (belongs : alt ∈ selected :: more) (related : Prunes resolve graph.observe a alt.next) :
+          ∃ c, Prunes resolve graph.observe a c ∧ c.AgreesThrough depth alt.next ∧
+            c.Avoids forbidden ∧ c.HasRegularPresentation := by
+        exact ih related (continues alt belongs)
+      obtain ⟨new, valid, same, regular⟩ := menu.replace next
+      cases new with
+      | nil => cases valid
+      | cons newFirst newRest =>
+        apply finish (.retain other valid) allowed regular
+        simp only [Tree.AgreesThrough, Tree.head_graft, visible]
+        exact ⟨trivial, trivial, same⟩
+
+/-- Any finite prefix of an avoiding pruning extends to a regular pruning
+that omits the same forbidden action keys on all of its paths. -/
+theorem exists_regular_avoiding_pruning_agreeThrough (graph : Graph Role Label SortName)
+    (state : graph.State) (resolve : Direction) (forbidden : Direction → Role → Prop)
+    (wellFormed : graph.WellFormed) {tree : BranchTree}
+    (pruned : Prunes resolve graph.observe state tree) (avoids : tree.Avoids forbidden) (depth : Nat) :
+    ∃ (regular : Graph Role Label SortName) (root : regular.State),
+      regular.WellFormed ∧ Prunes resolve graph.observe state (Tree.ofHeads regular.head root) ∧
+        (Tree.ofHeads regular.head root).Avoids forbidden ∧
+        (Tree.ofHeads regular.head root).AgreesThrough depth tree := by
+  obtain ⟨_, stillPruned, agreement, stillAvoids, regular, root, form, rfl⟩ :=
+    regular_pruning_prefix graph resolve forbidden wellFormed depth pruned avoids
+  exact ⟨regular, root, form, stillPruned, stillAvoids, agreement⟩
 
 end Mpst.Scoped.Local.Async

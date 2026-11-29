@@ -136,18 +136,33 @@ private theorem child_graft {head : Head Role Label SortName BranchTree}
     simp [Alternative.map, firstChild]
 
 
+/-- Unfolding the successors separately gives the same tree as unfolding the entire graph. -/
+theorem ofHeads_eq_graft (heads : A → Head Role Label SortName A) (state : A) :
+    ofHeads heads state = graft ((heads state).map (ofHeads heads)) := by
+  funext history
+  cases history with
+  | nil => simp [ofHeads, graft, numberHead_map]
+  | cons index rest =>
+    simp only [ofHeads, graft, Head.alternatives_map, List.getElem?_map]
+    cases (heads state).alternatives[index]? <;> rfl
+
 /-- An unfolding exposes the coalgebra head with unfolded continuations. -/
 theorem head_ofHeads (heads : A → Head Role Label SortName A) (state : A) :
     (ofHeads heads state).head = (heads state).map (ofHeads heads) := by
-  have unf : ofHeads heads state = graft ((heads state).map (ofHeads heads)) := by
-    funext history
-    cases history with
-    | nil => simp [ofHeads, graft, numberHead_map]
-    | cons index rest =>
-      simp only [ofHeads, graft, Head.alternatives_map, List.getElem?_map]
-      cases selected : (heads state).alternatives[index]? <;> rfl
-  have shape := head_graft ((heads state).map (ofHeads heads))
-  rwa [← unf] at shape
+  conv => lhs; rw [ofHeads_eq_graft, head_graft]
+
+/-- An embedding that preserves heads preserves the unfolding at every embedded state. -/
+theorem ofHeads_embed (left : A → Head Role Label SortName A) (right : B → Head Role Label SortName B)
+    (embed : A → B) (preserves : ∀ a, right (embed a) = (left a).map embed) (state : A) :
+    ofHeads right (embed state) = ofHeads left state := by
+  funext history
+  induction history generalizing state with
+  | nil => simp [ofHeads, preserves, numberHead_map]
+  | cons index rest ih =>
+    simp only [ofHeads, preserves, Head.alternatives_map, List.getElem?_map]
+    cases (left state).alternatives[index]? with
+    | none => rfl
+    | some alt => exact ih alt.next
 
 end Tree
 
