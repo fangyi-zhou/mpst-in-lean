@@ -85,5 +85,9 @@
 81. Check a recursive process example with value-dependent communication and a FIFO head mismatch.
 82. Organize the README around the quick start, toolchain stages, verified results, and examples.
 83. Cite MPSTMerge as the direct reference for derived half merge and the regular merge solver.
+84. Expose named Scribble projection and CFSM compilation through a public Lean API.
 
 ## To do
+
+85. Expose both stages as JSON through the CLI and document the public interfaces.
+86. Update the walkthroughs to exercise the shared API and remove manual role numbering.

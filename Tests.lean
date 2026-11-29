@@ -5,6 +5,7 @@ import Mpst.Scoped.RegularMerge
 import Mpst.Scribble.Grammar
 import Mpst.Scribble.Parser
 import Mpst.Scribble.Lower
+import Mpst.Scribble.Pipeline
 import Mpst.Theory.CompileCfsm
 
 open Mpst.Scribble
@@ -351,7 +352,7 @@ private def checkHeadFrontiers : IO Unit := do
     "hidden exposure changed a label, payload, or branch target"
 
 private def checkFullProjection : IO Unit := do
-  let globalType ← lowerOne "
+  let source := "
     protocol P(role A, role B, role C, role D) {
       choice at B {
         left() from B to C;
@@ -365,6 +366,11 @@ private def checkFullProjection : IO Unit := do
         answerR(String) from D to A;
       }
     }"
+  let globalType ← lowerOne source
+  let .error (.projection "P" "A" .plain) := projectSource source .plain
+    | throw (IO.userError "pipeline should report the failing plain projection")
+  let .ok [_] := compileSource source
+    | throw (IO.userError "pipeline should compile with full projection by default")
   check ((Mpst.Scoped.Global.project "A" globalType).isNone)
     "plain projection unexpectedly merged the hidden choice"
   for role in ["A", "B", "C", "D"] do
@@ -499,6 +505,41 @@ private def checkGraphMerge : IO Unit := do
   check ((Mpst.Scoped.Local.mergeGraphs (loopGraph .send "a") (loopGraph .send "b")).isNone)
     "half merge must reject inconsistent output label sets"
 
+private def checkScribblePipeline : IO Unit := do
+  let source := "
+    protocol Loop(role Z, role A, role Idle) {
+      rec Again {
+        request(Int) from Z to A;
+        reply() from A to Z;
+        continue Again;
+      }
+    }
+    protocol Empty(role B) {}"
+  let .ok [loop, empty] := projectSource source .plain
+    | throw (IO.userError "pipeline lost a protocol or failed to project")
+  check (loop.name == "Loop" && empty.name == "Empty" &&
+    loop.endpoints.map Prod.fst == ["Z", "A", "Idle"]) "pipeline changed declaration order"
+  let some .end := loop.endpoint? "Idle"
+    | throw (IO.userError "unused role did not project to end")
+  check (loop.endpoint? "Missing").isNone "pipeline returned an endpoint for an unknown role"
+
+  let .ok compiled := loop.compile
+    | throw (IO.userError "pipeline failed to compile the projected loop")
+  check (compiled.machines.map (·.role) == ["Z", "A", "Idle"]) "compiler changed the role numbering"
+  let (some requester, some responder, some idle) :=
+    (compiled.machine? "Z", compiled.machine? "A", compiled.machine? "Idle")
+    | throw (IO.userError "a declared role has no compiled machine")
+  let some request := requester.transitions.find? (·.direction == .send)
+    | throw (IO.userError "requester's send transition is missing")
+  let some response := requester.transitions.find? (·.direction == .receive)
+    | throw (IO.userError "requester's receive transition is missing")
+  check (requester.transitions.length == 2 &&
+      request == ⟨requester.machine.start.val, response.source, .send, "A", "request", ["Int"]⟩ &&
+      response == ⟨request.target, requester.machine.start.val, .receive, "A", "reply", []⟩)
+    "named transitions changed the peer, payload, or back edge"
+  check (responder.transitions.map (·.peer) == ["Z", "Z"]) "responder's peer name was lost"
+  check (idle.machine.size == 1 && idle.transitions.isEmpty) "unused role should have no transitions"
+
 def main : IO Unit := do
   lexSource
   parseDocument
@@ -510,6 +551,7 @@ def main : IO Unit := do
   checkObservableHeads
   checkHeadFrontiers
   checkFullProjection
+  checkScribblePipeline
   compileRecursiveEndpoint
   checkGraphMerge
   expectLowerError "msg() from A to B, C;" "single receiver"
