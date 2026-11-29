@@ -119,6 +119,7 @@
   [Lean preservation of FIFO order](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean fair rescheduling](Mpst/Scoped/AsyncFairReplay.lean) ·
+  [Lean characteristic FIFO rounds](Mpst/Scoped/CharacteristicFairRound.lean) ·
   [Lean pruning along unbounded runs](Mpst/Scoped/AsyncPruningSchedule.lean) ·
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·

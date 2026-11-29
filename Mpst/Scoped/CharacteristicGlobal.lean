@@ -1,6 +1,7 @@
 import Mpst.Scoped.Reduction
 import Mpst.Scoped.AsyncLocal
 import Mpst.Scoped.Validation
+import Mpst.Scoped.Expose
 
 namespace Mpst.Scoped.Global
 
@@ -435,6 +436,69 @@ theorem characteristic_unfold (hole : Fin n) {body : L n Label SortName (depth +
   refine Fin.cases ?_ (fun outer => ?_) index
   · simp [characteristic, encoded]
   · rfl
+
+/-- Leading local unfoldings commute with the characteristic encoding. -/
+theorem characteristic_exposes {hole : Fin n} {source front : L n Label SortName depth}
+    {global : G n Label SortName depth} (view : Term.Exposes source front)
+    (encoded : characteristic hole source = some global) :
+    ∃ head, characteristic hole front = some head ∧ Term.Exposes global head := by
+  induction view generalizing global with
+  | «end» =>
+    simp [characteristic] at encoded
+    subst global
+    exact ⟨.end, rfl, .end⟩
+  | branch =>
+    rename_i action label sorts first rest
+    obtain ⟨direction, peer⟩ := action
+    by_cases different : hole ≠ peer
+    · cases active : characteristic hole first with
+      | none => simp [characteristic, different, active] at encoded
+      | some lowered =>
+        cases remaining : characteristicAlternatives hole (relayRing hole peer) rest with
+        | none => simp [characteristic, different, active, remaining] at encoded
+        | some loweredRest =>
+          simp [characteristic, different, active, remaining] at encoded
+          subst global
+          exact ⟨_, by simp [characteristic, different, active, remaining], .branch⟩
+    · simp [characteristic, different] at encoded
+  | @unfold front body _ ih =>
+    cases build : characteristic hole body with
+    | none => simp [characteristic, build] at encoded
+    | some lowered =>
+      simp [characteristic, build] at encoded
+      subst global
+      obtain ⟨head, agrees, exposes⟩ := ih (characteristic_unfold hole build)
+      exact ⟨head, agrees, .unfold exposes⟩
+
+/-- The selected characteristic branch comes from an original alternative,
+and its global continuation starts with the label notification ring. -/
+theorem characteristicAlternatives_reflects (hole : Fin n) (ring : List (Channel (Fin n))) :
+    ∀ {depth : Nat} {source : Branches (Direction × Fin n) Label SortName depth}
+      {lowered : Branches (Channel (Fin n)) Label SortName depth} {label : Label}
+      {sorts : List SortName} {target : G n Label SortName depth},
+    characteristicAlternatives hole ring source = some lowered → lowered.Selects label sorts target →
+    ∃ (localNext : L n Label SortName depth) (globalNext : G n Label SortName depth),
+      source.Selects label sorts localNext ∧ characteristic hole localNext = some globalNext ∧
+      target = relay ring label globalNext
+  | _, .nil, _, _, _, _, built, picked => by
+    simp [characteristicAlternatives] at built
+    subst_vars
+    cases picked
+  | _, .cons label sorts first rest, _, _, _, _, built, picked => by
+    cases active : characteristic hole first with
+    | none => simp [characteristicAlternatives, active] at built
+    | some loweredFirst =>
+      cases inactive : characteristicAlternatives hole ring rest with
+      | none => simp [characteristicAlternatives, active, inactive] at built
+      | some loweredRest =>
+        simp [characteristicAlternatives, active, inactive] at built
+        subst_vars
+        cases picked with
+        | here => exact ⟨_, loweredFirst, .here, active, rfl⟩
+        | there tail =>
+          obtain ⟨next, converted, occurs, compiled, replay⟩ :=
+            characteristicAlternatives_reflects hole ring inactive tail
+          exact ⟨next, converted, .there occurs, compiled, replay⟩
 
 private theorem characteristicAlternatives_selects (hole : Fin n) (ring : List (Channel (Fin n)))
     {rest : Scoped.Branches (Direction × Fin n) Label SortName depth}

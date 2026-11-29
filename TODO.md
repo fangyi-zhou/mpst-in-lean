@@ -126,9 +126,11 @@
 125. Prove commutation of enabled FIFO actions across participants and move a first action ahead of an unrelated finite prefix.
 126. Realize finite FIFO type traces with concrete processes and lift a terminal error to an accepted replacement context.
 127. Promote an enabled request to the start of a fair FIFO execution, preserving per-role traces and the common suffix.
+128. Normalize the first characteristic round of any fair run and verify empty buffers and action coverage for every role.
 
 ## To do
 
+129. Prove FIFO liveness from the empty-queue checkpoints of characteristic rounds.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 95. Prove asynchronous operational soundness.

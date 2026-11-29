@@ -12,5 +12,5 @@ import Mpst.Scoped.AsyncChannelOrder
 import Mpst.Process.AsyncSynchronousRefinement
 import Mpst.Scoped.AsyncFailure
 import Mpst.Scoped.AsyncExecutionTrace
-import Mpst.Scoped.AsyncFairReplay
+import Mpst.Scoped.CharacteristicFairRound
 import Mpst.Process.AsyncRealization
