@@ -98,6 +98,7 @@
 99. Prove that recursive unfolding commutes with characteristic encoding and that a local step lifts to a complete global relay round.
 100. Prove that characteristic encoding preserves guardedness and unique labels for global compilation.
 103. Discharge the synchronous soundness and finite refutation hypotheses with the existing local type validators.
+104. Prove synchronous safety for full-merge projected endpoints by pairing FIFO steps and recovering the global type at empty queues.
 
 ## To do
 
