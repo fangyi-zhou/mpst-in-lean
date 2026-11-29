@@ -100,6 +100,22 @@ theorem QueueStep.move_earlier {segment suffix : List Fifo} {event : Fifo} {befo
     rw [kept, appendTrace, appendTrace, kept, absent, List.nil_append, List.nil_append]
   · simp only [channelTrace, List.filterMap_cons, ite_eq_right tracked, List.filterMap_append]
 
+private theorem QueueStep.swap_distinct {first second : Fifo} {before middle after : Buffers}
+    (firstMove : QueueStep first before middle) (secondMove : QueueStep second middle after)
+    (different : first.channel ≠ second.channel) :
+    ∃ next, QueueStep second before next ∧ QueueStep first next after := by
+  have original : Run QueueStep ([first] ++ second :: []) before after :=
+      .cons firstMove (.cons secondMove .empty)
+  have swapped := QueueStep.move_earlier original (fun event member => by
+      obtain rfl := List.mem_singleton.mp member
+      exact different)
+  cases swapped with
+  | cons send rest =>
+    cases rest with
+    | cons receive rest =>
+      cases rest
+      exact ⟨_, send, receive⟩
+
 private theorem QueueStep.swap_receive_later {first second : Fifo} {before middle after : Buffers}
     (read : first.direction = .receive)
     (firstMove : QueueStep first before middle) (secondMove : QueueStep second middle after)
@@ -116,17 +132,7 @@ private theorem QueueStep.swap_receive_later {first second : Fifo} {before middl
     obtain ⟨last, fromRead, fromSend⟩ := firstMove.diamond ready different
     have same := fromRead.unique secondMove
     exact ⟨sent, ready, same ▸ fromSend⟩
-  · have original : Run QueueStep ([first] ++ second :: []) before after :=
-      .cons firstMove (.cons secondMove .empty)
-    have swapped := QueueStep.move_earlier original (fun event member => by
-      obtain rfl := List.mem_singleton.mp member
-      exact Ne.symm shared)
-    cases swapped with
-    | cons send rest =>
-      cases rest with
-      | cons receive rest =>
-        cases rest
-        exact ⟨_, send, receive⟩
+  · exact firstMove.swap_distinct secondMove (Ne.symm shared)
 
 /-- An enabled receive can be delayed across sends, including sends on its
 own channel, and across receives on other channels. -/
@@ -146,8 +152,8 @@ theorem QueueStep.move_receive_later {segment suffix : List Fifo} {event : Fifo}
         exact .cons action (ih (.cons delayed tail)
           (fun other member => keepsOrder other (List.mem_cons_of_mem _ member)))
 
-/-- Defer selected receives until after the suffix. All sends stay in
-place and each channel's receive order is preserved. -/
+/-- Defer selected receives until after the suffix. Sends keep their relative
+order and each channel's receive order is preserved. -/
 theorem QueueStep.defer_receives {segment suffix : List Fifo} {before after : Buffers}
     (defer : Fifo → Bool) (run : Run QueueStep (segment ++ suffix) before after)
     (receives : ∀ event ∈ segment, defer event = true → event.direction = .receive)
@@ -183,5 +189,32 @@ theorem QueueStep.defer_receives {segment suffix : List Fifo} {before after : Bu
         have lifted := QueueStep.move_receive_later (segment := rest.filter (fun action => !defer action) ++ suffix)
           (suffix := rest.filter defer) (receives event List.mem_cons_self chosen) (.cons first continues) ordered
         simpa only [List.filter_cons, chosen, Bool.not_true, Bool.false_eq_true, ite_true, ite_false] using lifted
+
+/-- An output can move ahead of already enabled receives, including
+receives on its own channel, without changing the final queues. Earlier
+sends to that channel retain their order. -/
+theorem QueueStep.move_send_earlier {segment suffix : List Fifo} {event : Fifo} {before after : Buffers}
+    (send : event.direction = .send)
+    (run : Run QueueStep (segment ++ event :: suffix) before after)
+    (keepsOrder : ∀ other ∈ segment, other.direction = .send → other.channel ≠ event.channel) :
+    Run QueueStep (event :: (segment ++ suffix)) before after := by
+  induction segment generalizing before with
+  | nil => exact run
+  | cons other rest ih =>
+    cases run with
+    | cons first restRun =>
+      have movedEarlier := ih restRun (fun earlier member => keepsOrder earlier (List.mem_cons_of_mem _ member))
+      cases movedEarlier with
+      | @cons _ _ queued _ _ sendStep tail =>
+        have swaps : ∃ next, QueueStep event before next ∧ QueueStep other next queued := by
+          by_cases different : other.channel ≠ event.channel
+          · exact first.swap_distinct sendStep different
+          · have receive : other.direction = .receive := by
+              cases direction : other.direction with
+              | receive => rfl
+              | send => exact (different (keepsOrder other List.mem_cons_self direction)).elim
+            exact first.swap_receive_later receive sendStep (fun impossible => by simp [send] at impossible)
+        obtain ⟨_, early, moved⟩ := swaps
+        exact .cons early (.cons moved tail)
 
 end Mpst.Cfsm

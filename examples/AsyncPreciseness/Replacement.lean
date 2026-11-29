@@ -193,4 +193,48 @@ example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (F
       exact ⟨rfl, by decide⟩
   · exact .inl ⟨.end, .receive, 1, "More", [], .end, .selectHead⟩
 
+private def asksThenSends : ThreePartyEndpoint :=
+  input 1 "A" (input 2 "B" (.branch (.send, 1) "C" [] missingInput .nil))
+private def sendsThenSwapsInputs : ThreePartyEndpoint :=
+  .branch (.send, 1) "C" [] (input 2 "B" (input 1 "A" .end)) .nil
+
+-- C crosses both inputs, then B crosses A. The whole matched block
+-- returns to empty queues before the additional input exposes the failure.
+example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (Fin 3) String Value 0),
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues asksThenSends ∧
+      Typed program sendsThenSwapsInputs ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  let a : Scoped.Global.LocalAction (Fin 3) String Unit := (.receive, 1, "A", [])
+  let b : Scoped.Global.LocalAction (Fin 3) String Unit := (.receive, 2, "B", [])
+  let c : Scoped.Global.LocalAction (Fin 3) String Unit := (.send, 1, "C", [])
+  have valid : asksThenSends.guarded ∧ asksThenSends.distinctLabels ∧
+      Scoped.Global.peersDistinct (0 : Fin 3) asksThenSends :=
+    ⟨by decide, by decide,
+      ⟨by decide, ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩, trivial⟩⟩
+  have candidatePeers : Scoped.Global.peersDistinct (0 : Fin 3) sendsThenSwapsInputs :=
+    ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩
+  have testRun : Run Scoped.Global.localStep [a, b, c] asksThenSends missingInput :=
+    .cons .selectHead (.cons .selectHead (.cons .selectHead .empty))
+  have candidateRun : Run Scoped.Global.localStep [c, b, a] sendsThenSwapsInputs .end :=
+    .cons .selectHead (.cons .selectHead (.cons .selectHead .empty))
+  refine exists_error_replacement_of_termination_after_finite_refinement
+    (fun _ => ()) valid valid (.inl rfl) candidatePeers testRun candidateRun ?_ ?_
+  · open Scoped.Local.Async in
+    apply Refines.of_step
+    refine .matchAction c.toAsyncAction [a.toAsyncAction, b.toAsyncAction] _ .end ?_ ?_ ?_
+    · intro crossed member
+      rcases List.mem_cons.mp member with rfl | last
+      · exact .inl rfl
+      · obtain rfl := List.mem_singleton.mp last
+        exact .inl rfl
+    · intro _ direction peer
+      change (Path.cons b.toAsyncAction (Path.cons a.toAsyncAction Path.end)).Occurs _ ↔
+        (Path.cons a.toAsyncAction (Path.cons b.toAsyncAction Path.end)).Occurs _
+      simp only [Path.occurs_cons, or_left_comm]
+    · apply Refines.of_step
+      refine .matchAction b.toAsyncAction [a.toAsyncAction] _ .end ?_ (fun _ _ _ => Iff.rfl) (Refines.refl _)
+      intro crossed member
+      obtain rfl := List.mem_singleton.mp member
+      exact ⟨rfl, by decide⟩
+  · exact .inl ⟨.end, .receive, 1, "More", [], .end, .selectHead⟩
+
 end Mpst.Examples.AsyncPreciseness

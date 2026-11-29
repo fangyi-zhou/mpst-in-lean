@@ -146,6 +146,7 @@
 146. Realize refused input and output signatures as FIFO head mismatches at characteristic round boundaries.
 147. Defer FIFO receives across sends and independent receives while preserving each channel’s receive order.
 148. Replay a legal anticipated input across characteristic rounds and distinguish unequal termination afterward.
+149. Replay complete finite SISO refinements with multiple anticipations, preserving peer traces and final queues.
 
 ## To do
 

@@ -295,6 +295,33 @@ private theorem termination_failure_at_boundary {hole : Fin n} {tester candidate
   · exact characteristic_failure_candidate_ended atHole projected done testerPeers active
   · exact characteristic_failure_tester_ended atHole projected done candidatePeers active
 
+/-- Unequal termination after a complete finite block related by SISO
+refinement has a distinguishing FIFO context. -/
+theorem exists_error_replacement_of_termination_after_finite_refinement [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {tester testerNext expected candidate candidateNext : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester) (candidatePeers : Global.peersDistinct hole candidate)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep performed candidate candidateNext)
+    (related : Scoped.Local.Async.Refines
+      (Scoped.Local.Async.Path.prepend (performed.map Global.LocalAction.toAsyncAction) .end)
+      (Scoped.Local.Async.Path.prepend (tested.map Global.LocalAction.toAsyncAction) .end))
+    (unequal : (Local.Exposes candidateNext .end ∧ ∃ direction peer, Local.Ready testerNext direction peer) ∨
+      (Local.Exposes testerNext .end ∧ ∃ direction peer, Local.Ready candidateNext direction peer)) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_after_characteristic_replay value testerValid expectedValid refines
+    (fun _ atHole projected =>
+      Global.characteristic_fifo_finite_refines testerValid.2.2 atHole projected testRun ownRun related)
+  intro endpoints atHole projected
+  exact termination_failure_at_boundary atHole projected
+    (peers_distinct_after_local_run testRun testerValid.2.2)
+    (peers_distinct_after_local_run ownRun candidatePeers) unequal
+
 /-- Unequal termination after a shared prefix has a distinguishing FIFO
 context, in both directions. -/
 theorem exists_error_replacement_of_termination_at_prefix [DecidableEq Label]

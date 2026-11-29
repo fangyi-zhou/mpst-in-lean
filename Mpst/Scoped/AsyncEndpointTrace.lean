@@ -16,6 +16,24 @@ def endpointAction (event : Fifo) : Act :=
 def endpointTrace (role : Fin n) (trace : List Fifo) : List Act :=
   trace.filterMap fun event => if event.subject = role then some (endpointAction event) else none
 
+theorem endpointTrace_filter_of_constant (trace : List Fifo) (role : Fin n) (keep : Fifo → Bool) (value : Bool)
+    (constant : ∀ event, event.subject = role → keep event = value) :
+    endpointTrace role (trace.filter keep) = if value then endpointTrace role trace else [] := by
+  induction trace with
+  | nil => cases value <;> rfl
+  | cons event rest ih =>
+    by_cases active : event.subject = role
+    · have selected := constant event active
+      cases value with
+      | false =>
+        simpa only [endpointTrace, List.filter_cons, selected, Bool.false_eq_true, ite_false] using ih
+      | true =>
+        simp only [endpointTrace, List.filter_cons, selected, List.filterMap_cons, active, ite_true] at ih ⊢
+        exact congrArg (_ :: ·) ih
+    · cases retained : keep event <;>
+        simpa only [endpointTrace, List.filter_cons, retained, Bool.false_eq_true,
+          ite_false, ite_true, List.filterMap_cons, ite_eq_right active] using ih
+
 /-- The endpoint trace is a valid local run for that participant. -/
 theorem Configuration.endpoint_run {before after : Configuration n Label SortName}
     {trace : List Fifo} (run : Run Configuration.step trace before after) (role : Fin n) :
