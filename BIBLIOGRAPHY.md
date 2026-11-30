@@ -151,6 +151,7 @@
   [Lean fair alignment from compatible reference paths](Mpst/Scoped/AsyncPeerAlignment.lean) ·
   [Lean fair scheduling with a common deterministic peer output policy](Mpst/Scoped/AsyncOutputPolicy.lean) ·
   [Lean finite peer replay, input determinacy, and alignment under the hole refinement](Mpst/Scoped/AsyncPeerExtension.lean) ·
+  [Lean single-input pruning from live execution histories](Mpst/Scoped/AsyncInputPruning.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
   [Lean error exclusion and soundness reduction](Mpst/Process/AsyncSafety.lean) ·

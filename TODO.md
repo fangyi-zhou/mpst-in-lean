@@ -160,6 +160,7 @@
 160. Derive peer input compatibility from copied outputs, FIFO accounting, and a compatible refinement at the hole.
 161. Prove finite peer replay from supplied hole outputs and show that a realized hole history determines its next receive signature.
 162. Fix a common deterministic peer output policy across fair reference runs while permitting separate output choices at the hole.
+163. Construct a single-input pruning whose choices agree with all live reference runs under the common peer output policy.
 
 ## To do
 
