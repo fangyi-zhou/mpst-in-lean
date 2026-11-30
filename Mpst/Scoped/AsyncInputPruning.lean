@@ -3,7 +3,7 @@ import Mpst.Scoped.AsyncPeerExtension
 namespace Mpst.Scoped.Async
 
 open _root_.Mpst.Scoped.Local (Head)
-open Local.Async (Action Prunes Tree)
+open Local.Async (Action Follows Path Prunes Tree)
 open Local.Async.Pruning
 
 variable {n : Nat} {Label SortName : Type}
@@ -200,6 +200,19 @@ private theorem historyHeads_follows_event {before : Types} {paths : Fin n → L
       rw [picked]
       exact List.mem_cons_self
 
+private theorem historyHeads_prunes [DecidableEq Label]
+    (before : Types) (paths : Fin n → Path Act) (hole : Fin n)
+    (guarded : (before.endpoints hole).guarded) (distinct : (before.endpoints hole).distinctLabels) :
+    Prunes .receive Local.observes (before.endpoints hole)
+      (Tree.ofHeads (historyHeads before paths hole) (before.endpoints hole, [])) := by
+  obtain ⟨invariant, initial, progress⟩ := Local.validated_observations guarded distinct
+  apply Prunes.of_coalgebra .receive _ (fun endpoint state => endpoint = state.1 ∧ invariant endpoint)
+  · rintro _ state ⟨rfl, holds⟩
+    obtain ⟨head, exposed, _, guarded⟩ := progress state.1 holds
+    rw [historyHeads_of_observes exposed]
+    exact ⟨head, exposed, pruneHead_rule before paths hole state.2 head guarded⟩
+  · exact ⟨rfl, initial⟩
+
 /-- Resolve each input using a receive witnessed at that local history by
 a live execution with the fixed peer policy. At other histories select
 a default branch. Every such live execution follows the resulting heads
@@ -216,15 +229,257 @@ theorem exists_history_input_pruning [DecidableEq Label]
             (heads ((run.states time).endpoints hole, endpointTrace hole (run.traceBefore time)))
             ((run.states (time + 1)).endpoints hole,
               endpointTrace hole (run.traceBefore time) ++ [endpointAction event]) := by
-  obtain ⟨invariant, initial, progress⟩ := Local.validated_observations guarded distinct
-  refine ⟨historyHeads before paths hole, ?_, ?_⟩
-  · apply Prunes.of_coalgebra .receive _ (fun endpoint state => endpoint = state.1 ∧ invariant endpoint)
-    · rintro _ state ⟨rfl, holds⟩
-      obtain ⟨head, exposed, _, guarded⟩ := progress state.1 holds
-      rw [historyHeads_of_observes exposed]
-      exact ⟨head, exposed, pruneHead_rule before paths hole state.2 head guarded⟩
-    · exact ⟨rfl, initial⟩
+  refine ⟨historyHeads before paths hole, historyHeads_prunes before paths hole guarded distinct, ?_⟩
   · intro run starts fair live uses time event active fired
     exact historyHeads_follows_event valid starts fair live uses active fired
+
+private theorem headStep_map_inv {A B : Type} {head : Head (Fin n) Label SortName A} {after : B}
+    {action : Act} (lift : A → B)
+    (step : Head.Step action.direction action.peer action.label action.sorts (head.map lift) after) :
+    ∃ next, Head.Step action.direction action.peer action.label action.sorts head next ∧ lift next = after := by
+  cases head with
+  | «end» => cases step
+  | choice direction peer first rest =>
+    cases step with
+    | choose member =>
+      change _ ∈ (first :: rest).map (Local.Alternative.map lift) at member
+      obtain ⟨⟨label, sorts, next⟩, offered, mapped⟩ := List.mem_map.mp member
+      obtain ⟨rfl, rfl, eq⟩ := Local.Alternative.mk.inj mapped
+      exact ⟨next, .choose offered, eq⟩
+
+private theorem historyHeads_step_inv {before : Types} {paths : Fin n → Local.Async.Path Act} {hole : Fin n}
+    {state next : History} {action : Act}
+    (step : Head.Step action.direction action.peer action.label action.sorts
+      (historyHeads before paths hole state) next) :
+    Local.Step action.direction action.peer action.label action.sorts state.1 next.1 ∧
+      next.2 = state.2 ++ [action] := by
+  have existsHead : ∃ h : LocalHead, Local.observes state.1 h := by
+    classical
+    by_cases exposed : ∃ h : LocalHead, Local.observes state.1 h
+    · exact exposed
+    · unfold historyHeads at step
+      rw [dite_eq_right exposed] at step
+      cases step
+  obtain ⟨head, exposed⟩ := existsHead
+  rw [historyHeads_of_observes exposed] at step
+  obtain ⟨actionDirection, actionPeer, actionLabel, actionSorts⟩ := action
+  change Head.Step actionDirection actionPeer actionLabel actionSorts (pruneHead before paths hole state.2 head) next at step
+  cases head with
+  | «end» => cases step
+  | choice direction peer first rest =>
+    cases direction with
+    | send =>
+      cases step with
+      | choose member =>
+        change _ ∈ (first :: rest).map (withHistory .send actionPeer state.2) at member
+        obtain ⟨⟨label, sorts, after⟩, offered, mapped⟩ := List.mem_map.mp member
+        obtain ⟨labels, payloads, target⟩ := Local.Alternative.mk.inj mapped
+        change label = actionLabel at labels
+        change sorts = actionSorts at payloads
+        exact ⟨Local.observes_step_iff.mp ⟨_, exposed, .choose (by
+          change (⟨actionLabel, actionSorts, next.1⟩ : Local.Alternative Label SortName L) ∈ first :: rest
+          rw [← labels, ← payloads, ← congrArg Prod.fst target]
+          exact offered)⟩, by
+          simpa only [withHistory, Local.Alternative.map, labels, payloads] using (congrArg Prod.snd target).symm⟩
+    | receive =>
+      cases step with
+      | choose member =>
+        let chosen := inputBranch before paths hole actionPeer state.2 first rest
+        have mapped : withHistory .receive actionPeer state.2 chosen = ⟨actionLabel, actionSorts, next⟩ :=
+          (List.mem_singleton.mp member).symm
+        obtain ⟨labels, payloads, target⟩ := Local.Alternative.mk.inj mapped
+        exact ⟨Local.observes_step_iff.mp ⟨_, exposed, .choose (by
+          change (⟨actionLabel, actionSorts, next.1⟩ : Local.Alternative Label SortName L) ∈ first :: rest
+          rw [← labels, ← payloads, ← congrArg Prod.fst target]
+          exact inputBranch_mem before paths hole actionPeer state.2 first rest)⟩, by
+          simpa only [withHistory, Local.Alternative.map, labels, payloads] using (congrArg Prod.snd target).symm⟩
+
+private theorem historyHeads_receive_unique {before : Types} {paths : Fin n → Local.Async.Path Act} {hole : Fin n}
+    {state first second : History} {peer : Fin n} {label other : Label} {sorts payload : List SortName}
+    (left : Head.Step .receive peer label sorts (historyHeads before paths hole state) first)
+    (right : Head.Step .receive peer other payload (historyHeads before paths hole state) second) :
+    label = other ∧ sorts = payload ∧ first = second := by
+  obtain ⟨_, exposed, move⟩ := Local.observes_step_iff.mpr
+    (historyHeads_step_inv (action := ⟨.receive, peer, label, sorts⟩) left).1
+  cases move with
+  | choose _ =>
+    rw [historyHeads_of_observes exposed] at left right
+    cases left with
+    | choose firstMember =>
+      cases right with
+      | choose secondMember =>
+        exact Local.Alternative.mk.inj
+          ((List.mem_singleton.mp firstMember).trans (List.mem_singleton.mp secondMember).symm)
+
+private theorem peersDistinct_after_run {role : Fin n} {source target : L} {actions : List Act}
+    (initial : Global.peersDistinct role source)
+    (trace : Run (fun (act : Act) => Local.Step act.direction act.peer act.label act.sorts)
+      actions source target) : Global.peersDistinct role target := by
+  induction trace with
+  | empty => exact initial
+  | cons step _ ih => exact ih (Global.peersDistinct_step initial step).2
+
+private theorem next_selected_of_observed_step {run : Exec} {hole other : Fin n} {start : Nat}
+    {direction : Direction} {label : Label} {sorts : List SortName} {next : L}
+    (fair : run.Fair) (live : run.Live Configuration.queues Waiting)
+    (distinct : Global.peersDistinct hole ((run.states start).endpoints hole))
+    (moves : Local.Step direction other label sorts ((run.states start).endpoints hole) next) :
+    ∃ i event, run.nextSelected (fun action => action.subject = hole) start = some (i, event) := by
+  have separate := (Global.peersDistinct_step distinct moves).1
+  cases chosen : run.nextSelected (fun action => action.subject = hole) start with
+  | some pair => exact ⟨pair.1, pair.2, by cases pair; rfl⟩
+  | none =>
+    have impossible := (Cfsm.Execution.nextSelected_none_iff _ _ _).mp chosen
+    cases direction with
+    | send =>
+      let event : Fifo := ⟨.send, ⟨hole, other, separate⟩, (label, sorts)⟩
+      obtain ⟨after, enabled⟩ := Configuration.enabled_of_endpoint_step (event := event) moves
+        (fun impossible => nomatch impossible)
+      obtain ⟨i, later, action, fired, served⟩ := fair start event after enabled
+      have owner : action.subject = hole := by simp [Cfsm.Event.subject, served.1, served.2.1, event]
+      exact (impossible i later action fired owner).elim
+    | receive =>
+      let channel : Cfsm.Channel n := ⟨other, hole, Ne.symm separate⟩
+      obtain ⟨i, later, message, fired⟩ := live.2 start channel ⟨_, _, _, moves⟩
+      exact (impossible i later ⟨.receive, channel, message⟩ fired rfl).elim
+
+private theorem trace_after_selected {run : Exec} {hole : Fin n} {start i : Nat} {event : Fifo}
+    (selected : run.nextSelected (fun action => action.subject = hole) start = some (i, event)) :
+    endpointTrace hole (run.traceBefore (i + 1)) =
+      endpointTrace hole (run.traceBefore start) ++ [endpointAction event] := by
+  obtain ⟨_, fires, active, _⟩ := Cfsm.Execution.nextSelected_spec selected
+  rw [Cfsm.Execution.traceBefore_succ, endpointTrace_append, endpointTrace_before_selected selected, fires]
+  simp [endpointTrace, active]
+
+private theorem atIndex_after_prepend (history : List Act) (tail : Path Act) :
+    (Path.prepend history tail).atIndex history.length = tail.atIndex 0 := by
+  induction history with
+  | nil => rfl
+  | cons _ _ ih => exact ih
+
+private theorem history_path_realized {before : Types} {paths : Fin n → Path Act} {hole : Fin n}
+    {run : Exec} {target : Path Act}
+    (valid : ∀ role, Local.Unambiguous (before.endpoints role))
+    (separate : Global.peersDistinct hole (before.endpoints hole))
+    (starts : run.states 0 = before) (fair : run.Fair) (live : run.Live Configuration.queues Waiting)
+    (uses : UsesPeerOutputs paths run hole)
+    (prefers : ∀ time event action, run.events time = some event → event.direction = .send →
+      event.subject = hole →
+      let history := endpointTrace event.subject (run.traceBefore time)
+      (∃ tail, target = Path.prepend history tail) →
+      target.atIndex history.length = some action →
+      action.direction = .send →
+      (∃ next, Local.Step .send action.peer action.label action.sorts
+        ((run.states time).endpoints event.subject) next) →
+      endpointAction event = action)
+    (follows : Follows Tree.observes (Tree.ofHeads (historyHeads before paths hole) (before.endpoints hole, [])) target) :
+    endpointPath run hole 0 = target := by
+  let heads := historyHeads before paths hole
+  let state (i : Nat) : History := ((run.states i).endpoints hole, endpointTrace hole (run.traceBefore i))
+  have agreesAt (index : Nat) (start : Nat) (suffix : Path Act)
+      (walk : Follows Tree.observes (Tree.ofHeads heads (state start)) suffix)
+      (agreedPrefix : target = Path.prepend (state start).2 suffix) :
+      (endpointPath run hole start).atIndex index = suffix.atIndex index := by
+    induction index generalizing start suffix with
+    | zero | succ index ih =>
+      rcases (Follows.eq_1 _ _ _).mp walk with ⟨stopped, endHead⟩ | ⟨action, tree, head, move, tail⟩
+      · have noNext : run.nextSelected (fun event => event.subject = hole) start = none := by
+          cases selected : run.nextSelected (fun event => event.subject = hole) start with
+          | none => rfl
+          | some pair =>
+            obtain ⟨i, event⟩ := pair
+            obtain ⟨bounds, fires, active, inactive⟩ := Cfsm.Execution.nextSelected_spec selected
+            have actual := historyHeads_follows_event valid starts fair live uses active fires
+            rw [endpoint_idle bounds inactive, endpointTrace_before_selected selected] at actual
+            change Head.Step _ _ _ _ (heads (state start)) _ at actual
+            rw [Tree.observes, Tree.head_ofHeads] at endHead
+            generalize heads (state start) = visible at endHead actual
+            cases visible with
+            | «end» => cases actual
+            | choice => cases endHead
+        rw [Path.eq_end stopped, Path.eq_end (endpointPath_ended_iff.mpr noNext)]
+      · obtain ⟨_, exposed, planned⟩ := move
+        rw [Tree.observes, Tree.head_ofHeads] at exposed
+        rw [← exposed] at planned
+        obtain ⟨next, typedHead, treeEq⟩ := headStep_map_inv (action := action) (Tree.ofHeads heads) planned
+        obtain ⟨typed, nextHistory⟩ := historyHeads_step_inv (action := action) typedHead
+        have trace := Configuration.endpoint_run (run.traceBefore_runs start) hole
+        have distinct := peersDistinct_after_run (starts.symm ▸ separate) trace
+        obtain ⟨i, event, selected⟩ := next_selected_of_observed_step fair live distinct typed
+        obtain ⟨bounds, fires, active, inactive⟩ := Cfsm.Execution.nextSelected_spec selected
+        have idle := endpoint_idle bounds inactive
+        have sameTrace := endpointTrace_before_selected selected
+        have actual := historyHeads_follows_event valid starts fair live uses active fires
+        rw [idle, sameTrace] at actual
+        have acts := endpointPath_step selected
+        have sameControl := typed.direction_peer acts.2.1
+        have sameAction : endpointAction event = action := by
+          cases direction : action.direction with
+          | send =>
+            have sent := sameControl.1.symm.trans direction
+            have atHistory : target = Path.prepend (endpointTrace event.subject (run.traceBefore i)) suffix := by
+              rwa [active, sameTrace]
+            refine prefers i event action fires sent active ⟨suffix, atHistory⟩
+              (by rw [atHistory, atIndex_after_prepend]; exact head) direction ⟨next.1, ?_⟩
+            rw [active, idle]
+            simpa only [direction] using typed
+          | receive =>
+            have received := sameControl.1.symm.trans direction
+            have samePeer := sameControl.2
+            have plannedReceive : Head.Step .receive action.peer action.label action.sorts (heads (state start)) next := by
+              simpa only [direction] using typedHead
+            have actualReceive : Head.Step .receive action.peer event.message.1 event.message.2 (heads (state start))
+                ((run.states (i + 1)).endpoints hole, (state start).2 ++ [endpointAction event]) := by
+              simpa only [received, ← samePeer] using actual
+            obtain ⟨label, sorts, _⟩ := historyHeads_receive_unique plannedReceive actualReceive
+            obtain ⟨dir, other, name, payload⟩ := action
+            change dir = .receive at direction
+            change other = peer event at samePeer
+            change name = event.message.1 at label
+            change payload = event.message.2 at sorts
+            simp only [endpointAction, direction, samePeer, label, sorts, received]
+        have localStep : Local.Step (endpointAction event).direction (endpointAction event).peer
+            (endpointAction event).label (endpointAction event).sorts (state start).1 (state (i + 1)).1 := acts.2.1
+        rw [sameAction] at localStep
+        have validState := unambiguous_after_run (starts.symm ▸ valid hole) trace
+        have nextEq : next = state (i + 1) := by
+          apply Prod.ext (validState.step_unique typed localStep)
+          change next.2 = endpointTrace hole (run.traceBefore (i + 1))
+          rw [nextHistory, trace_after_selected selected, sameAction]
+        have pathEq : target = Path.prepend (state (i + 1)).2 suffix.tail := by
+          have atNext := trace_after_selected selected
+          change (state (i + 1)).2 = (state start).2 ++ [endpointAction event] at atNext
+          rw [atNext, sameAction, Path.prepend_append, Path.prepend_cons, Path.prepend_nil, ← Path.eq_cons head]
+          exact agreedPrefix
+        rw [← treeEq, nextEq] at tail
+        first
+        | exact acts.1.trans ((congrArg some sameAction).trans head.symm)
+        | change (endpointPath run hole start).tail.atIndex index = suffix.tail.atIndex index
+          rw [acts.2.2]
+          exact ih (i + 1) suffix.tail tail pathEq
+  apply Path.ext
+  funext index
+  apply agreesAt index 0 target
+  · simpa [state, starts, Cfsm.Execution.traceBefore, endpointTrace] using follows
+  · simp [state, Cfsm.Execution.traceBefore, endpointTrace]
+
+/-- Every maximal path of this single-input pruning can be realized at
+the hole of a fair reference execution. The peers use the same fixed
+output policy for every path. -/
+theorem exists_realizable_input_pruning [DecidableEq Label]
+    (before : Types) (paths : Fin n → Path Act) (hole : Fin n)
+    (guarded : (before.endpoints hole).guarded) (distinct : (before.endpoints hole).distinctLabels)
+    (valid : ∀ role, Local.Unambiguous (before.endpoints role))
+    (separate : Global.peersDistinct hole (before.endpoints hole))
+    (live : Cfsm.Live Configuration.step Configuration.queues Waiting before) :
+    ∃ tree, Prunes .receive Local.observes (before.endpoints hole) tree ∧
+      ∀ path, Follows Tree.observes tree path →
+        ∃ run : Exec, run.states 0 = before ∧ run.Fair ∧ UsesPeerOutputs paths run hole ∧
+          endpointPath run hole 0 = path := by
+  refine ⟨_, historyHeads_prunes before paths hole guarded distinct, ?_⟩
+  intro path follows
+  obtain ⟨run, starts, fair, uses, prefers⟩ := exists_fair_preferring_hole_outputs before paths hole path
+  exact ⟨run, starts, fair, uses,
+    history_path_realized valid separate starts fair (live run starts fair) uses prefers follows⟩
 
 end Mpst.Scoped.Async
