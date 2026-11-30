@@ -146,6 +146,7 @@
   [Lean realization of FIFO type errors](Mpst/Process/AsyncTypeError.lean) ·
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
   [Lean queued-message progress under cofinal channel counts](Mpst/Theory/FifoLivenessTransfer.lean) ·
+  [Lean FIFO liveness transfer along aligned SISO paths](Mpst/Scoped/AsyncExecutionLiveness.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
   [Lean error exclusion and soundness reduction](Mpst/Process/AsyncSafety.lean) ·

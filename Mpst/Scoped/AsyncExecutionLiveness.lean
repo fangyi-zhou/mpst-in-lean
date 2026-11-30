@@ -1,0 +1,234 @@
+import Mpst.Scoped.AsyncExecutionReplay
+import Mpst.Scoped.AsyncChannelOrder
+import Mpst.Theory.FifoLivenessTransfer
+
+namespace Mpst.Scoped.Async
+
+open Local.Async (Action ChannelPrefix Follows Path Refines)
+
+variable {n : Nat} {Label SortName : Type}
+
+local notation "Act" => Action (Fin n) Label SortName
+local notation "Fifo" => FifoEvent n Label SortName
+local notation "Key" => Direction × Fin n
+local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := Label) (SortName := SortName))
+
+private def onChannel (key : Key) (action : Act) : Bool :=
+  decide (action.direction = key.1 ∧ action.peer = key.2)
+
+private theorem onChannel_true {key : Key} {action : Act} :
+    onChannel key action = true ↔ action.OnChannel key := decide_eq_true_iff
+
+private theorem channelPrefix_of_finite_segment (key : Key) (actions : List Act) (tail : Path Act) :
+    ChannelPrefix key (Path.prepend actions tail) (actions.filter (onChannel key)) := by
+  induction actions with
+  | nil => exact .empty
+  | cons head rest ih =>
+    by_cases same : head.OnChannel key
+    · have kept := onChannel_true.mpr same
+      simpa only [Path.prepend_cons, List.filter_cons, kept, ite_true] using ChannelPrefix.take same ih
+    · have skipped : onChannel key head = false := by
+        cases selection : onChannel key head with
+        | false => rfl
+        | true => exact (same (onChannel_true.mp selection)).elim
+      simpa only [Path.prepend_cons, List.filter_cons, skipped, Bool.false_eq_true, ite_false] using
+        ChannelPrefix.skip same ih
+
+private theorem finite_segment_of_channelPrefix {key : Key} {trace : List Act} {path : Path Act}
+    (recorded : ChannelPrefix key path trace) :
+    ∃ actions tail, path = Path.prepend actions tail ∧ actions.filter (onChannel key) = trace := by
+  induction recorded with
+  | empty => exact ⟨[], _, rfl, rfl⟩
+  | @take rest trace head same _ ih =>
+    obtain ⟨actions, tail, rfl, exactFilter⟩ := ih
+    refine ⟨head :: actions, tail, rfl, ?_⟩
+    simp only [List.filter_cons, onChannel_true.mpr same, ite_true, exactFilter]
+  | @skip rest trace head other _ ih =>
+    obtain ⟨actions, tail, rfl, exactFilter⟩ := ih
+    refine ⟨head :: actions, tail, rfl, ?_⟩
+    have skipped : onChannel key head = false := by
+      cases selection : onChannel key head with
+      | false => rfl
+      | true => exact (other (onChannel_true.mp selection)).elim
+    simp only [List.filter_cons, skipped, Bool.false_eq_true, ite_false, exactFilter]
+
+private theorem filter_length_eq_endpointMessages (key : Key) (trace : List Act) :
+    (trace.filter (onChannel key)).length = (endpointMessages key.1 key.2 trace).length := by
+  induction trace with
+  | nil => rfl
+  | cons first rest ih =>
+    simp only [endpointMessages] at ih
+    simp only [onChannel, List.filter_cons, decide_eq_true_eq, endpointMessages, List.filterMap_cons]
+    split <;> simp [ih]
+
+private def subjectOf (direction : Direction) (channel : Cfsm.Channel n) : Fin n :=
+  if direction = .send then channel.sender else channel.receiver
+
+private def peerOf (direction : Direction) (channel : Cfsm.Channel n) : Fin n :=
+  if direction = .send then channel.receiver else channel.sender
+
+private theorem channelCount_from_endpointTrace (run : Exec) (direction : Direction)
+    (channel : Cfsm.Channel n) (time : Nat) :
+    run.channelCount direction channel time =
+      ((endpointTrace (subjectOf direction channel) (run.traceBefore time)).filter
+        (onChannel (direction, peerOf direction channel))).length := by
+  rw [filter_length_eq_endpointMessages]
+  exact congrArg List.length (endpointMessages_endpointTrace direction channel (run.traceBefore time)).symm
+
+private theorem exact_channel_count {run reference : Exec} {direction : Direction} {channel : Cfsm.Channel n}
+    (time : Nat)
+    (includes : ∀ trace, ChannelPrefix (direction, peerOf direction channel)
+      (endpointPath run (subjectOf direction channel) 0) trace →
+      ChannelPrefix (direction, peerOf direction channel)
+        (endpointPath reference (subjectOf direction channel) 0) trace) :
+    ∃ later, run.channelCount direction channel time = reference.channelCount direction channel later := by
+  let key := (direction, peerOf direction channel)
+  let role := subjectOf direction channel
+  let actions := endpointTrace role (run.traceBefore time)
+  have followed : ChannelPrefix key (endpointPath run role 0) (actions.filter (onChannel key)) :=
+    (endpointPath_prepend_traceBefore run role time).symm ▸ channelPrefix_of_finite_segment key actions _
+  obtain ⟨tested, tail, seen, exactFilter⟩ := finite_segment_of_channelPrefix (includes _ followed)
+  obtain ⟨later, _, projected, _⟩ := endpointPath_prefix_cut seen
+  have atCut : endpointTrace role (reference.traceBefore later) = tested := projected
+  refine ⟨later, ?_⟩
+  rw [channelCount_from_endpointTrace, channelCount_from_endpointTrace, atCut]
+  exact congrArg List.length exactFilter.symm
+
+/-- If the hole's full paths refine and the other roles have the same full
+paths, every finite count of sends and receives occurs in both executions. -/
+theorem cofinal_channel_counts_of_aligned_paths {run reference : Exec} {hole : Fin n}
+    (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
+    (otherPaths : ∀ role, role ≠ hole → endpointPath run role 0 = endpointPath reference role 0) :
+    (∀ direction channel time, ∃ later, run.channelCount direction channel time =
+      reference.channelCount direction channel later) ∧
+    (∀ direction channel time, ∃ later, reference.channelCount direction channel time =
+      run.channelCount direction channel later) := by
+  have samePrefixes (direction : Direction) (channel : Cfsm.Channel n) (trace : List Act) :
+      ChannelPrefix (direction, peerOf direction channel) (endpointPath run (subjectOf direction channel) 0) trace ↔
+        ChannelPrefix (direction, peerOf direction channel)
+          (endpointPath reference (subjectOf direction channel) 0) trace := by
+    by_cases atHole : subjectOf direction channel = hole
+    · rw [atHole]
+      exact related.channel_prefix_iff
+    · rw [otherPaths _ atHole]
+  exact ⟨fun direction channel time => exact_channel_count time (fun trace => (samePrefixes direction channel trace).mp),
+    fun direction channel time => exact_channel_count time (fun trace => (samePrefixes direction channel trace).mpr)⟩
+
+/-- Queued-head progress needs only the aligned local paths and the same
+initial queues. The executions may send and receive at different times. -/
+theorem drains_of_aligned_paths {run reference : Exec} {hole : Fin n}
+    (drains : reference.Drains Configuration.queues)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
+    (otherPaths : ∀ role, role ≠ hole → endpointPath run role 0 = endpointPath reference role 0) :
+    run.Drains Configuration.queues := by
+  obtain ⟨forward, backward⟩ := cofinal_channel_counts_of_aligned_paths related otherPaths
+  apply drains.of_cofinal_counts (fun step => step.2.2) (fun step => step.2.2)
+  · intro channel
+    rw [initial]
+    exact Nat.le_refl _
+  · intro channel time
+    obtain ⟨later, count⟩ := forward .send channel time
+    exact ⟨later, Nat.le_of_eq count⟩
+  · intro channel time
+    obtain ⟨later, count⟩ := backward .receive channel time
+    exact ⟨later, Nat.le_of_eq count⟩
+
+/-- At an exposed input, a maximal executed path must eventually take a
+receive on that channel. -/
+theorem receives_of_maximal_path {run : Exec} {channel : Cfsm.Channel n} {time : Nat}
+    (waiting : Local.Ready ((run.states time).endpoints channel.receiver) .receive channel.sender)
+    (follows : Follows Local.observes ((run.states time).endpoints channel.receiver)
+      (endpointPath run channel.receiver time)) :
+    ∃ later, time ≤ later ∧ ∃ message, run.events later = some ⟨.receive, channel, message⟩ := by
+  obtain ⟨label, sorts, _, ready⟩ := waiting
+  cases selected : run.nextSelected (fun event => event.subject = channel.receiver) time with
+  | none =>
+    have ended := endpointPath_ended_iff.mpr selected
+    rcases (Follows.eq_1 _ _ _).mp follows with ⟨_, stop⟩ | ⟨action, next, head, _⟩
+    · obtain ⟨_, visible, moves⟩ := Local.observes_step_iff.mpr ready
+      rw [Local.observes_functional visible stop] at moves
+      cases moves
+    · rw [ended] at head
+      cases head
+  | some found =>
+    obtain ⟨later, actual⟩ := found
+    obtain ⟨bound, fires, atReceiver, _⟩ := Cfsm.Execution.nextSelected_spec selected
+    have ⟨_, moved, _⟩ := endpointPath_step selected
+    have ⟨direction, sender⟩ := moved.direction_peer ready
+    let requested : Fifo := ⟨.receive, channel, actual.message⟩
+    have sameKey := Cfsm.Event.key_of_subject_peer (second := requested) direction atReceiver sender
+    have sameChannel : actual.channel = channel := congrArg Prod.snd sameKey
+    obtain ⟨side, actualChannel, message⟩ := actual
+    change side = .receive at direction
+    change actualChannel = channel at sameChannel
+    subst side actualChannel
+    exact ⟨later, bound, message, fires⟩
+
+/-- With maximal replacement paths, an aligned live reference execution
+transfers both obligations of FIFO liveness. -/
+theorem live_of_aligned_paths {run reference : Exec} {hole : Fin n}
+    (live : reference.Live Configuration.queues
+      (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender))
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
+    (otherPaths : ∀ role, role ≠ hole → endpointPath run role 0 = endpointPath reference role 0)
+    (maximal : ∀ time role,
+      Follows Local.observes ((run.states time).endpoints role) (endpointPath run role time)) :
+    run.Live Configuration.queues (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender) :=
+  ⟨drains_of_aligned_paths live.1 initial related otherPaths,
+    fun time channel waiting => receives_of_maximal_path waiting (maximal time channel.receiver)⟩
+
+private theorem observed_run_target_unique {actions : List Act}
+    {before observed actual : Endpoint n Label SortName}
+    (guide : Local.Async.FollowTrace Local.observes actions before observed)
+    (valid : Local.Unambiguous before)
+    (run : Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
+      actions before actual) : observed = actual := by
+  induction guide generalizing actual with
+  | empty =>
+    cases run
+    rfl
+  | cons visible _ ih =>
+    cases run with
+    | cons moved rest =>
+      have action := Local.observes_step_iff.mp visible
+      obtain rfl := valid.step_unique action moved
+      exact ih (valid.step moved) rest
+
+/-- A maximal executed path at the initial state remains maximal at each
+later cut when endpoint transitions are unambiguous. -/
+theorem endpointPath_follows_at_cut (run : Exec) (role : Fin n) (time : Nat)
+    (valid : Local.Unambiguous ((run.states 0).endpoints role))
+    (follows : Follows Local.observes ((run.states 0).endpoints role) (endpointPath run role 0)) :
+    Follows Local.observes ((run.states time).endpoints role) (endpointPath run role time) := by
+  have projected := endpointPath_prepend_traceBefore run role time
+  obtain ⟨_, observed, suffix⟩ := Follows.split_prefix (projected ▸ follows)
+  have same := observed_run_target_unique observed valid (Configuration.endpoint_run (run.traceBefore_runs time) role)
+  exact same ▸ suffix
+
+/-- In an aligned replacement the reference supplies maximal paths for
+the unchanged peers. Only the replacement's initial path needs its own
+maximality proof. -/
+theorem live_of_aligned_initial_paths {run reference : Exec} {hole : Fin n}
+    (live : reference.Live Configuration.queues
+      (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender))
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ hole → (run.states 0).endpoints role = (reference.states 0).endpoints role)
+    (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
+    (otherPaths : ∀ role, role ≠ hole → endpointPath run role 0 = endpointPath reference role 0)
+    (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
+    (referenceMaximal : ∀ role, role ≠ hole →
+      Follows Local.observes ((reference.states 0).endpoints role) (endpointPath reference role 0))
+    (replacementMaximal : Follows Local.observes ((run.states 0).endpoints hole) (endpointPath run hole 0)) :
+    run.Live Configuration.queues (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender) := by
+  apply live_of_aligned_paths live initial related otherPaths
+  intro time role
+  apply endpointPath_follows_at_cut run role time (valid role)
+  by_cases here : role = hole
+  · subst role
+    exact replacementMaximal
+  · rw [sameTypes role here, otherPaths role here]
+    exact referenceMaximal role here
+
+end Mpst.Scoped.Async

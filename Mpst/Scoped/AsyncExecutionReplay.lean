@@ -62,6 +62,77 @@ theorem endpointPath_prefix_cut {run : Exec} {role : Fin n} {start : Nat}
       refine ⟨time, Nat.le_trans later (Nat.le_trans (Nat.le_succ _) reached), ?_, remaining⟩
       rw [inspected, through, List.append_assoc, List.singleton_append]
 
+private theorem first_selected {run : Exec} {role : Fin n} {start index : Nat} {event : Fifo}
+    (later : start ≤ index) (fires : run.events index = some event) (active : event.subject = role)
+    (earliest : ∀ i, start ≤ i → i < index → ∀ other, run.events i = some other → other.subject ≠ role) :
+    run.nextSelected (fun action => action.subject = role) start = some (index, event) := by
+  cases picked : run.nextSelected (fun action => action.subject = role) start with
+  | none =>
+    exact ((Cfsm.Execution.nextSelected_none_iff _ _ _).mp picked index later event fires active).elim
+  | some pair =>
+    obtain ⟨time, other⟩ := pair
+    obtain ⟨begins, emits, belongs, first⟩ := Cfsm.Execution.nextSelected_spec picked
+    have same : time = index := by
+      apply Nat.le_antisymm
+      · exact Nat.le_of_not_gt (fun after => first index later after event fires active)
+      · exact Nat.le_of_not_gt (fun before => earliest time begins before other emits belongs)
+    subst time
+    cases Option.some.inj (fires.symm.trans emits)
+    rfl
+
+private theorem endpointPath_cons_selected {run : Exec} {role : Fin n} {start index : Nat} {event : Fifo}
+    (selected : run.nextSelected (fun action => action.subject = role) start = some (index, event)) :
+    endpointPath run role start = Path.cons (endpointAction event) (endpointPath run role (index + 1)) := by
+  obtain ⟨visible, _, sameTail⟩ := endpointPath_step selected
+  exact (Path.eq_cons visible).trans (congrArg (Path.cons (endpointAction event)) sameTail)
+
+private theorem endpointPath_skip_idle (run : Exec) (role : Fin n) (index : Nat)
+    (idle : ∀ event, run.events index = some event → event.subject ≠ role) :
+    endpointPath run role index = endpointPath run role (index + 1) := by
+  cases selected : run.nextSelected (fun action => action.subject = role) index with
+  | none =>
+    have absent := (Cfsm.Execution.nextSelected_none_iff _ _ _).mp selected
+    have later := (Cfsm.Execution.nextSelected_none_iff run (fun event => event.subject = role) (index + 1)).mpr
+      (fun time after event fired => absent time (Nat.le_trans (Nat.le_succ _) after) event fired)
+    rw [Path.eq_end (endpointPath_ended_iff.mpr selected), Path.eq_end (endpointPath_ended_iff.mpr later)]
+  | some pair =>
+    obtain ⟨time, event⟩ := pair
+    obtain ⟨later, fires, active, earliest⟩ := Cfsm.Execution.nextSelected_spec selected
+    have after : index + 1 ≤ time := by
+      apply Nat.succ_le_of_lt
+      exact Nat.lt_of_le_of_ne later (fun same => idle event (same.symm ▸ fires) active)
+    have next := first_selected after fires active
+      (fun i fromStart => earliest i (Nat.le_trans (Nat.le_succ _) fromStart))
+    exact (endpointPath_cons_selected selected).trans (endpointPath_cons_selected next).symm
+
+private theorem endpointPath_prepend_event (run : Exec) (role : Fin n) (index : Nat) :
+    endpointPath run role index =
+      Path.prepend (endpointTrace role (run.events index).toList) (endpointPath run role (index + 1)) := by
+  cases fired : run.events index with
+  | none =>
+    exact endpointPath_skip_idle run role index (fun _ move => by rw [fired] at move; cases move)
+  | some event =>
+    by_cases active : event.subject = role
+    · have picked := first_selected (Nat.le_refl index) fired active
+        (fun _ later before => (Nat.not_lt_of_ge later before).elim)
+      simpa only [Option.toList_some, endpointTrace, List.filterMap_cons, active, ite_true, List.filterMap_nil,
+        Path.prepend_cons, Path.prepend_nil] using endpointPath_cons_selected picked
+    · have idle (other : Fifo) (same : run.events index = some other) : other.subject ≠ role :=
+        Option.some.inj (fired.symm.trans same) ▸ active
+      simpa only [Option.toList_some, endpointTrace, List.filterMap_cons, ite_eq_right active, List.filterMap_nil,
+        Path.prepend_nil] using endpointPath_skip_idle run role index idle
+
+/-- A finite execution prefix is also a prefix of its participant's entire
+executed path, with exactly the path from the cut as its continuation. -/
+theorem endpointPath_prepend_traceBefore (run : Exec) (role : Fin n) (time : Nat) :
+    endpointPath run role 0 =
+      Path.prepend (endpointTrace role (run.traceBefore time)) (endpointPath run role time) := by
+  induction time with
+  | zero => rfl
+  | succ index ih =>
+    rw [Cfsm.Execution.traceBefore_succ, endpointTrace_append, Path.prepend_append, ← endpointPath_prepend_event]
+    exact ih
+
 /-- Any finite prefix of a refined execution path has a feasible replay
 in the replacement. The remaining reference events have a feasible
 queue run, the original peers retain their local continuations, and the
