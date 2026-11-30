@@ -133,7 +133,7 @@
   [Lean decomposition existence](Mpst/Scoped/AsyncDecomposition.lean) ·
   [Lean reification of regular prunings](Mpst/Scoped/AsyncRegularDecomposition.lean) ·
   [Lean regular prunings that preserve prefixes and action absence](Mpst/Scoped/AsyncAvoidingPruning.lean) ·
-  [Lean pruning and structural variance](Mpst/Scoped/AsyncPruningProperties.lean) ·
+  [Lean pruning, structural variance, and guard occurrence on maximal paths](Mpst/Scoped/AsyncPruningProperties.lean) ·
   [Lean finite refinement refutations](Mpst/Scoped/AsyncRefutation.lean) ·
   [Lean classification of terminal failures](Mpst/Scoped/AsyncFailure.lean) ·
   [Lean preservation of linear refutations](Mpst/Scoped/AsyncRefutationPrefix.lean) ·

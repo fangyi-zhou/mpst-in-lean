@@ -170,6 +170,7 @@
 170. Distinguish a candidate waiting for input when the tester reaches an output after deferred inputs from other peers.
 171. Distinguish a deferred tester input whose head signature the candidate refuses.
 172. Transfer absent channel actions through characteristic projection and derive orphan or starvation witnesses after deferring inputs.
+173. Recover absent guards from maximal paths and construct witnesses for an infinite input search or a terminated tester with deferred inputs.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

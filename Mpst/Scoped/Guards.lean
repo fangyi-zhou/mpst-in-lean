@@ -87,4 +87,74 @@ theorem Local.Step.allGuards {allowed : Direction × Role → Prop} {direction :
   | selectTail selected => exact ⟨valid.1, selected.allGuards valid.2.2⟩
   | unfold _ ih => exact ih (valid.unfold)
 
+local notation "L" => Local Role Label SortName
+local notation "Move" => (Direction × Role × Label × List SortName)
+
+private abbrev localMove (action : Move) : L depth → L depth → Prop :=
+  Local.Step action.1 action.2.1 action.2.2.1 action.2.2.2
+
+private abbrev Respects (type : L depth) (allowed : Direction × Role → Prop) : Prop :=
+  ∀ {trace : List Move} {state next : L depth} {action : Move},
+    Run localMove trace type state → localMove action state next → allowed (action.1, action.2.1)
+
+private theorem respects_after_step {allowed : Direction × Role → Prop} {before after : L depth}
+    {action : Move} (valid : Respects before allowed) (step : localMove action before after) :
+    Respects after allowed :=
+  fun run later => valid (.cons step run) later
+
+private theorem respects_after_unfold {allowed : Direction × Role → Prop} {body : L (depth + 1)}
+    (valid : Respects (.mu body) allowed) : Respects body.unfold allowed := by
+  intro trace state next action run move
+  cases run with
+  | empty => exact valid .empty (Local.Step.unfold move)
+  | cons step rest => exact valid (.cons (Local.Step.unfold step) rest) move
+
+mutual
+  private theorem guards_of_closed_instance (allowed : Direction × Role → Prop) :
+      ∀ {source : Nat} (type : L source) (sigma : Fin source → L 0),
+        Respects (type.substitute sigma) allowed → type.AllGuards allowed
+    | _, .end, _, _ => trivial
+    | _, .var _, _, _ => trivial
+    | _, .mu body, sigma, valid => by
+      have unfolds : Respects (body.substitute (liftSubstitution sigma)).unfold allowed :=
+        respects_after_unfold valid
+      rw [Term.unfold_liftSubstitution] at unfolds
+      exact guards_of_closed_instance allowed body _ unfolds
+    | _, .branch (direction, peer) label sorts first rest, sigma, valid => by
+      have head : localMove (direction, peer, label, sorts)
+          ((Term.branch (direction, peer) label sorts first rest).substitute sigma) (first.substitute sigma) :=
+        .selectHead
+      have tail {other payload next} (member : rest.Selects other payload next) :
+          localMove (direction, peer, other, payload)
+            ((Term.branch (direction, peer) label sorts first rest).substitute sigma) (next.substitute sigma) :=
+        .selectTail (member.substitute sigma)
+      exact ⟨valid .empty head,
+        guards_of_closed_instance allowed first sigma (respects_after_step valid head),
+        alternative_guards_of_closed_instance allowed rest sigma
+          (fun _ _ _ member => respects_after_step valid (tail member))⟩
+
+  private theorem alternative_guards_of_closed_instance (allowed : Direction × Role → Prop) :
+      ∀ {source : Nat} (rest : Branches (Direction × Role) Label SortName source) (sigma : Fin source → L 0),
+        (∀ label sorts next, rest.Selects label sorts next → Respects (next.substitute sigma) allowed) →
+          rest.AllGuards allowed
+    | _, .nil, _, _ => trivial
+    | _, .cons label sorts next rest, sigma, valid =>
+      ⟨guards_of_closed_instance allowed next sigma (valid label sorts next .here),
+        alternative_guards_of_closed_instance allowed rest sigma
+          (fun label sorts next member => valid label sorts next (.there member))⟩
+end
+
+/-- Every guard in a closed type is exercised by some finite local run.
+Thus a predicate on reachable actions can be checked on the scoped syntax. -/
+theorem Local.allGuards_of_reachable_steps {type : L 0} {allowed : Direction × Role → Prop}
+    (valid : ∀ {trace : List Move} {state next : L 0} {action : Move},
+      Run (fun a => Local.Step a.1 a.2.1 a.2.2.1 a.2.2.2) trace type state →
+        Local.Step action.1 action.2.1 action.2.2.1 action.2.2.2 state next →
+        allowed (action.1, action.2.1)) :
+    type.AllGuards allowed := by
+  apply guards_of_closed_instance allowed type Term.var
+  rw [Term.substitute_var]
+  intro trace state next action runs step
+  exact @valid trace state next action runs step
+
 end Mpst.Scoped

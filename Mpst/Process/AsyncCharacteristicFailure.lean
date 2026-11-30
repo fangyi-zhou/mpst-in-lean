@@ -559,6 +559,82 @@ theorem exists_error_replacement_of_omitted_action [DecidableEq Label]
       simpa [channel, no_pending_inputs_from (notQueued rfl)] using shape
     · exact TypeMayAct.not_of_allGuards peerAbsent
 
+/-- An exhausted tester with only deferred inputs left distinguishes
+a candidate that tries an action beyond the matched tester trace. -/
+theorem exists_error_replacement_of_terminal_right_ended_with_inputs [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole peer : Fin n} {direction : Direction}
+    {tester testerNext expected candidate candidateNext residual : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {pending : List (Scoped.Local.Async.Action (Fin n) Label SortName)}
+    {label : Label} {sorts : List SortName}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (candidatePeers : Global.peersDistinct hole candidate)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) pending)
+    (deferred : ∀ action ∈ pending, action.direction = .receive)
+    (legal : ∀ action ∈ pending,
+      (⟨direction, peer, label, sorts⟩ : Scoped.Local.Async.Action (Fin n) Label SortName).CanOvertake action)
+    (finished : Local.Exposes testerNext .end)
+    (ready : Local.Step direction peer label sorts candidateNext residual) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  refine exists_error_replacement_of_omitted_action value testerValid expectedValid refines candidatePeers
+    testRun ownRun matched deferred ?_
+    (TypeMayAct.allGuards_of_not (TypeMayAct.not_of_exposes_end finished direction peer)) ⟨label, sorts, residual, ready⟩
+  rintro rfl action present
+  exact Ne.symm (legal action present).2
+
+/-- An infinite sequence of inputs from other peers gives a starvation
+witness when the tester continuation has that single maximal path. -/
+theorem exists_error_replacement_of_absent_input_path [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole peer : Fin n}
+    {tester testerNext expected candidate candidateNext residual : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {pending : List (Scoped.Local.Async.Action (Fin n) Label SortName)}
+    {path : Scoped.Local.Async.Path (Scoped.Local.Async.Action (Fin n) Label SortName)}
+    {label : Label} {sorts : List SortName}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (candidatePeers : Global.peersDistinct hole candidate)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) pending)
+    (guarded : testerNext.guarded) (distinct : testerNext.distinctLabels)
+    (unique : ∀ other, Scoped.Local.Async.Follows Local.observes testerNext other → other = path)
+    (absent : ∀ index, ∃ prior,
+      (Scoped.Local.Async.Path.prepend pending path).atIndex index = some prior ∧
+        (⟨.receive, peer, label, sorts⟩ : Scoped.Local.Async.Action (Fin n) Label SortName).CanOvertake prior)
+    (ready : Local.Step .receive peer label sorts candidateNext residual) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  open Scoped.Local.Async in
+  have seenOnlyOtherInputs (action : Action (Fin n) Label SortName)
+      (seen : (Path.prepend pending path).Occurs (· = action)) :
+      action.direction = .receive ∧ peer ≠ action.peer := by
+    obtain ⟨index, _, selected, rfl⟩ := seen
+    obtain ⟨prior, atIndex, legal⟩ := absent index
+    obtain rfl := Option.some.inj (selected.symm.trans atIndex)
+    exact legal
+  have deferred (action : Scoped.Local.Async.Action (Fin n) Label SortName) (present : action ∈ pending) :=
+    seenOnlyOtherInputs action (Scoped.Local.Async.Path.occurs_prepend.mpr (.inl ⟨action, present, rfl⟩))
+  refine exists_error_replacement_of_omitted_action value testerValid expectedValid refines candidatePeers
+    testRun ownRun matched (fun action member => (deferred action member).1)
+    (fun _ action member => Ne.symm (deferred action member).2) ?_ ⟨label, sorts, residual, ready⟩
+  apply Scoped.Local.Async.allGuards_of_maximal_paths guarded distinct
+  intro other follows index action atIndex same
+  rw [unique other follows] at atIndex
+  have observed := seenOnlyOtherInputs action
+    (Scoped.Local.Async.Path.occurs_prepend.mpr (.inr ⟨index, action, atIndex, rfl⟩))
+  exact observed.2 (congrArg Prod.snd same).symm
+
 /-- A deferred tester input with an incompatible signature reaches the
 head of the candidate's awaited channel. Earlier inputs can remain
 queued from other peers. -/

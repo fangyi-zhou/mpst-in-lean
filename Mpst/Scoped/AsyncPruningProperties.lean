@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncPrunedTrace
+import Mpst.Scoped.Guards
 
 namespace Mpst.Scoped.Local.Async
 
@@ -107,5 +108,92 @@ theorem Prunes.source_path {source : Observe Role Label SortName A} {resolve : D
     exact .inl ⟨ended, observed⟩
   · obtain ⟨residual, moved, continues⟩ := chosen.back_step move
     exact .inr ⟨action, residual, head, moved, next, continues, tail⟩
+
+/-- An action present in the syntax of a validated local type occurs on
+at least one maximal path. -/
+theorem allGuards_of_maximal_paths [DecidableEq Label] {type : Local Role Label SortName 0}
+    {allowed : Direction × Role → Prop}
+    (guarded : type.guarded) (distinct : type.distinctLabels)
+    (eachPath : ∀ path, Follows observes type path →
+      ∀ index action, path.atIndex index = some action → allowed (action.direction, action.peer)) :
+    type.AllGuards allowed := by
+  apply Local.allGuards_of_reachable_steps
+  intro trace state next action walked moves
+  let pack (action : Direction × Role × Label × List SortName) : Act :=
+    ⟨action.1, action.2.1, action.2.2.1, action.2.2.2⟩
+  have prefixRun :
+      Run (fun act : Act => Local.Step act.direction act.peer act.label act.sorts)
+        (trace.map pack) type state := by
+    clear moves guarded distinct eachPath
+    induction walked with
+    | empty => exact .empty
+    | cons step _ ih => exact .cons step ih
+  have whole := prefixRun.append (.cons (event := pack action) moves .empty)
+  obtain ⟨tree, residual, prunes, walkedPrefix⟩ :=
+    exists_pruning_of_local_run (resolve := .send) guarded distinct whole
+  obtain ⟨tail, walks⟩ := Tree.exists_path residual
+  let path := Path.prepend (trace.map pack ++ [pack action]) tail
+  have full := prunes.source_path (walkedPrefix.prepend_path walks)
+  have seen : path.Occurs (· = pack action) :=
+    Path.occurs_prepend.mpr (.inl ⟨pack action, List.mem_append_right _ List.mem_cons_self, rfl⟩)
+  obtain ⟨index, _, head, rfl⟩ := seen
+  exact eachPath path full index (pack action) head
+
+private theorem Prunes.resolved_step_eq {source : Observe Role Label SortName A} {resolve : Direction}
+    {state : A} {tree left right : BranchTree} {first last : Act}
+    (pruned : Prunes resolve source state tree)
+    (resolved : first.direction = resolve)
+    (step : ObservedStep Tree.observes first.direction first.peer first.label first.sorts tree left)
+    (other : ObservedStep Tree.observes last.direction last.peer last.label last.sorts tree right) :
+    first = last ∧ left = right := by
+  obtain ⟨direction, peer, label, sorts⟩ := first
+  obtain ⟨kind, sender, name, signature⟩ := last
+  change direction = resolve at resolved
+  subst direction
+  obtain ⟨visible, firstHead, firstStep⟩ := step
+  obtain ⟨_, otherHead, otherStep⟩ := other
+  obtain ⟨_, _, selection⟩ := pruned.heads
+  change tree.head = visible at firstHead
+  rw [firstHead] at selection
+  rw [← Tree.observes_functional firstHead otherHead] at otherStep
+  change Head.Step resolve peer label sorts visible left at firstStep
+  change Head.Step kind sender name signature visible right at otherStep
+  cases firstStep with
+  | choose firstMember =>
+    cases selection with
+    | retain impossible _ => exact (impossible rfl).elim
+    | select _ =>
+      cases otherStep with
+      | choose otherMember =>
+        obtain ⟨rfl, rfl, rfl⟩ := Alternative.mk.inj
+          ((List.mem_singleton.mp firstMember).trans (List.mem_singleton.mp otherMember).symm)
+        exact ⟨rfl, rfl⟩
+
+/-- A path that uses only the pruned direction is the only maximal path
+of that pruning. At each visited node the selected direction has one branch. -/
+theorem Prunes.unique_path_of_resolved_actions
+    {source : Observe Role Label SortName A} {resolve : Direction} {state : A} {tree : BranchTree}
+    {first last : Linear} (pruned : Prunes resolve source state tree)
+    (walks : Follows Tree.observes tree first) (other : Follows Tree.observes tree last)
+    (fixed : ∀ index action, first.atIndex index = some action → action.direction = resolve) :
+    first = last := by
+  have agrees (index : Nat) : first.atIndex index = last.atIndex index := by
+    induction index generalizing state tree first last with
+    | zero | succ index ih =>
+      rcases (Follows.eq_1 _ _ _).mp walks with ⟨ends, exposed⟩ | ⟨a, after, head, step, tail⟩
+      · rcases (Follows.eq_1 _ _ _).mp other with ⟨stops, _⟩ | ⟨_, _, _, ⟨_, seen, moves⟩, _⟩
+        · rw [Path.eq_end ends, Path.eq_end stops]
+        · rw [Tree.observes_functional seen exposed] at moves
+          cases moves
+      · rcases (Follows.eq_1 _ _ _).mp other with ⟨_, exposed⟩ | ⟨b, next, firstAt, moves, pending⟩
+        · obtain ⟨_, seen, takes⟩ := step
+          rw [Tree.observes_functional seen exposed] at takes
+          cases takes
+        · obtain ⟨rfl, rfl⟩ := pruned.resolved_step_eq (fixed 0 a head) step moves
+          first
+          | exact head.trans firstAt.symm
+          | obtain ⟨_, _, rest⟩ := pruned.back_step step
+            exact ih rest tail pending (fun k action shown => fixed (k + 1) action shown)
+  exact Path.ext (funext agrees)
 
 end Mpst.Scoped.Local.Async

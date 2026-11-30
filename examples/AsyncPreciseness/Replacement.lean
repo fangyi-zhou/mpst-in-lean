@@ -293,4 +293,52 @@ example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (F
   obtain rfl := List.mem_singleton.mp member
   exact ⟨rfl, by decide⟩
 
+private def heartbeats : ThreePartyEndpoint :=
+  .mu (.branch (.receive, 2) "Heartbeat" [] (.var 0) .nil)
+
+private def heartbeatAction : Scoped.Local.Async.Action (Fin 3) String Unit :=
+  ⟨.receive, 2, "Heartbeat", []⟩
+
+private def heartbeatPath :
+    Scoped.Local.Async.Path (Scoped.Local.Async.Action (Fin 3) String Unit) :=
+  ⟨fun _ => some heartbeatAction, fun _ stopped => by cases stopped⟩
+
+private theorem heartbeats_unique (path : Scoped.Local.Async.Path _) :
+    Scoped.Local.Async.Follows Scoped.Local.observes heartbeats path → path = heartbeatPath := by
+  open Scoped.Local Scoped.Local.Async in
+  intro follows
+  have exposes : observes heartbeats (.choice .receive 2 ⟨"Heartbeat", [], heartbeats⟩ []) :=
+    ⟨_, .unfold .branch, rfl⟩
+  have fixed (index : Nat) (other : Path _) (walks : Follows observes heartbeats other) :
+      other.atIndex index = some heartbeatAction := by
+    induction index generalizing other with
+    | zero | succ index ih =>
+      rcases (Follows.eq_1 _ _ _).mp walks with ⟨_, done⟩ | ⟨action, state, head, ⟨_, seen, move⟩, rest⟩
+      · cases observes_functional done exposes
+      · rw [observes_functional seen exposes] at move
+        obtain ⟨dir, peer, label, sorts⟩ := action
+        change Head.Step dir peer label sorts (.choice .receive 2 ⟨"Heartbeat", [], heartbeats⟩ []) state at move
+        cases move with
+        | choose member =>
+          obtain ⟨rfl, rfl, rfl⟩ := Scoped.Local.Alternative.mk.inj (List.mem_singleton.mp member)
+          first
+          | exact head
+          | exact ih _ rest
+  exact Path.ext (funext (fun index => fixed index path follows))
+
+-- The tester can keep receiving Heartbeat from role 2 forever. The
+-- replacement awaits Ack from role 1, which never sends to the hole.
+example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (Fin 3) String Value 0),
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues heartbeats ∧
+      Typed program waitsForAck ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  have valid : heartbeats.guarded ∧ heartbeats.distinctLabels ∧ Scoped.Global.peersDistinct (0 : Fin 3) heartbeats :=
+    ⟨by decide, by decide, ⟨by decide, trivial, trivial⟩⟩
+  have candidatePeers : Scoped.Global.peersDistinct (0 : Fin 3) waitsForAck :=
+    ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩
+  exact exists_error_replacement_of_absent_input_path
+    (path := heartbeatPath) (fun _ => ()) valid valid (.inl rfl) candidatePeers
+    .empty .empty (.empty []) (by decide) (by decide) heartbeats_unique
+    (fun _ => ⟨heartbeatAction, rfl, rfl, by decide⟩)
+    (show Scoped.Local.Step .receive 1 "Ack" [] waitsForAck _ from .selectHead)
+
 end Mpst.Examples.AsyncPreciseness

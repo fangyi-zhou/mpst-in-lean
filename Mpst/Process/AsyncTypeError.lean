@@ -40,6 +40,14 @@ theorem TypeMayAct.not_of_allGuards {type : L} {direction : Direction} {peer : F
   obtain ⟨_, _, _, acted⟩ := ready
   exact (acted.allGuards remains).1 rfl
 
+theorem TypeMayAct.allGuards_of_not {type : L} {direction : Direction} {peer : Fin n}
+    (absent : ¬ TypeMayAct type direction peer) : type.AllGuards (· ≠ (direction, peer)) := by
+  apply Local.allGuards_of_reachable_steps
+  intro trace current next action ran step same
+  obtain ⟨dir, other, label, sorts⟩ := action
+  have ⟨rfl, rfl⟩ := Prod.mk.inj same
+  exact absent ⟨trace, current, ran, label, sorts, next, step⟩
+
 /-- Communication errors witnessed by endpoints and FIFO signatures alone. -/
 inductive TypeError (types : Types) : Prop where
   | mismatch (channel : Cfsm.Channel n) (label : Label) (sorts : List SortName)
