@@ -341,4 +341,41 @@ example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (F
     (fun _ => ⟨heartbeatAction, rfl, rfl, by decide⟩)
     (show Scoped.Local.Step .receive 1 "Ack" [] waitsForAck _ from .selectHead)
 
+private def triggerThenRequest : ThreePartyEndpoint :=
+  input 2 "Trigger"
+    (.branch (.send, 1) "Request" [] (.branch (.send, 2) "Early" [] (input 1 "Ack" .end) .nil) .nil)
+
+private def sendsEarlyThenWaits : ThreePartyEndpoint :=
+  .branch (.send, 2) "Early" [] waitsForAck .nil
+
+-- Early crosses the pending Request because it is sent to a different peer.
+-- The queued Early and Trigger are on channels the waiting roles cannot read.
+example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (Fin 3) String Value 0),
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues triggerThenRequest ∧
+      Typed program sendsEarlyThenWaits ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  let trigger : Scoped.Global.LocalAction (Fin 3) String Unit := (.receive, 2, "Trigger", [])
+  let request : Scoped.Global.LocalAction (Fin 3) String Unit := (.send, 1, "Request", [])
+  let early : Scoped.Global.LocalAction (Fin 3) String Unit := (.send, 2, "Early", [])
+  have valid : triggerThenRequest.guarded ∧ triggerThenRequest.distinctLabels ∧
+      Scoped.Global.peersDistinct (0 : Fin 3) triggerThenRequest :=
+    ⟨by decide, by decide,
+      ⟨by decide, ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩, trivial⟩⟩
+  have candidateValid : Scoped.Global.peersDistinct (0 : Fin 3) sendsEarlyThenWaits :=
+    ⟨by decide, ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩, trivial⟩
+  have tested : Run Scoped.Global.localStep [trigger, request, early] triggerThenRequest (input 1 "Ack" .end) :=
+    .cons .selectHead (.cons .selectHead (.cons .selectHead .empty))
+  have actual : Run Scoped.Global.localStep [early] sendsEarlyThenWaits waitsForAck := .cons .selectHead .empty
+  refine exists_error_replacement_of_pending_output_deadlock (pending := [trigger.toAsyncAction]) (later := [])
+    (active := 1) (label := "Request") (sorts := []) (fun _ => ()) valid valid (.inl rfl) candidateValid
+    tested actual ?_ ?_ (show Scoped.Local.Ready waitsForAck .receive 1 from ⟨"Ack", [], _, .selectHead⟩)
+  · refine .advance early.toAsyncAction [trigger.toAsyncAction, request.toAsyncAction] [] ?_ (.empty _)
+    intro action member
+    rcases List.mem_cons.mp member with rfl | last
+    · exact .inl rfl
+    · obtain rfl := List.mem_singleton.mp last
+      exact .inr (by decide)
+  · intro action member
+    obtain rfl := List.mem_singleton.mp member
+    exact ⟨rfl, by decide⟩
+
 end Mpst.Examples.AsyncPreciseness

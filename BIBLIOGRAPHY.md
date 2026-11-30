@@ -109,6 +109,7 @@
   Table 3. The Lean deadlock predicate requires empty queues on the channels
   participants are currently awaiting. This covers the output barrier after
   deferred inputs from other peers in the proof of Proposition C.23.
+  The checked witness also permits buffered sends anticipated from later rounds.
   Lean uses equal payload signatures when matching actions. Proposition B.6
   motivates the soundness argument. Lean constructs a single-input pruning
   from fair reference runs with fixed peer output choices. FIFO replay then

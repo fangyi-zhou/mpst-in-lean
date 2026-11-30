@@ -40,7 +40,8 @@ private theorem characteristic_peers_wait_on_output {hole peer : Fin n} {tester 
     {label : Label} {sorts : List SortName} {endpoints : Ends}
     (different : hole ≠ peer) (projected : Global.CharacteristicPeers hole tester endpoints)
     (output : Local.Step .send peer label sorts tester next) :
-    ∀ role, role ≠ hole → ∃ sender, Local.Ready (endpoints role) .receive sender := by
+    ∀ role, role ≠ hole → ∃ sender, Local.Ready (endpoints role) .receive sender ∧
+      (sender = hole → role = peer) := by
   obtain ⟨_, exposed, choose⟩ := output.exposes
   cases choose with
   | select _ =>
@@ -53,13 +54,47 @@ private theorem characteristic_peers_wait_on_output {hole peer : Fin n} {tester 
           some ((.receive, hole), true, Global.relayRing hole peer) := by
         simp [Global.characteristicPeerChoice, different.symm, Global.opposite]
       obtain ⟨_, waits⟩ := peer_initial_action exposed peerType plan
-      exact ⟨hole, _, _, _, waits⟩
+      exact ⟨hole, ⟨_, _, _, waits⟩, fun _ => rfl⟩
     · obtain ⟨sender, remaining, front⟩ := Global.relayRing_first_receive outside active
       have plan : Global.characteristicPeerChoice hole role peer .send =
           some ((.receive, sender), false, remaining) := by
         simp [Global.characteristicPeerChoice, outside, active, front]
       obtain ⟨_, waits⟩ := peer_initial_action exposed peerType plan
-      exact ⟨sender, _, _, _, waits⟩
+      exact ⟨sender, ⟨_, _, _, waits⟩, fun same =>
+        (Global.relayRing_sender_away different.symm front same).elim⟩
+
+private theorem characteristic_deadlock_with_pending_sends {hole active awaited : Fin n} {tester candidate next : L}
+    {label : Label} {sorts : List SortName} {state : Types}
+    (atHole : state.endpoints hole = candidate)
+    (projected : Global.CharacteristicPeers hole tester state.endpoints)
+    (different : hole ≠ active) (output : Local.Step .send active label sorts tester next)
+    (input : Local.Ready candidate .receive awaited)
+    (peerQueues : ∀ channel : Cfsm.Channel n, channel.receiver ≠ hole →
+      (channel.sender ≠ hole ∨ channel.receiver = active) → state.queues channel = [])
+    (inputQueue : ∀ channel : Cfsm.Channel n, channel.receiver = hole → channel.sender = awaited →
+      state.queues channel = []) :
+    TypeError state := by
+  have peersWait := characteristic_peers_wait_on_output different projected output
+  have awaits : Local.Ready (state.endpoints hole) .receive awaited := atHole.symm ▸ input
+  refine .deadlock ?_ ⟨hole, awaited, awaits⟩ ?_
+  · intro role
+    by_cases isHole : role = hole
+    · subst role
+      exact .inr ⟨awaited, awaits⟩
+    · obtain ⟨sender, waiting, _⟩ := peersWait role isHole
+      exact .inr ⟨sender, waiting⟩
+  · intro channel waits
+    by_cases isHole : channel.receiver = hole
+    · obtain ⟨_, _, _, actual⟩ := waits
+      rw [isHole] at actual
+      obtain ⟨_, _, _, planned⟩ := awaits
+      exact inputQueue channel isHole (actual.direction_peer planned).2
+    · obtain ⟨sender, ⟨_, _, _, expected⟩, whenFromHole⟩ := peersWait channel.receiver isHole
+      obtain ⟨_, _, _, actual⟩ := waits
+      have sameSender := (actual.direction_peer expected).2
+      by_cases fromHole : channel.sender = hole
+      · exact peerQueues channel isHole (.inr (whenFromHole (sameSender.symm.trans fromHole)))
+      · exact peerQueues channel isHole (.inl fromHole)
 
 /-- When the tester needs an output and the candidate is awaiting an
 input, all peers are waiting. The candidate can have other queued inputs. -/
@@ -72,22 +107,9 @@ theorem characteristic_deadlock_input_output {hole active awaited : Fin n} {test
     (peerQueues : ∀ channel : Cfsm.Channel n, channel.receiver ≠ hole → state.queues channel = [])
     (inputQueue : ∀ channel : Cfsm.Channel n, channel.receiver = hole → channel.sender = awaited →
       state.queues channel = []) :
-    TypeError state := by
-  have peersWait := characteristic_peers_wait_on_output different projected output
-  have awaits : Local.Ready (state.endpoints hole) .receive awaited := atHole.symm ▸ input
-  refine .deadlock ?_ ⟨hole, awaited, awaits⟩ ?_
-  · intro role
-    by_cases isHole : role = hole
-    · subst role
-      exact .inr ⟨awaited, awaits⟩
-    · exact .inr (peersWait role isHole)
-  · intro channel waits
-    by_cases isHole : channel.receiver = hole
-    · obtain ⟨_, _, _, actual⟩ := waits
-      rw [isHole] at actual
-      obtain ⟨_, _, _, planned⟩ := awaits
-      exact inputQueue channel isHole (actual.direction_peer planned).2
-    · exact peerQueues channel isHole
+    TypeError state :=
+  characteristic_deadlock_with_pending_sends atHole projected different output input
+    (fun channel outside _ => peerQueues channel outside) inputQueue
 
 private theorem send_to_ended {source : Types} {channel : Cfsm.Channel n}
     {label : Label} {sorts : List SortName} {next : L}
@@ -120,13 +142,14 @@ theorem characteristic_failure_candidate_ended {hole : Fin n} {tester candidate 
     cases direction with
     | send =>
       have waits := characteristic_peers_wait_on_output distinct projected move
-      obtain ⟨sender, ready⟩ := waits peer distinct.symm
+      obtain ⟨sender, ready, _⟩ := waits peer distinct.symm
       refine ⟨[], .initial endpoints, .empty, .deadlock (fun role => ?_)
         ⟨peer, sender, ready⟩ (fun _ _ => rfl)⟩
       by_cases here : role = hole
       · subst role
         exact .inl holeDone
-      · exact .inr (waits role here)
+      · obtain ⟨other, waiting, _⟩ := waits role here
+        exact .inr ⟨other, waiting⟩
     | receive =>
       have plan : Global.characteristicPeerChoice hole peer peer .receive =
           some ((.send, hole), true, Global.relayRing hole peer) := by
@@ -722,6 +745,41 @@ theorem exists_error_replacement_of_input_output_barrier [DecidableEq Label]
     simp [queues, outside]
   · intro channel atCandidate sender
     simp only [queues, atCandidate, ite_true, sender]
+    exact no_pending_inputs_from (fun action member => (deferred action member).2)
+
+/-- The first unmatched tester output blocks the relay when the
+candidate awaits an input with no queued message. Already anticipated
+outputs are queued on channels outside the awaited relay channels. -/
+theorem exists_error_replacement_of_pending_output_deadlock [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole active awaited : Fin n}
+    {tester testerNext expected candidate candidateNext : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {pending later : List (Scoped.Local.Async.Action (Fin n) Label SortName)}
+    {label : Label} {sorts : List SortName}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester) (candidateValid : Global.peersDistinct hole candidate)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) (pending ++ ⟨.send, active, label, sorts⟩ :: later))
+    (deferred : ∀ action ∈ pending, action.direction = .receive ∧ action.peer ≠ awaited)
+    (input : Local.Ready candidateNext .receive awaited) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_from_characteristic_run value testerValid expectedValid refines
+  intro endpoints atHole projected
+  obtain ⟨trace, state, boundary, _, ran, reachedHole, reachedPeers, output, distinct, queueShape⟩ :=
+    Global.characteristic_fifo_before_pending_output testerValid.2.2 candidateValid atHole projected
+      testRun ownRun matched (fun action member => (deferred action member).1) rfl
+  refine ⟨trace, state, ran,
+    characteristic_deadlock_with_pending_sends reachedHole reachedPeers distinct output input ?_ ?_⟩
+  · intro channel receiver accessible
+    simp only [queueShape channel accessible, ite_eq_right receiver]
+  · intro channel receiver sender
+    have outside : channel.sender ≠ hole := fun same => channel.distinct (same.trans receiver.symm)
+    rw [queueShape channel (.inl outside), ite_eq_left receiver, sender]
     exact no_pending_inputs_from (fun action member => (deferred action member).2)
 
 /-- A terminated replacement is distinguished after any matched prefix
