@@ -222,6 +222,24 @@ theorem receive_at_same_history {run reference : Exec} {hole : Fin n} {channel :
     exact (earlier channel.sender sender).filterMap _
   exact receive_eq_of_common_send_prefix fired copied initial (atHole.symm ▸ history) sends
 
+/-- Executions started from the same types and queues agree on the next
+receive signature at any common hole history when they use the same
+peer output policy. -/
+theorem receive_at_same_history_of_common_peer_outputs
+    {run reference : Exec} {hole : Fin n} {channel : Cfsm.Channel n}
+    {paths : Fin n → Path Act} {tested time : Nat} {first second : Label × List SortName}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (usesRun : UsesPeerOutputs paths run hole) (usesReference : UsesPeerOutputs paths reference hole)
+    (initial : reference.states 0 = run.states 0)
+    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (atHole : channel.receiver = hole)
+    (history : endpointTrace hole (run.traceBefore tested) = endpointTrace hole (reference.traceBefore time))
+    (fired : run.events tested = some ⟨.receive, channel, first⟩)
+    (copied : reference.events time = some ⟨.receive, channel, second⟩) : first = second :=
+  have sameTypes role (_ : role ≠ hole) := congrArg (fun config : Types => config.endpoints role) initial
+  receive_at_same_history fair live (usesReference.copies usesRun sameTypes valid)
+    (congrArg Configuration.queues initial.symm) sameTypes valid atHole history fired copied
+
 /-- Peer output copying and a compatible refined path at the hole force
 the reference to include every action already performed by the peers. -/
 theorem peer_paths_extend_of_copying_outputs {run reference : Exec} {hole : Fin n} {path : Path Act}

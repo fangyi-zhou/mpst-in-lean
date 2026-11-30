@@ -149,7 +149,7 @@
   [Lean queued-message progress under cofinal channel counts](Mpst/Theory/FifoLivenessTransfer.lean) ·
   [Lean FIFO liveness transfer along aligned SISO paths](Mpst/Scoped/AsyncExecutionLiveness.lean) ·
   [Lean fair alignment from compatible reference paths](Mpst/Scoped/AsyncPeerAlignment.lean) ·
-  [Lean fair scheduling with prescribed peer outputs](Mpst/Scoped/AsyncOutputPolicy.lean) ·
+  [Lean fair scheduling with a common deterministic peer output policy](Mpst/Scoped/AsyncOutputPolicy.lean) ·
   [Lean finite peer replay, input determinacy, and alignment under the hole refinement](Mpst/Scoped/AsyncPeerExtension.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·

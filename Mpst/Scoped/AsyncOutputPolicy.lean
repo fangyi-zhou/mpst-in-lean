@@ -146,6 +146,31 @@ theorem exists_fair_respecting_output_policy
   rw [← history time event.subject]
   exact moved.1.2.1 sends
 
+private def prefersPathOutput (paths : Fin n → Local.Async.Path Act) : Policy n Label SortName :=
+  fun role type history actual =>
+    ∀ action, (∃ tail, paths role = Local.Async.Path.prepend history tail) →
+      (paths role).atIndex history.length = some action → action.direction = .send →
+      (∃ next, Local.Step .send action.peer action.label action.sorts type next) → actual = action
+
+private theorem prefersPathOutput_viable (paths : Fin n → Local.Async.Path Act) :
+    Viable (prefersPathOutput paths) := by
+  classical
+  intro role type history peer ready
+  obtain ⟨label, sorts, next, ordinary⟩ := ready
+  by_cases canFollow : ∃ action, (∃ tail, paths role = Local.Async.Path.prepend history tail) ∧
+      (paths role).atIndex history.length = some action ∧ action.direction = .send ∧
+      (∃ next, Local.Step .send action.peer action.label action.sorts type next)
+  · obtain ⟨action, _, atIndex, direction, next, moves⟩ := canFollow
+    have samePeer := (moves.direction_peer ordinary).2
+    refine ⟨action.label, action.sorts, next, samePeer ▸ moves, ?_⟩
+    intro another _ atSame _ _
+    obtain rfl := Option.some.inj (atIndex.symm.trans atSame)
+    cases action
+    cases direction
+    cases samePeer
+    rfl
+  · exact ⟨label, sorts, next, ordinary, fun action earlier atIndex direction moves =>
+      (canFollow ⟨action, earlier, atIndex, direction, moves⟩).elim⟩
 /-- Follow prescribed outputs as long as a role's local history agrees
 with the prescribed path and its next prescribed output is available. -/
 theorem exists_fair_preferring_path_outputs (before : Types)
@@ -159,31 +184,92 @@ theorem exists_fair_preferring_path_outputs (before : Types)
         (∃ next, Local.Step .send action.peer action.label action.sorts
           ((run.states time).endpoints event.subject) next) →
         endpointAction event = action := by
+  obtain ⟨run, starts, fair, conforms⟩ :=
+    exists_fair_respecting_output_policy before (prefersPathOutput paths) (prefersPathOutput_viable paths)
+  exact ⟨run, starts, fair, fun time event action emitted sent => conforms time event emitted sent action⟩
+
+/-- The selected output depends only on the role, current endpoint, and its
+local history. At an exposed send it honors a legal prescribed output
+when available, and otherwise selects some legal output. -/
+noncomputable def preferredOutput (paths : Fin n → Local.Async.Path Act)
+    (role : Fin n) (type : L) (history : List Act) : Option Act := by
   classical
-  let allowed (role : Fin n) (type : L) (history : List Act) (actual : Act) :=
-    ∀ action, (∃ tail, paths role = Local.Async.Path.prepend history tail) →
-      (paths role).atIndex history.length = some action → action.direction = .send →
-      (∃ next, Local.Step .send action.peer action.label action.sorts type next) → actual = action
+  exact if possible : ∃ action : Act, action.direction = .send ∧
+      (∃ next, Local.Step .send action.peer action.label action.sorts type next) ∧
+      prefersPathOutput paths role type history action
+    then some possible.choose else none
+
+private theorem preferredOutput_viable (paths : Fin n → Local.Async.Path Act) :
+    Viable (fun role type history action => preferredOutput paths role type history = some action) := by
+  classical
+  intro role type history peer ready
+  obtain ⟨label, sorts, next, moves, prefers⟩ := prefersPathOutput_viable paths role type history peer ready
+  have possible : ∃ action : Act, action.direction = .send ∧
+      (∃ next, Local.Step .send action.peer action.label action.sorts type next) ∧
+      prefersPathOutput paths role type history action :=
+    ⟨⟨.send, peer, label, sorts⟩, rfl, ⟨next, moves⟩, prefers⟩
+  unfold preferredOutput
+  simp only [dite_eq_left possible]
+  obtain ⟨direction, ⟨target, selected⟩, _⟩ := possible.choose_spec
+  have samePeer := (selected.direction_peer moves).2
+  refine ⟨possible.choose.label, possible.choose.sorts, target, samePeer ▸ selected, ?_⟩
+  apply congrArg some
+  generalize possible.choose = action at direction samePeer ⊢
+  cases action
+  cases direction
+  cases samePeer
+  rfl
+
+private theorem preferredOutput_prefers {paths : Fin n → Local.Async.Path Act}
+    {role : Fin n} {type : L} {history : List Act} {action : Act}
+    (chosen : preferredOutput paths role type history = some action) :
+    prefersPathOutput paths role type history action := by
+  classical
+  unfold preferredOutput at chosen
+  split at chosen
+  next possible =>
+    obtain rfl := Option.some.inj chosen
+    exact possible.choose_spec.2.2
+  · cases chosen
+
+/-- Outside the hole, an execution uses the same output selection for
+each given endpoint and local history. -/
+def UsesPeerOutputs (paths : Fin n → Local.Async.Path Act) (run : Exec) (hole : Fin n) : Prop :=
+  ∀ time event, run.events time = some event → event.direction = .send → event.subject ≠ hole →
+    preferredOutput paths event.subject ((run.states time).endpoints event.subject)
+      (endpointTrace event.subject (run.traceBefore time)) = some (endpointAction event)
+
+/-- Keep deterministic output choices for all peers while choosing
+the hole's output preference separately. -/
+theorem exists_fair_preferring_hole_outputs (before : Types)
+    (paths : Fin n → Local.Async.Path Act) (hole : Fin n) (holePath : Local.Async.Path Act) :
+    ∃ run : Exec, run.states 0 = before ∧ run.Fair ∧ UsesPeerOutputs paths run hole ∧
+      ∀ time event action, run.events time = some event → event.direction = .send →
+        event.subject = hole →
+        let history := endpointTrace event.subject (run.traceBefore time)
+        (∃ tail, holePath = Local.Async.Path.prepend history tail) →
+        holePath.atIndex history.length = some action →
+        action.direction = .send →
+        (∃ next, Local.Step .send action.peer action.label action.sorts
+          ((run.states time).endpoints event.subject) next) →
+        endpointAction event = action := by
+  let allowed : Policy n Label SortName := fun role type history action =>
+    if role = hole then prefersPathOutput (fun _ => holePath) role type history action
+    else preferredOutput paths role type history = some action
   have viable : Viable allowed := by
     intro role type history peer ready
-    obtain ⟨label, sorts, next, ordinary⟩ := ready
-    by_cases canFollow : ∃ action, (∃ tail, paths role = Local.Async.Path.prepend history tail) ∧
-        (paths role).atIndex history.length = some action ∧ action.direction = .send ∧
-        (∃ next, Local.Step .send action.peer action.label action.sorts type next)
-    · obtain ⟨action, _, atIndex, direction, next, moves⟩ := canFollow
-      have samePeer := (moves.direction_peer ordinary).2
-      refine ⟨action.label, action.sorts, next, samePeer ▸ moves, ?_⟩
-      intro another _ atSame _ _
-      obtain rfl := Option.some.inj (atIndex.symm.trans atSame)
-      cases action
-      cases direction
-      cases samePeer
-      rfl
-    · exact ⟨label, sorts, next, ordinary, fun action earlier atIndex direction moves =>
-        (canFollow ⟨action, earlier, atIndex, direction, moves⟩).elim⟩
+    by_cases atHole : role = hole
+    · simpa only [allowed, ite_eq_left atHole] using
+        prefersPathOutput_viable (fun _ => holePath) role type history peer ready
+    · simpa only [allowed, ite_eq_right atHole] using preferredOutput_viable paths role type history peer ready
   obtain ⟨run, starts, fair, conforms⟩ := exists_fair_respecting_output_policy before allowed viable
-  exact ⟨run, starts, fair, fun time event action emitted sent =>
-    conforms time event emitted sent action⟩
+  refine ⟨run, starts, fair, ?_, ?_⟩
+  · intro time event emitted sends outside
+    simpa only [allowed, ite_eq_right outside] using conforms time event emitted sends
+  · intro time event action emitted sends atHole
+    have prefers := conforms time event emitted sends
+    simp only [allowed, ite_eq_left atHole] at prefers
+    exact prefers action
 
 private theorem head_after_prepend (history : List Act) (tail : Local.Async.Path Act) :
     (Local.Async.Path.prepend history tail).atIndex history.length = tail.atIndex 0 := by
@@ -201,6 +287,41 @@ def CopiesPeerOutputs (reference run : Exec) (hole : Fin n) : Prop :=
       endpointTrace event.subject (run.traceBefore tested) →
     event.direction = .send → endpointAction event = endpointAction actual
 
+private theorem copiesPeerOutputs_of_preference {reference replacement : Exec} {hole : Fin n}
+    (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (replacement.states 0).endpoints role)
+    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (prioritizes : ∀ time event, reference.events time = some event → event.direction = .send →
+      event.subject ≠ hole →
+      prefersPathOutput (fun role => endpointPath replacement role 0) event.subject
+        ((reference.states time).endpoints event.subject)
+        (endpointTrace event.subject (reference.traceBefore time)) (endpointAction event)) :
+    CopiesPeerOutputs reference replacement hole := by
+  intro time tested event actual fires emitted owner outside sameHistory sends
+  have sameInitial : (reference.states 0).endpoints event.subject =
+      (replacement.states 0).endpoints event.subject := sameTypes event.subject outside
+  have predicts :=
+    endpoint_eq_of_same_trace (run := reference) (reference := replacement)
+      sameInitial (valid event.subject outside) sameHistory
+  have moved := (Cfsm.Execution.event_step emitted).1
+  rw [← owner, ← predicts] at moved
+  have direction : actual.direction = .send :=
+    (moved.direction_peer (Cfsm.Execution.event_step fires).1).1.trans sends
+  have follows := endpointPath_prepend_traceBefore replacement event.subject tested
+  have head : (endpointPath replacement event.subject tested).atIndex 0 = some (endpointAction actual) :=
+    endpointPath_head_of_fired emitted owner.symm
+  refine prioritizes time event fires sends outside (endpointAction actual)
+    ⟨endpointPath replacement event.subject tested, ?_⟩ ?_ direction
+    ⟨(replacement.states (tested + 1)).endpoints event.subject, ?_⟩
+  · rwa [sameHistory]
+  · change (endpointPath replacement event.subject 0).atIndex _ = _
+    rw [sameHistory, follows, head_after_prepend]
+    exact head
+  · have actualStep : Local.Step actual.direction (peer actual) actual.message.1 actual.message.2
+        ((reference.states time).endpoints event.subject) ((replacement.states (tested + 1)).endpoints event.subject) :=
+      moved
+    rw [direction] at actualStep
+    exact actualStep
+
 /-- A fair reference can copy a replacement's output choices at every
 unchanged role while the two local histories agree. A divergence at a
 shared local history therefore has to come from an input. -/
@@ -211,30 +332,40 @@ theorem exists_fair_copying_peer_outputs (before : Types) (replacement : Exec) (
       CopiesPeerOutputs reference replacement hole := by
   obtain ⟨reference, starts, fair, prioritizes⟩ :=
     exists_fair_preferring_path_outputs before (fun role => endpointPath replacement role 0)
-  refine ⟨reference, starts, fair, ?_⟩
+  refine ⟨reference, starts, fair, copiesPeerOutputs_of_preference ?_ ?_ ?_⟩
+  · simpa only [starts] using sameTypes
+  · simpa only [starts] using valid
+  · exact fun time event fires sends _ action => prioritizes time event action fires sends
+
+/-- A fixed selection that prefers the replacement paths copies
+its peers' outputs at every shared local history. -/
+theorem UsesPeerOutputs.copiesReplacement {reference replacement : Exec} {hole : Fin n}
+    (uses : UsesPeerOutputs (fun role => endpointPath replacement role 0) reference hole)
+    (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (replacement.states 0).endpoints role)
+    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role)) :
+    CopiesPeerOutputs reference replacement hole :=
+  copiesPeerOutputs_of_preference sameTypes valid fun time event fires sends outside =>
+    preferredOutput_prefers (uses time event fires sends outside)
+
+/-- Two executions using the same selected output at each peer have
+matching peer outputs whenever their local histories coincide. -/
+theorem UsesPeerOutputs.copies {paths : Fin n → Local.Async.Path Act}
+    {reference run : Exec} {hole : Fin n}
+    (usesReference : UsesPeerOutputs paths reference hole) (usesRun : UsesPeerOutputs paths run hole)
+    (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role)) :
+    CopiesPeerOutputs reference run hole := by
   intro time tested event actual fires emitted owner outside sameHistory sends
-  have sameInitial : (reference.states 0).endpoints event.subject =
-      (replacement.states 0).endpoints event.subject := starts.symm ▸ sameTypes event.subject outside
-  have predicts :=
-    endpoint_eq_of_same_trace (run := reference) (reference := replacement)
-      sameInitial (starts.symm ▸ valid event.subject outside) sameHistory
+  have predicts := endpoint_eq_of_same_trace (run := reference) (reference := run)
+    (sameTypes event.subject outside) (valid event.subject outside) sameHistory
   have moved := (Cfsm.Execution.event_step emitted).1
   rw [← owner, ← predicts] at moved
   have direction : actual.direction = .send :=
     (moved.direction_peer (Cfsm.Execution.event_step fires).1).1.trans sends
-  have follows := endpointPath_prepend_traceBefore replacement event.subject tested
-  have head : (endpointPath replacement event.subject tested).atIndex 0 = some (endpointAction actual) :=
-    endpointPath_head_of_fired emitted owner.symm
-  refine prioritizes time event (endpointAction actual) fires sends
-    ⟨endpointPath replacement event.subject tested, ?_⟩ ?_ direction
-    ⟨(replacement.states (tested + 1)).endpoints event.subject, ?_⟩
-  · rwa [sameHistory]
-  · rw [sameHistory, follows, head_after_prepend]
-    exact head
-  · have actualStep : Local.Step actual.direction (peer actual) actual.message.1 actual.message.2
-        ((reference.states time).endpoints event.subject) ((replacement.states (tested + 1)).endpoints event.subject) :=
-      moved
-    rw [direction] at actualStep
-    exact actualStep
+  have first := usesReference time event fires sends outside
+  have second := usesRun tested actual emitted direction (owner ▸ outside)
+  rw [← owner] at second
+  rw [predicts, sameHistory, second] at first
+  exact (Option.some.inj first).symm
 
 end Mpst.Scoped.Async
