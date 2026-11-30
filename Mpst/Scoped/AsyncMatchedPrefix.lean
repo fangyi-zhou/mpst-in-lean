@@ -27,6 +27,58 @@ theorem MatchesPrefix.append_tested {performed tested pending : List Act}
     simpa only [List.append_assoc, List.cons_append] using
       MatchesPrefix.advance action skipped (later ++ extra) legal (by simpa only [List.append_assoc] using ih)
 
+/-- An unmatched output separates the tested trace into earlier rounds
+and later actions. Any selected later action has to be a send to a
+different peer. It can be supplied without running the later rounds. -/
+theorem MatchesPrefix.before_unmatched_output {performed tested before after : List Act} {barrier : Act}
+    (matched : MatchesPrefix performed tested (before ++ barrier :: after))
+    (sends : barrier.direction = .send) :
+    ∃ earlier later extra,
+      tested = earlier ++ barrier :: later ∧ MatchesPrefix performed (earlier ++ extra) before ∧
+      extra.Sublist performed ∧
+      ∀ action ∈ extra, action.direction = .send ∧ action.peer ≠ barrier.peer := by
+  generalize same : before ++ barrier :: after = pending at matched
+  induction matched with
+  | empty tested =>
+    subst tested
+    exact ⟨before, after, [], rfl, by simpa only [List.append_nil] using MatchesPrefix.empty before,
+      List.Sublist.slnil, fun _ member => (List.not_mem_nil member).elim⟩
+  | advance action skipped later legal _ ih =>
+    obtain ⟨front, back, extra, split, replay, subset, admissible⟩ := ih same
+    rcases List.append_eq_append_iff.mp split with ⟨between, rfl, tail⟩ | ⟨between, rfl, tail⟩
+    · subst later
+      refine ⟨skipped ++ action :: between, back, extra, ?_, ?_, subset.cons action, admissible⟩
+      · simp [List.append_assoc]
+      · have earlier : MatchesPrefix _ (skipped ++ between ++ extra) before := replay
+        simpa only [List.append_assoc, List.cons_append] using
+          (MatchesPrefix.advance action skipped (between ++ extra) legal
+            (by simpa only [List.append_assoc] using earlier))
+    · cases between with
+      | nil =>
+        simp only [List.append_nil, List.nil_append] at *
+        subst later
+        refine ⟨front ++ [action], back, extra, ?_, ?_, subset.cons action, admissible⟩
+        · simp [List.append_assoc]
+        · simpa only [List.append_assoc, List.singleton_append] using
+            (MatchesPrefix.advance action front extra legal replay)
+      | cons first middle =>
+        obtain ⟨rfl, rfl⟩ := List.cons.inj tail
+        have occurs : barrier ∈ front ++ barrier :: middle :=
+          List.mem_append_right _ List.mem_cons_self
+        have allowed := legal barrier occurs
+        have extraAllowed : action.direction = .send ∧ action.peer ≠ barrier.peer := by
+          cases direction : action.direction <;>
+            simp [Action.CanOvertake, direction, sends] at allowed ⊢
+          exact allowed
+        refine ⟨front, middle ++ action :: later, action :: extra, ?_, ?_, subset.cons_cons action, ?_⟩
+        · simp [List.append_assoc]
+        · exact .advance action front extra
+            (fun act member => legal act (List.mem_append_left _ member)) replay
+        · intro act member
+          rcases List.mem_cons.mp member with rfl | rest
+          · exact extraAllowed
+          · exact admissible act rest
+
 end Refinement
 
 private theorem compare_prepended {left right : List A} {first last : Path A}

@@ -85,6 +85,62 @@ private theorem defer_matched_inputs {hole : Fin n} {segment : List Fifo} {event
     · obtain rfl := List.mem_singleton.mp last
       exact could.2 (by simp only [Async.peer, reads, direction, same])
 
+/-- Defer all actions of one participant when those actions are receives.
+The other participants complete their original traces. The deferred
+messages remain queued in their per-channel order. -/
+theorem defer_endpoint_receives (hole : Fin n) {trace : List Fifo} {before final : Buffers}
+    (run : Run Cfsm.QueueStep trace before final)
+    (onlyInputs : ∀ action ∈ endpointTrace hole trace, action.direction = .receive) :
+    ∃ retained buffers, Run Cfsm.QueueStep retained before buffers ∧ endpointTrace hole retained = [] ∧
+      (∀ role, role ≠ hole → endpointTrace role retained = endpointTrace role trace) ∧
+      ∀ channel : Cfsm.Channel n, buffers channel =
+        (if channel.receiver = hole then endpointMessages .receive channel.sender (endpointTrace hole trace)
+          else []) ++ final channel := by
+  let retained := trace.filter fun event => !actsAt hole event
+  let delayed := trace.filter (actsAt hole)
+  have receives (event : Fifo) (member : event ∈ trace) (owner : event.subject = hole) :
+      event.direction = .receive :=
+    onlyInputs (endpointAction event) (event_visible member owner)
+  have ordered : Run Cfsm.QueueStep (retained ++ delayed) before final := by
+    have original : Run Cfsm.QueueStep (trace ++ []) before final := by
+      simpa only [List.append_nil] using run
+    have postponed := Cfsm.QueueStep.defer_receives (actsAt hole) original
+      (fun event present picked => receives event present (of_decide_eq_true picked)) ?_
+    · simpa only [retained, delayed, List.append_nil] using postponed
+    · intro event present chosen other appears reading sameChannel
+      have owner : event.subject = hole := of_decide_eq_true chosen
+      have otherOwner : other.subject = hole := by
+        simpa only [Cfsm.Event.subject, reading, sameChannel, receives event present owner] using owner
+      rw [List.append_nil] at appears
+      have enabled := (List.mem_filter.mp appears).2
+      simp [actsAt, otherOwner] at enabled
+  obtain ⟨buffers, keeps, delays⟩ := ordered.split_append retained
+  refine ⟨retained, buffers, keeps, ?_, ?_, ?_⟩
+  · exact endpointTrace_filter_of_constant _ _ _ false (fun event owner => by simp [actsAt, owner])
+  · intro role outside
+    exact endpointTrace_filter_of_constant _ _ _ true (fun event active => by simp [actsAt, active, outside])
+  · intro channel
+    have noSends : Cfsm.channelMessages .send channel delayed = [] := by
+      apply List.eq_nil_iff_forall_not_mem.mpr
+      intro message present
+      obtain ⟨event, kept, sent⟩ := List.mem_filterMap.mp present
+      obtain ⟨member, chosen⟩ := List.mem_filter.mp kept
+      have direction := receives event member (of_decide_eq_true chosen)
+      simp [direction] at sent
+    have balance := Cfsm.queue_balance id (fun move => move) delays channel
+    simp [noSends] at balance
+    rw [balance, ← endpointMessages_endpointTrace .receive]
+    have delayedTrace : endpointTrace channel.receiver delayed =
+        if channel.receiver = hole then endpointTrace hole trace else [] := by
+      by_cases owner : channel.receiver = hole
+      · simp only [owner, ite_true]
+        exact endpointTrace_filter_of_constant _ _ _ true (fun event active => by simp [actsAt, active])
+      · simp only [ite_eq_right owner]
+        exact endpointTrace_filter_of_constant _ _ _ false (fun event active => by simp [actsAt, active, owner])
+    change endpointMessages .receive channel.sender (endpointTrace channel.receiver delayed) ++ final channel = _
+    rw [delayedTrace]
+    split <;> rfl
+
 /-- The indicated input, including its signature, occupies the head of
 the queue into this participant. -/
 def QueuedInput (hole : Fin n) (action : Act) (queues : Buffers) : Prop :=
