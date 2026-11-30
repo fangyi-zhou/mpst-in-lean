@@ -122,6 +122,64 @@ private theorem endpointPath_prepend_event (run : Exec) (role : Fin n) (index : 
       simpa only [Option.toList_some, endpointTrace, List.filterMap_cons, ite_eq_right active, List.filterMap_nil,
         Path.prepend_nil] using endpointPath_skip_idle run role index idle
 
+theorem endpointPath_head_of_fired {run : Exec} {role : Fin n} {index : Nat} {event : Fifo}
+    (fired : run.events index = some event) (active : event.subject = role) :
+    (endpointPath run role index).atIndex 0 = some (endpointAction event) := by
+  have selected := first_selected (Nat.le_refl index) fired active
+    (fun _ later before => (Nat.not_lt_of_ge later before).elim)
+  exact (endpointPath_step selected).1
+
+private theorem endpointSelection_suffix (run : Exec) (role : Fin n) (start time : Nat) :
+    (run.suffix start).nextSelected (fun event => event.subject = role) time =
+      (run.nextSelected (fun event => event.subject = role) (start + time)).map
+        (fun (index, event) => (index - start, event)) := by
+  cases selected : run.nextSelected (fun event => event.subject = role) (start + time) with
+  | none =>
+    apply (Cfsm.Execution.nextSelected_none_iff _ _ _).mpr
+    have idle := (Cfsm.Execution.nextSelected_none_iff _ _ _).mp selected
+    exact fun i after event fired => idle (start + i) (Nat.add_le_add_left after _) event fired
+  | some found =>
+    obtain ⟨index, event⟩ := found
+    obtain ⟨bound, fired, active, earliest⟩ := Cfsm.Execution.nextSelected_spec selected
+    have atEnd : start + (index - start) = index := by omega
+    have occurs : (run.suffix start).events (index - start) = some event := by
+      simpa only [Cfsm.Execution.suffix, atEnd] using fired
+    exact first_selected (by omega) occurs active
+      (fun i after earlier other emits => earliest (start + i) (by omega) (by omega) other emits)
+
+/-- Restricting the global execution to a suffix also restricts each
+participant's executed path to that suffix. -/
+theorem endpointPath_suffix (run : Exec) (role : Fin n) (start time : Nat) :
+    endpointPath (run.suffix start) role time = endpointPath run role (start + time) := by
+  apply Path.ext
+  funext position
+  induction position generalizing time with
+  | zero =>
+    have paired := endpointSelection_suffix run role start time
+    cases selected : run.nextSelected (fun event => event.subject = role) (start + time) with
+    | none =>
+      rw [selected] at paired
+      exact (endpointPath_ended_iff.mpr paired).trans (endpointPath_ended_iff.mpr selected).symm
+    | some found =>
+      obtain ⟨index, event⟩ := found
+      rw [selected] at paired
+      exact (endpointPath_step paired).1.trans (endpointPath_step selected).1.symm
+  | succ position ih =>
+    have paired := endpointSelection_suffix run role start time
+    cases selected : run.nextSelected (fun event => event.subject = role) (start + time) with
+    | none =>
+      rw [selected] at paired
+      rw [Path.eq_end (endpointPath_ended_iff.mpr paired), Path.eq_end (endpointPath_ended_iff.mpr selected)]
+    | some found =>
+      obtain ⟨index, event⟩ := found
+      rw [selected] at paired
+      have bounds := (Cfsm.Execution.nextSelected_spec selected).1
+      have atEnd : start + (index - start) = index := by omega
+      rw [endpointPath_cons_selected paired, endpointPath_cons_selected selected]
+      change (endpointPath (run.suffix start) role (index - start + 1)).atIndex position =
+        (endpointPath run role (index + 1)).atIndex position
+      simpa only [← Nat.add_assoc, atEnd] using ih (index - start + 1)
+
 /-- A finite execution prefix is also a prefix of its participant's entire
 executed path, with exactly the path from the cut as its continuation. -/
 theorem endpointPath_prepend_traceBefore (run : Exec) (role : Fin n) (time : Nat) :
@@ -132,6 +190,15 @@ theorem endpointPath_prepend_traceBefore (run : Exec) (role : Fin n) (time : Nat
   | succ index ih =>
     rw [Cfsm.Execution.traceBefore_succ, endpointTrace_append, Path.prepend_append, ← endpointPath_prepend_event]
     exact ih
+
+/-- A finite rescheduling preserves each entire executed path, including
+the action order before the common suffix. -/
+theorem Reschedules.endpointPath_eq {first second : Exec} (same : Reschedules first second) (role : Fin n) :
+    endpointPath first role 0 = endpointPath second role 0 := by
+  obtain ⟨time, projected, common⟩ := same
+  rw [endpointPath_prepend_traceBefore first role time, endpointPath_prepend_traceBefore second role time,
+    projected role, ← Nat.add_zero time, ← endpointPath_suffix first role time 0,
+    ← endpointPath_suffix second role time 0, common]
 
 /-- Any finite prefix of a refined execution path has a feasible replay
 in the replacement. The remaining reference events have a feasible
