@@ -299,6 +299,98 @@ theorem characteristic_fifo_matched_cut {hole : Fin n}
     characteristic_fifo_cut_of_queue_replay peers atHole projected testRun ownRun replay
   exact ⟨first, remaining, cut, finalPeers, run, atCut, queues, pendingOrder, final, peerRuns⟩
 
+/-- Complete the peers' part of a matched prefix while leaving the
+unmatched tester inputs queued at the hole. The queue contents record
+exactly the unmatched signatures on each channel. -/
+theorem characteristic_fifo_defer_pending_inputs {hole : Fin n}
+    {tester testerNext candidate candidateNext : L} {endpoints : Ends}
+    {tested performed : List LocalAct} {pending : List Act}
+    (peers : peersDistinct hole tester) (atHole : endpoints hole = candidate)
+    (projected : CharacteristicPeers hole tester endpoints)
+    (testRun : Run localStep tested tester testerNext)
+    (ownRun : Run localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map LocalAction.toAsyncAction)
+      (tested.map LocalAction.toAsyncAction) pending)
+    (onlyInputs : ∀ action ∈ pending, action.direction = .receive) :
+    ∃ trace after, Run Async.Configuration.step trace (.initial endpoints) after ∧
+      after.endpoints hole = candidateNext ∧ CharacteristicPeers hole testerNext after.endpoints ∧
+      ∀ channel : Cfsm.Channel n, after.queues channel =
+        if channel.receiver = hole then Async.endpointMessages .receive channel.sender pending else [] := by
+  obtain ⟨first, remaining, cut, finalPeers, early, atCut, buffers, pendingOrder, atPeers, peerRuns⟩ :=
+    characteristic_fifo_matched_cut peers atHole projected testRun ownRun matched
+  let defer (event : Fifo) := decide (event.subject = hole)
+  let retained := remaining.filter fun event => !defer event
+  let delayed := remaining.filter defer
+  have receives (event : Fifo) (member : event ∈ remaining) (owner : event.subject = hole) :
+      event.direction = .receive := by
+    apply onlyInputs (Async.endpointAction event)
+    rw [← pendingOrder]
+    exact List.mem_filterMap.mpr ⟨event, member, by simp [owner]⟩
+  have ordered : Run Cfsm.QueueStep (retained ++ delayed) cut.queues Cfsm.emptyQueues := by
+    have original : Run Cfsm.QueueStep (remaining ++ []) cut.queues Cfsm.emptyQueues := by
+      simpa only [List.append_nil] using buffers
+    have postponed := Cfsm.QueueStep.defer_receives defer original
+      (fun event present picked => receives event present (of_decide_eq_true picked)) ?_
+    · simpa only [retained, delayed, List.append_nil] using postponed
+    · intro event present chosen other appears reading sameChannel
+      have owner : event.subject = hole := of_decide_eq_true chosen
+      have otherOwner : other.subject = hole := by
+        simpa only [Cfsm.Event.subject, reading, sameChannel, receives event present owner] using owner
+      rw [List.append_nil] at appears
+      have enabled := (List.mem_filter.mp appears).2
+      simp [defer, otherOwner] at enabled
+  obtain ⟨queues, keeps, delays⟩ := ordered.split_append retained
+  let controls (role : Fin n) := if role = hole then candidateNext else finalPeers role
+  let after : Types := ⟨controls, queues⟩
+  have holds : Run Async.Configuration.step retained cut after := by
+    apply Async.Configuration.run_of_endpoint_runs keeps
+    intro role
+    by_cases owner : role = hole
+    · subst role
+      have empty : Async.endpointTrace hole retained = [] := by
+        apply Async.endpointTrace_filter_of_constant (value := false)
+        intro event active
+        simp [defer, active]
+      simpa [after, controls, empty, atCut] using
+        (Run.empty : Run _ [] candidateNext candidateNext)
+    · have same : Async.endpointTrace role retained = Async.endpointTrace role remaining := by
+        apply Async.endpointTrace_filter_of_constant (value := true)
+        intro event active
+        simp [defer, active, owner]
+      simpa [after, controls, owner, same] using peerRuns role owner
+  refine ⟨first ++ retained, after, early.append holds, by simp [after, controls], ?_, ?_⟩
+  · intro role other
+    simpa [after, controls, other] using atPeers role other
+  · intro channel
+    have noSends : Cfsm.channelMessages .send channel delayed = [] := by
+      apply List.eq_nil_iff_forall_not_mem.mpr
+      intro message present
+      obtain ⟨event, kept, sent⟩ := List.mem_filterMap.mp present
+      obtain ⟨member, chosen⟩ := List.mem_filter.mp kept
+      have direction := receives event member (of_decide_eq_true chosen)
+      simp [direction] at sent
+    have balance := Cfsm.queue_balance id (fun move => move) delays channel
+    simp [noSends, Cfsm.emptyQueues] at balance
+    change queues channel = _
+    rw [balance, ← Async.endpointMessages_endpointTrace .receive]
+    have delayedTrace : Async.endpointTrace channel.receiver delayed =
+        if channel.receiver = hole then pending else [] := by
+      rw [← pendingOrder]
+      by_cases owner : channel.receiver = hole
+      · simp only [owner, ite_true]
+        apply Async.endpointTrace_filter_of_constant (value := true)
+        intro event active
+        simp [defer, active]
+      · simp only [ite_eq_right owner]
+        apply Async.endpointTrace_filter_of_constant (value := false)
+        intro event active
+        simp [defer, active, owner]
+    change Async.endpointMessages .receive channel.sender (Async.endpointTrace channel.receiver delayed) = _
+    rw [delayedTrace]
+    split
+    · rfl
+    · rfl
+
 /-- Interpret a SISO action as a local transition label. -/
 def LocalAction.ofAsyncAction (action : Act) : LocalAct :=
   (action.direction, action.peer, action.label, action.sorts)
