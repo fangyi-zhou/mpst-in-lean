@@ -132,24 +132,26 @@ private theorem reference_peer_has_next {run reference : Exec} {hole : Fin n}
       Option.toList_some, Option.toList_some, endpointTrace_append, endpointTrace_append, exactHistory]
     simp [endpointTrace, owner, sameActions]
 
-/-- Peer output copying and a compatible refined path at the hole force
-the reference to include every action already performed by the peers. -/
-theorem peer_paths_extend_of_copying_outputs {run reference : Exec} {hole : Fin n} {path : Path Act}
+/-- Reproduce the peers' finite histories once the reference supplies the
+outputs sent from the hole up to that point. The hole's schedule may differ. -/
+theorem peer_prefixes_of_copying_outputs {run reference : Exec} {hole : Fin n} (limit : Nat)
     (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
     (copies : CopiesPeerOutputs reference run hole)
     (initial : (run.states 0).queues = (reference.states 0).queues)
     (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
     (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
-    (covers : path.Extends (endpointPath run hole 0))
-    (related : Refines path (endpointPath reference hole 0)) :
-    ∀ role, role ≠ hole → (endpointPath reference role 0).Extends (endpointPath run role 0) := by
-  have reproduces (tested : Nat) :
+    (holeSends : ∀ channel : Cfsm.Channel n, channel.sender = hole →
+      ∃ later, Cfsm.channelMessages .send channel (run.traceBefore limit) <+:
+        Cfsm.channelMessages .send channel (reference.traceBefore later)) :
+    ∃ time, ∀ role, role ≠ hole →
+      endpointTrace role (run.traceBefore limit) <+: endpointTrace role (reference.traceBefore time) := by
+  have reproduces (tested : Nat) (bounded : tested ≤ limit) :
       ∃ time, ∀ role, role ≠ hole →
         endpointTrace role (run.traceBefore tested) <+: endpointTrace role (reference.traceBefore time) := by
     induction tested with
     | zero => exact ⟨0, fun _ _ => List.nil_prefix⟩
     | succ tested ih =>
-      obtain ⟨time, earlier⟩ := ih
+      obtain ⟨time, earlier⟩ := ih (Nat.le_of_succ_le bounded)
       cases fires : run.events tested with
       | none =>
         refine ⟨time, fun role outside => ?_⟩
@@ -171,10 +173,8 @@ theorem peer_paths_extend_of_copying_outputs {run reference : Exec} {hole : Fin 
           have enough : ∃ supply, Cfsm.channelMessages .send event.channel (run.traceBefore tested) <+:
               Cfsm.channelMessages .send event.channel (reference.traceBefore supply) := by
             by_cases sender : event.channel.sender = hole
-            · have extendsSender : path.Extends (endpointPath run event.channel.sender 0) := sender.symm ▸ covers
-              have relatedSender : Refines path (endpointPath reference event.channel.sender 0) := sender.symm ▸ related
-              obtain ⟨later, sendsEq⟩ := sends_at_extended_refinement event.channel extendsSender relatedSender tested
-              exact ⟨later, sendsEq ▸ List.prefix_refl _⟩
+            · obtain ⟨later, enough⟩ := holeSends event.channel sender
+              exact ⟨later, ((run.traceBefore_prefix (Nat.le_of_succ_le bounded)).filterMap _).trans enough⟩
             · refine ⟨time, ?_⟩
               rw [← endpointMessages_endpointTrace .send, ← endpointMessages_endpointTrace .send]
               exact (earlier event.channel.sender sender).filterMap _
@@ -188,10 +188,63 @@ theorem peer_paths_extend_of_copying_outputs {run reference : Exec} {hole : Fin 
             exact (reference.traceBefore_prefix (Nat.le_max_right _ _)).filterMap _
           · rw [idle role (Ne.symm active)]
             exact (earlier role outside).trans ((reference.traceBefore_prefix (Nat.le_max_left _ _)).filterMap _)
+  exact reproduces limit (Nat.le_refl limit)
+
+/-- A receive at the hole has a unique signature once its local history
+is fixed and the other participants copy output choices. Both executions
+may take different interleavings and make different later hole choices. -/
+theorem receive_at_same_history {run reference : Exec} {hole : Fin n} {channel : Cfsm.Channel n}
+    {tested time : Nat} {first second : Label × List SortName}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (copies : CopiesPeerOutputs reference run hole)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (atHole : channel.receiver = hole)
+    (history : endpointTrace hole (run.traceBefore tested) = endpointTrace hole (reference.traceBefore time))
+    (fired : run.events tested = some ⟨.receive, channel, first⟩)
+    (copied : reference.events time = some ⟨.receive, channel, second⟩) : first = second := by
+  have holeSends (other : Cfsm.Channel n) (sender : other.sender = hole) :
+      ∃ later, Cfsm.channelMessages .send other (run.traceBefore tested) <+:
+        Cfsm.channelMessages .send other (reference.traceBefore later) := by
+    refine ⟨time, ?_⟩
+    rw [← endpointMessages_endpointTrace .send, ← endpointMessages_endpointTrace .send]
+    change endpointMessages .send other.receiver (endpointTrace other.sender (run.traceBefore tested)) <+:
+      endpointMessages .send other.receiver (endpointTrace other.sender (reference.traceBefore time))
+    have sameTrace := congrArg (endpointMessages .send other.receiver) (sender.symm ▸ history)
+    rw [sameTrace]
+    exact List.prefix_refl _
+  obtain ⟨supply, earlier⟩ := peer_prefixes_of_copying_outputs tested fair live copies initial sameTypes valid holeSends
+  have sender : channel.sender ≠ hole := fun equal => channel.distinct (equal.trans atHole.symm)
+  have sends : Cfsm.channelMessages .send channel (run.traceBefore tested) <+:
+      Cfsm.channelMessages .send channel (reference.traceBefore supply) := by
+    rw [← endpointMessages_endpointTrace .send, ← endpointMessages_endpointTrace .send]
+    exact (earlier channel.sender sender).filterMap _
+  exact receive_eq_of_common_send_prefix fired copied initial (atHole.symm ▸ history) sends
+
+/-- Peer output copying and a compatible refined path at the hole force
+the reference to include every action already performed by the peers. -/
+theorem peer_paths_extend_of_copying_outputs {run reference : Exec} {hole : Fin n} {path : Path Act}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (copies : CopiesPeerOutputs reference run hole)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (covers : path.Extends (endpointPath run hole 0))
+    (related : Refines path (endpointPath reference hole 0)) :
+    ∀ role, role ≠ hole → (endpointPath reference role 0).Extends (endpointPath run role 0) := by
   intro role outside
-  exact endpointPath_extends_of_cofinal_traces (fun time => by
-    obtain ⟨later, matching⟩ := reproduces time
-    exact ⟨later, matching role outside⟩)
+  apply endpointPath_extends_of_cofinal_traces
+  intro limit
+  have sent (channel : Cfsm.Channel n) (sender : channel.sender = hole) :
+      ∃ later, Cfsm.channelMessages .send channel (run.traceBefore limit) <+:
+        Cfsm.channelMessages .send channel (reference.traceBefore later) := by
+    have extendsSender : path.Extends (endpointPath run channel.sender 0) := sender.symm ▸ covers
+    have relatedSender : Refines path (endpointPath reference channel.sender 0) := sender.symm ▸ related
+    obtain ⟨later, sendsEq⟩ := sends_at_extended_refinement channel extendsSender relatedSender limit
+    exact ⟨later, sendsEq ▸ List.prefix_refl _⟩
+  obtain ⟨later, observed⟩ := peer_prefixes_of_copying_outputs limit fair live copies initial sameTypes valid sent
+  exact ⟨later, observed role outside⟩
 
 /-- Once a live reference copies peer outputs, soundness for the paired
 executions reduces to a single compatible refinement at the hole. -/

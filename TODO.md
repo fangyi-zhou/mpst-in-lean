@@ -158,6 +158,7 @@
 158. Force full peer path alignment and transfer liveness from a live compatible reference.
 159. Construct fair reference executions that copy unchanged peers’ output choices at shared local histories.
 160. Derive peer input compatibility from copied outputs, FIFO accounting, and a compatible refinement at the hole.
+161. Prove finite peer replay from supplied hole outputs and show that a realized hole history determines its next receive signature.
 
 ## To do
 
