@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncRefutation
+import Mpst.Scoped.AsyncMatchedPrefix
 
 namespace Mpst.Scoped.Local.Async
 
@@ -156,5 +156,136 @@ and receives separately for each peer, including payload signatures. -/
 theorem Refines.channel_prefix_iff {key : Direction × Role} {left right : Linear} {trace : List Act}
     (related : Refines left right) : ChannelPrefix key left trace ↔ ChannelPrefix key right trace :=
   ⟨related.channel_prefix_forward, related.channel_prefix_backward⟩
+
+private theorem ChannelPrefix.exists_singleton_of_occurs {key : Direction × Role} {path : Linear}
+    (occurs : path.Occurs (fun action => action.OnChannel key)) :
+    ∃ action, ChannelPrefix key path [action] := by
+  obtain ⟨index, action, present, active⟩ := occurs
+  induction index generalizing path with
+  | zero =>
+    rw [Path.eq_cons present]
+    exact ⟨action, .take active .empty⟩
+  | succ index ih =>
+    cases first : path.atIndex 0 with
+    | none => rw [Path.eq_end first] at present; cases present
+    | some head =>
+      rw [Path.eq_cons first]
+      by_cases sends : head.OnChannel key
+      · exact ⟨head, .take sends .empty⟩
+      · obtain ⟨next, records⟩ := ih (path := path.tail) present
+        exact ⟨next, .skip sends records⟩
+
+private theorem sameActions_of_channel_prefixes {left right : Linear}
+    (same : ∀ key trace, ChannelPrefix key left trace ↔ ChannelPrefix key right trace) :
+    SameActions left right := by
+  intro direction peer
+  constructor
+  · intro present
+    obtain ⟨action, record⟩ := ChannelPrefix.exists_singleton_of_occurs (key := (direction, peer)) present
+    exact ((same (direction, peer) [action]).mp record).head_occurs
+  · intro present
+    obtain ⟨action, record⟩ := ChannelPrefix.exists_singleton_of_occurs (key := (direction, peer)) present
+    exact ((same (direction, peer) [action]).mpr record).head_occurs
+
+private theorem channel_prefixes_after_match {action : Act} {skipped : List Act} {left right : Linear}
+    (legal : ∀ prior ∈ skipped, action.CanOvertake prior)
+    (same : ∀ key trace, ChannelPrefix key (.cons action left) trace ↔
+      ChannelPrefix key (.prepend skipped (.cons action right)) trace) :
+    ∀ key trace, ChannelPrefix key left trace ↔ ChannelPrefix key (.prepend skipped right) trace := by
+  intro key trace
+  by_cases on : action.OnChannel key
+  · have off := fun prior present => Action.off_channel_of_overtaken on (legal prior present)
+    have aligned := same key (action :: trace)
+    rw [ChannelPrefix.cons_on on, ChannelPrefix.prepend_off off, ChannelPrefix.cons_on on] at aligned
+    rw [ChannelPrefix.prepend_off off]
+    exact ⟨fun kept => (aligned.mp ⟨rfl, kept⟩).2, fun kept => (aligned.mpr ⟨rfl, kept⟩).2⟩
+  · have aligned := same key trace
+    rwa [ChannelPrefix.cons_off on, ChannelPrefix.remove_off on skipped] at aligned
+
+private theorem Refinement.MatchesPrefix.first_match {action : Act} {performed tested pending : List Act}
+    (matched : Refinement.MatchesPrefix (action :: performed) tested pending) :
+    ∃ skipped later, tested = skipped ++ action :: later ∧
+      (∀ early ∈ skipped, action.CanOvertake early) ∧
+      Refinement.MatchesPrefix performed (skipped ++ later) pending := by
+  cases matched with
+  | advance _ _ _ legal rest => exact ⟨_, _, rfl, legal, rest⟩
+
+private def MatchesEveryPrefix (left right : Linear) : Prop :=
+  ∀ performed remaining, left = Path.prepend performed remaining →
+    ∃ tested pending suffix, right = Path.prepend tested suffix ∧
+      Refinement.MatchesPrefix performed tested pending
+
+/-- A SISO refinement amounts to legal matching of every finite left
+prefix, with equal FIFO projections in both directions. Equality of
+the projections enforces the continuation action-set check. -/
+theorem refines_iff_finite_matches_and_channel_prefixes {left right : Linear} :
+    Refines left right ↔
+      (∀ performed remaining, left = Path.prepend performed remaining →
+        ∃ tested pending suffix, right = Path.prepend tested suffix ∧
+          Refinement.MatchesPrefix performed tested pending) ∧
+      (∀ key trace, ChannelPrefix key left trace ↔ ChannelPrefix key right trace) := by
+  constructor
+  · intro related
+    refine ⟨fun performed remaining exposes => ?_, fun _ _ => related.channel_prefix_iff⟩
+    obtain ⟨tested, pending, suffix, rightEq, matched, _⟩ := (exposes ▸ related).exists_prefix_match
+    exact ⟨tested, pending, suffix, rightEq, matched⟩
+  · let safe (left right : Linear) := MatchesEveryPrefix left right ∧
+        ∀ key trace, ChannelPrefix key left trace ↔ ChannelPrefix key right trace
+    intro initial
+    apply Refines.coinduct safe ?_ left right initial
+    intro first last ⟨finiteMatches, same⟩
+    cases observation : first.atIndex 0 with
+    | none =>
+      have leftEnds := Path.eq_end observation
+      have rightEnds : last = .end := by
+        cases head : last.atIndex 0 with
+        | none => exact Path.eq_end head
+        | some action =>
+          have rightHas : last.Occurs (fun found => found.OnChannel (action.direction, action.peer)) :=
+            ⟨0, action, head, rfl, rfl⟩
+          obtain ⟨_, _, impossible, _⟩ :=
+            (sameActions_of_channel_prefixes same action.direction action.peer).mpr rightHas
+          rw [leftEnds] at impossible
+          cases impossible
+      rw [leftEnds, rightEnds]
+      exact .end
+    | some action =>
+      obtain ⟨tested, pending, suffix, rightEq, matched⟩ :=
+        finiteMatches [action] first.tail (Path.eq_cons observation)
+      obtain ⟨skipped, later, split, legal, _⟩ := matched.first_match
+      have rightShape : last = Path.prepend skipped (Path.cons action (Path.prepend later suffix)) := by
+        rw [rightEq, split, Path.prepend_append, Path.prepend_cons]
+      let residual := Path.prepend later suffix
+      have continues := channel_prefixes_after_match legal (Path.eq_cons observation ▸ rightShape ▸ same)
+      have matching : MatchesEveryPrefix first.tail (Path.prepend skipped residual) := by
+        intro performed remaining exposes
+        have leftShape : first = Path.prepend (action :: performed) remaining := by
+          rw [Path.eq_cons observation, exposes, Path.prepend_cons]
+        obtain ⟨all, pending, tail, allEq, allMatches⟩ := finiteMatches _ _ leftShape
+        obtain ⟨crossed, after, allSplit, permitted, rest⟩ := allMatches.first_match
+        have alternative : last = Path.prepend crossed (Path.cons action (Path.prepend after tail)) := by
+          rw [allEq, allSplit, Path.prepend_append, Path.prepend_cons]
+        obtain ⟨rfl, aligned⟩ := Path.matching_prefix_unique action legal permitted (rightShape.symm.trans alternative)
+        refine ⟨skipped ++ after, pending, tail, ?_, rest⟩
+        rw [Path.prepend_append, ← aligned]
+      rw [Path.eq_cons observation, rightShape]
+      exact .matchAction action skipped first.tail residual legal
+        (fun _ => sameActions_of_channel_prefixes continues) ⟨matching, continues⟩
+
+/-- A failed action-set check at a legal match already witnesses a
+disagreement on finite FIFO channel projections before the match. -/
+theorem channel_disagreement_of_lost_action {action : Act} {skipped : List Act} {left right : Linear}
+    (legal : ∀ prior ∈ skipped, action.CanOvertake prior)
+    (lost : ¬ SameActions left (.prepend skipped right)) :
+    ∃ key trace, ¬ (ChannelPrefix key (.cons action left) trace ↔
+      ChannelPrefix key (.prepend skipped (.cons action right)) trace) := by
+  classical
+  apply Classical.byContradiction
+  intro agrees
+  have exactOnEveryChannel (key : Direction × Role) (trace : List Act) :
+      ChannelPrefix key (.cons action left) trace ↔
+        ChannelPrefix key (.prepend skipped (.cons action right)) trace := by
+    exact Classical.byContradiction (fun disagreement => agrees ⟨key, trace, disagreement⟩)
+  exact lost (sameActions_of_channel_prefixes (channel_prefixes_after_match legal exactOnEveryChannel))
 
 end Mpst.Scoped.Local.Async
