@@ -136,6 +136,7 @@
   [Lean FIFO reordering and receive deferral](Mpst/Theory/FifoQueueReplay.lean) ·
   [Lean matched prefixes and residuals of SISO refutations](Mpst/Scoped/AsyncMatchedPrefix.lean) ·
   [Lean FIFO replay of finite SISO prefixes](Mpst/Scoped/AsyncFiniteReplay.lean) ·
+  [Lean buffered replay of prefixes of FIFO executions](Mpst/Scoped/AsyncExecutionReplay.lean) ·
   [Lean characteristic FIFO rounds](Mpst/Scoped/CharacteristicFairRound.lean) ·
   [Lean characteristic replay through the terminal cut of a SISO refutation](Mpst/Scoped/CharacteristicFifoTrace.lean) ·
   [Lean distinguishing contexts for termination, signature mismatch, and overtaken queue heads](Mpst/Process/AsyncCharacteristicFailure.lean) ·

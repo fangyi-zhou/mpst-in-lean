@@ -255,27 +255,14 @@ private theorem characteristic_fifo_cut_of_queue_replay {hole : Fin n}
   have exactTrace := endpointTrace_rounds_hole hole tested (distinct_in_local_trace testRun peers)
   obtain ⟨first, remaining, buffers, early, late, atOwnTrace, pendingOrder, atPeerTrace, preserved⟩ :=
     replay _ (Async.Configuration.queue_run ordered) exactTrace
-  have controls (role : Fin n) :
-      ∃ next, (role = hole → next = candidateNext) ∧
-        Run (fun (action : Act) => Scoped.Local.Step action.direction action.peer action.label action.sorts)
-          (Async.endpointTrace role first) (endpoints role) next ∧
-        (role ≠ hole → Run
-          (fun (action : Act) => Scoped.Local.Step action.direction action.peer action.label action.sorts)
-          (Async.endpointTrace role remaining) next (after role)) := by
-    by_cases active : role = hole
-    · subst role
-      refine ⟨candidateNext, fun _ => rfl, ?_, fun absent => (absent rfl).elim⟩
-      simpa only [atOwnTrace, atHole] using map_local_run ownRun
-    · have reference := Async.Configuration.endpoint_run ordered role
-      simp only [Async.Configuration.initial, beforePeers role active, ← atPeerTrace role active,
-        Async.endpointTrace_append] at reference
-      obtain ⟨mid, front, rest⟩ := Run.split_append (Async.endpointTrace role first) reference
-      exact ⟨mid, fun same => (active same).elim, front, fun _ => rest⟩
-  let cut : Types := ⟨fun role => (controls role).choose, buffers⟩
-  have firstRun : Run Async.Configuration.step first (.initial endpoints) cut :=
-    Async.Configuration.run_of_endpoint_runs early (fun role => (controls role).choose_spec.2.1)
-  exact ⟨first, remaining, cut, after, firstRun, (controls hole).choose_spec.1 rfl, late, pendingOrder,
-    afterProjected, (fun role outside => (controls role).choose_spec.2.2 outside), preserved⟩
+  have walked : Run (fun (action : Act) => Scoped.Local.Step action.direction action.peer action.label action.sorts)
+      (Async.endpointTrace hole first) (endpoints hole) candidateNext := by
+    simpa only [atOwnTrace, atHole] using map_local_run ownRun
+  obtain ⟨cut, firstRun, atCandidate, atBuffers, peerRuns⟩ :=
+    Async.Configuration.realize_replay_cut (replacement := .initial endpoints) ordered early beforePeers
+      atPeerTrace walked
+  exact ⟨first, remaining, cut, after, firstRun, atCandidate, atBuffers.symm ▸ late, pendingOrder,
+    afterProjected, peerRuns, atBuffers.symm ▸ preserved⟩
 
 /-- Replay only the matched part of a characteristic trace. The cut
 contains the replacement continuation, the peers' actual residual
