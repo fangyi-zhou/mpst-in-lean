@@ -104,6 +104,32 @@ theorem sends_at_refined_endpoint {run reference : Exec} (channel : Cfsm.Channel
       Cfsm.channelMessages .send channel (run.traceBefore later) :=
   exact_channel_messages time (fun _ => related.channel_prefix_iff.mpr)
 
+private theorem channelPrefix_of_extension {key : Key} {short complete : Path Act} {actions : List Act}
+    (observed : ChannelPrefix key short actions) (covers : complete.Extends short) :
+    ChannelPrefix key complete actions := by
+  induction observed generalizing complete with
+  | empty => exact .empty
+  | @take rest trace action active _ ih =>
+    have first := covers 0 action rfl
+    have suffix : complete.tail.Extends rest := fun index next present => covers (index + 1) next present
+    rw [Path.eq_cons first]
+    exact .take active (ih suffix)
+  | @skip rest trace action idle _ ih =>
+    have first := covers 0 action rfl
+    have suffix : complete.tail.Extends rest := fun index next present => covers (index + 1) next present
+    rw [Path.eq_cons first]
+    exact .skip idle (ih suffix)
+
+/-- Sends already produced by a possibly incomplete execution appear
+in the reference when its executed path has a refinement extending
+that incomplete path. -/
+theorem sends_at_extended_refinement {run reference : Exec} {path : Path Act} (channel : Cfsm.Channel n)
+    (covers : path.Extends (endpointPath run channel.sender 0))
+    (related : Refines path (endpointPath reference channel.sender 0)) (time : Nat) :
+    ∃ later, Cfsm.channelMessages .send channel (run.traceBefore time) =
+      Cfsm.channelMessages .send channel (reference.traceBefore later) :=
+  exact_channel_messages time (fun _ observed => related.channel_prefix_forward (channelPrefix_of_extension observed covers))
+
 private theorem exact_channel_count {run reference : Exec} {direction : Direction} {channel : Cfsm.Channel n}
     (time : Nat)
     (includes : ∀ trace, ChannelPrefix (direction, peerOf direction channel)

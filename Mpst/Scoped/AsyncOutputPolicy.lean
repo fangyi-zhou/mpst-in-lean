@@ -191,6 +191,16 @@ private theorem head_after_prepend (history : List Act) (tail : Local.Async.Path
   | nil => rfl
   | cons _ _ ih => exact ih
 
+/-- At any common local history, an unchanged participant's output copies
+the replacement's next action if the replacement has one. -/
+def CopiesPeerOutputs (reference run : Exec) (hole : Fin n) : Prop :=
+  ∀ time tested (event actual : Fifo),
+    reference.events time = some event → run.events tested = some actual →
+    event.subject = actual.subject → event.subject ≠ hole →
+    endpointTrace event.subject (reference.traceBefore time) =
+      endpointTrace event.subject (run.traceBefore tested) →
+    event.direction = .send → endpointAction event = endpointAction actual
+
 /-- A fair reference can copy a replacement's output choices at every
 unchanged role while the two local histories agree. A divergence at a
 shared local history therefore has to come from an input. -/
@@ -198,12 +208,7 @@ theorem exists_fair_copying_peer_outputs (before : Types) (replacement : Exec) (
     (sameTypes : ∀ role, role ≠ hole → before.endpoints role = (replacement.states 0).endpoints role)
     (valid : ∀ role, role ≠ hole → Local.Unambiguous (before.endpoints role)) :
     ∃ reference : Exec, reference.states 0 = before ∧ reference.Fair ∧
-      ∀ time tested (event actual : Fifo),
-        reference.events time = some event → replacement.events tested = some actual →
-        event.subject = actual.subject → event.subject ≠ hole →
-        endpointTrace event.subject (reference.traceBefore time) =
-          endpointTrace event.subject (replacement.traceBefore tested) →
-        event.direction = .send → endpointAction event = endpointAction actual := by
+      CopiesPeerOutputs reference replacement hole := by
   obtain ⟨reference, starts, fair, prioritizes⟩ :=
     exists_fair_preferring_path_outputs before (fun role => endpointPath replacement role 0)
   refine ⟨reference, starts, fair, ?_⟩

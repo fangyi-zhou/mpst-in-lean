@@ -150,6 +150,7 @@
   [Lean FIFO liveness transfer along aligned SISO paths](Mpst/Scoped/AsyncExecutionLiveness.lean) ·
   [Lean fair alignment from compatible reference paths](Mpst/Scoped/AsyncPeerAlignment.lean) ·
   [Lean fair scheduling with prescribed peer outputs](Mpst/Scoped/AsyncOutputPolicy.lean) ·
+  [Lean peer input alignment from output copying and the hole refinement](Mpst/Scoped/AsyncPeerExtension.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
   [Lean error exclusion and soundness reduction](Mpst/Process/AsyncSafety.lean) ·

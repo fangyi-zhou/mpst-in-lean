@@ -11,7 +11,7 @@ local notation "Fifo" => FifoEvent n Label SortName
 local notation "Types" => Configuration n Label SortName
 local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := Label) (SortName := SortName))
 
-private theorem endpointTrace_before_selected {run : Exec} {role : Fin n} {start index : Nat} {event : Fifo}
+theorem endpointTrace_before_selected {run : Exec} {role : Fin n} {start index : Nat} {event : Fifo}
     (selected : run.nextSelected (fun action => action.subject = role) start = some (index, event)) :
     endpointTrace role (run.traceBefore index) = endpointTrace role (run.traceBefore start) := by
   obtain ⟨bounds, _, _, earliest⟩ := Cfsm.Execution.nextSelected_spec selected

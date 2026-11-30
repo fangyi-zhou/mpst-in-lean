@@ -157,6 +157,7 @@
 157. Recover the replacement’s entire maximal path from a compatible refined reference execution.
 158. Force full peer path alignment and transfer liveness from a live compatible reference.
 159. Construct fair reference executions that copy unchanged peers’ output choices at shared local histories.
+160. Derive peer input compatibility from copied outputs, FIFO accounting, and a compatible refinement at the hole.
 
 ## To do
 
