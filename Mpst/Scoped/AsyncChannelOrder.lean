@@ -288,4 +288,84 @@ theorem channel_disagreement_of_lost_action {action : Act} {skipped : List Act} 
     exact Classical.byContradiction (fun disagreement => agrees ⟨key, trace, disagreement⟩)
   exact lost (sameActions_of_channel_prefixes (channel_prefixes_after_match legal exactOnEveryChannel))
 
+private theorem ChannelPrefix.finite_cut {key : Direction × Role} {path : Linear} {trace : List Act}
+    (recorded : ChannelPrefix key path trace) :
+    ∃ actions tail, path = Path.prepend actions tail ∧ ChannelPrefix key (Path.prepend actions .end) trace := by
+  induction recorded with
+  | empty => exact ⟨[], _, rfl, .empty⟩
+  | take on _ ih =>
+    obtain ⟨actions, tail, rfl, keeps⟩ := ih
+    exact ⟨_ :: actions, tail, rfl, .take on keeps⟩
+  | skip off _ ih =>
+    obtain ⟨actions, tail, rfl, keeps⟩ := ih
+    exact ⟨_ :: actions, tail, rfl, .skip off keeps⟩
+
+private theorem Refinement.MatchesPrefix.channel_prefix_forward
+    {performed tested pending trace : List Act} {key : Direction × Role} {tail : Linear}
+    (matched : Refinement.MatchesPrefix performed tested pending)
+    (recorded : ChannelPrefix key (Path.prepend performed .end) trace) :
+    ChannelPrefix key (Path.prepend tested tail) trace := by
+  induction matched generalizing trace with
+  | empty tested =>
+    cases trace with
+    | nil => exact .empty
+    | cons first rest =>
+      obtain ⟨_, _, impossible, _⟩ := recorded.head_occurs
+      cases impossible
+  | @advance action skipped later consumed pending legal _ ih =>
+    rw [Path.prepend_append, Path.prepend_cons]
+    have through {record : List Act} (found : ChannelPrefix key (Path.prepend consumed .end) record) :
+        ChannelPrefix key (Path.prepend skipped (Path.prepend later tail)) record := by
+      rw [← Path.prepend_append]
+      exact ih found
+    change ChannelPrefix key (.cons action _) trace at recorded
+    by_cases on : action.OnChannel key
+    · have off := fun prior member => Action.off_channel_of_overtaken on (legal prior member)
+      cases trace with
+      | nil => exact .empty
+      | cons first rest =>
+        obtain ⟨rfl, suffix⟩ := (ChannelPrefix.cons_on on).mp recorded
+        exact (ChannelPrefix.prepend_off off).mpr
+          (.take on ((ChannelPrefix.prepend_off off).mp (through suffix)))
+    · exact (ChannelPrefix.remove_off on skipped).mpr (through ((ChannelPrefix.cons_off on).mp recorded))
+
+private theorem channel_prefix_forward_of_finite_matches {left right : Linear}
+    (finiteMatches : MatchesEveryPrefix left right) :
+    ∀ key trace, ChannelPrefix key left trace → ChannelPrefix key right trace := by
+  intro key trace recorded
+  obtain ⟨actions, tail, expresses, kept⟩ := recorded.finite_cut
+  obtain ⟨tested, pending, suffix, starts, matched⟩ := finiteMatches actions tail expresses
+  rw [starts]
+  exact matched.channel_prefix_forward kept
+
+/-- A failed refinement either has a finite left prefix that cannot be
+legally matched, or has a right FIFO prefix absent on the left. Legal
+matching already preserves every left channel prefix. -/
+theorem not_refines_iff_finite_failure {left right : Linear} :
+    ¬ Refines left right ↔
+      (∃ performed remaining, left = Path.prepend performed remaining ∧
+        ¬ ∃ tested pending suffix, right = Path.prepend tested suffix ∧
+          Refinement.MatchesPrefix performed tested pending) ∨
+      (∃ key trace, ChannelPrefix key right trace ∧ ¬ ChannelPrefix key left trace) := by
+  classical
+  constructor
+  · intro fails
+    by_cases prefixMatches : MatchesEveryPrefix left right
+    · right
+      apply Classical.byContradiction
+      intro noMissing
+      apply fails
+      refine refines_iff_finite_matches_and_channel_prefixes.mpr ⟨prefixMatches, fun key trace => ?_⟩
+      exact ⟨channel_prefix_forward_of_finite_matches prefixMatches key trace, fun recorded =>
+        Classical.byContradiction (fun missing => noMissing ⟨key, trace, recorded, missing⟩)⟩
+    · left
+      apply Classical.byContradiction
+      intro noFailure
+      apply prefixMatches
+      intro performed remaining exposes
+      exact Classical.byContradiction (fun missing => noFailure ⟨performed, remaining, exposes, missing⟩)
+  · rintro (⟨performed, remaining, exposes, missing⟩ | ⟨key, trace, present, missing⟩) related
+    · exact missing ((refines_iff_finite_matches_and_channel_prefixes.mp related).1 performed remaining exposes)
+    · exact missing (related.channel_prefix_backward present)
+
 end Mpst.Scoped.Local.Async
