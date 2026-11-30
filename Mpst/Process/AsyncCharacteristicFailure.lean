@@ -1,4 +1,5 @@
 import Mpst.Process.AsyncCharacteristic
+import Mpst.Process.AvoidingOutputPolicy
 import Mpst.Process.AsyncTerminatedReplay
 import Mpst.Scoped.CharacteristicFifoTrace
 import Mpst.Scoped.CharacteristicAbsence
@@ -577,6 +578,32 @@ theorem exists_error_replacement_of_lost_overtaken_input [DecidableEq Label]
   · change ¬ TypeMayAct (policies channel.receiver) .receive channel.sender
     rw [receiver, sender]
     simpa [policies] using TypeMayAct.not_of_allGuards omits
+
+/-- An unfolded output pruning that omits the overtaken channel gives
+an actual well-typed process that leaves the input orphaned. -/
+theorem exists_error_replacement_of_lost_input_in_pruning [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {tester testerNext expected candidate candidateNext : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {prior selected : Scoped.Local.Async.Action (Fin n) Label SortName} {skipped later : List _}
+    {tree : Scoped.Local.Async.Tree (Fin n) Label SortName}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep (performed ++ [Global.LocalAction.ofAsyncAction selected]) candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) ((prior :: skipped) ++ selected :: later))
+    (reads : selected.direction = .receive)
+    (legal : ∀ input ∈ prior :: skipped, selected.CanOvertake input)
+    (pruned : Scoped.Local.Async.Prunes .send Local.observes candidateNext tree)
+    (omits : tree.Avoids (fun direction peer => (direction, peer) = (.receive, prior.peer))) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  obtain ⟨policy, selected, avoids⟩ := OutputPruning.exists_avoiding pruned omits
+  exact exists_error_replacement_of_lost_overtaken_input value testerValid expectedValid refines
+    testRun ownRun matched reads legal selected avoids
 
 private theorem no_pending_inputs_from {peer : Fin n}
     {pending : List (Scoped.Local.Async.Action (Fin n) Label SortName)}

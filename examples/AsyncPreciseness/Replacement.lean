@@ -388,6 +388,34 @@ private def usesOrSkips : ThreePartyEndpoint :=
 private def expectsOldThenNew : ThreePartyEndpoint := input 1 "Old" (input 2 "New" skipsForever)
 private def receivesNewThenChooses : ThreePartyEndpoint := input 2 "New" usesOrSkips
 
+private def skipHeads (_ : Unit) : Scoped.Local.Head (Fin 3) String Unit Unit :=
+  .choice .send 1 ⟨"Skip", [], ()⟩ []
+
+private def skipTree : Scoped.Local.Async.Tree (Fin 3) String Unit :=
+  Scoped.Local.Async.Tree.ofHeads skipHeads ()
+
+private theorem skipPruning : Scoped.Local.Async.Prunes .send Scoped.Local.observes usesOrSkips skipTree := by
+  open Scoped.Local.Async in
+  apply Prunes.of_coalgebra .send skipHeads (fun source _ => source = usesOrSkips) ?_ (b := ()) rfl
+  rintro _ _ rfl
+  refine ⟨.choice .send 1 ⟨"Use", [], input 1 "Old" usesOrSkips⟩ [⟨"Skip", [], usesOrSkips⟩],
+    ⟨_, .unfold .branch, rfl⟩, .select ?_⟩
+  intro alternative offered
+  obtain rfl := List.mem_singleton.mp offered
+  exact ⟨⟨"Skip", [], usesOrSkips⟩, List.mem_cons_of_mem _ List.mem_cons_self, rfl, rfl, rfl⟩
+
+private theorem skipOmitsReceive :
+    skipTree.Avoids (fun direction peer => (direction, peer) = (.receive, 1)) := by
+  open Scoped.Local.Async in
+  apply Tree.Avoids.coinduct _ (· = skipTree) ?_ _ rfl
+  rintro _ rfl
+  change Head.avoids (Tree.ofHeads skipHeads ()).head _ ∧ _
+  rw [Tree.head_ofHeads]
+  refine ⟨by simp [skipHeads, Head.avoids, Scoped.Local.Head.map], ?_⟩
+  intro alt present
+  have only : alt = ⟨"Skip", [], skipTree⟩ := List.mem_singleton.mp present
+  rw [only]
+
 -- The full type can still read Old via Use. The implementation that
 -- always chooses Skip leaves the overtaken Old message orphaned.
 example : TypeMayAct usesOrSkips .receive 1 ∧
@@ -407,11 +435,10 @@ example : TypeMayAct usesOrSkips .receive 1 ∧
     .cons .selectHead (.cons .selectHead .empty)
   have actual : Run Scoped.Global.localStep [(.receive, 2, "New", [])] receivesNewThenChooses usesOrSkips :=
     .cons .selectHead .empty
-  refine exists_error_replacement_of_lost_overtaken_input
+  refine exists_error_replacement_of_lost_input_in_pruning
     (prior := old) (selected := newer) (performed := []) (skipped := []) (later := [])
     (fun _ => ()) valid valid (.inl rfl) tested actual (.empty _) rfl ?_
-    (show Process.OutputPruning usesOrSkips skipsForever from .mu (.send (.there .here) .var))
-    (show skipsForever.AllGuards (· ≠ (.receive, 1)) from ⟨by decide, trivial, trivial⟩)
+    skipPruning skipOmitsReceive
   intro action preceding
   obtain rfl := List.mem_singleton.mp preceding
   exact ⟨rfl, by decide⟩
