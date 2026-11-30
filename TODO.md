@@ -151,6 +151,7 @@
 151. Replay SISO refutations to typed characteristic configurations that retain both residual peers and queues.
 152. Construct process counterexamples when the replacement stops or rejects the queued head after overtaking an input.
 153. Realize every finite prefix of a refined FIFO execution path while preserving the residual refinement and peer continuations.
+154. Transfer queued-head liveness between executions using cofinal comparisons of their channel counts.
 
 ## To do
 

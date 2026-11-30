@@ -145,6 +145,7 @@
   [Lean pruning along unbounded runs](Mpst/Scoped/AsyncPruningSchedule.lean) ·
   [Lean realization of FIFO type errors](Mpst/Process/AsyncTypeError.lean) ·
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
+  [Lean queued-message progress under cofinal channel counts](Mpst/Theory/FifoLivenessTransfer.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
   [Lean error exclusion and soundness reduction](Mpst/Process/AsyncSafety.lean) ·
