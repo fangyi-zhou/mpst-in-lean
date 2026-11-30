@@ -11,5 +11,4 @@ import Mpst.Process.SyncFailure
 import Mpst.Scoped.AsyncChannelOrder
 import Mpst.Process.AsyncCharacteristicFailure
 import Mpst.Scoped.AsyncRegularRefutation
-import Mpst.Scoped.AsyncExecutionLiveness
-import Mpst.Scoped.AsyncFairPrefix
+import Mpst.Scoped.AsyncPeerAlignment

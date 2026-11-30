@@ -52,8 +52,9 @@ private theorem finite_segment_of_channelPrefix {key : Key} {trace : List Act} {
       | true => exact (other (onChannel_true.mp selection)).elim
     simp only [List.filter_cons, skipped, Bool.false_eq_true, ite_false, exactFilter]
 
-private theorem filter_length_eq_endpointMessages (key : Key) (trace : List Act) :
-    (trace.filter (onChannel key)).length = (endpointMessages key.1 key.2 trace).length := by
+private theorem filtered_signatures_eq_endpointMessages (key : Key) (trace : List Act) :
+    (trace.filter (onChannel key)).map (fun action => (action.label, action.sorts)) =
+      endpointMessages key.1 key.2 trace := by
   induction trace with
   | nil => rfl
   | cons first rest ih =>
@@ -67,21 +68,22 @@ private def subjectOf (direction : Direction) (channel : Cfsm.Channel n) : Fin n
 private def peerOf (direction : Direction) (channel : Cfsm.Channel n) : Fin n :=
   if direction = .send then channel.receiver else channel.sender
 
-private theorem channelCount_from_endpointTrace (run : Exec) (direction : Direction)
+private theorem channelMessages_from_endpointTrace (run : Exec) (direction : Direction)
     (channel : Cfsm.Channel n) (time : Nat) :
-    run.channelCount direction channel time =
+    Cfsm.channelMessages direction channel (run.traceBefore time) =
       ((endpointTrace (subjectOf direction channel) (run.traceBefore time)).filter
-        (onChannel (direction, peerOf direction channel))).length := by
-  rw [filter_length_eq_endpointMessages]
-  exact congrArg List.length (endpointMessages_endpointTrace direction channel (run.traceBefore time)).symm
+        (onChannel (direction, peerOf direction channel))).map (fun action => (action.label, action.sorts)) := by
+  rw [filtered_signatures_eq_endpointMessages]
+  exact (endpointMessages_endpointTrace direction channel (run.traceBefore time)).symm
 
-private theorem exact_channel_count {run reference : Exec} {direction : Direction} {channel : Cfsm.Channel n}
+private theorem exact_channel_messages {run reference : Exec} {direction : Direction} {channel : Cfsm.Channel n}
     (time : Nat)
     (includes : ∀ trace, ChannelPrefix (direction, peerOf direction channel)
       (endpointPath run (subjectOf direction channel) 0) trace →
       ChannelPrefix (direction, peerOf direction channel)
         (endpointPath reference (subjectOf direction channel) 0) trace) :
-    ∃ later, run.channelCount direction channel time = reference.channelCount direction channel later := by
+    ∃ later, Cfsm.channelMessages direction channel (run.traceBefore time) =
+      Cfsm.channelMessages direction channel (reference.traceBefore later) := by
   let key := (direction, peerOf direction channel)
   let role := subjectOf direction channel
   let actions := endpointTrace role (run.traceBefore time)
@@ -91,8 +93,26 @@ private theorem exact_channel_count {run reference : Exec} {direction : Directio
   obtain ⟨later, _, projected, _⟩ := endpointPath_prefix_cut seen
   have atCut : endpointTrace role (reference.traceBefore later) = tested := projected
   refine ⟨later, ?_⟩
-  rw [channelCount_from_endpointTrace, channelCount_from_endpointTrace, atCut]
-  exact congrArg List.length exactFilter.symm
+  rw [channelMessages_from_endpointTrace, channelMessages_from_endpointTrace, atCut]
+  exact congrArg (List.map (fun action : Act => (action.label, action.sorts))) exactFilter.symm
+
+/-- A finite reference prefix of sends on a channel is reproduced by a
+finite prefix of the refined sender's execution. -/
+theorem sends_at_refined_endpoint {run reference : Exec} (channel : Cfsm.Channel n)
+    (related : Refines (endpointPath run channel.sender 0) (endpointPath reference channel.sender 0)) (time : Nat) :
+    ∃ later, Cfsm.channelMessages .send channel (reference.traceBefore time) =
+      Cfsm.channelMessages .send channel (run.traceBefore later) :=
+  exact_channel_messages time (fun _ => related.channel_prefix_iff.mpr)
+
+private theorem exact_channel_count {run reference : Exec} {direction : Direction} {channel : Cfsm.Channel n}
+    (time : Nat)
+    (includes : ∀ trace, ChannelPrefix (direction, peerOf direction channel)
+      (endpointPath run (subjectOf direction channel) 0) trace →
+      ChannelPrefix (direction, peerOf direction channel)
+        (endpointPath reference (subjectOf direction channel) 0) trace) :
+    ∃ later, run.channelCount direction channel time = reference.channelCount direction channel later := by
+  obtain ⟨later, messages⟩ := exact_channel_messages time includes
+  exact ⟨later, congrArg List.length messages⟩
 
 /-- If the hole's full paths refine and the other roles have the same full
 paths, every finite count of sends and receives occurs in both executions. -/
@@ -178,6 +198,29 @@ theorem live_of_aligned_paths {run reference : Exec} {hole : Fin n}
     run.Live Configuration.queues (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender) :=
   ⟨drains_of_aligned_paths live.1 initial related otherPaths,
     fun time channel waiting => receives_of_maximal_path waiting (maximal time channel.receiver)⟩
+
+/-- Unambiguous endpoints with the same initial type and local trace
+reach the same continuation independently of the interleaving. -/
+theorem endpoint_eq_of_same_trace {run reference : Exec} {role : Fin n} {time tested : Nat}
+    (initial : (run.states 0).endpoints role = (reference.states 0).endpoints role)
+    (valid : Local.Unambiguous ((run.states 0).endpoints role))
+    (traceEq : endpointTrace role (run.traceBefore time) = endpointTrace role (reference.traceBefore tested)) :
+    (run.states time).endpoints role = (reference.states tested).endpoints role := by
+  have first := Configuration.endpoint_run (run.traceBefore_runs time) role
+  have second := Configuration.endpoint_run (reference.traceBefore_runs tested) role
+  rw [← initial, ← traceEq] at second
+  clear initial traceEq
+  generalize endpointTrace role (run.traceBefore time) = actions at first second
+  generalize (run.states 0).endpoints role = source at first second valid
+  generalize (run.states time).endpoints role = result at first ⊢
+  generalize (reference.states tested).endpoints role = checked at second ⊢
+  induction first generalizing checked with
+  | empty => cases second; rfl
+  | cons moved _ ih =>
+    cases second with
+    | cons other rest =>
+      obtain rfl := valid.step_unique moved other
+      exact ih (valid.step moved) checked rest
 
 private theorem observed_run_target_unique {actions : List Act}
     {before observed actual : Endpoint n Label SortName}

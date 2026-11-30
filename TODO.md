@@ -155,6 +155,7 @@
 155. Derive cofinal channel counts from aligned SISO paths and prove liveness transfer under initial path maximality.
 156. Show that a fair FIFO execution eventually contains every compatible finite per-role prefix.
 157. Recover the replacement’s entire maximal path from a compatible refined reference execution.
+158. Force full peer path alignment and transfer liveness from a live compatible reference.
 
 ## To do
 

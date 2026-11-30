@@ -210,4 +210,25 @@ theorem endpointPath_eq_of_refined_extension {run reference : Exec} {hole : Fin 
     rw [← length, eqPath]
     exact path_at_end_of_prefix _ _ _
 
+/-- If the finite endpoint traces of one execution occur cofinally in
+another, its whole endpoint path is a prefix of the other path. -/
+theorem endpointPath_extends_of_cofinal_traces {run reference : Exec} {role : Fin n}
+    (cofinal : ∀ time, ∃ later, endpointTrace role (reference.traceBefore time) <+:
+      endpointTrace role (run.traceBefore later)) :
+    (endpointPath run role 0).Extends (endpointPath reference role 0) := by
+  intro index action seen
+  obtain ⟨front, tail, length, complete⟩ := prefix_through seen
+  have split : endpointPath reference role 0 = Path.prepend (front ++ [action]) tail := by
+    rw [complete, Path.prepend_append]
+    rfl
+  obtain ⟨tested, _, projected, _⟩ := endpointPath_prefix_cut split
+  have referenceTrace : endpointTrace role (reference.traceBefore tested) = front ++ [action] := projected
+  obtain ⟨time, included⟩ := cofinal tested
+  obtain ⟨extra, atTime⟩ := included
+  rw [referenceTrace] at atTime
+  have whole := endpointPath_prepend_traceBefore run role time
+  rw [← atTime, Path.prepend_append, Path.prepend_append] at whole
+  rw [← length, whole]
+  exact path_at_end_of_prefix _ _ _
+
 end Mpst.Scoped.Async
