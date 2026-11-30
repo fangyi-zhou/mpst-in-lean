@@ -36,6 +36,59 @@ private theorem peer_initial_action {hole role peer : Fin n} {tester endpoint : 
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj same
   exact ⟨next, Local.observes_step_iff.mp ⟨_, visible, .choose List.mem_cons_self⟩⟩
 
+private theorem characteristic_peers_wait_on_output {hole peer : Fin n} {tester next : L}
+    {label : Label} {sorts : List SortName} {endpoints : Ends}
+    (different : hole ≠ peer) (projected : Global.CharacteristicPeers hole tester endpoints)
+    (output : Local.Step .send peer label sorts tester next) :
+    ∀ role, role ≠ hole → ∃ sender, Local.Ready (endpoints role) .receive sender := by
+  obtain ⟨_, exposed, choose⟩ := output.exposes
+  cases choose with
+  | select _ =>
+    intro role outside
+    have peerType := projected role outside
+    simp only [Global.characteristicEndpoint, ite_eq_right outside] at peerType
+    by_cases active : role = peer
+    · subst role
+      have plan : Global.characteristicPeerChoice hole peer peer .send =
+          some ((.receive, hole), true, Global.relayRing hole peer) := by
+        simp [Global.characteristicPeerChoice, different.symm, Global.opposite]
+      obtain ⟨_, waits⟩ := peer_initial_action exposed peerType plan
+      exact ⟨hole, _, _, _, waits⟩
+    · obtain ⟨sender, remaining, front⟩ := Global.relayRing_first_receive outside active
+      have plan : Global.characteristicPeerChoice hole role peer .send =
+          some ((.receive, sender), false, remaining) := by
+        simp [Global.characteristicPeerChoice, outside, active, front]
+      obtain ⟨_, waits⟩ := peer_initial_action exposed peerType plan
+      exact ⟨sender, _, _, _, waits⟩
+
+/-- When the tester needs an output and the candidate is awaiting an
+input, all peers are waiting. The candidate can have other queued inputs. -/
+theorem characteristic_deadlock_input_output {hole active awaited : Fin n} {tester candidate next : L}
+    {label : Label} {sorts : List SortName} {state : Types}
+    (atHole : state.endpoints hole = candidate)
+    (projected : Global.CharacteristicPeers hole tester state.endpoints)
+    (different : hole ≠ active) (output : Local.Step .send active label sorts tester next)
+    (input : Local.Ready candidate .receive awaited)
+    (peerQueues : ∀ channel : Cfsm.Channel n, channel.receiver ≠ hole → state.queues channel = [])
+    (inputQueue : ∀ channel : Cfsm.Channel n, channel.receiver = hole → channel.sender = awaited →
+      state.queues channel = []) :
+    TypeError state := by
+  have peersWait := characteristic_peers_wait_on_output different projected output
+  have awaits : Local.Ready (state.endpoints hole) .receive awaited := atHole.symm ▸ input
+  refine .deadlock ?_ ⟨hole, awaited, awaits⟩ ?_
+  · intro role
+    by_cases isHole : role = hole
+    · subst role
+      exact .inr ⟨awaited, awaits⟩
+    · exact .inr (peersWait role isHole)
+  · intro channel waits
+    by_cases isHole : channel.receiver = hole
+    · obtain ⟨_, _, _, actual⟩ := waits
+      rw [isHole] at actual
+      obtain ⟨_, _, _, planned⟩ := awaits
+      exact inputQueue channel isHole (actual.direction_peer planned).2
+    · exact peerQueues channel isHole
+
 private theorem send_to_ended {source : Types} {channel : Cfsm.Channel n}
     {label : Label} {sorts : List SortName} {next : L}
     (sending : Local.Step .send channel.receiver label sorts (source.endpoints channel.sender) next)
@@ -66,26 +119,14 @@ theorem characteristic_failure_candidate_ended {hole : Fin n} {tester candidate 
     have holeDone : Local.Exposes (endpoints hole) .end := atHole.symm ▸ done
     cases direction with
     | send =>
-      have plan : Global.characteristicPeerChoice hole peer peer .send =
-          some ((.receive, hole), true, Global.relayRing hole peer) := by
-        simp [Global.characteristicPeerChoice, distinct.symm, Global.opposite]
-      obtain ⟨_, activeWaits⟩ := peer_initial_action exposed atPeer plan
+      have waits := characteristic_peers_wait_on_output distinct projected move
+      obtain ⟨sender, ready⟩ := waits peer distinct.symm
       refine ⟨[], .initial endpoints, .empty, .deadlock (fun role => ?_)
-        ⟨peer, hole, _, _, _, activeWaits⟩ (fun _ _ => rfl)⟩
+        ⟨peer, sender, ready⟩ (fun _ _ => rfl)⟩
       by_cases here : role = hole
       · subst role
         exact .inl holeDone
-      · by_cases selected : role = peer
-        · subst role
-          exact .inr ⟨hole, _, _, _, activeWaits⟩
-        · obtain ⟨sender, remaining, front⟩ := Global.relayRing_first_receive here selected
-          have plan : Global.characteristicPeerChoice hole role peer .send =
-              some ((.receive, sender), false, remaining) := by
-            simp [Global.characteristicPeerChoice, here, selected, front]
-          have peerType := projected role here
-          simp only [Global.characteristicEndpoint, ite_eq_right here] at peerType
-          obtain ⟨_, waits⟩ := peer_initial_action exposed peerType plan
-          exact .inr ⟨sender, _, _, _, waits⟩
+      · exact .inr (waits role here)
     | receive =>
       have plan : Global.characteristicPeerChoice hole peer peer .receive =
           some ((.send, hole), true, Global.relayRing hole peer) := by
@@ -453,6 +494,45 @@ theorem exists_error_replacement_of_overtaken_input [DecidableEq Label]
     · change Local.Ready (cut.endpoints channel.receiver) .receive channel.sender
       rwa [same, sender]
     · rwa [same, sender]
+
+/-- Pending inputs from other peers can be deferred through a matched
+prefix until the tester awaits an output. If the candidate is waiting
+for an input, that state is a deadlock. -/
+theorem exists_error_replacement_of_input_output_barrier [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole active awaited : Fin n}
+    {tester testerNext expected candidate candidateNext next : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {pending : List (Scoped.Local.Async.Action (Fin n) Label SortName)}
+    {label : Label} {sorts : List SortName}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) pending)
+    (deferred : ∀ action ∈ pending, action.direction = .receive ∧ action.peer ≠ awaited)
+    (output : Local.Step .send active label sorts testerNext next)
+    (input : Local.Ready candidateNext .receive awaited) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_from_characteristic_run value testerValid expectedValid refines
+  intro endpoints atHole projected
+  obtain ⟨trace, after, ran, actual, peers, queues⟩ :=
+    Global.characteristic_fifo_defer_pending_inputs testerValid.2.2 atHole projected testRun ownRun matched
+      (fun action member => (deferred action member).1)
+  have different : hole ≠ active :=
+    (Global.peersDistinct_step (peers_distinct_after_local_run testRun testerValid.2.2) output).1
+  refine ⟨trace, after, ran, characteristic_deadlock_input_output actual peers different output input ?_ ?_⟩
+  · intro channel outside
+    simp [queues, outside]
+  · intro channel atCandidate sender
+    simp only [queues, atCandidate, ite_true, sender]
+    apply List.eq_nil_iff_forall_not_mem.mpr
+    intro signature present
+    obtain ⟨action, member, kept⟩ := List.mem_filterMap.mp present
+    simp [(deferred action member).2] at kept
 
 /-- A terminated replacement is distinguished after any matched prefix
 with a pending tester action or a further tester round. -/

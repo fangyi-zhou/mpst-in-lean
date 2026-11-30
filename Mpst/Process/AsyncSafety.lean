@@ -126,17 +126,21 @@ private theorem WaitsFor.distinct {role peer : Fin n} {program : Proc (Fin n) La
 private theorem deadlock_has_no_step {network : Network}
     (blocked : ∀ role, Terminates (network.programs role) ∨ ∃ peer, WaitsFor (network.programs role) peer)
     (empty : ∀ channel : Cfsm.Channel n,
-      (∃ peer, WaitsFor (network.programs channel.receiver) peer) → network.queues channel = []) :
+      WaitsFor (network.programs channel.receiver) channel.sender → network.queues channel = []) :
     ∀ event next, ¬ ProcStep event network next := by
   intro event next move
   rcases blocked event.subject with done | ⟨peer, waiting⟩
   · have notStopped := done.step_iff.mp move.1
     obtain ⟨direction, channel, message⟩ := event
     cases direction <;> cases notStopped
-  · have receive := (waiting.step_direction_peer move.1).1
+  · obtain ⟨receive, sender⟩ := waiting.step_direction_peer move.1
     have receiver : event.subject = event.channel.receiver := by simp [Cfsm.Event.subject, receive]
+    have fromSender : event.channel.sender = peer := by
+      simpa only [Event.erase, Scoped.Async.peer, receive] using sender
+    have awaiting : WaitsFor (network.programs event.channel.receiver) event.channel.sender := by
+      simpa only [← receiver, fromSender] using waiting
     have queue := move.2.2.1
-    have noMessage := empty event.channel ⟨peer, receiver ▸ waiting⟩
+    have noMessage := empty event.channel awaiting
     simp only [receive, noMessage] at queue
     cases queue
 

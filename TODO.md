@@ -167,6 +167,7 @@
 167. Construct a distinguishing context when the replacement terminates after a matched prefix with pending tester actions.
 168. Lift round-boundary errors after a complete matched prefix, including reordered actions.
 169. Complete the peer portion of a matched prefix and retain the exact queues for any deferred tester inputs.
+170. Distinguish a candidate waiting for input when the tester reaches an output after deferred inputs from other peers.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

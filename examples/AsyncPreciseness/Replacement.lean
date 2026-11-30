@@ -265,4 +265,32 @@ example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (F
   · obtain rfl := List.mem_singleton.mp later
     exact ⟨rfl, by decide⟩
 
+private def request : ThreePartyEndpoint :=
+  .branch (.send, 1) "Request" [] (input 1 "Ack" .end) .nil
+private def waitsForTrigger : ThreePartyEndpoint := input 2 "Trigger" request
+private def waitsForAck : ThreePartyEndpoint :=
+  input 1 "Ack" (input 2 "Trigger" (.branch (.send, 1) "Request" [] .end .nil))
+
+-- Trigger is queued from role 2. The replacement awaits Ack from role 1,
+-- which is waiting for Request. Trigger remains usable by a later local input.
+example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (Fin 3) String Value 0),
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues waitsForTrigger ∧
+      Typed program waitsForAck ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  let trigger : Scoped.Global.LocalAction (Fin 3) String Unit := (.receive, 2, "Trigger", [])
+  have valid : waitsForTrigger.guarded ∧ waitsForTrigger.distinctLabels ∧
+      Scoped.Global.peersDistinct (0 : Fin 3) waitsForTrigger :=
+    ⟨by decide, by decide,
+      ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩⟩
+  have tested : Run Scoped.Global.localStep [trigger] waitsForTrigger request :=
+    .cons .selectHead .empty
+  refine exists_error_replacement_of_input_output_barrier
+    (fun _ => ()) valid valid (.inl rfl) tested
+    (show Run Scoped.Global.localStep [] waitsForAck waitsForAck from .empty)
+    (.empty _) ?_
+    (show Scoped.Local.Step .send 1 "Request" [] request (input 1 "Ack" .end) from .selectHead)
+    (show Scoped.Local.Ready waitsForAck .receive 1 from ⟨"Ack", [], _, .selectHead⟩)
+  intro action member
+  obtain rfl := List.mem_singleton.mp member
+  exact ⟨rfl, by decide⟩
+
 end Mpst.Examples.AsyncPreciseness

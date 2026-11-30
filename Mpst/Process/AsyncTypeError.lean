@@ -50,7 +50,7 @@ inductive TypeError (types : Types) : Prop where
         ∃ peer, Local.Ready (types.endpoints role) .receive peer) →
       (∃ role peer, Local.Ready (types.endpoints role) .receive peer) →
       (∀ channel : Cfsm.Channel n,
-        (∃ peer, Local.Ready (types.endpoints channel.receiver) .receive peer) → types.queues channel = []) →
+        TypeWaitsFor types channel → types.queues channel = []) →
       TypeError types
 
 private theorem waitsFor_of_receive {program after : Program} {peer : Fin n}
@@ -136,8 +136,7 @@ theorem TypeError.process_error (value : ∀ sort, Value sort) {types : Types} {
       · exact .inr ⟨peer, waitsFor_of_type_ready value (typed.1 role) ready⟩
     · obtain ⟨role, peer, ready⟩ := someWaiting
       exact ⟨role, peer, waitsFor_of_type_ready value (typed.1 role) ready⟩
-    · obtain ⟨peer, ready⟩ := waiting
-      exact (queues_empty_iff typed channel).mpr (empty channel ⟨peer, ready.type_ready (typed.1 channel.receiver)⟩)
+    · exact (queues_empty_iff typed channel).mpr (empty channel (waiting.type_ready (typed.1 channel.receiver)))
 
 /-- A type error reached after replacement suffices to construct a typed
 process counterexample in the original live environment. -/

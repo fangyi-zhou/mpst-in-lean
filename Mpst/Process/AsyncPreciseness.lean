@@ -34,7 +34,7 @@ def MayAct (program : Program) (direction : Direction) (peer : Fin n) : Prop :=
 
 /-- The communication errors of the asynchronous process calculus. The
 language has total values and evaluated tests, so it has no evaluation
-errors. Queues are already separated by receiver. -/
+errors. Deadlock requires an empty FIFO on every channel currently awaited. -/
 inductive Error (network : Network) : Prop where
   | mismatch (channel : Cfsm.Channel n) (message : Message Label Value) (rest : List (Message Label Value)) :
       network.queues channel = message :: rest →
@@ -54,7 +54,7 @@ inductive Error (network : Network) : Prop where
       (∀ role, Terminates (network.programs role) ∨ ∃ peer, WaitsFor (network.programs role) peer) →
       (∃ role peer, WaitsFor (network.programs role) peer) →
       (∀ channel : Cfsm.Channel n,
-        (∃ peer, WaitsFor (network.programs channel.receiver) peer) → network.queues channel = []) →
+        WaitsFor (network.programs channel.receiver) channel.sender → network.queues channel = []) →
       Error network
 
 def CanReachError (network : Network) : Prop :=

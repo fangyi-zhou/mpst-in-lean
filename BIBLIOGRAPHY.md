@@ -105,7 +105,10 @@
   *ACM Transactions on Computational Logic* 24(2), article 14, 2023. Definition 3.2 gives the
   linear-path anticipation rules and their action-set condition. Definition 3.7 specifies
   the asynchronous subtyping relation through path refinement. The FIFO model
-  follows Definition 4.4 for liveness and Table 3 for communication errors.
+  uses Definition 4.4 for liveness and the communication-error cases of
+  Table 3. The Lean deadlock predicate requires empty queues on the channels
+  participants are currently awaiting. This covers the output barrier after
+  deferred inputs from other peers in the proof of Proposition C.23.
   Lean uses equal payload signatures when matching actions. Proposition B.6
   motivates the soundness argument. Lean constructs a single-input pruning
   from fair reference runs with fixed peer output choices. FIFO replay then
@@ -146,7 +149,7 @@
   [Lean cofinality of compatible prefixes and maximal replacement paths in fair runs](Mpst/Scoped/AsyncFairPrefix.lean) ·
   [Lean characteristic FIFO rounds](Mpst/Scoped/CharacteristicFairRound.lean) ·
   [Lean characteristic replay through matched prefixes, deferred inputs, and terminal cuts](Mpst/Scoped/CharacteristicFifoTrace.lean) ·
-  [Lean distinguishing contexts for termination, signature mismatch, and overtaken queue heads](Mpst/Process/AsyncCharacteristicFailure.lean) ·
+  [Lean distinguishing contexts for termination, signature mismatch, and deadlock](Mpst/Process/AsyncCharacteristicFailure.lean) ·
   [Lean peer replay to starvation or an orphan after replacement termination](Mpst/Process/AsyncTerminatedReplay.lean) ·
   [Lean liveness of characteristic sessions](Mpst/Scoped/CharacteristicLiveness.lean) ·
   [Lean acceptance of characteristic contexts](Mpst/Process/AsyncCharacteristic.lean) ·
