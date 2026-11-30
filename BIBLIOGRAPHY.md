@@ -106,7 +106,13 @@
   linear-path anticipation rules and their action-set condition. Definition 3.7 specifies
   the asynchronous subtyping relation through path refinement. The FIFO model
   follows Definition 4.4 for liveness and Table 3 for communication errors.
-  Lean uses equal payload signatures when matching actions. Appendix C.2
+  Lean uses equal payload signatures when matching actions. Proposition B.6
+  motivates the soundness argument. Lean constructs a single-input pruning
+  from fair reference runs with fixed peer output choices. FIFO replay then
+  shows that the selected refinement covers the replacement trace and transfers
+  liveness to the replacement. The process theorem excludes reachable
+  communication errors in every accepting context for guarded candidates with
+  distinct labels and no self-communication. Appendix C.2
   motivates regular witnesses. The Lean example checks a missing-input
   refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together
@@ -154,7 +160,8 @@
   [Lean single-input pruning and fair realization of its maximal paths](Mpst/Scoped/AsyncInputPruning.lean) ·
   [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
-  [Lean error exclusion and soundness reduction](Mpst/Process/AsyncSafety.lean) ·
+  [Lean type-level asynchronous soundness](Mpst/Scoped/AsyncSubtypingSoundness.lean) ·
+  [Lean operational asynchronous soundness](Mpst/Process/AsyncSafety.lean) ·
   [Lean FIFO liveness under synchronous refinement](Mpst/Process/AsyncSynchronousRefinement.lean) ·
   [Lean realization of finite FIFO counterexamples](Mpst/Process/AsyncRealization.lean) ·
   [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)

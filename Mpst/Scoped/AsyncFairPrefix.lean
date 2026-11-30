@@ -210,25 +210,33 @@ theorem endpointPath_eq_of_refined_extension {run reference : Exec} {hole : Fin 
     rw [← length, eqPath]
     exact path_at_end_of_prefix _ _ _
 
+/-- A path that contains every finite local execution trace extends the
+participant's whole executed path. -/
+theorem endpointPath_extends_of_prefixes {run : Exec} {role : Fin n} {path : Path Act}
+    (prefixes : ∀ time, ∃ tail, path = Path.prepend (endpointTrace role (run.traceBefore time)) tail) :
+    path.Extends (endpointPath run role 0) := by
+  intro index action seen
+  obtain ⟨front, tail, length, complete⟩ := prefix_through seen
+  have split : endpointPath run role 0 = Path.prepend (front ++ [action]) tail := by
+    rw [complete, Path.prepend_append]
+    rfl
+  obtain ⟨tested, _, projected, _⟩ := endpointPath_prefix_cut split
+  obtain ⟨remains, covered⟩ := prefixes tested
+  have trace : endpointTrace role (run.traceBefore tested) = front ++ [action] := projected
+  rw [← length, covered, trace, Path.prepend_append]
+  exact path_at_end_of_prefix _ _ _
+
 /-- If the finite endpoint traces of one execution occur cofinally in
 another, its whole endpoint path is a prefix of the other path. -/
 theorem endpointPath_extends_of_cofinal_traces {run reference : Exec} {role : Fin n}
     (cofinal : ∀ time, ∃ later, endpointTrace role (reference.traceBefore time) <+:
       endpointTrace role (run.traceBefore later)) :
     (endpointPath run role 0).Extends (endpointPath reference role 0) := by
-  intro index action seen
-  obtain ⟨front, tail, length, complete⟩ := prefix_through seen
-  have split : endpointPath reference role 0 = Path.prepend (front ++ [action]) tail := by
-    rw [complete, Path.prepend_append]
-    rfl
-  obtain ⟨tested, _, projected, _⟩ := endpointPath_prefix_cut split
-  have referenceTrace : endpointTrace role (reference.traceBefore tested) = front ++ [action] := projected
-  obtain ⟨time, included⟩ := cofinal tested
-  obtain ⟨extra, atTime⟩ := included
-  rw [referenceTrace] at atTime
+  apply endpointPath_extends_of_prefixes
+  intro tested
+  obtain ⟨time, extra, atTime⟩ := cofinal tested
   have whole := endpointPath_prepend_traceBefore run role time
-  rw [← atTime, Path.prepend_append, Path.prepend_append] at whole
-  rw [← length, whole]
-  exact path_at_end_of_prefix _ _ _
+  rw [← atTime, Path.prepend_append] at whole
+  exact ⟨_, whole⟩
 
 end Mpst.Scoped.Async

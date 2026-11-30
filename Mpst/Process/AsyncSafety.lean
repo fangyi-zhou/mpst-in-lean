@@ -1,5 +1,5 @@
 import Mpst.Process.AsyncExecution
-import Mpst.Scoped.AsyncExecutionTrace
+import Mpst.Scoped.AsyncSubtypingSoundness
 
 namespace Mpst.Process.Async
 
@@ -297,5 +297,32 @@ theorem safeReplacementAt_of_preserves_typeLive [DecidableEq Label]
   · subst role
     simpa [replaceEndpoint, replaced] using distinct
   · simpa [replaceEndpoint, replaced, original, same] using (originalValid role).2.2
+
+/-- Asynchronous subtyping preserves liveness for a replacement at the
+given hole. The typed result also permits pre-existing outgoing messages. -/
+theorem preservesTypeLive_of_async_subtype [DecidableEq Label] {hole : Fin n}
+    {candidate expected : Scoped.Async.Endpoint n Label SortName}
+    (subtype : Scoped.Local.Async.AsyncSubtype candidate expected)
+    (guarded : candidate.guarded) (distinct : candidate.distinctLabels) :
+    PreservesTypeLive hole candidate expected := by
+  intro types atHole valid _ live
+  have replaces : (replaceEndpoint types hole candidate).endpoints hole = candidate := by
+    simp [replaceEndpoint]
+  apply Scoped.Async.Configuration.live_of_async_subtype (hole := hole)
+    (candidate := replaceEndpoint types hole candidate) (expected := types)
+    ?_ (replaces.symm ▸ guarded) (replaces.symm ▸ distinct) valid ?_ rfl live
+  · simpa only [replaces, atHole] using subtype
+  · intro role outside
+    simp [replaceEndpoint, outside]
+
+/-- A guarded asynchronous subtype with distinct labels and peers can
+replace the expected endpoint in any accepting process context. -/
+theorem safeReplacementAt_of_async_subtype [DecidableEq Label]
+    {context : Sync.Context n Label Value} {queues : Cfsm.Queues n (Message Label Value)}
+    {candidate expected : Scoped.Async.Endpoint n Label SortName}
+    (subtype : Scoped.Local.Async.AsyncSubtype candidate expected) (guarded : candidate.guarded)
+    (distinct : candidate.distinctLabels) (separate : Scoped.Global.peersDistinct context.hole candidate) :
+    SafeReplacementAt context queues candidate expected :=
+  safeReplacementAt_of_preserves_typeLive separate (preservesTypeLive_of_async_subtype subtype guarded distinct)
 
 end Mpst.Process.Async

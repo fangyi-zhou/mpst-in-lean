@@ -163,11 +163,12 @@
 163. Construct a single-input pruning whose choices agree with all live reference runs under the common peer output policy.
 164. Realize every maximal path of the selected single-input pruning as a fair reference execution.
 165. Use FIFO order to identify the next receive of a refined path after a common replacement prefix.
+166. Show that a realized SISO refinement through the selected single-output pruning covers the replacement’s executed trace.
+119. Replay fair executions across replacement with buffered, per-participant trace alignment.
+95. Prove asynchronous operational soundness.
 
 ## To do
 
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
-119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
-95. Prove asynchronous operational soundness.
 96. Construct asynchronous distinguishing processes and prove operational completeness.
