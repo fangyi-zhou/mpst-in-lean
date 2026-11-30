@@ -28,6 +28,18 @@ theorem TypeMayAct.not_of_exposes_end {type : L} (done : Local.Exposes type .end
     exact blocked _ _ label sorts next action
   | cons action _ => exact blocked _ _ _ _ _ action
 
+/-- A guard absent from the syntax stays absent throughout local execution. -/
+theorem TypeMayAct.not_of_allGuards {type : L} {direction : Direction} {peer : Fin n}
+    (absent : type.AllGuards (· ≠ (direction, peer))) : ¬ TypeMayAct type direction peer := by
+  rintro ⟨trace, current, steps, ready⟩
+  have remains : current.AllGuards (· ≠ (direction, peer)) := by
+    clear ready
+    induction steps with
+    | empty => exact absent
+    | cons step _ ih => exact ih (Local.Step.allGuards step absent).2
+  obtain ⟨_, _, _, acted⟩ := ready
+  exact (acted.allGuards remains).1 rfl
+
 /-- Communication errors witnessed by endpoints and FIFO signatures alone. -/
 inductive TypeError (types : Types) : Prop where
   | mismatch (channel : Cfsm.Channel n) (label : Label) (sorts : List SortName)

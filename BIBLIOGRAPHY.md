@@ -151,6 +151,7 @@
   [Lean characteristic replay through matched prefixes, deferred inputs, and terminal cuts](Mpst/Scoped/CharacteristicFifoTrace.lean) ·
   [Lean distinguishing contexts for termination, deferred input mismatch, and deadlock](Mpst/Process/AsyncCharacteristicFailure.lean) ·
   [Lean peer replay to starvation or an orphan after replacement termination](Mpst/Process/AsyncTerminatedReplay.lean) ·
+  [Lean channel-action absence in characteristic peers](Mpst/Scoped/CharacteristicAbsence.lean) ·
   [Lean liveness of characteristic sessions](Mpst/Scoped/CharacteristicLiveness.lean) ·
   [Lean acceptance of characteristic contexts](Mpst/Process/AsyncCharacteristic.lean) ·
   [Lean pruning along unbounded runs](Mpst/Scoped/AsyncPruningSchedule.lean) ·

@@ -1,7 +1,7 @@
 import Mpst.Process.AsyncCharacteristic
 import Mpst.Process.AsyncTerminatedReplay
 import Mpst.Scoped.CharacteristicFifoTrace
-import Mpst.Scoped.CharacteristicBoundary
+import Mpst.Scoped.CharacteristicAbsence
 
 namespace Mpst.Process.Async
 
@@ -503,6 +503,61 @@ private theorem no_pending_inputs_from {peer : Fin n}
   intro signature present
   obtain ⟨action, member, kept⟩ := List.mem_filterMap.mp present
   simp [avoids action member] at kept
+
+/-- A tester continuation that omits a direction on a channel cannot
+supply its dual. After deferring pending inputs, the candidate either
+sends an orphan or awaits a message that cannot arrive. -/
+theorem exists_error_replacement_of_omitted_action [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole peer : Fin n} {direction : Direction}
+    {tester testerNext expected candidate candidateNext : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {pending : List (Scoped.Local.Async.Action (Fin n) Label SortName)}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (candidatePeers : Global.peersDistinct hole candidate)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) pending)
+    (deferred : ∀ action ∈ pending, action.direction = .receive)
+    (notQueued : direction = .receive → ∀ action ∈ pending, action.peer ≠ peer)
+    (absent : testerNext.AllGuards (· ≠ (direction, peer)))
+    (ready : Local.Ready candidateNext direction peer) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_from_characteristic_run value testerValid expectedValid refines
+  intro endpoints atHole projected
+  obtain ⟨fifo, after, reached, atCut, peers, queues⟩ :=
+    Global.characteristic_fifo_defer_pending_inputs testerValid.2.2 atHole projected testRun ownRun matched deferred
+  obtain ⟨label, sorts, next, step⟩ := ready
+  have distinct := (Global.peersDistinct_step (peers_distinct_after_local_run ownRun candidatePeers) step).1
+  have placed := peers peer distinct.symm
+  simp only [Global.characteristicEndpoint, ite_eq_right distinct.symm] at placed
+  have peerAbsent := Global.characteristicPeer_avoids distinct.symm direction placed
+    (peers_distinct_after_local_run testRun testerValid.2.2) absent
+  cases direction with
+  | send =>
+    let channel : Cfsm.Channel n := ⟨hole, peer, distinct⟩
+    let event : Fifo := ⟨.send, channel, (label, sorts)⟩
+    obtain ⟨next, moved⟩ := Scoped.Async.Configuration.enabled_of_endpoint_step (event := event)
+      (atCut.symm ▸ step : Local.Step .send peer label sorts (after.endpoints hole) next)
+      (fun impossible => nomatch impossible)
+    have sent : next.queues channel = after.queues channel ++ [(label, sorts)] := moved.2.2.1
+    have idle := moved.2.1 peer distinct.symm
+    refine ⟨fifo ++ [event], next, reached.append (.cons moved .empty), .orphan channel ?_ ?_⟩
+    · rw [sent]
+      simp
+    · change ¬ TypeMayAct (next.endpoints peer) .receive hole
+      rw [idle]
+      exact TypeMayAct.not_of_allGuards peerAbsent
+  | receive =>
+    let channel : Cfsm.Channel n := ⟨peer, hole, distinct.symm⟩
+    refine ⟨fifo, after, reached, .starvation channel ⟨label, sorts, next, atCut.symm ▸ step⟩ ?_ ?_⟩
+    · have shape := queues channel
+      simpa [channel, no_pending_inputs_from (notQueued rfl)] using shape
+    · exact TypeMayAct.not_of_allGuards peerAbsent
 
 /-- A deferred tester input with an incompatible signature reaches the
 head of the candidate's awaited channel. Earlier inputs can remain

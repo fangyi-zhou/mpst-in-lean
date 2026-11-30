@@ -169,6 +169,7 @@
 169. Complete the peer portion of a matched prefix and retain the exact queues for any deferred tester inputs.
 170. Distinguish a candidate waiting for input when the tester reaches an output after deferred inputs from other peers.
 171. Distinguish a deferred tester input whose head signature the candidate refuses.
+172. Transfer absent channel actions through characteristic projection and derive orphan or starvation witnesses after deferring inputs.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
