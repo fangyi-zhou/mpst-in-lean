@@ -16,6 +16,18 @@ local notation "Program" => Proc (Fin n) Label Value 0
 def TypeMayAct (type : L) (direction : Direction) (peer : Fin n) : Prop :=
   ∃ trace current, Run Scoped.Global.localStep trace type current ∧ Local.Ready current direction peer
 
+theorem TypeMayAct.not_of_exposes_end {type : L} (done : Local.Exposes type .end)
+    (direction : Direction) (peer : Fin n) : ¬ TypeMayAct type direction peer := by
+  have blocked : ∀ a b label sorts next, ¬ Local.Step a b label sorts type next := by
+    intro a b label sorts next move
+    cases done.step_iff.mp move
+  rintro ⟨trace, current, moves, ready⟩
+  cases moves with
+  | empty =>
+    obtain ⟨label, sorts, next, action⟩ := ready
+    exact blocked _ _ label sorts next action
+  | cons action _ => exact blocked _ _ _ _ _ action
+
 /-- Communication errors witnessed by endpoints and FIFO signatures alone. -/
 inductive TypeError (types : Types) : Prop where
   | mismatch (channel : Cfsm.Channel n) (label : Label) (sorts : List SortName)

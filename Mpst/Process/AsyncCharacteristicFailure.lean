@@ -1,5 +1,5 @@
 import Mpst.Process.AsyncCharacteristic
-import Mpst.Process.AsyncTypeError
+import Mpst.Process.AsyncTerminatedReplay
 import Mpst.Scoped.CharacteristicFifoTrace
 import Mpst.Scoped.CharacteristicBoundary
 
@@ -36,18 +36,6 @@ private theorem peer_initial_action {hole role peer : Fin n} {tester endpoint : 
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj same
   exact ⟨next, Local.observes_step_iff.mp ⟨_, visible, .choose List.mem_cons_self⟩⟩
 
-private theorem no_action_of_exposes_end {type : L} (done : Local.Exposes type .end)
-    (direction : Direction) (peer : Fin n) : ¬ TypeMayAct type direction peer := by
-  have blocked : ∀ a b label sorts next, ¬ Local.Step a b label sorts type next := by
-    intro a b label sorts next move
-    cases done.step_iff.mp move
-  rintro ⟨trace, current, moves, ready⟩
-  cases moves with
-  | empty =>
-    obtain ⟨label, sorts, next, action⟩ := ready
-    exact blocked _ _ label sorts next action
-  | cons action _ => exact blocked _ _ _ _ _ action
-
 private theorem send_to_ended {source : Types} {channel : Cfsm.Channel n}
     {label : Label} {sorts : List SortName} {next : L}
     (sending : Local.Step .send channel.receiver label sorts (source.endpoints channel.sender) next)
@@ -59,7 +47,7 @@ private theorem send_to_ended {source : Types} {channel : Cfsm.Channel n}
   have queued : after.queues channel = source.queues channel ++ [(label, sorts)] := moved.2.2.1
   have ended := moved.2.1 channel.receiver channel.distinct.symm
   exact ⟨[event], after, .cons moved .empty,
-    .orphan channel (by rw [queued]; simp) (no_action_of_exposes_end (ended.symm ▸ done) _ _)⟩
+    .orphan channel (by rw [queued]; simp) (TypeMayAct.not_of_exposes_end (ended.symm ▸ done) _ _)⟩
 
 /-- If the candidate has terminated and the tester still has an action,
 the characteristic peers either deadlock or send an orphan message. -/
@@ -125,7 +113,7 @@ theorem characteristic_failure_tester_ended {hole : Fin n} {tester candidate : L
   | receive =>
     have waiting : Local.Ready (endpoints hole) .receive peer := ⟨_, _, _, atHole.symm ▸ move⟩
     exact ⟨[], .initial endpoints, .empty, .starvation ⟨peer, hole, distinct.symm⟩ waiting rfl
-      (no_action_of_exposes_end peerDone _ _)⟩
+      (TypeMayAct.not_of_exposes_end peerDone _ _)⟩
 
 private theorem send_to_refusing_peer {source : Types} {channel : Cfsm.Channel n}
     {label : Label} {sorts : List SortName} {next : L}
@@ -437,10 +425,66 @@ theorem exists_error_replacement_of_overtaken_input [DecidableEq Label]
   have same : cut.endpoints channel.receiver = candidateNext := receiver ▸ atCut
   rcases refuses with done | ⟨waiting, noStep⟩
   · refine .orphan channel (by rw [head]; exact List.cons_ne_nil _ _) ?_
-    exact no_action_of_exposes_end (same.symm ▸ done) _ _
+    exact TypeMayAct.not_of_exposes_end (same.symm ▸ done) _ _
   · refine .mismatch channel prior.label prior.sorts tail head ?_ ?_
     · change Local.Ready (cut.endpoints channel.receiver) .receive channel.sender
       rwa [same, sender]
     · rwa [same, sender]
+
+/-- A terminated replacement is distinguished after any matched prefix
+with a pending tester action or a further tester round. -/
+theorem exists_error_replacement_of_terminal_left_ended [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {tester testerNext expected candidate candidateNext : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {pending : List (Scoped.Local.Async.Action (Fin n) Label SortName)}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) pending)
+    (finished : Local.Exposes candidateNext .end)
+    (unfinished : pending ≠ [] ∨ ∃ direction peer, Local.Ready testerNext direction peer) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_from_characteristic_run value testerValid expectedValid refines
+  intro endpoints atHole projected
+  obtain ⟨_, remaining, cut, finalPeers, reached, atCut, queueRun, pendingOrder, lastPeers, peerRuns⟩ :=
+    Global.characteristic_fifo_matched_cut testerValid.2.2 atHole projected testRun ownRun matched
+  have stopped : Local.Exposes (cut.endpoints hole) .end := atCut.symm ▸ finished
+  classical
+  by_cases needed : ∃ event ∈ remaining, (event : Fifo).subject = hole
+  · obtain ⟨trace, after, tries, fails⟩ := terminated_endpoint_error_of_peer_continuation stopped queueRun peerRuns needed
+    exact ⟨_, after, reached.append tries, fails⟩
+  · have noActions : Scoped.Async.endpointTrace hole remaining = [] := by
+      apply List.eq_nil_iff_forall_not_mem.mpr
+      intro action present
+      obtain ⟨event, member, selected⟩ := List.mem_filterMap.mp present
+      by_cases owner : event.subject = hole
+      · exact needed ⟨event, member, owner⟩
+      · simp [owner] at selected
+    have ready : ∃ direction peer, Local.Ready testerNext direction peer := by
+      rcases unfinished with missing | available
+      · exact (missing (pendingOrder.symm.trans noActions)).elim
+      · exact available
+    let after (role : Fin n) := if role = hole then cut.endpoints hole else finalPeers role
+    have stillAtHole : after hole = candidateNext := by simp [after, atCut]
+    have stillPeers : Global.CharacteristicPeers hole testerNext after := by
+      intro role outside
+      simpa only [after, ite_eq_right outside] using lastPeers role outside
+    have moves : Run Scoped.Async.Configuration.step remaining cut (.initial after) := by
+      apply Scoped.Async.Configuration.run_of_endpoint_runs queueRun
+      intro role
+      by_cases owner : role = hole
+      · subst role
+        simpa [Scoped.Async.Configuration.initial, after, noActions] using
+          (Run.empty : Run _ [] (cut.endpoints hole) (cut.endpoints hole))
+      · simpa [Scoped.Async.Configuration.initial, after, owner] using peerRuns role owner
+    obtain ⟨_, final, progresses, fails⟩ := characteristic_failure_candidate_ended stillAtHole stillPeers finished
+      (peers_distinct_after_local_run testRun testerValid.2.2) ready
+    exact ⟨_, final, reached.append (moves.append progresses), fails⟩
 
 end Mpst.Process.Async
