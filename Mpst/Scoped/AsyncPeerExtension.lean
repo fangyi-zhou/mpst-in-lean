@@ -26,6 +26,31 @@ private theorem received_message_prefix {run : Exec} {time : Nat}
   rw [head] at before
   exact ⟨_, by rw [before, List.append_assoc, List.singleton_append]⟩
 
+private theorem receive_eq_of_observed_prefix {run reference : Exec}
+    {tested time supply : Nat} {channel : Cfsm.Channel n} {first second : Label × List SortName}
+    (fired : run.events tested = some ⟨.receive, channel, first⟩)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (receives : Cfsm.channelMessages .receive channel (run.traceBefore tested) ++ [second] <+:
+      (reference.states 0).queues channel ++ Cfsm.channelMessages .send channel (reference.traceBefore time))
+    (sends : Cfsm.channelMessages .send channel (run.traceBefore tested) <+:
+      Cfsm.channelMessages .send channel (reference.traceBefore supply)) :
+    first = second := by
+  let available := (reference.states 0).queues channel ++
+    Cfsm.channelMessages .send channel (reference.traceBefore (max time supply))
+  have sent : Cfsm.channelMessages .send channel (run.traceBefore tested) <+:
+      Cfsm.channelMessages .send channel (reference.traceBefore (max time supply)) :=
+    sends.trans ((reference.traceBefore_prefix (Nat.le_max_right time supply)).filterMap _)
+  have firstList : Cfsm.channelMessages .receive channel (run.traceBefore tested) ++ [first] <+: available := by
+    have firstPart := received_message_prefix fired
+    rw [initial] at firstPart
+    exact firstPart.trans ((List.prefix_append_right_inj _).mpr sent)
+  have secondList : Cfsm.channelMessages .receive channel (run.traceBefore tested) ++ [second] <+: available :=
+    receives.trans ((List.prefix_append_right_inj _).mpr
+      ((reference.traceBefore_prefix (Nat.le_max_left time supply)).filterMap _))
+  rw [List.prefix_iff_eq_take] at firstList secondList
+  simp only [List.length_append, List.length_singleton] at firstList secondList
+  exact List.cons.inj (List.append_cancel_left (firstList.trans secondList.symm)) |>.1
+
 private theorem receive_eq_of_common_send_prefix {run reference : Exec}
     {tested time supply : Nat} {channel : Cfsm.Channel n} {first second : Label × List SortName}
     (fired : run.events tested = some ⟨.receive, channel, first⟩)
@@ -36,26 +61,11 @@ private theorem receive_eq_of_common_send_prefix {run reference : Exec}
     (sends : Cfsm.channelMessages .send channel (run.traceBefore tested) <+:
       Cfsm.channelMessages .send channel (reference.traceBefore supply)) :
     first = second := by
-  let bound := max time supply
-  let messages := Cfsm.channelMessages .send channel (reference.traceBefore bound)
-  have includeLater : Cfsm.channelMessages .send channel (reference.traceBefore supply) <+: messages :=
-    (reference.traceBefore_prefix (Nat.le_max_right time supply)).filterMap _
-  have includeEarlier : Cfsm.channelMessages .send channel (reference.traceBefore time) <+: messages :=
-    (reference.traceBefore_prefix (Nat.le_max_left time supply)).filterMap _
   have prior : Cfsm.channelMessages .receive channel (run.traceBefore tested) =
       Cfsm.channelMessages .receive channel (reference.traceBefore time) := by
     rw [← endpointMessages_endpointTrace .receive, ← endpointMessages_endpointTrace .receive]
     exact congrArg (endpointMessages .receive channel.sender) history
-  let available := (reference.states 0).queues channel ++ messages
-  have firstList : Cfsm.channelMessages .receive channel (reference.traceBefore time) ++ [first] <+: available := by
-    have firstPart := received_message_prefix fired
-    rw [initial, prior] at firstPart
-    exact firstPart.trans ((List.prefix_append_right_inj _).mpr (sends.trans includeLater))
-  have secondList : Cfsm.channelMessages .receive channel (reference.traceBefore time) ++ [second] <+: available :=
-    (received_message_prefix copied).trans ((List.prefix_append_right_inj _).mpr includeEarlier)
-  rw [List.prefix_iff_eq_take] at firstList secondList
-  simp only [List.length_append, List.length_singleton] at firstList secondList
-  exact List.cons.inj (List.append_cancel_left (firstList.trans secondList.symm)) |>.1
+  exact receive_eq_of_observed_prefix fired initial (prior.symm ▸ received_message_prefix copied) sends
 
 private theorem peer_eventually_acts {reference : Exec} {start : Nat}
     {event : Fifo} {next : Endpoint n Label SortName}
@@ -239,6 +249,55 @@ theorem receive_at_same_history_of_common_peer_outputs
   have sameTypes role (_ : role ≠ hole) := congrArg (fun config : Types => config.endpoints role) initial
   receive_at_same_history fair live (usesReference.copies usesRun sameTypes valid)
     (congrArg Configuration.queues initial.symm) sameTypes valid atHole history fired copied
+
+/-- At a common replacement prefix, a reference that copies the other
+participants' outputs and realizes the refinement must supply the same
+next receive signature. Receives on other channels may be reordered. -/
+theorem receive_eq_of_refined_prefix {run reference : Exec} {path tail : Path Act}
+    {channel : Cfsm.Channel n} {tested : Nat} {first second : Label × List SortName}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (copies : CopiesPeerOutputs reference run channel.receiver)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ channel.receiver →
+      (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, role ≠ channel.receiver → Local.Unambiguous ((reference.states 0).endpoints role))
+    (related : Refines path (endpointPath reference channel.receiver 0))
+    (earlier : path = Path.prepend (endpointTrace channel.receiver (run.traceBefore tested))
+      (Path.cons ⟨.receive, channel.sender, second.1, second.2⟩ tail))
+    (fired : run.events tested = some ⟨.receive, channel, first⟩) :
+    first = second := by
+  let hole := channel.receiver
+  let trace := endpointTrace hole (run.traceBefore tested)
+  have holeSends (other : Cfsm.Channel n) (atHole : other.sender = hole) :
+      ∃ later, Cfsm.channelMessages .send other (run.traceBefore tested) <+:
+        Cfsm.channelMessages .send other (reference.traceBefore later) := by
+    have refines : Refines path (endpointPath reference other.sender 0) := atHole.symm ▸ related
+    obtain ⟨later, supply⟩ := channel_messages_at_refined_prefix .send other earlier refines
+    refine ⟨later, ?_⟩
+    rw [← supply, ← endpointMessages_endpointTrace .send]
+    change endpointMessages .send other.receiver (endpointTrace other.sender (run.traceBefore tested)) <+:
+      endpointMessages .send other.receiver trace
+    rw [atHole]
+    exact List.prefix_refl _
+  obtain ⟨supply, peers⟩ := peer_prefixes_of_copying_outputs tested fair live copies initial sameTypes valid holeSends
+  have sends : Cfsm.channelMessages .send channel (run.traceBefore tested) <+:
+      Cfsm.channelMessages .send channel (reference.traceBefore supply) := by
+    rw [← endpointMessages_endpointTrace .send, ← endpointMessages_endpointTrace .send]
+    exact (peers channel.sender channel.distinct).filterMap _
+  let next : Act := ⟨.receive, channel.sender, second.1, second.2⟩
+  have longer : path = Path.prepend (trace ++ [next]) tail := by
+    rw [Path.prepend_append, Path.prepend_cons, Path.prepend_nil]
+    exact earlier
+  obtain ⟨time, matchesPrefix⟩ := channel_messages_at_refined_prefix .receive channel longer related
+  have prior : endpointMessages .receive channel.sender (trace ++ [next]) =
+      Cfsm.channelMessages .receive channel (run.traceBefore tested) ++ [second] := by
+    rw [← endpointMessages_endpointTrace .receive]
+    simp [endpointMessages, next, trace, hole]
+  have receives : Cfsm.channelMessages .receive channel (run.traceBefore tested) ++ [second] =
+      Cfsm.channelMessages .receive channel (reference.traceBefore time) := prior.symm.trans matchesPrefix
+  apply receive_eq_of_observed_prefix fired initial (time := time) (supply := supply) ?_ sends
+  rw [receives, Configuration.queue_balance (reference.traceBefore_runs time) channel]
+  exact List.prefix_append _ _
 
 /-- Peer output copying and a compatible refined path at the hole force
 the reference to include every action already performed by the peers. -/

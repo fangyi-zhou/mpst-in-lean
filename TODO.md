@@ -162,6 +162,7 @@
 162. Fix a common deterministic peer output policy across fair reference runs while permitting separate output choices at the hole.
 163. Construct a single-input pruning whose choices agree with all live reference runs under the common peer output policy.
 164. Realize every maximal path of the selected single-input pruning as a fair reference execution.
+165. Use FIFO order to identify the next receive of a refined path after a common replacement prefix.
 
 ## To do
 

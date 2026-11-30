@@ -76,6 +76,32 @@ private theorem channelMessages_from_endpointTrace (run : Exec) (direction : Dir
   rw [filtered_signatures_eq_endpointMessages]
   exact (endpointMessages_endpointTrace direction channel (run.traceBefore time)).symm
 
+private theorem channel_prefix_cut {run : Exec} {direction : Direction} {channel : Cfsm.Channel n}
+    {actions : List Act}
+    (recorded : ChannelPrefix (direction, peerOf direction channel)
+      (endpointPath run (subjectOf direction channel) 0) actions) :
+    ∃ later, actions.map (fun action => (action.label, action.sorts)) =
+      Cfsm.channelMessages direction channel (run.traceBefore later) := by
+  obtain ⟨tested, tail, seen, exactFilter⟩ := finite_segment_of_channelPrefix recorded
+  obtain ⟨later, _, projected, _⟩ := endpointPath_prefix_cut seen
+  have atCut : endpointTrace (subjectOf direction channel) (run.traceBefore later) = tested := projected
+  refine ⟨later, ?_⟩
+  rw [channelMessages_from_endpointTrace, atCut, exactFilter]
+
+/-- Every finite prefix of the refined path has its channel messages
+represented at a finite cut of the reference execution. -/
+theorem channel_messages_at_refined_prefix {reference : Exec} {path tail : Path Act}
+    {actions : List Act} (direction : Direction) (channel : Cfsm.Channel n)
+    (exposed : path = Path.prepend actions tail)
+    (related : Refines path (endpointPath reference (if direction = .send then channel.sender else channel.receiver) 0)) :
+    ∃ later, endpointMessages direction (if direction = .send then channel.receiver else channel.sender) actions =
+      Cfsm.channelMessages direction channel (reference.traceBefore later) := by
+  let key := (direction, peerOf direction channel)
+  have recorded : ChannelPrefix key path (actions.filter (onChannel key)) :=
+    exposed.symm ▸ channelPrefix_of_finite_segment key actions tail
+  obtain ⟨later, represented⟩ := channel_prefix_cut (channel := channel) (related.channel_prefix_forward recorded)
+  exact ⟨later, (filtered_signatures_eq_endpointMessages key actions).symm.trans represented⟩
+
 private theorem exact_channel_messages {run reference : Exec} {direction : Direction} {channel : Cfsm.Channel n}
     (time : Nat)
     (includes : ∀ trace, ChannelPrefix (direction, peerOf direction channel)
@@ -89,12 +115,10 @@ private theorem exact_channel_messages {run reference : Exec} {direction : Direc
   let actions := endpointTrace role (run.traceBefore time)
   have followed : ChannelPrefix key (endpointPath run role 0) (actions.filter (onChannel key)) :=
     (endpointPath_prepend_traceBefore run role time).symm ▸ channelPrefix_of_finite_segment key actions _
-  obtain ⟨tested, tail, seen, exactFilter⟩ := finite_segment_of_channelPrefix (includes _ followed)
-  obtain ⟨later, _, projected, _⟩ := endpointPath_prefix_cut seen
-  have atCut : endpointTrace role (reference.traceBefore later) = tested := projected
+  obtain ⟨later, represented⟩ := channel_prefix_cut (channel := channel) (includes _ followed)
   refine ⟨later, ?_⟩
-  rw [channelMessages_from_endpointTrace, channelMessages_from_endpointTrace, atCut]
-  exact congrArg (List.map (fun action : Act => (action.label, action.sorts))) exactFilter.symm
+  rw [channelMessages_from_endpointTrace]
+  exact represented
 
 /-- A finite reference prefix of sends on a channel is reproduced by a
 finite prefix of the refined sender's execution. -/
