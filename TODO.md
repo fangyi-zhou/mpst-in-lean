@@ -156,6 +156,7 @@
 156. Show that a fair FIFO execution eventually contains every compatible finite per-role prefix.
 157. Recover the replacement’s entire maximal path from a compatible refined reference execution.
 158. Force full peer path alignment and transfer liveness from a live compatible reference.
+159. Construct fair reference executions that copy unchanged peers’ output choices at shared local histories.
 
 ## To do
 
