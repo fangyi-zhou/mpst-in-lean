@@ -176,6 +176,7 @@
 176. Characterize SISO refinement by legal finite matches and equality of per-channel FIFO prefixes.
 177. Expose a mismatched pending input even when the residual tester trace contains later outputs.
 178. Reduce linear non-refinement to a failed finite match or an uncovered tester channel prefix.
+179. Realize syntax-directed output prunings at the original process type and distinguish a lost overtaken input.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

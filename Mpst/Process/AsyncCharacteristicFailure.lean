@@ -267,7 +267,7 @@ theorem characteristic_failure_input_signature {hole peer : Fin n} {tester candi
     (show Local.Ready (endpoints hole) .receive peer from atHole.symm ▸ waiting) rfl
     (show ∀ next, ¬ Local.Step .receive peer chosen payload (endpoints hole) next from atHole.symm ▸ refused)
 
-private theorem exists_error_replacement_from_characteristic_run [DecidableEq Label]
+private theorem exists_error_replacement_from_characteristic_pruned_run [DecidableEq Label]
     (value : ∀ sort, Value sort) {hole : Fin n}
     {tester expected candidate : L}
     (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
@@ -275,7 +275,10 @@ private theorem exists_error_replacement_from_characteristic_run [DecidableEq La
     (refines : Sync.Refines expected tester)
     (fails : ∀ endpoints : Ends, endpoints hole = candidate →
       Global.CharacteristicPeers hole tester endpoints →
-      ∃ trace after, Run Scoped.Async.Configuration.step trace (.initial endpoints) after ∧ TypeError after) :
+      ∃ (trace : List Fifo) (after : Types) (policy : Ends),
+        Run Scoped.Async.Configuration.step trace (.initial endpoints) after ∧
+        (∀ role, policy role = after.endpoints role ∨ OutputPruning (after.endpoints role) (policy role)) ∧
+        TypeError ⟨policy, after.queues⟩) :
     ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
       context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
       Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
@@ -288,17 +291,34 @@ private theorem exists_error_replacement_from_characteristic_run [DecidableEq La
   have peers : Global.CharacteristicPeers hole tester replaced.endpoints := by
     intro role outside
     simpa [replaced, original, replaceEndpoint, outside, Scoped.Async.Configuration.initial] using projected role
-  obtain ⟨trace, after, run, failed⟩ := fails replaced.endpoints atHole peers
+  obtain ⟨trace, after, policy, run, pruned, failed⟩ := fails replaced.endpoints atHole peers
   obtain ⟨valid, live⟩ := characteristic_fifo_environment encoded testerValid.1 testerValid.2.1 testerValid.2.2
     expectedValid refines projected aligned
   obtain ⟨context, program, atContext, accepted, typed, reachesError⟩ :=
-    exists_error_replacement_of_type_run value (hole := hole) (original := original) valid live
-      (fun _ _ => rfl) run failed
+    exists_error_replacement_of_pruned_type_run value (hole := hole) (original := original) valid live
+      (fun _ _ => rfl) run policy pruned failed
   have noQueues : defaultQueues value original = Cfsm.emptyQueues := rfl
   have originalAtHole : original.endpoints hole = expected := by simp [original, replaceEndpoint]
   rw [noQueues, originalAtHole] at accepted
   rw [noQueues] at reachesError
   exact ⟨context, program, atContext, accepted, typed, reachesError⟩
+
+private theorem exists_error_replacement_from_characteristic_run [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {tester expected candidate : L}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (fails : ∀ endpoints : Ends, endpoints hole = candidate →
+      Global.CharacteristicPeers hole tester endpoints →
+      ∃ trace after, Run Scoped.Async.Configuration.step trace (.initial endpoints) after ∧ TypeError after) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_from_characteristic_pruned_run value testerValid expectedValid refines
+  intro endpoints atHole projected
+  obtain ⟨trace, after, run, failed⟩ := fails endpoints atHole projected
+  exact ⟨trace, after, after.endpoints, run, fun _ => .inl rfl, failed⟩
 
 private theorem exists_error_replacement_after_characteristic_replay [DecidableEq Label]
     (value : ∀ sort, Value sort) {hole : Fin n}
@@ -517,6 +537,46 @@ theorem exists_error_replacement_of_overtaken_input [DecidableEq Label]
     · change Local.Ready (cut.endpoints channel.receiver) .receive channel.sender
       rwa [same, sender]
     · rwa [same, sender]
+
+/-- An overtaken input becomes an orphan when the replacement implements
+its continuation using an output pruning that omits that input channel. -/
+theorem exists_error_replacement_of_lost_overtaken_input [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {tester testerNext expected candidate candidateNext policy : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {prior selected : Scoped.Local.Async.Action (Fin n) Label SortName} {skipped later : List _}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep (performed ++ [Global.LocalAction.ofAsyncAction selected]) candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) ((prior :: skipped) ++ selected :: later))
+    (reads : selected.direction = .receive)
+    (legal : ∀ input ∈ prior :: skipped, selected.CanOvertake input)
+    (pruned : OutputPruning candidateNext policy)
+    (omits : policy.AllGuards (· ≠ (.receive, prior.peer))) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_from_characteristic_pruned_run value testerValid expectedValid refines
+  intro endpoints atHole projected
+  obtain ⟨trace, cut, reached, atCut, channel, sender, receiver, tail, head⟩ :=
+    Global.characteristic_fifo_overtaken_input_queued testerValid.2.2 atHole projected testRun ownRun
+      matched reads legal
+  let policies (role : Fin n) := if role = hole then policy else cut.endpoints role
+  refine ⟨trace, cut, policies, reached, ?_, .orphan channel ?_ ?_⟩
+  · intro role
+    by_cases active : role = hole
+    · subst role
+      exact .inr (by simpa [policies, atCut] using pruned)
+    · exact .inl (by simp [policies, active])
+  · change cut.queues channel ≠ []
+    rw [head]
+    exact List.cons_ne_nil _ _
+  · change ¬ TypeMayAct (policies channel.receiver) .receive channel.sender
+    rw [receiver, sender]
+    simpa [policies] using TypeMayAct.not_of_allGuards omits
 
 private theorem no_pending_inputs_from {peer : Fin n}
     {pending : List (Scoped.Local.Async.Action (Fin n) Label SortName)}

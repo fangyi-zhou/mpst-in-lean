@@ -158,6 +158,30 @@ theorem TypeError.process_error (value : ∀ sort, Value sort) {types : Types} {
       exact ⟨role, peer, waitsFor_of_type_ready value (typed.1 role) ready⟩
     · exact (queues_empty_iff typed channel).mpr (empty channel (waiting.type_ready (typed.1 channel.receiver)))
 
+/-- A reached configuration can be implemented with selected output
+prunings at any roles. An error in that policy yields a counterexample
+whose programs still implement the original types along the run. -/
+theorem exists_error_replacement_of_pruned_type_run [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n} {original after : Types}
+    {candidate : L} {trace : List (Scoped.Async.FifoEvent n Label SortName)}
+    (valid : ValidEndpoints original.endpoints) (live : TypeLive original)
+    (empty : ∀ channel, channel.sender = hole → original.queues channel = [])
+    (run : Run Scoped.Async.Configuration.step trace (replaceEndpoint original hole candidate) after)
+    (policy : Scoped.Async.Endpoints n Label SortName)
+    (prunes : ∀ role, policy role = after.endpoints role ∨ OutputPruning (after.endpoints role) (policy role))
+    (failed : TypeError ⟨policy, after.queues⟩) :
+    ∃ (context : Sync.Context n Label Value) (program : Program),
+      context.hole = hole ∧ Accepts context (defaultQueues value original) (original.endpoints hole) ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, defaultQueues value original⟩ := by
+  let programs : Programs n Label Value := fun role => characteristic value (policy role)
+  have typed (role : Fin n) : Typed (programs role) (after.endpoints role) := by
+    rcases prunes role with same | narrowed
+    · exact same ▸ characteristic_typed value (policy role)
+    · exact narrowed.characteristic_typed value
+  have followsPolicy : (⟨programs, defaultQueues value after⟩ : Network).Implements ⟨policy, after.queues⟩ :=
+    ⟨fun role => characteristic_typed value (policy role), erase_defaultQueues value after⟩
+  exact exists_error_replacement_of_fifo_run value valid live empty run typed (failed.process_error value followsPolicy)
+
 /-- A type error reached after replacement suffices to construct a typed
 process counterexample in the original live environment. -/
 theorem exists_error_replacement_of_type_run [DecidableEq Label]
@@ -169,10 +193,8 @@ theorem exists_error_replacement_of_type_run [DecidableEq Label]
     (failed : TypeError after) :
     ∃ (context : Sync.Context n Label Value) (program : Program),
       context.hole = hole ∧ Accepts context (defaultQueues value original) (original.endpoints hole) ∧
-      Typed program candidate ∧ CanReachError ⟨context.plug program, defaultQueues value original⟩ := by
-  let programs : Programs n Label Value := fun role => characteristic value (after.endpoints role)
-  have typed : (⟨programs, defaultQueues value after⟩ : Network).Implements after :=
-    ⟨fun role => characteristic_typed value (after.endpoints role), erase_defaultQueues value after⟩
-  exact exists_error_replacement_of_fifo_run value valid live empty run typed.1 (failed.process_error value typed)
+      Typed program candidate ∧ CanReachError ⟨context.plug program, defaultQueues value original⟩ :=
+  exists_error_replacement_of_pruned_type_run value valid live empty run after.endpoints
+    (fun _ => .inl rfl) failed
 
 end Mpst.Process.Async

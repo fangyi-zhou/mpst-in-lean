@@ -170,6 +170,7 @@
   [Lean operational asynchronous soundness](Mpst/Process/AsyncSafety.lean) ·
   [Lean FIFO liveness under synchronous refinement](Mpst/Process/AsyncSynchronousRefinement.lean) ·
   [Lean realization of finite FIFO counterexamples](Mpst/Process/AsyncRealization.lean) ·
+  [Lean typed implementations of selected output prunings](Mpst/Process/Characteristic.lean) ·
   [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)
 - Elaine Li, Felix Stutz, and Thomas Wies. **Deciding Subtyping for Asynchronous
   Multiparty Sessions.** ESOP 2024, LNCS 14576, pp. 176–205. Gives an automata-based

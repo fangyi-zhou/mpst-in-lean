@@ -378,4 +378,42 @@ example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (F
     obtain rfl := List.mem_singleton.mp member
     exact ⟨rfl, by decide⟩
 
+private def skipsForever : ThreePartyEndpoint :=
+  .mu (.branch (.send, 1) "Skip" [] (.var 0) .nil)
+
+private def usesOrSkips : ThreePartyEndpoint :=
+  .mu (.branch (.send, 1) "Use" [] (.branch (.receive, 1) "Old" [] (.var 0) .nil)
+    (.cons "Skip" [] (.var 0) .nil))
+
+private def expectsOldThenNew : ThreePartyEndpoint := input 1 "Old" (input 2 "New" skipsForever)
+private def receivesNewThenChooses : ThreePartyEndpoint := input 2 "New" usesOrSkips
+
+-- The full type can still read Old via Use. The implementation that
+-- always chooses Skip leaves the overtaken Old message orphaned.
+example : TypeMayAct usesOrSkips .receive 1 ∧
+    ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (Fin 3) String Value 0),
+      context.hole = 0 ∧ Accepts context Cfsm.emptyQueues expectsOldThenNew ∧
+        Typed program receivesNewThenChooses ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  constructor
+  · exact ⟨[(.send, 1, "Use", [])], input 1 "Old" usesOrSkips,
+      .cons (.unfold .selectHead) .empty, "Old", [], usesOrSkips, .selectHead⟩
+  let old : Scoped.Local.Async.Action (Fin 3) String Unit := ⟨.receive, 1, "Old", []⟩
+  let newer : Scoped.Local.Async.Action (Fin 3) String Unit := ⟨.receive, 2, "New", []⟩
+  have valid : expectsOldThenNew.guarded ∧ expectsOldThenNew.distinctLabels ∧
+      Scoped.Global.peersDistinct (0 : Fin 3) expectsOldThenNew :=
+    ⟨by decide, by decide, ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩⟩
+  have tested : Run Scoped.Global.localStep [(.receive, 1, "Old", []), (.receive, 2, "New", [])]
+      expectsOldThenNew skipsForever :=
+    .cons .selectHead (.cons .selectHead .empty)
+  have actual : Run Scoped.Global.localStep [(.receive, 2, "New", [])] receivesNewThenChooses usesOrSkips :=
+    .cons .selectHead .empty
+  refine exists_error_replacement_of_lost_overtaken_input
+    (prior := old) (selected := newer) (performed := []) (skipped := []) (later := [])
+    (fun _ => ()) valid valid (.inl rfl) tested actual (.empty _) rfl ?_
+    (show Process.OutputPruning usesOrSkips skipsForever from .mu (.send (.there .here) .var))
+    (show skipsForever.AllGuards (· ≠ (.receive, 1)) from ⟨by decide, trivial, trivial⟩)
+  intro action preceding
+  obtain rfl := List.mem_singleton.mp preceding
+  exact ⟨rfl, by decide⟩
+
 end Mpst.Examples.AsyncPreciseness

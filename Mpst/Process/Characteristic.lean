@@ -46,6 +46,53 @@ mutual
       .cons (fun _ => characteristic_typed value next) (characteristicInputs_typed value rest)
 end
 
+mutual
+  /-- Select a single output at each send, preserving input menus and
+  the lexical bindings of recursive variables. -/
+  inductive OutputPruning : {depth : Nat} →
+      Scoped.Local Role Label SortName depth → Scoped.Local Role Label SortName depth → Prop where
+    | end : OutputPruning .end .end
+    | var : OutputPruning (.var index) (.var index)
+    | mu : OutputPruning source policy → OutputPruning (.mu source) (.mu policy)
+    | send : (Scoped.Branches.cons firstLabel firstSorts first rest).Selects label sorts selected →
+        OutputPruning selected policy →
+        OutputPruning (.branch (.send, peer) firstLabel firstSorts first rest)
+          (.branch (.send, peer) label sorts policy .nil)
+    | receive : OutputPruning first policy → OutputMenuPruning rest policies →
+        OutputPruning (.branch (.receive, peer) label sorts first rest)
+          (.branch (.receive, peer) label sorts policy policies)
+
+  inductive OutputMenuPruning : {depth : Nat} →
+      Scoped.Branches (Direction × Role) Label SortName depth →
+        Scoped.Branches (Direction × Role) Label SortName depth → Prop where
+    | nil : OutputMenuPruning .nil .nil
+    | cons : OutputPruning first policy → OutputMenuPruning rest policies →
+        OutputMenuPruning (.cons label sorts first rest) (.cons label sorts policy policies)
+end
+
+mutual
+  /-- The characteristic process for a syntax-directed output pruning
+  also implements the original type. -/
+  theorem OutputPruning.characteristic_typed (value : ∀ sort, Value sort) :
+      ∀ {depth : Nat} {source policy : Scoped.Local Role Label SortName depth},
+        OutputPruning source policy → Typed (characteristic value policy) source
+    | _, _, _, .end => .stop
+    | _, _, _, .var => .var
+    | _, _, _, .mu inside => .mu (OutputPruning.characteristic_typed value inside)
+    | _, _, _, .send selects inside => .send selects (OutputPruning.characteristic_typed value inside)
+    | _, _, _, .receive first rest =>
+      .recv (.cons (fun _ => OutputPruning.characteristic_typed value first)
+        (OutputMenuPruning.characteristic_typed value rest))
+
+  private theorem OutputMenuPruning.characteristic_typed (value : ∀ sort, Value sort) :
+      ∀ {depth : Nat} {source policy : Scoped.Branches (Direction × Role) Label SortName depth},
+        OutputMenuPruning source policy → TypedInputs (characteristicInputs value policy) source
+    | _, _, _, .nil => .nil
+    | _, _, _, .cons first rest =>
+      .cons (fun _ => OutputPruning.characteristic_typed value first)
+        (OutputMenuPruning.characteristic_typed value rest)
+end
+
 variable {depth : Nat}
 
 local notation "L" => Scoped.Local Role Label SortName depth
