@@ -149,6 +149,7 @@
 149. Replay complete finite SISO refinements with multiple anticipations, preserving peer traces and final queues.
 150. Extract matched prefixes and residual actions from SISO refinements and refutations, and replay the corresponding FIFO cut.
 151. Replay SISO refutations to typed characteristic configurations that retain both residual peers and queues.
+152. Construct process counterexamples when the replacement stops or rejects the queued head after overtaking an input.
 
 ## To do
 

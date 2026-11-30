@@ -215,6 +215,39 @@ theorem characteristic_failure_input_signature {hole peer : Fin n} {tester candi
     (show Local.Ready (endpoints hole) .receive peer from atHole.symm ▸ waiting) rfl
     (show ∀ next, ¬ Local.Step .receive peer chosen payload (endpoints hole) next from atHole.symm ▸ refused)
 
+private theorem exists_error_replacement_from_characteristic_run [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {tester expected candidate : L}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (fails : ∀ endpoints : Ends, endpoints hole = candidate →
+      Global.CharacteristicPeers hole tester endpoints →
+      ∃ trace after, Run Scoped.Async.Configuration.step trace (.initial endpoints) after ∧ TypeError after) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  obtain ⟨global, encoded⟩ := Global.characteristic_defined hole testerValid.2.2
+  obtain ⟨endpoints, _, projected, aligned⟩ :=
+    Global.characteristic_configuration encoded testerValid.1 testerValid.2.1
+  let original := replaceEndpoint (.initial endpoints) hole expected
+  let replaced := replaceEndpoint original hole candidate
+  have atHole : replaced.endpoints hole = candidate := by simp [replaced, replaceEndpoint]
+  have peers : Global.CharacteristicPeers hole tester replaced.endpoints := by
+    intro role outside
+    simpa [replaced, original, replaceEndpoint, outside, Scoped.Async.Configuration.initial] using projected role
+  obtain ⟨trace, after, run, failed⟩ := fails replaced.endpoints atHole peers
+  obtain ⟨valid, live⟩ := characteristic_fifo_environment encoded testerValid.1 testerValid.2.1 testerValid.2.2
+    expectedValid refines projected aligned
+  obtain ⟨context, program, atContext, accepted, typed, reachesError⟩ :=
+    exists_error_replacement_of_type_run value (hole := hole) (original := original) valid live
+      (fun _ _ => rfl) run failed
+  have noQueues : defaultQueues value original = Cfsm.emptyQueues := rfl
+  have originalAtHole : original.endpoints hole = expected := by simp [original, replaceEndpoint]
+  rw [noQueues, originalAtHole] at accepted
+  rw [noQueues] at reachesError
+  exact ⟨context, program, atContext, accepted, typed, reachesError⟩
+
 private theorem exists_error_replacement_after_characteristic_replay [DecidableEq Label]
     (value : ∀ sort, Value sort) {hole : Fin n}
     {tester testerNext expected candidate candidateNext : L}
@@ -232,29 +265,11 @@ private theorem exists_error_replacement_after_characteristic_replay [DecidableE
     ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
       context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
       Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
-  obtain ⟨global, encoded⟩ := Global.characteristic_defined hole testerValid.2.2
-  obtain ⟨endpoints, _, projected, aligned⟩ :=
-    Global.characteristic_configuration encoded testerValid.1 testerValid.2.1
-  let original := replaceEndpoint (.initial endpoints) hole expected
-  let replaced := replaceEndpoint original hole candidate
-  have atHole : replaced.endpoints hole = candidate := by simp [replaced, replaceEndpoint]
-  have peers : Global.CharacteristicPeers hole tester replaced.endpoints := by
-    intro role outside
-    simpa [replaced, original, replaceEndpoint, outside, Scoped.Async.Configuration.initial] using projected role
-  obtain ⟨boundary, _, atBoundary, boundaryPeers, prefixRun⟩ :=
-    replay replaced.endpoints atHole peers
-  obtain ⟨suffix, after, suffixRun, failed⟩ := fails boundary atBoundary boundaryPeers
-  obtain ⟨valid, live⟩ := characteristic_fifo_environment encoded testerValid.1 testerValid.2.1 testerValid.2.2
-    expectedValid refines projected aligned
-  have run : Run Scoped.Async.Configuration.step _ replaced after := prefixRun.append suffixRun
-  obtain ⟨context, program, atContext, accepted, typed, reachesError⟩ :=
-    exists_error_replacement_of_type_run value (hole := hole) (original := original) valid live
-      (fun _ _ => rfl) run failed
-  have noQueues : defaultQueues value original = Cfsm.emptyQueues := rfl
-  have originalAtHole : original.endpoints hole = expected := by simp [original, replaceEndpoint]
-  rw [noQueues, originalAtHole] at accepted
-  rw [noQueues] at reachesError
-  exact ⟨context, program, atContext, accepted, typed, reachesError⟩
+  apply exists_error_replacement_from_characteristic_run value testerValid expectedValid refines
+  intro endpoints atHole projected
+  obtain ⟨boundary, _, atBoundary, boundaryPeers, prior⟩ := replay endpoints atHole projected
+  obtain ⟨suffix, after, rest, failed⟩ := fails boundary atBoundary boundaryPeers
+  exact ⟨_, after, prior.append rest, failed⟩
 
 /-- An error from a characteristic round boundary after a shared prefix
 yields an erroneous typed replacement in a context that accepts the
@@ -389,5 +404,43 @@ theorem exists_error_replacement_of_termination_after_anticipated_send [Decidabl
       Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ :=
   exists_error_replacement_of_termination_after_anticipation value testerValid expectedValid refines candidatePeers
     canCross testRun ownRun unequal
+
+/-- If a replacement stops after anticipating an input, the first
+overtaken input is an orphan. If the replacement instead waits on that
+channel and refuses the queued signature, it is a head mismatch. -/
+theorem exists_error_replacement_of_overtaken_input [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {tester testerNext expected candidate candidateNext : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {prior selected : Scoped.Local.Async.Action (Fin n) Label SortName} {skipped later : List _}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep (performed ++ [Global.LocalAction.ofAsyncAction selected]) candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) ((prior :: skipped) ++ selected :: later))
+    (reads : selected.direction = .receive)
+    (legal : ∀ input ∈ prior :: skipped, selected.CanOvertake input)
+    (refuses : Local.Exposes candidateNext .end ∨
+      (Local.Ready candidateNext .receive prior.peer ∧
+        ∀ next, ¬ Local.Step .receive prior.peer prior.label prior.sorts candidateNext next)) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_from_characteristic_run value testerValid expectedValid refines
+  intro endpoints atHole projected
+  obtain ⟨trace, cut, reached, atCut, channel, sender, receiver, tail, head⟩ :=
+    Global.characteristic_fifo_overtaken_input_queued testerValid.2.2 atHole projected testRun ownRun
+      matched reads legal
+  refine ⟨trace, cut, reached, ?_⟩
+  have same : cut.endpoints channel.receiver = candidateNext := receiver ▸ atCut
+  rcases refuses with done | ⟨waiting, noStep⟩
+  · refine .orphan channel (by rw [head]; exact List.cons_ne_nil _ _) ?_
+    exact no_action_of_exposes_end (same.symm ▸ done) _ _
+  · refine .mismatch channel prior.label prior.sorts tail head ?_ ?_
+    · change Local.Ready (cut.endpoints channel.receiver) .receive channel.sender
+      rwa [same, sender]
+    · rwa [same, sender]
 
 end Mpst.Process.Async

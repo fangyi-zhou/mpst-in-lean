@@ -237,4 +237,32 @@ example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (F
       exact ⟨rfl, by decide⟩
   · exact .inl ⟨.end, .receive, 1, "More", [], .end, .selectHead⟩
 
+private def receivesOnlyLater : ThreePartyEndpoint := input 2 "Later" .end
+
+-- The selected input has arrived, so the earlier A is already buffered.
+-- The replacement stops at this cut and leaves A orphaned.
+example : ∃ (context : Process.Sync.Context 3 String Value) (program : Proc (Fin 3) String Value 0),
+    context.hole = 0 ∧ Accepts context Cfsm.emptyQueues expectsABFirst ∧
+      Typed program receivesOnlyLater ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  let a : Scoped.Local.Async.Action (Fin 3) String Unit := ⟨.receive, 1, "A", []⟩
+  let b : Scoped.Local.Async.Action (Fin 3) String Unit := ⟨.receive, 1, "B", []⟩
+  let selected : Scoped.Local.Async.Action (Fin 3) String Unit := ⟨.receive, 2, "Later", []⟩
+  have valid : expectsABFirst.guarded ∧ expectsABFirst.distinctLabels ∧
+      Scoped.Global.peersDistinct (0 : Fin 3) expectsABFirst :=
+    ⟨by decide, by decide,
+      ⟨by decide, ⟨by decide, ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩, trivial⟩, trivial⟩⟩
+  have testRun :
+      Run Scoped.Global.localStep [(.receive, 1, "A", []), (.receive, 1, "B", []), (.receive, 2, "Later", [])]
+        expectsABFirst missingInput := .cons .selectHead (.cons .selectHead (.cons .selectHead .empty))
+  refine exists_error_replacement_of_overtaken_input
+    (performed := []) (prior := a) (selected := selected) (skipped := [b]) (later := [])
+    (fun _ => ()) valid valid (.inl rfl) testRun
+    (show Run Scoped.Global.localStep [_] receivesOnlyLater .end from .cons .selectHead .empty)
+    (.empty _) rfl ?_ (.inl .end)
+  intro input member
+  rcases List.mem_cons.mp member with rfl | later
+  · exact ⟨rfl, by decide⟩
+  · obtain rfl := List.mem_singleton.mp later
+    exact ⟨rfl, by decide⟩
+
 end Mpst.Examples.AsyncPreciseness
