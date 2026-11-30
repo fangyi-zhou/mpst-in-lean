@@ -141,6 +141,37 @@ theorem defer_endpoint_receives (hole : Fin n) {trace : List Fifo} {before final
     rw [delayedTrace]
     split <;> rfl
 
+/-- Replay the peers' finite run with a different, idle receiver. The
+peers reach the same endpoint states and the deferred receives remain
+queued at the receiver, on top of any queues already in the residual. -/
+theorem Configuration.replay_with_idle_receiver {hole : Fin n} {before after replacement : Configuration n Label SortName}
+    {trace : List Fifo} (run : Run Configuration.step trace before after)
+    (onlyInputs : ∀ action ∈ endpointTrace hole trace, action.direction = .receive)
+    (initialQueues : replacement.queues = before.queues)
+    (samePeers : ∀ role, role ≠ hole → replacement.endpoints role = before.endpoints role) :
+    ∃ kept residual, Run Configuration.step kept replacement residual ∧
+      residual.endpoints hole = replacement.endpoints hole ∧
+      (∀ role, role ≠ hole → residual.endpoints role = after.endpoints role) ∧
+      ∀ channel : Cfsm.Channel n, residual.queues channel =
+        (if channel.receiver = hole then endpointMessages .receive channel.sender (endpointTrace hole trace)
+          else []) ++ after.queues channel := by
+  obtain ⟨retained, buffers, queueRun, noHole, peers, queued⟩ :=
+    defer_endpoint_receives hole (Configuration.queue_run run) onlyInputs
+  let controls (role : Fin n) :=
+    if role = hole then replacement.endpoints hole else after.endpoints role
+  let residual : Configuration n Label SortName := ⟨controls, buffers⟩
+  refine ⟨retained, residual, ?_, by simp [residual, controls], fun role outside => by
+    simp [residual, controls, outside], queued⟩
+  apply Configuration.run_of_endpoint_runs (initialQueues.symm ▸ queueRun :
+    Run Cfsm.QueueStep retained replacement.queues buffers)
+  intro role
+  by_cases active : role = hole
+  · subst role
+    rw [noHole]
+    simpa [residual, controls] using (Run.empty : Run _ [] (replacement.endpoints hole) (replacement.endpoints hole))
+  · rw [peers role active, samePeers role active]
+    simpa [residual, controls, active] using Configuration.endpoint_run run role
+
 /-- The indicated input, including its signature, occupies the head of
 the queue into this participant. -/
 def QueuedInput (hole : Fin n) (action : Act) (queues : Buffers) : Prop :=

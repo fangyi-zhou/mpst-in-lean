@@ -90,6 +90,28 @@ theorem Drains.eventually_receives_count {run : Execution step} {queues : State 
         have after := receive_count_succ fires
         exact ⟨index + 1, Nat.le_trans later (Nat.le_trans waited (Nat.le_succ _)), by omega⟩
 
+/-- A draining execution receives every initially queued message in
+FIFO order, before receiving any later send on the same channel. -/
+theorem Drains.initial_queue_prefix {run : Execution step} {queues : State → Queues n Message}
+    (drains : run.Drains queues)
+    (tracks : ∀ {event before after}, step event before after → QueueStep event (queues before) (queues after))
+    (channel : Channel n) :
+    ∃ time, queues (run.states 0) channel <+: channelMessages .receive channel (run.traceBefore time) := by
+  let initial := queues (run.states 0) channel
+  obtain ⟨time, _, enough⟩ := drains.eventually_receives_count tracks channel initial.length 0 (Nat.le_add_right _ _)
+  let sent := channelMessages .send channel (run.traceBefore time)
+  let delivered := channelMessages .receive channel (run.traceBefore time)
+  have mass : initial ++ sent = delivered ++ queues (run.states time) channel :=
+    queue_balance queues tracks (run.traceBefore_runs time) channel
+  have deliveredPrefix : delivered <+: initial ++ sent := mass.symm ▸ List.prefix_append _ _
+  have originalPrefix : initial <+: initial ++ sent := List.prefix_append _ _
+  refine ⟨time, ?_⟩
+  rw [List.prefix_iff_eq_take] at deliveredPrefix originalPrefix ⊢
+  have within : initial.length ≤ delivered.length := enough
+  change initial = (delivered.take initial.length)
+  rw [deliveredPrefix, List.take_take, Nat.min_eq_left within]
+  exact originalPrefix
+
 /-- Queued-message progress transfers if the reference sends at least as
 many messages on each channel as the new execution, and the new execution
 eventually performs at least as many receives as the reference. The

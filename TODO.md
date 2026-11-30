@@ -178,6 +178,7 @@
 178. Reduce linear non-refinement to a failed finite match or an uncovered tester channel prefix.
 179. Realize syntax-directed output prunings at the original process type and distinguish a lost overtaken input.
 180. Extract a syntax-directed output policy from an unfolded pruning with uniform action absence and realize its orphan witness.
+181. Check a non-subtype whose alternate input branch remains locally possible but cannot be selected by any accepting context.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

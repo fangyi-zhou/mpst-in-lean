@@ -167,6 +167,24 @@ theorem Refines.cons (action : Act) {left right : Linear} (related : Refines lef
     Refines (.cons action left) (.cons action right) :=
   .of_step (.matchAction action [] left right (by simp) (by simp) related)
 
+/-- Every action executed by the refinement is present in the
+reference, with its full signature. -/
+theorem Refines.occurs_signature_forward {left right : Linear} {test : Act → Prop}
+    (related : Refines left right) (occurs : left.Occurs test) : right.Occurs test := by
+  obtain ⟨index, action, present, satisfies⟩ := occurs
+  induction index generalizing left right with
+  | zero =>
+    cases related.step with
+    | «end» => cases present
+    | matchAction first skipped left right _ _ _ =>
+      obtain rfl := Option.some.inj present
+      exact (occurs_skip_match skipped first right test).mpr (.inl satisfies)
+  | succ index ih =>
+    cases related.step with
+    | «end» => cases present
+    | matchAction first skipped left right _ _ next =>
+      exact (occurs_skip_match skipped first right test).mpr (.inr (ih next present))
+
 /-- Refinement preserves the set of participant/direction pairs of the
 entire path. At an anticipation this follows from its explicit side
 condition, and at a direct match we can follow the occurrence one step. -/
