@@ -165,6 +165,7 @@
 165. Use FIFO order to identify the next receive of a refined path after a common replacement prefix.
 166. Show that a realized SISO refinement through the selected single-output pruning covers the replacement’s executed trace.
 167. Construct a distinguishing context when the replacement terminates after a matched prefix with pending tester actions.
+168. Lift round-boundary errors after a complete matched prefix, including reordered actions.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

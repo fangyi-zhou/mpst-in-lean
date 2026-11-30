@@ -259,6 +259,30 @@ private theorem exists_error_replacement_after_characteristic_replay [DecidableE
   obtain ⟨suffix, after, rest, failed⟩ := fails boundary atBoundary boundaryPeers
   exact ⟨_, after, prior.append rest, failed⟩
 
+/-- A fully matched tester prefix can use anticipated actions. Any
+error reachable from its completed round boundary distinguishes the
+candidate in a context that accepts the expected type. -/
+theorem exists_error_replacement_after_completed_match [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {tester testerNext expected candidate candidateNext : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) [])
+    (fails : ∀ endpoints : Ends, endpoints hole = candidateNext →
+      Global.CharacteristicPeers hole testerNext endpoints →
+      ∃ suffix after, Run Scoped.Async.Configuration.step suffix (.initial endpoints) after ∧ TypeError after) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ :=
+  exists_error_replacement_after_characteristic_replay value testerValid expectedValid refines
+    (fun _ atHole projected =>
+      Global.characteristic_fifo_completed_match testerValid.2.2 atHole projected testRun ownRun matched) fails
+
 /-- An error from a characteristic round boundary after a shared prefix
 yields an erroneous typed replacement in a context that accepts the
 original expected type. The tester may be an input pruning of that type. -/
@@ -317,9 +341,8 @@ theorem exists_error_replacement_of_termination_after_finite_refinement [Decidab
     ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
       context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
       Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
-  apply exists_error_replacement_after_characteristic_replay value testerValid expectedValid refines
-    (fun _ atHole projected =>
-      Global.characteristic_fifo_finite_refines testerValid.2.2 atHole projected testRun ownRun related)
+  apply exists_error_replacement_after_completed_match value testerValid expectedValid refines
+    testRun ownRun related.matches_finite
   intro endpoints atHole projected
   exact termination_failure_at_boundary atHole projected
     (peers_distinct_after_local_run testRun testerValid.2.2)

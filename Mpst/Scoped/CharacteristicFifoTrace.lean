@@ -389,6 +389,33 @@ theorem characteristic_fifo_refutation_cut {hole : Fin n} {tester candidate : L}
     atCut.symm ▸ followsLeftTail, followsRightTail, pendingOrder.symm ▸ terminal, queueRun,
     expectedPeers, peerRuns⟩
 
+/-- When a finite replay matches all tested actions, complete the
+remaining peer actions and return to an empty-queue round boundary. -/
+theorem characteristic_fifo_completed_match {hole : Fin n}
+    {tester testerNext candidate candidateNext : L} {endpoints : Ends} {tested performed : List LocalAct}
+    (peers : peersDistinct hole tester) (atHole : endpoints hole = candidate)
+    (projected : CharacteristicPeers hole tester endpoints)
+    (testRun : Run localStep tested tester testerNext)
+    (ownRun : Run localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map LocalAction.toAsyncAction)
+      (tested.map LocalAction.toAsyncAction) []) :
+    ∃ (next : Ends) (fifo : List Fifo),
+      next hole = candidateNext ∧ CharacteristicPeers hole testerNext next ∧
+      Run Async.Configuration.step fifo (.initial endpoints) (.initial next) := by
+  obtain ⟨first, remaining, cut, after, early, atCandidate, buffers, noMore, afterProjected, peerRuns⟩ :=
+    characteristic_fifo_matched_cut peers atHole projected testRun ownRun matched
+  let next (role : Fin n) := if role = hole then candidateNext else after role
+  have finish : Run Async.Configuration.step remaining cut (.initial next) := by
+    apply Async.Configuration.run_of_endpoint_runs buffers
+    intro role
+    by_cases active : role = hole
+    · subst role
+      simp only [Async.Configuration.initial, atCandidate, next, ite_true, noMore]
+      exact .empty
+    · simpa only [Async.Configuration.initial, next, ite_eq_right active] using peerRuns role active
+  exact ⟨next, first ++ remaining, by simp [next], fun role outside => by
+    simpa only [next, ite_eq_right outside] using afterProjected role outside, early.append finish⟩
+
 /-- A finite block of tester rounds can be replayed in the replacement's
 SISO action order. Every peer reaches its original round continuation and
 all queues are empty again at the end of the block. -/
@@ -403,20 +430,8 @@ theorem characteristic_fifo_finite_refines {hole : Fin n}
       (Scoped.Local.Async.Path.prepend (tested.map LocalAction.toAsyncAction) .end)) :
     ∃ (next : Ends) (fifo : List Fifo),
       next hole = candidateNext ∧ CharacteristicPeers hole testerNext next ∧
-      Run Async.Configuration.step fifo (.initial endpoints) (.initial next) := by
-  obtain ⟨first, remaining, cut, after, early, atCandidate, buffers, noMore, afterProjected, peerRuns⟩ :=
-    characteristic_fifo_matched_cut peers atHole projected testRun ownRun related.matches_finite
-  let next (role : Fin n) := if role = hole then candidateNext else after role
-  have finish : Run Async.Configuration.step remaining cut (.initial next) := by
-    apply Async.Configuration.run_of_endpoint_runs buffers
-    intro role
-    by_cases active : role = hole
-    · subst role
-      simp only [Async.Configuration.initial, atCandidate, next, ite_true, noMore]
-      exact .empty
-    · simpa only [Async.Configuration.initial, next, ite_eq_right active] using peerRuns role active
-  exact ⟨next, first ++ remaining, by simp [next], fun role outside => by
-    simpa only [next, ite_eq_right outside] using afterProjected role outside, early.append finish⟩
+      Run Async.Configuration.step fifo (.initial endpoints) (.initial next) :=
+  characteristic_fifo_completed_match peers atHole projected testRun ownRun related.matches_finite
 
 /-- One legal SISO anticipation can be replayed across a finite block of
 characteristic rounds, reaching the same boundary at every peer. -/
