@@ -658,6 +658,95 @@ theorem exists_error_replacement_of_absent_input_path [DecidableEq Label]
     (Scoped.Local.Async.Path.occurs_prepend.mpr (.inr ⟨index, action, atIndex, rfl⟩))
   exact observed.2 (congrArg Prod.snd same).symm
 
+private theorem first_output (trace : List (Scoped.Local.Async.Action (Fin n) Label SortName)) :
+    (∀ action ∈ trace, action.direction = .receive) ∨
+      ∃ inputs output remaining, trace = inputs ++ output :: remaining ∧ output.direction = .send ∧
+        ∀ action ∈ inputs, action.direction = .receive := by
+  induction trace with
+  | nil => exact .inl (fun _ present => (List.not_mem_nil present).elim)
+  | cons head rest ih =>
+    cases direction : head.direction with
+    | send => exact .inr ⟨[], head, rest, rfl, direction, fun _ present => (List.not_mem_nil present).elim⟩
+    | receive =>
+      rcases ih with onlyInputs | ⟨before, output, remaining, rfl, sends, onlyInputs⟩
+      · exact .inl (fun action present => (List.mem_cons.mp present).elim
+          (fun same => same.symm ▸ direction) (onlyInputs action))
+      · refine .inr ⟨head :: before, output, remaining, rfl, sends, ?_⟩
+        intro action present
+        rcases List.mem_cons.mp present with rfl | later
+        · exact direction
+        · exact onlyInputs action later
+
+/-- An incompatible pending tester input is at the head of its channel
+once the peers have run up to the first pending output. The messages
+from any earlier inputs on other channels stay queued. -/
+theorem exists_error_replacement_of_input_mismatch_before_output [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole awaited : Fin n}
+    {tester testerNext expected candidate candidateNext : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {skipped later : List (Scoped.Local.Async.Action (Fin n) Label SortName)}
+    {label : Label} {sorts : List SortName}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (candidatePeers : Global.peersDistinct hole candidate)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) (skipped ++ ⟨.receive, awaited, label, sorts⟩ :: later))
+    (inputs : ∀ action ∈ skipped, action.direction = .receive)
+    (otherPeers : ∀ action ∈ skipped, action.peer ≠ awaited)
+    (waiting : Local.Ready candidateNext .receive awaited)
+    (refused : ∀ next, ¬ Local.Step .receive awaited label sorts candidateNext next) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_from_characteristic_run value testerValid expectedValid refines
+  intro endpoints atHole projected
+  have distinct : hole ≠ awaited := by
+    obtain ⟨_, _, _, step⟩ := waiting
+    exact (Global.peersDistinct_step (peers_distinct_after_local_run ownRun candidatePeers) step).1
+  let channel : Cfsm.Channel n := ⟨awaited, hole, distinct.symm⟩
+  let incompatible : Scoped.Local.Async.Action (Fin n) Label SortName := ⟨.receive, awaited, label, sorts⟩
+  have inputPrefix (more : List (Scoped.Local.Async.Action (Fin n) Label SortName))
+      (allInputs : ∀ action ∈ more, action.direction = .receive) :
+      ∀ action ∈ skipped ++ incompatible :: more, action.direction = .receive := by
+    intro action appears
+    rcases List.mem_append.mp appears with earlier | following
+    · exact inputs action earlier
+    · rcases List.mem_cons.mp following with rfl | later
+      · rfl
+      · exact allInputs action later
+  have arrives : ∃ (fifo : List Fifo) (state : Types) (tail : List (Label × List SortName)),
+      Run Scoped.Async.Configuration.step fifo (.initial endpoints) state ∧
+      state.endpoints hole = candidateNext ∧ state.queues channel = (label, sorts) :: tail := by
+    have queueHead (more : List (Scoped.Local.Async.Action (Fin n) Label SortName)) :
+        Scoped.Async.endpointMessages .receive awaited (skipped ++ incompatible :: more) =
+          (label, sorts) :: Scoped.Async.endpointMessages .receive awaited more := by
+      have omitted := no_pending_inputs_from otherPeers
+      unfold Scoped.Async.endpointMessages at omitted ⊢
+      rw [List.filterMap_append, omitted]
+      simp [incompatible]
+    rcases first_output later with allInputs | ⟨more, output, remaining, length, sends, allInputs⟩
+    · obtain ⟨fifo, state, reached, atCut, _, queued⟩ :=
+        Global.characteristic_fifo_defer_pending_inputs testerValid.2.2 atHole projected
+          testRun ownRun matched (inputPrefix later allInputs)
+      refine ⟨fifo, state, Scoped.Async.endpointMessages .receive awaited later, reached, atCut, ?_⟩
+      simpa only [queued channel, channel, ite_true, eq_self] using queueHead later
+    · have newMatch : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+          (tested.map Global.LocalAction.toAsyncAction) ((skipped ++ incompatible :: more) ++ output :: remaining) := by
+        simpa only [List.append_assoc, List.cons_append, ← length, incompatible] using matched
+      obtain ⟨fifo, state, _, _, reached, atCut, _, _, _, queued⟩ :=
+        Global.characteristic_fifo_before_pending_output testerValid.2.2 candidatePeers atHole projected
+          testRun ownRun newMatch (inputPrefix more allInputs) sends
+      refine ⟨fifo, state, Scoped.Async.endpointMessages .receive awaited more, reached, atCut, ?_⟩
+      have available := queued channel (.inl distinct.symm)
+      simpa only [available, channel, ite_true, eq_self] using queueHead more
+  obtain ⟨fifo, state, tail, reached, atCut, queued⟩ := arrives
+  exact ⟨fifo, state, reached, .mismatch channel label sorts tail queued
+    (show Local.Ready (state.endpoints hole) .receive awaited from atCut.symm ▸ waiting)
+    (show ∀ next, ¬ Local.Step .receive awaited label sorts (state.endpoints hole) next from atCut.symm ▸ refused)⟩
+
 /-- A deferred tester input with an incompatible signature reaches the
 head of the candidate's awaited channel. Earlier inputs can remain
 queued from other peers. -/
@@ -681,35 +770,10 @@ theorem exists_error_replacement_of_deferred_input_mismatch [DecidableEq Label]
     (refused : ∀ next, ¬ Local.Step .receive awaited label sorts candidateNext next) :
     ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
       context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
-      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
-  apply exists_error_replacement_from_characteristic_run value testerValid expectedValid refines
-  intro endpoints atHole projected
-  have pendingInputs (action : Scoped.Local.Async.Action (Fin n) Label SortName)
-      (member : action ∈ skipped ++ ⟨.receive, awaited, label, sorts⟩ :: later) : action.direction = .receive := by
-    rcases List.mem_append.mp member with earlier | remaining
-    · exact inputs action (List.mem_append_left _ earlier)
-    · rcases List.mem_cons.mp remaining with rfl | later
-      · rfl
-      · exact inputs action (List.mem_append_right _ later)
-  obtain ⟨fifo, after, reached, atCut, _, queues⟩ :=
-    Global.characteristic_fifo_defer_pending_inputs testerValid.2.2 atHole projected
-      testRun ownRun matched pendingInputs
-  have distinct : hole ≠ awaited := by
-    obtain ⟨_, _, _, step⟩ := waiting
-    exact (Global.peersDistinct_step (peers_distinct_after_local_run ownRun candidatePeers) step).1
-  let channel : Cfsm.Channel n := ⟨awaited, hole, distinct.symm⟩
-  have queued : after.queues channel =
-      (label, sorts) :: Scoped.Async.endpointMessages .receive awaited later := by
-    have shape := queues channel
-    simp only [channel, ite_true, eq_self] at shape
-    rw [shape]
-    have omitted := no_pending_inputs_from otherPeers
-    unfold Scoped.Async.endpointMessages at omitted ⊢
-    rw [List.filterMap_append, omitted]
-    simp
-  exact ⟨fifo, after, reached, .mismatch channel label sorts _ queued
-    (show Local.Ready (after.endpoints hole) .receive awaited from atCut.symm ▸ waiting)
-    (show ∀ next, ¬ Local.Step .receive awaited label sorts (after.endpoints hole) next from atCut.symm ▸ refused)⟩
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ :=
+  exists_error_replacement_of_input_mismatch_before_output value testerValid expectedValid refines candidatePeers
+    testRun ownRun matched (fun action present => inputs action (List.mem_append_left _ present))
+    otherPeers waiting refused
 
 /-- Pending inputs from other peers can be deferred through a matched
 prefix until the tester awaits an output. If the candidate is waiting
