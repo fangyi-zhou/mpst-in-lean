@@ -495,6 +495,68 @@ theorem exists_error_replacement_of_overtaken_input [DecidableEq Label]
       rwa [same, sender]
     · rwa [same, sender]
 
+private theorem no_pending_inputs_from {peer : Fin n}
+    {pending : List (Scoped.Local.Async.Action (Fin n) Label SortName)}
+    (avoids : ∀ action ∈ pending, action.peer ≠ peer) :
+    Scoped.Async.endpointMessages .receive peer pending = [] := by
+  apply List.eq_nil_iff_forall_not_mem.mpr
+  intro signature present
+  obtain ⟨action, member, kept⟩ := List.mem_filterMap.mp present
+  simp [avoids action member] at kept
+
+/-- A deferred tester input with an incompatible signature reaches the
+head of the candidate's awaited channel. Earlier inputs can remain
+queued from other peers. -/
+theorem exists_error_replacement_of_deferred_input_mismatch [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole awaited : Fin n}
+    {tester testerNext expected candidate candidateNext : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {skipped later : List (Scoped.Local.Async.Action (Fin n) Label SortName)}
+    {label : Label} {sorts : List SortName}
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected tester)
+    (candidatePeers : Global.peersDistinct hole candidate)
+    (testRun : Run Global.localStep tested tester testerNext)
+    (ownRun : Run Global.localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) (skipped ++ ⟨.receive, awaited, label, sorts⟩ :: later))
+    (inputs : ∀ action ∈ skipped ++ later, action.direction = .receive)
+    (otherPeers : ∀ action ∈ skipped, action.peer ≠ awaited)
+    (waiting : Local.Ready candidateNext .receive awaited)
+    (refused : ∀ next, ¬ Local.Step .receive awaited label sorts candidateNext next) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_error_replacement_from_characteristic_run value testerValid expectedValid refines
+  intro endpoints atHole projected
+  have pendingInputs (action : Scoped.Local.Async.Action (Fin n) Label SortName)
+      (member : action ∈ skipped ++ ⟨.receive, awaited, label, sorts⟩ :: later) : action.direction = .receive := by
+    rcases List.mem_append.mp member with earlier | remaining
+    · exact inputs action (List.mem_append_left _ earlier)
+    · rcases List.mem_cons.mp remaining with rfl | later
+      · rfl
+      · exact inputs action (List.mem_append_right _ later)
+  obtain ⟨fifo, after, reached, atCut, _, queues⟩ :=
+    Global.characteristic_fifo_defer_pending_inputs testerValid.2.2 atHole projected
+      testRun ownRun matched pendingInputs
+  have distinct : hole ≠ awaited := by
+    obtain ⟨_, _, _, step⟩ := waiting
+    exact (Global.peersDistinct_step (peers_distinct_after_local_run ownRun candidatePeers) step).1
+  let channel : Cfsm.Channel n := ⟨awaited, hole, distinct.symm⟩
+  have queued : after.queues channel =
+      (label, sorts) :: Scoped.Async.endpointMessages .receive awaited later := by
+    have shape := queues channel
+    simp only [channel, ite_true, eq_self] at shape
+    rw [shape]
+    have omitted := no_pending_inputs_from otherPeers
+    unfold Scoped.Async.endpointMessages at omitted ⊢
+    rw [List.filterMap_append, omitted]
+    simp
+  exact ⟨fifo, after, reached, .mismatch channel label sorts _ queued
+    (show Local.Ready (after.endpoints hole) .receive awaited from atCut.symm ▸ waiting)
+    (show ∀ next, ¬ Local.Step .receive awaited label sorts (after.endpoints hole) next from atCut.symm ▸ refused)⟩
+
 /-- Pending inputs from other peers can be deferred through a matched
 prefix until the tester awaits an output. If the candidate is waiting
 for an input, that state is a deadlock. -/
@@ -529,10 +591,7 @@ theorem exists_error_replacement_of_input_output_barrier [DecidableEq Label]
     simp [queues, outside]
   · intro channel atCandidate sender
     simp only [queues, atCandidate, ite_true, sender]
-    apply List.eq_nil_iff_forall_not_mem.mpr
-    intro signature present
-    obtain ⟨action, member, kept⟩ := List.mem_filterMap.mp present
-    simp [(deferred action member).2] at kept
+    exact no_pending_inputs_from (fun action member => (deferred action member).2)
 
 /-- A terminated replacement is distinguished after any matched prefix
 with a pending tester action or a further tester round. -/
