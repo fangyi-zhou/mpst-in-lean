@@ -129,4 +129,85 @@ theorem fair_contains_compatible_prefixes {run : Exec} {before after : Types} {t
     rw [← atTime role]
     exact (included role).trans ((ordered.traceBefore_prefix (Nat.le_max_right _ _)).filterMap _)
 
+private theorem prefix_through {A : Type} {path : Path A} {index : Nat} {action : A}
+    (observed : path.atIndex index = some action) :
+    ∃ front tail, front.length = index ∧ path = Path.prepend front (.cons action tail) := by
+  induction index generalizing path with
+  | zero => exact ⟨[], path.tail, rfl, Path.eq_cons observed⟩
+  | succ index ih =>
+    cases first : path.atIndex 0 with
+    | none =>
+      rw [Path.eq_end first] at observed
+      cases observed
+    | some head =>
+      obtain ⟨front, tail, count, remains⟩ := ih (path := path.tail) observed
+      exact ⟨head :: front, tail, by simp [count], (Path.eq_cons first).trans (congrArg (Path.cons head) remains)⟩
+
+private theorem path_at_end_of_prefix {A : Type} (front : List A) (action : A) (tail : Path A) :
+    (Path.prepend front (.cons action tail)).atIndex front.length = some action := by
+  induction front with
+  | nil => rfl
+  | cons _ _ ih => exact ih
+
+private theorem local_run_of_observations {trace : List Act} {before after : Endpoint n Label SortName}
+    (observed : Local.Async.FollowTrace Local.observes trace before after) :
+    Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
+      trace before after := by
+  induction observed with
+  | empty => exact .empty
+  | cons moved _ ih => exact .cons (Local.observes_step_iff.mp moved) ih
+
+/-- A fair replacement that agrees so far with a prescribed refined path
+executes that full path when the reference execution supplies compatible
+peer paths. Each prescribed action is justified by a finite FIFO replay. -/
+theorem endpointPath_eq_of_refined_extension {run reference : Exec} {hole : Fin n}
+    {path : Path Act} (fair : run.Fair)
+    (queues : (run.states 0).queues = (reference.states 0).queues)
+    (samePeers : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
+    (follows : Local.Async.Follows Local.observes ((run.states 0).endpoints hole) path)
+    (related : Local.Async.Refines path (endpointPath reference hole 0))
+    (coversHole : path.Extends (endpointPath run hole 0))
+    (coversPeers : ∀ role, role ≠ hole → (endpointPath reference role 0).Extends (endpointPath run role 0)) :
+    endpointPath run hole 0 = path := by
+  let paths (role : Fin n) := if role = hole then path else endpointPath reference role 0
+  have covered (role : Fin n) : (paths role).Extends (endpointPath run role 0) := by
+    by_cases atHole : role = hole
+    · subst role
+      simpa only [paths, ite_true] using coversHole
+    · simpa only [paths, ite_eq_right atHole] using coversPeers role atHole
+  apply Path.ext
+  funext index
+  cases seen : path.atIndex index with
+  | none =>
+    cases actual : (endpointPath run hole 0).atIndex index with
+    | none => rfl
+    | some action =>
+      have present := coversHole index action actual
+      rw [seen] at present
+      cases present
+  | some action =>
+    obtain ⟨front, tail, length, complete⟩ := prefix_through seen
+    have split : path = Path.prepend (front ++ [action]) tail := by
+      rw [complete, Path.prepend_append]
+      rfl
+    obtain ⟨after, observed, _⟩ := Local.Async.Follows.split_prefix (split ▸ follows)
+    obtain ⟨time, first, remaining, cut, reached, _, traceEq, _, _, peerOrder, _⟩ :=
+      exists_replay_cut_of_refined_execution queues samePeers (local_run_of_observations observed) (split ▸ related)
+    have compatible (role : Fin n) : ∃ suffix, paths role = Path.prepend (endpointTrace role first) suffix := by
+      by_cases atHole : role = hole
+      · subst role
+        exact ⟨tail, by simpa only [paths, ite_true, traceEq] using split⟩
+      · have referencePath := endpointPath_prepend_traceBefore reference role time
+        rw [← peerOrder role atHole, endpointTrace_append, Path.prepend_append] at referencePath
+        exact ⟨_, by simpa only [paths, ite_eq_right atHole] using referencePath⟩
+    obtain ⟨afterTime, localPrefix⟩ :=
+      fair_contains_compatible_prefixes fair rfl reached valid covered compatible
+    obtain ⟨extra, comesBefore⟩ := localPrefix hole
+    rw [traceEq] at comesBefore
+    have eqPath := endpointPath_prepend_traceBefore run hole afterTime
+    rw [← comesBefore, Path.prepend_append, Path.prepend_append] at eqPath
+    rw [← length, eqPath]
+    exact path_at_end_of_prefix _ _ _
+
 end Mpst.Scoped.Async
