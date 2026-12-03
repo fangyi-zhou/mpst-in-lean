@@ -124,7 +124,8 @@
   Starting with empty queues, a well-typed replacement leaves the old message
   permanently buffered. The proof uses the fact that a passive replacement's
   consumed and queued messages on each incoming channel form a prefix of a
-  receive sequence of the live reference.
+  receive sequence of the live reference. Lean proves fair-liveness preciseness
+  for finite receive-only endpoints with unique maximal paths.
   Appendix C.2 motivates regular witnesses. The Lean example checks a
   missing-input refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together
@@ -153,6 +154,7 @@
   [Lean fair rescheduling](Mpst/Scoped/AsyncFairReplay.lean) ·
   [Lean FIFO reordering and receive deferral](Mpst/Theory/FifoQueueReplay.lean) ·
   [Lean matched prefixes, finite refinement, and receive-only obstructions](Mpst/Scoped/AsyncMatchedPrefix.lean) ·
+  [Lean finite receive-only operational preciseness](Mpst/Process/AsyncFiniteReceive.lean) ·
   [Lean FIFO replay of finite SISO prefixes](Mpst/Scoped/AsyncFiniteReplay.lean) ·
   [Lean buffered replay of prefixes of FIFO executions](Mpst/Scoped/AsyncExecutionReplay.lean) ·
   [Lean cofinality of compatible prefixes and maximal replacement paths in fair runs](Mpst/Scoped/AsyncFairPrefix.lean) ·

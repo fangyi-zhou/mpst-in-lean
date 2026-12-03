@@ -187,6 +187,7 @@
 187. Bound the consumed and queued inputs of a passive replacement by per-channel prefixes of a live reference, and reuse the bound in the unreachable-branch proof.
 188. Turn a bound on the receives of a reference-compatible passive endpoint into a permanent FIFO blockage, and use it to prove the unreachable-branch liveness failure.
 189. Characterize finite SISO refinement by complete matching, then classify failures on finite receive-only traces by their first blocked receive or leftover input.
+190. Lift finite receive-only refinements with unique maximal paths to an operational preciseness theorem.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -194,5 +195,5 @@
 
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
-190. Lift finite receive-only refinements with unique maximal paths to an operational preciseness theorem.
+191. Extend finite receive-only preciseness from a unique expected path to an expected endpoint with branching.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

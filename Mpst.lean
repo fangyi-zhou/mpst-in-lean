@@ -9,6 +9,6 @@ import Mpst.Process.Conformance
 import Mpst.Scribble.Pipeline
 import Mpst.Process.SyncFailure
 import Mpst.Scoped.AsyncChannelOrder
-import Mpst.Process.AsyncCharacteristicFailure
+import Mpst.Process.AsyncFiniteReceive
 import Mpst.Scoped.AsyncRegularRefutation
 import Mpst.Scoped.AsyncInputPruning
