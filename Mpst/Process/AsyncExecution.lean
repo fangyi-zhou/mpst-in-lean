@@ -94,6 +94,14 @@ def ProcessLive (network : Configuration n Label Value) : Prop :=
   Cfsm.Live Configuration.step Configuration.queues
     (fun state channel => WaitsFor (state.programs channel.receiver) channel.sender) network
 
+/-- Every well-typed candidate implementation preserves fair FIFO liveness
+with the peers and queues of an accepting context. -/
+def LiveReplacementAt [DecidableEq Label] (context : Sync.Context n Label Value)
+    (queues : Cfsm.Queues n (Message Label Value)) (candidate expected : Scoped.Async.Endpoint n Label SortName) :
+    Prop :=
+  Accepts context queues expected →
+    ∀ program, Typed program candidate → ProcessLive ⟨context.plug program, queues⟩
+
 /-- A live queue-typed network inherits both liveness obligations, even
 when its processes select a particular output branch. -/
 theorem TypeLive.processLive {network : Configuration n Label Value}

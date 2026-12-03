@@ -707,4 +707,13 @@ theorem exists_process_liveness_failure :
   rw [events, emitted]
   rfl
 
+/-- Finite-error safety and fair liveness give different replacement
+judgements in the very same accepting context. -/
+theorem finite_error_safety_without_live_replacement :
+    ∃ context : Process.Sync.Context 3 String Value, context.hole = 0 ∧
+      Process.Async.SafeReplacementAt context Cfsm.emptyQueues candidate expected ∧
+      ¬ Process.Async.LiveReplacementAt context Cfsm.emptyQueues candidate expected := by
+  obtain ⟨context, program, hole, accepts, typed, fails⟩ := exists_process_liveness_failure
+  exact ⟨context, hole, safe_replacement context hole _, fun preserves => fails (preserves accepts program typed)⟩
+
 end Mpst.Examples.BranchAbsence

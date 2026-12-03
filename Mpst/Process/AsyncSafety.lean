@@ -275,6 +275,42 @@ def PreservesTypeLive [DecidableEq Label] (hole : Fin n)
     (∀ channel, channel.sender = hole → types.queues channel = []) →
     TypeLive types → TypeLive (replaceEndpoint types hole candidate)
 
+private theorem replacement_implements
+    {context : Sync.Context n Label Value} {queues : Cfsm.Queues n (Message Label Value)}
+    {endpoints : Scoped.Async.Endpoints n Label SortName} {candidate : Scoped.Async.Endpoint n Label SortName}
+    {program : Proc (Fin n) Label Value 0}
+    (typed : Typed program candidate)
+    (peers : ∀ role (other : role ≠ context.hole), Typed (context.peers role other) (endpoints role)) :
+    (⟨context.plug program, queues⟩ : Network).Implements
+      (replaceEndpoint ⟨endpoints, fun channel => (queues channel).map Message.erase⟩ context.hole candidate) := by
+  refine ⟨?_, fun _ => rfl⟩
+  intro role
+  by_cases same : role = context.hole
+  · subst role
+    simpa [Sync.Context.plug, replaceEndpoint] using typed
+  · simpa [Sync.Context.plug, replaceEndpoint, same] using peers role same
+
+private theorem replacement_typeLive [DecidableEq Label]
+    {context : Sync.Context n Label Value} {queues : Cfsm.Queues n (Message Label Value)}
+    {candidate expected : Scoped.Async.Endpoint n Label SortName}
+    (preserves : PreservesTypeLive context.hole candidate expected)
+    {endpoints : Scoped.Async.Endpoints n Label SortName} (atHole : endpoints context.hole = expected)
+    (valid : ValidEndpoints endpoints)
+    (empty : ∀ channel, channel.sender = context.hole → queues channel = [])
+    (live : TypeLive ⟨endpoints, fun channel => (queues channel).map Message.erase⟩) :
+    TypeLive (replaceEndpoint ⟨endpoints, fun channel => (queues channel).map Message.erase⟩ context.hole candidate) :=
+  preserves _ atHole valid (fun channel sender => by simp [empty channel sender]) live
+
+/-- Type-level preservation entails fair liveness for every concrete
+implementation of the candidate in the same context. -/
+theorem liveReplacementAt_of_preserves_typeLive [DecidableEq Label]
+    {context : Sync.Context n Label Value} {queues : Cfsm.Queues n (Message Label Value)}
+    {candidate expected : Scoped.Async.Endpoint n Label SortName}
+    (preserves : PreservesTypeLive context.hole candidate expected) :
+    LiveReplacementAt context queues candidate expected := by
+  rintro ⟨empty, endpoints, atHole, valid, live, peers⟩ program typed
+  exact (replacement_typeLive preserves atHole valid empty live).processLive (replacement_implements typed peers)
+
 /-- Type-level preservation entails operational safety for every concrete
 implementation of the candidate in the same context. -/
 theorem safeReplacementAt_of_preserves_typeLive [DecidableEq Label]
@@ -283,24 +319,13 @@ theorem safeReplacementAt_of_preserves_typeLive [DecidableEq Label]
     (distinct : Scoped.Global.peersDistinct context.hole candidate)
     (preserves : PreservesTypeLive context.hole candidate expected) :
     SafeReplacementAt context queues candidate expected := by
-  rintro ⟨empty, endpoints, atHole, originalValid, live, peers⟩ program typed
-  let original : Types := ⟨endpoints, fun channel => (queues channel).map Message.erase⟩
-  let replaced := replaceEndpoint original context.hole candidate
-  have replacedLive : TypeLive replaced :=
-    preserves original atHole originalValid (fun channel sender => by simp [original, empty channel sender]) live
-  have implemented : (⟨context.plug program, queues⟩ : Network).Implements replaced := by
-    refine ⟨?_, fun _ => rfl⟩
-    intro role
-    by_cases same : role = context.hole
-    · subst role
-      simpa [Sync.Context.plug, replaceEndpoint, replaced] using typed
-    · simpa [Sync.Context.plug, replaceEndpoint, replaced, original, same] using peers role same
-  apply replacedLive.noReachableError implemented
+  rintro ⟨empty, endpoints, atHole, valid, live, peers⟩ program typed
+  apply (replacement_typeLive preserves atHole valid empty live).noReachableError (replacement_implements typed peers)
   intro role
   by_cases same : role = context.hole
   · subst role
-    simpa [replaceEndpoint, replaced] using distinct
-  · simpa [replaceEndpoint, replaced, original, same] using (originalValid role).2.2
+    simpa [replaceEndpoint] using distinct
+  · simpa [replaceEndpoint, same] using (valid role).2.2
 
 /-- Asynchronous subtyping preserves liveness for a replacement at the
 given hole. The typed result also permits pre-existing outgoing messages. -/
@@ -318,6 +343,16 @@ theorem preservesTypeLive_of_async_subtype [DecidableEq Label] {hole : Fin n}
   · simpa only [replaces, atHole] using subtype
   · intro role outside
     simp [replaceEndpoint, outside]
+
+/-- Every well-typed implementation of a guarded asynchronous subtype with
+distinct labels preserves fair liveness in an accepting process context. -/
+theorem liveReplacementAt_of_async_subtype [DecidableEq Label]
+    {context : Sync.Context n Label Value} {queues : Cfsm.Queues n (Message Label Value)}
+    {candidate expected : Scoped.Async.Endpoint n Label SortName}
+    (subtype : Scoped.Local.Async.AsyncSubtype candidate expected) (guarded : candidate.guarded)
+    (distinct : candidate.distinctLabels) :
+    LiveReplacementAt context queues candidate expected :=
+  liveReplacementAt_of_preserves_typeLive (preservesTypeLive_of_async_subtype subtype guarded distinct)
 
 /-- A guarded asynchronous subtype with distinct labels and peers can
 replace the expected endpoint in any accepting process context. -/
