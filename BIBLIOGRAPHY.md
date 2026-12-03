@@ -119,9 +119,11 @@
   distinct labels and no self-communication. Lean verifies a counterexample
   to the converse for its finite-error safety criterion. The candidate has
   an input branch that keeps an old message locally readable, while all live
-  accepting contexts exclude the label that selects that branch. Appendix C.2
-  motivates regular witnesses. The Lean example checks a missing-input
-  refutation that agrees with valid refinements to arbitrary finite depth.
+  accepting contexts exclude the label that selects that branch. A characteristic
+  context distinguishes the same pair by fair liveness. Starting with empty queues,
+  a well-typed replacement leaves the old message permanently buffered.
+  Appendix C.2 motivates regular witnesses. The Lean example checks a
+  missing-input refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together
   with action-absence constraints chosen separately at each branch cut. Each failed
   linear refinement has finite prefix observations and suffix action-absence
@@ -175,7 +177,7 @@
   [Lean realization of finite FIFO counterexamples](Mpst/Process/AsyncRealization.lean) ·
   [Lean typed implementations of selected output prunings](Mpst/Process/Characteristic.lean) ·
   [Lean extraction of typed output policies preserving action absence](Mpst/Process/AvoidingOutputPolicy.lean) ·
-  [Lean counterexample to completeness for finite-error safety](examples/AsyncPreciseness/BranchAbsence.lean) ·
+  [Lean finite-error counterexample and fair liveness witness](examples/AsyncPreciseness/BranchAbsence.lean) ·
   [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)
 - Elaine Li, Felix Stutz, and Thomas Wies. **Deciding Subtyping for Asynchronous
   Multiparty Sessions.** ESOP 2024, LNCS 14576, pp. 176–205. Gives an automata-based

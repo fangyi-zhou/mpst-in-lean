@@ -584,6 +584,9 @@ theorem safe_replacement (context : Process.Sync.Context 3 String Value)
       apply distinct_after_run (Scoped.Async.Configuration.endpoint_run typeRun role)
       simpa [replaceEndpoint, original, here] using (valid role).2.2
 
+private theorem expected_peers : Scoped.Global.peersDistinct (0 : Fin 3) expected :=
+  ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩
+
 /-- Guarded, label-deterministic endpoints with distinct peers can
 disagree on asynchronous subtyping while passing every finite-error
 replacement test in a live accepting context. -/
@@ -598,10 +601,110 @@ theorem finite_error_completeness_fails :
         ∀ queues : Cfsm.Queues 3 Message, Process.Async.SafeReplacementAt context queues candidate expected := by
   have validCandidate : Scoped.Global.peersDistinct (0 : Fin 3) candidate :=
     ⟨by decide, trivial, ⟨by decide, trivial, trivial⟩, trivial⟩
-  have validExpected : Scoped.Global.peersDistinct (0 : Fin 3) expected :=
-    ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩
-  exact ⟨candidate, expected, ⟨by decide, by decide, validCandidate⟩, ⟨by decide, by decide, validExpected⟩,
-    Process.Async.exists_characteristic_fifo_context (fun _ => ()) (by decide) (by decide) validExpected,
+  exact ⟨candidate, expected, ⟨by decide, by decide, validCandidate⟩, ⟨by decide, by decide, expected_peers⟩,
+    Process.Async.exists_characteristic_fifo_context (fun _ => ()) (by decide) (by decide) expected_peers,
     not_subtype, safe_replacement⟩
+
+private theorem queued_old_witness :
+    ∃ (original after : Types) (trace : List Event), original.endpoints 0 = expected ∧
+      Process.Async.ValidEndpoints original.endpoints ∧ TypeLive original ∧
+      (∀ channel, original.queues channel = []) ∧
+      Run Scoped.Async.Configuration.step trace (replaceEndpoint original 0 candidate) after ∧
+      after.queues pChannel = [("Old", [])] := by
+  obtain ⟨global, encoded⟩ := Scoped.Global.characteristic_defined 0 expected_peers
+  obtain ⟨ends, atHole, projected, aligned⟩ :=
+    Scoped.Global.characteristic_configuration encoded (by decide) (by decide)
+  let original : Types := .initial ends
+  let replaced := replaceEndpoint original 0 candidate
+  have valid : Process.Async.ValidEndpoints ends := fun role =>
+    Scoped.Global.characteristicEndpoint_valid (by decide) (by decide) expected_peers (projected role)
+  have live : TypeLive original := Scoped.Global.characteristic_live encoded (by decide) (by decide) aligned
+  have peers : Scoped.Global.CharacteristicPeers 0 expected replaced.endpoints := by
+    intro role outside
+    simpa [replaced, replaceEndpoint, original, Scoped.Async.Configuration.initial, outside] using projected role
+  have test : Run Scoped.Global.localStep [(.receive, 1, "Old", [])] expected aLoop :=
+    .cons .selectHead .empty
+  have own : Run Scoped.Global.localStep [] candidate candidate := .empty
+  obtain ⟨trace, after, runs, _, _, queues⟩ :=
+    Scoped.Global.characteristic_fifo_defer_pending_inputs expected_peers (replacement_at_hole original)
+      peers test own (pending := [oldAction]) (.empty _) (by simp [oldAction])
+  refine ⟨original, after, trace, atHole, valid, live, fun _ => rfl, runs, ?_⟩
+  rw [queues pChannel, ite_eq_left (show pChannel.receiver = 0 from rfl)]
+  rfl
+
+private theorem never_receives_old {original after : Types} {trace : List Event}
+    (atHole : original.endpoints 0 = expected) (live : TypeLive original)
+    (finiteRun : Run Scoped.Async.Configuration.step trace (replaceEndpoint original 0 candidate) after)
+    {run : Cfsm.Execution (Scoped.Async.Configuration.step (n := 3) (Label := String) (SortName := Unit))}
+    (begins : run.states 0 = after) (time : Nat) (message : String × List Unit) :
+    run.events time ≠ some ⟨.receive, pChannel, message⟩ := by
+  intro receives
+  have whole := finiteRun.append (begins ▸ run.traceBefore_runs time)
+  have atCandidate := candidate_remains atHole live whole
+  have moves := (Cfsm.Execution.event_step receives).1
+  change actStep ⟨.receive, 1, message.1, message.2⟩
+    ((run.states time).endpoints 0) ((run.states (time + 1)).endpoints 0) at moves
+  rw [atCandidate] at moves
+  rcases observed_candidate_step (Scoped.Local.observes_step_iff.mpr moves) with ⟨selected, _⟩ | ⟨selected, _⟩
+  all_goals exact (by decide : (1 : Fin 3) ≠ 2) (congrArg Action.peer selected)
+
+/-- Replacing the expected type can leave Old permanently queued in a
+characteristic FIFO environment with empty initial queues. -/
+theorem does_not_preserve_type_liveness : ¬ Process.Async.PreservesTypeLive 0 candidate expected := by
+  intro preserves
+  obtain ⟨original, after, _, atHole, valid, live, empty, finiteRun, queued⟩ := queued_old_witness
+  have liveAfter := (preserves original atHole valid (fun channel _ => empty channel) live).after_run finiteRun
+  obtain ⟨run, begins, fair⟩ := Scoped.Async.Configuration.exists_fair after
+  obtain ⟨time, _, receives⟩ := (liveAfter run begins fair).1 0 pChannel ("Old", []) [] (begins.symm ▸ queued)
+  exact never_receives_old atHole live finiteRun begins time _ receives
+
+/-- Some live accepting context loses fair process liveness after replacing
+the expected process by a well-typed candidate. Both start with empty queues. -/
+theorem exists_process_liveness_failure :
+    ∃ (context : Process.Sync.Context 3 String Value) (program : Process.Proc (Fin 3) String Value 0),
+      context.hole = 0 ∧ Process.Async.Accepts context Cfsm.emptyQueues expected ∧
+      Process.Typed program candidate ∧
+      ¬ Process.Async.ProcessLive ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  obtain ⟨original, after, _, atHole, valid, live, empty, typeRun, queued⟩ := queued_old_witness
+  let value : ∀ sort, Value sort := fun _ => ()
+  let final : Network := ⟨fun role => Process.characteristic value (after.endpoints role),
+    Process.Async.defaultQueues value after⟩
+  have finalTyped : final.Implements after :=
+    ⟨fun _ => Process.characteristic_typed value _, Process.Async.erase_defaultQueues value after⟩
+  obtain ⟨source, sourceTyped, concreteRun⟩ := Process.Async.realize_fifo_run value finalTyped.1 typeRun
+  let context : Process.Sync.Context 3 String Value := ⟨0, fun role _ => source role⟩
+  have queueTypes : (fun channel => (Cfsm.emptyQueues channel : List Message).map Process.Message.erase) =
+      original.queues := funext (fun channel => (empty channel).symm)
+  have accepted : Process.Async.Accepts context Cfsm.emptyQueues expected := by
+    refine ⟨fun _ _ => rfl, original.endpoints, atHole, valid, queueTypes.symm ▸ live, ?_⟩
+    intro role outside
+    simpa [context, replaceEndpoint, outside] using sourceTyped role
+  have candidateTyped : Process.Typed (source 0) candidate := replacement_at_hole original ▸ sourceTyped 0
+  have plugged : context.plug (source 0) = source := by
+    funext role
+    by_cases here : role = 0
+    · subst role
+      simp [context, Process.Sync.Context.plug]
+    · simp [context, Process.Sync.Context.plug, here]
+  have initialQueues : Process.Async.defaultQueues value (replaceEndpoint original 0 candidate) =
+      Cfsm.emptyQueues := by
+    funext channel
+    simp [Process.Async.defaultQueues, replaceEndpoint, empty channel, Cfsm.emptyQueues]
+  refine ⟨context, source 0, rfl, accepted, candidateTyped, ?_⟩
+  intro initiallyLive
+  have finalLive : Process.Async.ProcessLive final := by
+    apply Cfsm.Live.after_run Process.Configuration.persistent initiallyLive
+    simpa only [plugged, initialQueues] using concreteRun
+  obtain ⟨run, begins, fair⟩ := Process.Configuration.exists_fair final
+  let old : Message := defaultMessage value ("Old", [])
+  have oldQueued : (run.states 0).queues pChannel = [old] := by
+    rw [begins]
+    simp [final, Process.Async.defaultQueues, queued, old]
+  obtain ⟨time, _, emitted⟩ := (finalLive run begins fair).1 0 pChannel old [] oldQueued
+  obtain ⟨erased, erasedBegins, events, _⟩ :=
+    Process.Configuration.execution_preservation run (begins.symm ▸ finalTyped)
+  apply never_receives_old atHole live typeRun erasedBegins time ("Old", [])
+  rw [events, emitted]
+  rfl
 
 end Mpst.Examples.BranchAbsence
