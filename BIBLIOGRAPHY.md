@@ -125,9 +125,10 @@
   permanently buffered. The proof uses the fact that a passive replacement's
   consumed and queued messages on each incoming channel form a prefix of a
   receive sequence of the live reference. Lean proves fair-liveness preciseness
-  when the candidate has a unique finite receive-only path and all maximal paths
-  of the expected endpoint are finite and receive-only. The characteristic
-  context selects one of the expected endpoint's branching paths.
+  when the candidate is receive-only and all maximal paths of the expected
+  endpoint are finite and receive-only. The characteristic context selects a
+  path of the expected endpoint and matches receives until the candidate
+  terminates or an input is blocked. The candidate may branch or recurse.
   Appendix C.2 motivates regular witnesses. The Lean example checks a
   missing-input refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together

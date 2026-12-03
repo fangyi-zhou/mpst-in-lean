@@ -109,6 +109,44 @@ theorem Prunes.source_path {source : Observe Role Label SortName A} {resolve : D
   · obtain ⟨residual, moved, continues⟩ := chosen.back_step move
     exact .inr ⟨action, residual, head, moved, next, continues, tail⟩
 
+/-- Resolving one direction retains every maximal path that only uses the
+opposite direction, including paths that revisit recursive states. -/
+theorem Prunes.retained_path {source : Observe Role Label SortName A} (functional : source.Functional)
+    {resolve : Direction} {state : A} {tree : BranchTree} {path : Linear}
+    (prunes : Prunes resolve source state tree)
+    (follows : Follows source state path)
+    (avoids : ¬ path.Occurs (fun action => action.direction = resolve)) :
+    Follows Tree.observes tree path := by
+  let related (tree : BranchTree) (path : Linear) :=
+    ∃ state, Prunes resolve source state tree ∧ Follows source state path ∧
+      ¬ path.Occurs (fun action => action.direction = resolve)
+  apply Follows.coinduct Tree.observes related ?_ tree path ⟨state, prunes, follows, avoids⟩
+  rintro current linear ⟨state, pruned, walks, absent⟩
+  obtain ⟨head, observes, choices⟩ := pruned.heads
+  generalize atHead : current.head = prunedHead at choices
+  rcases (Follows.eq_1 _ _ _).mp walks with ⟨ended, visible⟩ | ⟨action, next, first, step, tail⟩
+  · rw [functional observes visible] at choices
+    cases choices
+    exact .inl ⟨ended, atHead⟩
+  · obtain ⟨_, visible, move⟩ := step
+    rw [functional visible observes] at move
+    have different : action.direction ≠ resolve :=
+      fun same => absent ⟨0, action, first, same⟩
+    have tailAbsent : ¬ linear.tail.Occurs (fun action => action.direction = resolve) :=
+      fun ⟨index, action, atIndex, same⟩ => absent ⟨index + 1, action, atIndex, same⟩
+    cases choices with
+    | «end» => cases move
+    | select _ =>
+      cases move
+      exact (different rfl).elim
+    | retain _ menu =>
+      obtain ⟨actionDir, actionPeer, label, sorts⟩ := action
+      cases move with
+      | choose present =>
+        obtain ⟨⟨otherLabel, otherSorts, residual⟩, member, rfl, rfl, continues⟩ := menu.forward _ present
+        exact .inr ⟨_, residual, first, ⟨_, atHead, .choose member⟩,
+          next, continues, tail, tailAbsent⟩
+
 /-- An action present in the syntax of a validated local type occurs on
 at least one maximal path. -/
 theorem allGuards_of_maximal_paths [DecidableEq Label] {type : Local Role Label SortName 0}

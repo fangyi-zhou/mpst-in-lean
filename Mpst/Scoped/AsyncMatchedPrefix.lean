@@ -27,7 +27,7 @@ theorem MatchesPrefix.append_tested {performed tested pending : List Act}
     simpa only [List.append_assoc, List.cons_append] using
       MatchesPrefix.advance action skipped (later ++ extra) legal (by simpa only [List.append_assoc] using ih)
 
-private theorem MatchesPrefix.mem_tested {performed tested pending : List Act}
+theorem MatchesPrefix.mem_tested {performed tested pending : List Act}
     (matched : MatchesPrefix performed tested pending) (action : Act) :
     action ∈ tested ↔ action ∈ performed ∨ action ∈ pending := by
   induction matched with
@@ -131,7 +131,7 @@ theorem MatchesPrefix.exists_failure_of_not_complete {performed tested : List Ac
         .advance action skipped later canCross matched, blocked⟩
     · exact ⟨[], action :: rest, tested, rfl, .empty _, .inr ⟨action, rest, rfl, legal⟩⟩
 
-private theorem receive_obstruction {action : Act} {pending : List Act}
+theorem receive_obstruction {action : Act} {pending : List Act}
     (receives : action.direction = .receive) (inputs : ∀ other ∈ pending, other.direction = .receive)
     (blocked : ¬ ∃ skipped later, pending = skipped ++ action :: later ∧ ∀ prior ∈ skipped, action.CanOvertake prior) :
     (∀ other ∈ pending, other.peer ≠ action.peer) ∨
