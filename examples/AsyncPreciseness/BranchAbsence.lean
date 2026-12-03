@@ -153,38 +153,35 @@ private theorem expected_phase_after {before after : Endpoint} {trace : List Act
   | empty => exact initial
   | cons move _ ih => exact ih (.inr (expected_step initial move).2)
 
+private theorem expected_action {before after : Endpoint} {trace : List Act} {action : Act}
+    (run : Run actStep trace before after) (initial : before = expected ∨ before = aLoop)
+    (member : action ∈ trace) :
+    action = oldAction ∨ action = aAction := by
+  induction run with
+  | empty => exact (List.not_mem_nil member).elim
+  | cons move _ ih =>
+    obtain ⟨allowed, atLoop⟩ := expected_step initial move
+    rcases List.mem_cons.mp member with rfl | later
+    · exact allowed
+    · exact ih (.inr atLoop) later
+
+private theorem expected_signatures {before after : Endpoint} {trace : List Act}
+    (run : Run actStep trace before after) (initial : before = expected ∨ before = aLoop)
+    {peer : Fin 3} {message : String × List Unit}
+    (member : message ∈ Scoped.Async.endpointMessages .receive peer trace) :
+    (peer = 1 ∧ message = ("Old", [])) ∨ (peer = 2 ∧ message = ("A", [])) := by
+  obtain ⟨action, present, selected⟩ := List.mem_filterMap.mp member
+  rcases expected_action run initial present with rfl | rfl
+  · exact .inl (by simpa [oldAction, eq_comm] using selected)
+  · exact .inr (by simpa [aAction, eq_comm] using selected)
+
 private theorem incoming_messages {state : Types} (live : TypeLive state)
     (atHole : state.endpoints 0 = expected ∨ state.endpoints 0 = aLoop)
     {channel : Cfsm.Channel 3} (receiver : channel.receiver = 0)
     {message : String × List Unit} (member : message ∈ state.queues channel) :
     (channel.sender = 1 ∧ message = ("Old", [])) ∨ (channel.sender = 2 ∧ message = ("A", [])) := by
-  obtain ⟨run, begins, fair⟩ := Scoped.Async.Configuration.exists_fair state
-  obtain ⟨time, queued⟩ := Cfsm.Execution.Drains.initial_queue_prefix (run := run)
-    (queues := Scoped.Async.Configuration.queues) (live run begins fair).1 (fun move => move.2.2) channel
-  have received := queued.subset (begins.symm ▸ member)
-  obtain ⟨event, inTrace, recorded⟩ := List.mem_filterMap.mp received
-  have exactEvent : event = (⟨.receive, channel, message⟩ : Event) := by
-    obtain ⟨direction, actualChannel, payload⟩ := event
-    change (if direction = .receive ∧ actualChannel = channel then some payload else none) = some message at recorded
-    split at recorded
-    · next matchesChannel =>
-      obtain ⟨rfl, rfl⟩ := matchesChannel
-      obtain rfl := Option.some.inj recorded
-      rfl
-    · cases recorded
-  subst event
-  obtain ⟨stepIndex, _, fires⟩ := Cfsm.Execution.mem_traceBefore_iff.mp inTrace
-  have ready := expected_phase_after
-    (Scoped.Async.Configuration.endpoint_run (run.traceBefore_runs stepIndex) 0) (begins.symm ▸ atHole)
-  have moves := (Cfsm.Execution.event_step fires).1
-  have consuming : actStep ⟨.receive, channel.sender, message.1, message.2⟩
-      ((run.states stepIndex).endpoints 0) ((run.states (stepIndex + 1)).endpoints 0) := by
-    simpa only [Cfsm.Event.subject, receiver, Scoped.Async.EndpointStep, Scoped.Async.peer, actStep] using moves
-  rcases (expected_step ready consuming).1 with earlier | later
-  · exact .inl ⟨congrArg Action.peer earlier,
-      Prod.ext (congrArg Action.label earlier) (congrArg Action.sorts earlier)⟩
-  · exact .inr ⟨congrArg Action.peer later,
-      Prod.ext (congrArg Action.label later) (congrArg Action.sorts later)⟩
+  obtain ⟨_, _, run, covered⟩ := Scoped.Async.Configuration.queued_receive_prefix live channel
+  exact expected_signatures run (receiver.symm ▸ atHole) (covered.subset member)
 
 private theorem inputs_along {before after : Endpoint} {trace : List Act}
     (run : Run actStep trace before after) (receives : before.AllGuards (fun guard => guard.1 = .receive)) :
@@ -201,6 +198,14 @@ private theorem inputs_along {before after : Endpoint} {trace : List Act}
 private theorem replacement_at_hole (types : Types) :
     (replaceEndpoint types 0 candidate).endpoints 0 = candidate := by simp [replaceEndpoint]
 
+private theorem candidate_only_inputs {original after : Types} {trace : List Event}
+    (run : Run Scoped.Async.Configuration.step trace (replaceEndpoint original 0 candidate) after) :
+    ∀ action ∈ Scoped.Async.endpointTrace 0 trace, action.direction = .receive := by
+  have passive : candidate.AllGuards (fun guard => guard.1 = .receive) :=
+    ⟨rfl, trivial, ⟨rfl, trivial, trivial⟩, trivial⟩
+  exact inputs_along (Scoped.Async.Configuration.endpoint_run run 0)
+    ((replacement_at_hole original).symm ▸ passive)
+
 private theorem frozen_reference {original after : Types} {trace : List Event}
     (originalAtHole : original.endpoints 0 = expected) (live : TypeLive original)
     (run : Run Scoped.Async.Configuration.step trace (replaceEndpoint original 0 candidate) after) :
@@ -209,12 +214,8 @@ private theorem frozen_reference {original after : Types} {trace : List Event}
       ∀ channel : Cfsm.Channel 3, reference.queues channel =
         (if channel.receiver = 0 then Scoped.Async.endpointMessages .receive channel.sender
           (Scoped.Async.endpointTrace 0 trace) else []) ++ after.queues channel := by
-  have passive : candidate.AllGuards (fun guard => guard.1 = .receive) :=
-    ⟨rfl, trivial, ⟨rfl, trivial, trivial⟩, trivial⟩
-  have onlyInputs := inputs_along (Scoped.Async.Configuration.endpoint_run run 0)
-    ((replacement_at_hole original).symm ▸ passive)
   obtain ⟨_, residual, ran, atHole, peers, queues⟩ :=
-    Scoped.Async.Configuration.replay_with_idle_receiver run onlyInputs rfl (replacement := original)
+    Scoped.Async.Configuration.replay_with_idle_receiver run (candidate_only_inputs run) rfl (replacement := original)
       (fun role outside => by simp [replaceEndpoint, outside])
   exact ⟨residual, live.after_run ran, atHole.trans originalAtHole, peers, queues⟩
 
@@ -237,14 +238,15 @@ private theorem candidate_remains {original after : Types} {trace : List Event}
     (originalAtHole : original.endpoints 0 = expected) (live : TypeLive original)
     (run : Run Scoped.Async.Configuration.step trace (replaceEndpoint original 0 candidate) after) :
     after.endpoints 0 = candidate := by
-  obtain ⟨reference, liveReference, atHole, _, queues⟩ := frozen_reference originalAtHole live run
   apply original_loop_after_no_b (Scoped.Async.Configuration.endpoint_run run 0) (replacement_at_hole original)
   intro bPresent
-  have bQueued : ("B", []) ∈ reference.queues qChannel := by
-    rw [queues qChannel, ite_eq_left (show qChannel.receiver = 0 from rfl)]
-    apply List.mem_append_left
-    exact List.mem_filterMap.mpr ⟨bAction, bPresent, rfl⟩
-  rcases incoming_messages liveReference (.inl atHole) rfl bQueued with ⟨sender, _⟩ | ⟨_, signature⟩
+  obtain ⟨_, _, tested, covered⟩ := Scoped.Async.Configuration.passive_receive_prefix_of_live_reference
+    run (candidate_only_inputs run) (reference := original) rfl
+    (fun role outside => by simp [replaceEndpoint, outside]) live qChannel rfl
+  have bConsumed : ("B", []) ∈ Scoped.Async.endpointMessages .receive qChannel.sender (Scoped.Async.endpointTrace 0 trace) :=
+    List.mem_filterMap.mpr ⟨bAction, bPresent, rfl⟩
+  have bTested := covered.subset (List.mem_append_left (after.queues qChannel) bConsumed)
+  rcases expected_signatures tested (.inl originalAtHole) bTested with ⟨sender, _⟩ | ⟨_, signature⟩
   · exact (by decide : (2 : Fin 3) ≠ 1) sender
   · exact (by decide : ("B" : String) ≠ "A") (congrArg Prod.fst signature)
 

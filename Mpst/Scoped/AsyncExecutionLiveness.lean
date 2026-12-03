@@ -13,6 +13,52 @@ local notation "Fifo" => FifoEvent n Label SortName
 local notation "Key" => Direction × Fin n
 local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := Label) (SortName := SortName))
 
+/-- In a live configuration, the initial queue on a channel is a prefix of
+what its receiver can consume in a finite local run. -/
+theorem Configuration.queued_receive_prefix {state : Configuration n Label SortName}
+    {waiting : Configuration n Label SortName → Cfsm.Channel n → Prop}
+    (live : Cfsm.Live Configuration.step Configuration.queues waiting state) (channel : Cfsm.Channel n) :
+    ∃ (trace : List Act) (after : Endpoint n Label SortName),
+      Run (fun action => Local.Step action.direction action.peer action.label action.sorts)
+        trace (state.endpoints channel.receiver) after ∧
+      state.queues channel <+: endpointMessages .receive channel.sender trace := by
+  obtain ⟨run, begins, fair⟩ := Configuration.exists_fair state
+  obtain ⟨time, receives⟩ := Cfsm.Execution.Drains.initial_queue_prefix
+    (live run begins fair).1 (fun move => move.2.2) channel
+  have endpointRun := Configuration.endpoint_run (run.traceBefore_runs time) channel.receiver
+  rw [begins] at endpointRun receives
+  refine ⟨_, _, endpointRun, ?_⟩
+  have view : endpointMessages .receive channel.sender (endpointTrace channel.receiver (run.traceBefore time)) = _ :=
+    endpointMessages_endpointTrace .receive channel _
+  exact view.symm ▸ receives
+
+/-- The sequence already consumed by a passive replacement, together with
+what is still queued, must be a prefix of a receive sequence of the live
+reference on each incoming channel. The reference can replay the peers
+while leaving its own endpoint idle, then drain the buffered messages. -/
+theorem Configuration.passive_receive_prefix_of_live_reference
+    {before after reference : Configuration n Label SortName} {trace : List Fifo} {hole : Fin n}
+    {waiting : Configuration n Label SortName → Cfsm.Channel n → Prop}
+    (run : Run Configuration.step trace before after)
+    (onlyInputs : ∀ action ∈ endpointTrace hole trace, action.direction = .receive)
+    (initialQueues : reference.queues = before.queues)
+    (samePeers : ∀ role, role ≠ hole → reference.endpoints role = before.endpoints role)
+    (live : Cfsm.Live Configuration.step Configuration.queues waiting reference)
+    (channel : Cfsm.Channel n) (receiver : channel.receiver = hole) :
+    ∃ (tested : List Act) (residual : Endpoint n Label SortName),
+      Run (fun action => Local.Step action.direction action.peer action.label action.sorts)
+        tested (reference.endpoints hole) residual ∧
+      (endpointMessages .receive channel.sender (endpointTrace hole trace) ++ after.queues channel) <+:
+        endpointMessages .receive channel.sender tested := by
+  obtain ⟨_, cut, kept, atHole, _, queues⟩ :=
+    Configuration.replay_with_idle_receiver run onlyInputs initialQueues samePeers
+  have liveCut := Cfsm.Live.after_run Configuration.persistent live kept
+  obtain ⟨tested, residual, receives, covers⟩ := Configuration.queued_receive_prefix liveCut channel
+  rw [receiver, atHole] at receives
+  have shape := queues channel
+  rw [ite_eq_left receiver] at shape
+  exact ⟨tested, residual, receives, shape ▸ covers⟩
+
 private def onChannel (key : Key) (action : Act) : Bool :=
   decide (action.direction = key.1 ∧ action.peer = key.2)
 
