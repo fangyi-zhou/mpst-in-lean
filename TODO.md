@@ -182,6 +182,7 @@
 182. Prove the unreachable input branch gives a counterexample to asynchronous completeness for finite-error safety.
 183. Realize the unreachable input branch counterexample as a fair liveness failure at both type and process levels.
 184. Define fair-liveness replacement for process contexts, prove soundness from asynchronous subtyping, and check its separation from finite-error safety.
+185. Lift a finite type trace with a permanently undeliverable FIFO head to a fair process liveness failure.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -189,5 +190,4 @@
 
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
-185. Lift a finite type trace with a permanently undeliverable FIFO head to a fair process liveness failure.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

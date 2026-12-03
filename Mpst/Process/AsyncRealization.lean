@@ -7,6 +7,7 @@ variable {n : Nat} {Label SortName : Type} {Value : SortName → Type}
 
 local notation "Types" => Scoped.Async.Configuration n Label SortName
 local notation "Fifo" => Scoped.Async.FifoEvent n Label SortName
+local notation "TypeStep" => Scoped.Async.Configuration.step (n := n) (Label := Label) (SortName := SortName)
 local notation "Network" => Configuration n Label Value
 
 /-- Choose a concrete payload for a label and sort signature. -/
@@ -70,20 +71,18 @@ theorem realize_fifo_run (value : ∀ sort, Value sort) {before after : Types} {
     obtain ⟨source, types, step⟩ := realize_fifo_step value aligned first
     exact ⟨source, types, .cons step rest⟩
 
-/-- A finite typed replacement run ending in a concrete communication error
-gives an operational counterexample in the original live context. -/
-theorem exists_error_replacement_of_fifo_run [DecidableEq Label]
+private theorem realize_fifo_replacement [DecidableEq Label]
     (value : ∀ sort, Value sort) {hole : Fin n}
     {original after : Types} {candidate : Scoped.Async.Endpoint n Label SortName}
     {trace : List Fifo} {programs : Programs n Label Value}
     (valid : ValidEndpoints original.endpoints) (live : TypeLive original)
     (empty : ∀ channel, channel.sender = hole → original.queues channel = [])
     (run : Run Scoped.Async.Configuration.step trace (replaceEndpoint original hole candidate) after)
-    (typed : ∀ role, Typed (programs role) (after.endpoints role))
-    (err : Error ⟨programs, defaultQueues value after⟩) :
+    (typed : ∀ role, Typed (programs role) (after.endpoints role)) :
     ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
       context.hole = hole ∧ Accepts context (defaultQueues value original) (original.endpoints hole) ∧
-      Typed program candidate ∧ CanReachError ⟨context.plug program, defaultQueues value original⟩ := by
+      Typed program candidate ∧ Run Configuration.step (trace.map (defaultEvent value))
+        ⟨context.plug program, defaultQueues value original⟩ ⟨programs, defaultQueues value after⟩ := by
   obtain ⟨source, allTyped, steps⟩ := realize_fifo_run value typed run
   let context : Sync.Context n Label Value := ⟨hole, fun role _ => source role⟩
   have accepted : Accepts context (defaultQueues value original) (original.endpoints hole) := by
@@ -106,6 +105,56 @@ theorem exists_error_replacement_of_fifo_run [DecidableEq Label]
   have queues : defaultQueues value (replaceEndpoint original hole candidate) = defaultQueues value original := rfl
   refine ⟨context, source hole, rfl, accepted, candidateTyped, ?_⟩
   rw [plugged]
-  exact ⟨_, _, queues ▸ steps, err⟩
+  exact queues ▸ steps
+
+/-- A finite typed replacement run ending in a concrete communication error
+gives an operational counterexample in the original live context. -/
+theorem exists_error_replacement_of_fifo_run [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {original after : Types} {candidate : Scoped.Async.Endpoint n Label SortName}
+    {trace : List Fifo} {programs : Programs n Label Value}
+    (valid : ValidEndpoints original.endpoints) (live : TypeLive original)
+    (empty : ∀ channel, channel.sender = hole → original.queues channel = [])
+    (run : Run TypeStep trace (replaceEndpoint original hole candidate) after)
+    (typed : ∀ role, Typed (programs role) (after.endpoints role))
+    (err : Error ⟨programs, defaultQueues value after⟩) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context (defaultQueues value original) (original.endpoints hole) ∧
+      Typed program candidate ∧ CanReachError ⟨context.plug program, defaultQueues value original⟩ := by
+  obtain ⟨context, program, atHole, accepts, candidateTyped, ran⟩ :=
+    realize_fifo_replacement value valid live empty run typed
+  exact ⟨context, program, atHole, accepts, candidateTyped, ⟨_, _, ran, err⟩⟩
+
+/-- A queued head that no fair type continuation receives witnesses a
+concrete process liveness failure in the original accepting context. -/
+theorem exists_nonlive_replacement_of_undelivered_head [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {original after : Types} {candidate : Scoped.Async.Endpoint n Label SortName}
+    {trace : List Fifo} {channel : Cfsm.Channel n} {head : Label × List SortName} {tail : List (Label × List SortName)}
+    (valid : ValidEndpoints original.endpoints) (live : TypeLive original)
+    (empty : ∀ channel, channel.sender = hole → original.queues channel = [])
+    (run : Run TypeStep trace (replaceEndpoint original hole candidate) after)
+    (queued : after.queues channel = head :: tail)
+    (undelivered : ∀ continuation : Cfsm.Execution TypeStep, continuation.states 0 = after →
+      continuation.Fair → ∀ time, continuation.events time ≠ some ⟨.receive, channel, head⟩) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context (defaultQueues value original) (original.endpoints hole) ∧
+      Typed program candidate ∧ ¬ ProcessLive ⟨context.plug program, defaultQueues value original⟩ := by
+  let final : Network := ⟨fun role => characteristic value (after.endpoints role), defaultQueues value after⟩
+  have finalTyped : final.Implements after :=
+    ⟨fun _ => characteristic_typed value _, erase_defaultQueues value after⟩
+  obtain ⟨context, program, atHole, accepts, candidateTyped, ran⟩ :=
+    realize_fifo_replacement value valid live empty run finalTyped.1
+  refine ⟨context, program, atHole, accepts, candidateTyped, ?_⟩
+  intro initiallyLive
+  have finalLive : ProcessLive final := Cfsm.Live.after_run Configuration.persistent initiallyLive ran
+  obtain ⟨execution, begins, fair⟩ := Configuration.exists_fair final
+  have buffered : (execution.states 0).queues channel = defaultMessage value head :: tail.map (defaultMessage value) := by
+    simp [begins, final, defaultQueues, queued]
+  obtain ⟨time, _, emitted⟩ := (finalLive execution begins fair).1 0 channel _ _ buffered
+  obtain ⟨erased, erasedBegins, events, implements⟩ :=
+    Configuration.execution_preservation execution (begins.symm ▸ finalTyped)
+  apply undelivered erased erasedBegins (Configuration.erased_fair fair events implements) time
+  simp [events, emitted, Event.erase]
 
 end Mpst.Process.Async

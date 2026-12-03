@@ -116,11 +116,11 @@
   shows that the selected refinement covers the replacement trace and transfers
   liveness to the replacement. Every well-typed replacement by a subtype
   preserves fair process liveness in an accepting context. The finite-error
-  theorem excludes reachable communication errors in every accepting context for guarded candidates with
-  distinct labels and no self-communication. Lean verifies a counterexample
-  to the converse for its finite-error safety criterion. The candidate has
-  an input branch that keeps an old message locally readable, while all live
-  accepting contexts exclude the label that selects that branch. A characteristic
+  theorem excludes reachable communication errors in every accepting context
+  for guarded candidates with distinct labels and no self-communication. Lean
+  verifies a counterexample to the converse for its finite-error safety criterion.
+  The candidate has an input branch that keeps an old message locally readable.
+  Every live accepting context excludes the label that selects that branch. A characteristic
   context distinguishes the same pair by fair liveness. Starting with empty queues,
   a well-typed replacement leaves the old message permanently buffered.
   Appendix C.2 motivates regular witnesses. The Lean example checks a
@@ -175,7 +175,7 @@
   [Lean type-level asynchronous soundness](Mpst/Scoped/AsyncSubtypingSoundness.lean) ·
   [Lean asynchronous replacement soundness for safety and fair liveness](Mpst/Process/AsyncSafety.lean) ·
   [Lean FIFO liveness under synchronous refinement](Mpst/Process/AsyncSynchronousRefinement.lean) ·
-  [Lean realization of finite FIFO counterexamples](Mpst/Process/AsyncRealization.lean) ·
+  [Lean realization of finite FIFO errors and undelivered-head liveness failures](Mpst/Process/AsyncRealization.lean) ·
   [Lean typed implementations of selected output prunings](Mpst/Process/Characteristic.lean) ·
   [Lean extraction of typed output policies preserving action absence](Mpst/Process/AvoidingOutputPolicy.lean) ·
   [Lean finite-error counterexample and fair liveness witness](examples/AsyncPreciseness/BranchAbsence.lean) ·

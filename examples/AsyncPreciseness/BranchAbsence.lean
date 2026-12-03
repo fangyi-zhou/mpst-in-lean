@@ -667,45 +667,13 @@ theorem exists_process_liveness_failure :
       ¬ Process.Async.ProcessLive ⟨context.plug program, Cfsm.emptyQueues⟩ := by
   obtain ⟨original, after, _, atHole, valid, live, empty, typeRun, queued⟩ := queued_old_witness
   let value : ∀ sort, Value sort := fun _ => ()
-  let final : Network := ⟨fun role => Process.characteristic value (after.endpoints role),
-    Process.Async.defaultQueues value after⟩
-  have finalTyped : final.Implements after :=
-    ⟨fun _ => Process.characteristic_typed value _, Process.Async.erase_defaultQueues value after⟩
-  obtain ⟨source, sourceTyped, concreteRun⟩ := Process.Async.realize_fifo_run value finalTyped.1 typeRun
-  let context : Process.Sync.Context 3 String Value := ⟨0, fun role _ => source role⟩
-  have queueTypes : (fun channel => (Cfsm.emptyQueues channel : List Message).map Process.Message.erase) =
-      original.queues := funext (fun channel => (empty channel).symm)
-  have accepted : Process.Async.Accepts context Cfsm.emptyQueues expected := by
-    refine ⟨fun _ _ => rfl, original.endpoints, atHole, valid, queueTypes.symm ▸ live, ?_⟩
-    intro role outside
-    simpa [context, replaceEndpoint, outside] using sourceTyped role
-  have candidateTyped : Process.Typed (source 0) candidate := replacement_at_hole original ▸ sourceTyped 0
-  have plugged : context.plug (source 0) = source := by
-    funext role
-    by_cases here : role = 0
-    · subst role
-      simp [context, Process.Sync.Context.plug]
-    · simp [context, Process.Sync.Context.plug, here]
-  have initialQueues : Process.Async.defaultQueues value (replaceEndpoint original 0 candidate) =
-      Cfsm.emptyQueues := by
+  have initialQueues : Process.Async.defaultQueues value original = Cfsm.emptyQueues := by
     funext channel
-    simp [Process.Async.defaultQueues, replaceEndpoint, empty channel, Cfsm.emptyQueues]
-  refine ⟨context, source 0, rfl, accepted, candidateTyped, ?_⟩
-  intro initiallyLive
-  have finalLive : Process.Async.ProcessLive final := by
-    apply Cfsm.Live.after_run Process.Configuration.persistent initiallyLive
-    simpa only [plugged, initialQueues] using concreteRun
-  obtain ⟨run, begins, fair⟩ := Process.Configuration.exists_fair final
-  let old : Message := defaultMessage value ("Old", [])
-  have oldQueued : (run.states 0).queues pChannel = [old] := by
-    rw [begins]
-    simp [final, Process.Async.defaultQueues, queued, old]
-  obtain ⟨time, _, emitted⟩ := (finalLive run begins fair).1 0 pChannel old [] oldQueued
-  obtain ⟨erased, erasedBegins, events, _⟩ :=
-    Process.Configuration.execution_preservation run (begins.symm ▸ finalTyped)
-  apply never_receives_old atHole live typeRun erasedBegins time ("Old", [])
-  rw [events, emitted]
-  rfl
+    simp [Process.Async.defaultQueues, empty channel, Cfsm.emptyQueues]
+  have failure := Process.Async.exists_nonlive_replacement_of_undelivered_head value valid live
+    (fun channel _ => empty channel) typeRun queued
+    (fun continuation begins _ time => never_receives_old atHole live typeRun begins time _)
+  simpa only [initialQueues, atHole] using failure
 
 /-- Finite-error safety and fair liveness give different replacement
 judgements in the very same accepting context. -/
