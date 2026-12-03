@@ -183,6 +183,7 @@
 183. Realize the unreachable input branch counterexample as a fair liveness failure at both type and process levels.
 184. Define fair-liveness replacement for process contexts, prove soundness from asynchronous subtyping, and check its separation from finite-error safety.
 185. Lift a finite type trace with a permanently undeliverable FIFO head to a fair process liveness failure.
+186. Show that existing reachable-error witnesses also refute fair-liveness replacement for distinct peers.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

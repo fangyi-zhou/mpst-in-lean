@@ -115,14 +115,14 @@
   from fair reference runs with fixed peer output choices. FIFO replay then
   shows that the selected refinement covers the replacement trace and transfers
   liveness to the replacement. Every well-typed replacement by a subtype
-  preserves fair process liveness in an accepting context. The finite-error
-  theorem excludes reachable communication errors in every accepting context
-  for guarded candidates with distinct labels and no self-communication. Lean
-  verifies a counterexample to the converse for its finite-error safety criterion.
-  The candidate has an input branch that keeps an old message locally readable.
-  Every live accepting context excludes the label that selects that branch. A characteristic
-  context distinguishes the same pair by fair liveness. Starting with empty queues,
-  a well-typed replacement leaves the old message permanently buffered.
+  preserves fair process liveness in an accepting context. With distinct peers,
+  fair process liveness rules out every reachable communication error. Lean
+  verifies a non-subtype that satisfies finite-error replacement in every accepting
+  context. The candidate has an input branch that keeps an old message locally
+  readable. Every live accepting context excludes the label that selects that
+  branch. A characteristic context distinguishes the same pair by fair liveness.
+  Starting with empty queues, a well-typed replacement leaves the old message
+  permanently buffered.
   Appendix C.2 motivates regular witnesses. The Lean example checks a
   missing-input refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together

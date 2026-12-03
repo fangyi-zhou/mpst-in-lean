@@ -201,18 +201,27 @@ private theorem distinct_peers_after_run {before after : Types} {trace : List (S
     · rw [move.2.1 role active]
       exact valid role
 
-/-- Queue typing in a live environment rules out all reachable process
-communication errors for endpoints that do not address themselves. -/
-theorem TypeLive.noReachableError {network : Network} {types : Types} (live : TypeLive types)
+/-- Fair process liveness rules out all reachable communication errors
+when the network implements endpoints with distinct peers. -/
+theorem ProcessLive.noReachableError {network : Network} {types : Types} (live : ProcessLive network)
     (typed : network.Implements types)
     (valid : ∀ role, Scoped.Global.peersDistinct role (types.endpoints role)) :
     ¬ CanReachError network := by
   rintro ⟨trace, after, run, err⟩
   obtain ⟨typeAfter, progressed, preserved⟩ := Configuration.run_preservation run typed
   have peers := distinct_peers_after_run progressed valid
-  apply ((live.after_run progressed).processLive preserved).noError _ err
+  have residualLive : ProcessLive after := Cfsm.Live.after_run Configuration.persistent live run
+  apply residualLive.noError _ err
   intro role peer waiting
   exact waiting.distinct (preserved.1 role) (peers role)
+
+/-- Queue typing in a live environment rules out all reachable process
+communication errors for endpoints that do not address themselves. -/
+theorem TypeLive.noReachableError {network : Network} {types : Types} (live : TypeLive types)
+    (typed : network.Implements types)
+    (valid : ∀ role, Scoped.Global.peersDistinct role (types.endpoints role)) :
+    ¬ CanReachError network :=
+  (live.processLive typed).noReachableError typed valid
 
 /-- At a live state, a receiver already waiting on a channel accepts its
 queued head. The role cannot change its menu before its first receive,
@@ -290,17 +299,6 @@ private theorem replacement_implements
     simpa [Sync.Context.plug, replaceEndpoint] using typed
   · simpa [Sync.Context.plug, replaceEndpoint, same] using peers role same
 
-private theorem replacement_typeLive [DecidableEq Label]
-    {context : Sync.Context n Label Value} {queues : Cfsm.Queues n (Message Label Value)}
-    {candidate expected : Scoped.Async.Endpoint n Label SortName}
-    (preserves : PreservesTypeLive context.hole candidate expected)
-    {endpoints : Scoped.Async.Endpoints n Label SortName} (atHole : endpoints context.hole = expected)
-    (valid : ValidEndpoints endpoints)
-    (empty : ∀ channel, channel.sender = context.hole → queues channel = [])
-    (live : TypeLive ⟨endpoints, fun channel => (queues channel).map Message.erase⟩) :
-    TypeLive (replaceEndpoint ⟨endpoints, fun channel => (queues channel).map Message.erase⟩ context.hole candidate) :=
-  preserves _ atHole valid (fun channel sender => by simp [empty channel sender]) live
-
 /-- Type-level preservation entails fair liveness for every concrete
 implementation of the candidate in the same context. -/
 theorem liveReplacementAt_of_preserves_typeLive [DecidableEq Label]
@@ -309,7 +307,26 @@ theorem liveReplacementAt_of_preserves_typeLive [DecidableEq Label]
     (preserves : PreservesTypeLive context.hole candidate expected) :
     LiveReplacementAt context queues candidate expected := by
   rintro ⟨empty, endpoints, atHole, valid, live, peers⟩ program typed
-  exact (replacement_typeLive preserves atHole valid empty live).processLive (replacement_implements typed peers)
+  have replacedLive := preserves _ atHole valid (fun channel sender => by simp [empty channel sender]) live
+  exact replacedLive.processLive (replacement_implements typed peers)
+
+/-- A finite communication error refutes fair-liveness replacement for a
+candidate whose endpoint communicates only with other participants. -/
+theorem LiveReplacementAt.safeReplacementAt [DecidableEq Label]
+    {context : Sync.Context n Label Value} {queues : Cfsm.Queues n (Message Label Value)}
+    {candidate expected : Scoped.Async.Endpoint n Label SortName}
+    (live : LiveReplacementAt context queues candidate expected)
+    (distinct : Scoped.Global.peersDistinct context.hole candidate) :
+    SafeReplacementAt context queues candidate expected := by
+  intro accepts program typed
+  have processLive := live accepts program typed
+  obtain ⟨_, endpoints, _, valid, _, peers⟩ := accepts
+  apply processLive.noReachableError (replacement_implements typed peers)
+  intro role
+  by_cases same : role = context.hole
+  · subst role
+    simpa [replaceEndpoint] using distinct
+  · simpa [replaceEndpoint, same] using (valid role).2.2
 
 /-- Type-level preservation entails operational safety for every concrete
 implementation of the candidate in the same context. -/
@@ -318,14 +335,8 @@ theorem safeReplacementAt_of_preserves_typeLive [DecidableEq Label]
     {candidate expected : Scoped.Async.Endpoint n Label SortName}
     (distinct : Scoped.Global.peersDistinct context.hole candidate)
     (preserves : PreservesTypeLive context.hole candidate expected) :
-    SafeReplacementAt context queues candidate expected := by
-  rintro ⟨empty, endpoints, atHole, valid, live, peers⟩ program typed
-  apply (replacement_typeLive preserves atHole valid empty live).noReachableError (replacement_implements typed peers)
-  intro role
-  by_cases same : role = context.hole
-  · subst role
-    simpa [replaceEndpoint] using distinct
-  · simpa [replaceEndpoint, same] using (valid role).2.2
+    SafeReplacementAt context queues candidate expected :=
+  (liveReplacementAt_of_preserves_typeLive preserves).safeReplacementAt distinct
 
 /-- Asynchronous subtyping preserves liveness for a replacement at the
 given hole. The typed result also permits pre-existing outgoing messages. -/
