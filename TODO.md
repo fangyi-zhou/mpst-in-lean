@@ -185,6 +185,7 @@
 185. Lift a finite type trace with a permanently undeliverable FIFO head to a fair process liveness failure.
 186. Show that existing reachable-error witnesses also refute fair-liveness replacement for distinct peers.
 187. Bound the consumed and queued inputs of a passive replacement by per-channel prefixes of a live reference, and reuse the bound in the unreachable-branch proof.
+188. Turn a bound on the receives of a reference-compatible passive endpoint into a permanent FIFO blockage, and use it to prove the unreachable-branch liveness failure.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

@@ -59,6 +59,52 @@ theorem Configuration.passive_receive_prefix_of_live_reference
   rw [ite_eq_left receiver] at shape
   exact ⟨tested, residual, receives, shape ▸ covers⟩
 
+/-- When reference-compatible local runs of a passive replacement can
+consume at most as many messages on a channel as it has already consumed
+at a cut, no continuation from that cut can receive on the channel. -/
+theorem Configuration.no_receive_from_cut_of_passive_bound
+    {before cut reference : Configuration n Label SortName} {trace : List Fifo} {hole : Fin n}
+    {waiting : Configuration n Label SortName → Cfsm.Channel n → Prop}
+    (run : Run Configuration.step trace before cut)
+    (passive : (before.endpoints hole).AllGuards (fun guard => guard.1 = .receive))
+    (initialQueues : reference.queues = before.queues)
+    (samePeers : ∀ role, role ≠ hole → reference.endpoints role = before.endpoints role)
+    (live : Cfsm.Live Configuration.step Configuration.queues waiting reference)
+    (channel : Cfsm.Channel n) (receiver : channel.receiver = hole)
+    (bound : ∀ {performed : List Act} {next : Endpoint n Label SortName},
+      Run (fun action => Local.Step action.direction action.peer action.label action.sorts)
+        performed (before.endpoints hole) next →
+      (∀ incoming : Cfsm.Channel n, incoming.receiver = hole →
+        ∃ (tested : List Act) (residual : Endpoint n Label SortName),
+          Run (fun action => Local.Step action.direction action.peer action.label action.sorts)
+            tested (reference.endpoints hole) residual ∧
+          endpointMessages .receive incoming.sender performed <+: endpointMessages .receive incoming.sender tested) →
+      (endpointMessages .receive channel.sender performed).length ≤
+        (Cfsm.channelMessages .receive channel trace).length)
+    (continuation : Exec) (begins : continuation.states 0 = cut) (time : Nat)
+    (message : Label × List SortName) :
+    continuation.events time ≠ some ⟨.receive, channel, message⟩ := by
+  intro emitted
+  let extended := trace ++ continuation.traceBefore (time + 1)
+  have whole : Run Configuration.step extended before (continuation.states (time + 1)) :=
+    run.append (begins ▸ continuation.traceBefore_runs (time + 1))
+  have inputs := Configuration.endpointTrace_allGuards whole hole passive
+  have count : (endpointMessages .receive channel.sender (endpointTrace hole extended)).length ≤
+      (Cfsm.channelMessages .receive channel trace).length := by
+    apply bound (Configuration.endpoint_run whole hole)
+    intro incoming atHole
+    obtain ⟨tested, residual, testedRun, covers⟩ :=
+      Configuration.passive_receive_prefix_of_live_reference whole inputs initialQueues samePeers live incoming atHole
+    exact ⟨tested, residual, testedRun, (List.prefix_append _ _).trans covers⟩
+  have view :
+      endpointMessages .receive channel.sender (endpointTrace hole extended) =
+        Cfsm.channelMessages .receive channel extended := by
+    rw [← receiver]
+    exact endpointMessages_endpointTrace .receive channel _
+  rw [view] at count
+  simp [extended, Cfsm.Execution.traceBefore_succ, emitted, Cfsm.channelMessages] at count
+  omega
+
 private def onChannel (key : Key) (action : Act) : Bool :=
   decide (action.direction = key.1 ∧ action.peer = key.2)
 

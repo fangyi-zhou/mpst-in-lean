@@ -1,6 +1,7 @@
 import Mpst.Theory.FifoQueueReplay
 import Mpst.Theory.FifoProduct
 import Mpst.Scoped.AsyncRefinement
+import Mpst.Scoped.Guards
 
 namespace Mpst.Scoped.Async
 
@@ -50,6 +51,25 @@ theorem Configuration.endpoint_run {before after : Configuration n Label SortNam
       simpa [endpointTrace] using original
     · have idle := move.2.1 role (Ne.symm active)
       simpa [endpointTrace, active, idle] using ih
+
+/-- A local guard invariant restricts every recorded action of that endpoint. -/
+theorem Configuration.endpointTrace_allGuards {before after : Configuration n Label SortName}
+    {trace : List Fifo} (run : Run Configuration.step trace before after) (role : Fin n)
+    {allowed : Direction × Fin n → Prop} (guards : (before.endpoints role).AllGuards allowed) :
+    ∀ action ∈ endpointTrace role trace, allowed (action.direction, action.peer) := by
+  suffices respects : ∀ {source target : Endpoint n Label SortName} {performed : List Act},
+      Run (fun action => Local.Step action.direction action.peer action.label action.sorts) performed source target →
+      source.AllGuards allowed → ∀ action ∈ performed, allowed (action.direction, action.peer) from
+    respects (Configuration.endpoint_run run role) guards
+  intro source target performed localRun validSource
+  induction localRun with
+  | empty => exact fun _ absent => (List.not_mem_nil absent).elim
+  | cons step _ ih =>
+    obtain ⟨valid, preserved⟩ := step.allGuards validSource
+    intro action member
+    rcases List.mem_cons.mp member with rfl | later
+    · exact valid
+    · exact ih preserved action later
 
 /-- Erasing endpoint control leaves the queue transitions of the same run. -/
 theorem Configuration.queue_run {before after : Configuration n Label SortName}

@@ -122,7 +122,9 @@
   readable. Every live accepting context excludes the label that selects that
   branch. A characteristic context distinguishes the same pair by fair liveness.
   Starting with empty queues, a well-typed replacement leaves the old message
-  permanently buffered.
+  permanently buffered. The proof uses the fact that a passive replacement's
+  consumed and queued messages on each incoming channel form a prefix of a
+  receive sequence of the live reference.
   Appendix C.2 motivates regular witnesses. The Lean example checks a
   missing-input refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together
