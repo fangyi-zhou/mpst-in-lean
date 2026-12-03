@@ -112,6 +112,23 @@ theorem Drains.initial_queue_prefix {run : Execution step} {queues : State → Q
   rw [deliveredPrefix, List.take_take, Nat.min_eq_left within]
   exact originalPrefix
 
+/-- A continuously awaited channel receives arbitrarily many messages
+in a live execution. -/
+theorem Live.unbounded_receives_of_continuous_wait {run : Execution step}
+    {queues : State → Queues n Message} {waiting : State → Channel n → Prop}
+    (live : run.Live queues waiting) (channel : Channel n) (start : Nat)
+    (waits : ∀ time, start ≤ time → waiting (run.states time) channel) (count : Nat) :
+    ∃ time, start ≤ time ∧ count ≤ run.channelCount .receive channel time := by
+  induction count with
+  | zero => exact ⟨start, Nat.le_refl _, Nat.zero_le _⟩
+  | succ count ih =>
+    obtain ⟨before, later, bound⟩ := ih
+    obtain ⟨index, reached, message, fires⟩ := live.2 before channel (waits before later)
+    have enough := Nat.le_trans bound (run.channelCount_mono .receive channel reached)
+    refine ⟨index + 1, Nat.le_trans (Nat.le_trans later reached) (Nat.le_succ _), ?_⟩
+    rw [receive_count_succ fires]
+    exact Nat.succ_le_succ enough
+
 /-- Queued-message progress transfers if the reference sends at least as
 many messages on each channel as the new execution, and the new execution
 eventually performs at least as many receives as the reference. The

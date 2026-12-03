@@ -248,4 +248,360 @@ private theorem candidate_remains {original after : Types} {trace : List Event}
   · exact (by decide : (2 : Fin 3) ≠ 1) sender
   · exact (by decide : ("B" : String) ≠ "A") (congrArg Prod.fst signature)
 
+private abbrev Value (_ : Unit) := Unit
+private abbrev Network := Process.Configuration 3 String Value
+private abbrev Message := Process.Message String Value
+private abbrev ProcEvent := Process.Event 3 String Value
+private abbrev Execution := Cfsm.Execution (Process.Configuration.step (n := 3) (Label := String) (Value := Value))
+
+private theorem loop_stays {after : Endpoint} {trace : List Act} {before : Endpoint}
+    (run : Run actStep trace before after) (first : before = aLoop) : after = aLoop := by
+  induction run with
+  | empty => exact first
+  | cons move _ ih => exact ih (expected_step (.inr first) move).2
+
+private theorem eventual_q_send {network : Network} {types : Types}
+    (typed : network.Implements types) (live : TypeLive types) (atHole : types.endpoints 0 = expected) :
+    ∃ (run : Execution) (i : Nat) (message : Message),
+      run.states 0 = network ∧ run.events i = some ⟨.send, qChannel, message⟩ := by
+  obtain ⟨run, begins, fair⟩ := Process.Configuration.exists_fair network
+  obtain ⟨erased, beginsErased, events, typedEach⟩ :=
+    Process.Configuration.execution_preservation run (begins.symm ▸ typed)
+  have progress := live erased beginsErased (Process.Configuration.erased_fair fair events typedEach)
+  have oldWaits : Process.Async.TypeWaitsFor (erased.states 0) pChannel :=
+    ⟨"Old", [], aLoop, by rw [beginsErased, atHole]; exact .selectHead⟩
+  obtain ⟨k, _, old, first⟩ := progress.2 0 pChannel oldWaits
+  have phase := expected_phase_after (Scoped.Async.Configuration.endpoint_run (erased.traceBefore_runs k) 0)
+    (.inl (by rw [beginsErased, atHole]))
+  have atLoop : (erased.states (k + 1)).endpoints 0 = aLoop :=
+    (expected_step (action := ⟨.receive, 1, old.1, old.2⟩) phase (Cfsm.Execution.event_step first).1).2
+  have again (i : Nat) (later : k + 1 ≤ i) : Process.Async.TypeWaitsFor (erased.states i) qChannel := by
+    obtain ⟨gap, rfl⟩ := Nat.exists_eq_add_of_le later
+    have still : (erased.states (k + 1 + gap)).endpoints 0 = aLoop :=
+      loop_stays (Scoped.Async.Configuration.endpoint_run ((erased.suffix (k + 1)).traceBefore_runs gap) 0) atLoop
+    exact ⟨"A", [], aLoop, still.symm ▸ (show Scoped.Local.Step .receive 2 "A" [] aLoop aLoop from
+      .unfold .selectHead)⟩
+  let bound := ((erased.states 0).queues qChannel).length
+  obtain ⟨cut, _, enough⟩ := Cfsm.Execution.Live.unbounded_receives_of_continuous_wait progress qChannel
+    (k + 1) again (bound + 1)
+  let sent := Cfsm.channelMessages .send qChannel (erased.traceBefore cut)
+  have sends : sent ≠ [] := by
+    intro none
+    have mass := congrArg List.length (Scoped.Async.Configuration.queue_balance (erased.traceBefore_runs cut) qChannel)
+    change ((erased.states 0).queues qChannel ++ sent).length =
+      (Cfsm.channelMessages .receive qChannel (erased.traceBefore cut) ++
+        (erased.states cut).queues qChannel).length at mass
+    rw [none, List.append_nil, List.length_append] at mass
+    change bound + 1 ≤ (Cfsm.channelMessages .receive qChannel (erased.traceBefore cut)).length at enough
+    omega
+  have someSend : ∃ message, message ∈ sent := by
+    cases parts : sent with
+    | nil => exact (sends parts).elim
+    | cons first _ => exact ⟨first, List.mem_cons_self⟩
+  obtain ⟨signature, member⟩ := someSend
+  obtain ⟨event, inTrace, picked⟩ := List.mem_filterMap.mp member
+  have key : event.direction = .send ∧ event.channel = qChannel := by
+    split at picked
+    · assumption
+    · cases picked
+  obtain ⟨time, _, emitted⟩ := Cfsm.Execution.mem_traceBefore_iff.mp inTrace
+  rw [events] at emitted
+  obtain ⟨concrete, fires, exactEvent⟩ := Option.map_eq_some_iff.mp emitted
+  have dir : concrete.direction = .send := (congrArg Cfsm.Event.direction exactEvent).trans key.1
+  have channel : concrete.channel = qChannel := (congrArg Cfsm.Event.channel exactEvent).trans key.2
+  obtain ⟨d, c, m⟩ := concrete
+  change d = .send at dir
+  change c = qChannel at channel
+  subst d
+  subst c
+  exact ⟨run, time, m, begins, fires⟩
+
+open Process.Async (Error MayAct WaitsFor TypeMayAct defaultMessage)
+
+private theorem no_expected_send {program : Process.Proc (Fin 3) String Value 0}
+    (typed : Process.Typed program expected) (peer : Fin 3) :
+    ¬ MayAct program .send peer := by
+  intro occurs
+  have different (role : Fin 3) : (.receive, role) ≠ (Direction.send, peer) :=
+    fun same => nomatch congrArg Prod.fst same
+  have avoids : expected.AllGuards (· ≠ (.send, peer)) :=
+    ⟨different 1, ⟨different 2, trivial, trivial⟩, trivial⟩
+  exact TypeMayAct.not_of_allGuards avoids (occurs.typeMayAct typed)
+
+private theorem waiting_only_for_q {program : Process.Proc (Fin 3) String Value 0}
+    {peer : Fin 3} (typed : Process.Typed program candidate) (waiting : WaitsFor program peer) : peer = 2 := by
+  obtain ⟨label, sorts, next, ready⟩ := waiting.type_ready typed
+  rcases observed_candidate_step (action := ⟨.receive, peer, label, sorts⟩)
+      (Scoped.Local.observes_step_iff.mpr ready) with ⟨a, _⟩ | ⟨b, _⟩
+  · exact congrArg Action.peer a
+  · exact congrArg Action.peer b
+
+private theorem can_read_q {program : Process.Proc (Fin 3) String Value 0}
+    (typed : Process.Typed program candidate) : MayAct program .receive 2 := by
+  let message : Message := defaultMessage (fun _ => ()) ("A", [])
+  obtain ⟨next, moves, _⟩ := typed.receive_ready (message := message)
+    (show Scoped.Local.Step .receive 2 "A" [] candidate candidate from .unfold .selectHead)
+  exact ⟨[], program, message, next, .empty, moves⟩
+
+private theorem can_read_p {program : Process.Proc (Fin 3) String Value 0}
+    (typed : Process.Typed program candidate) : MayAct program .receive 1 := by
+  let b : Message := defaultMessage (fun _ => ()) ("B", [])
+  let old : Message := defaultMessage (fun _ => ()) ("Old", [])
+  obtain ⟨middle, starts, middleTyped⟩ := typed.receive_ready (message := b)
+    (show Scoped.Local.Step .receive 2 "B" [] candidate (.branch (.receive, 1) "Old" [] candidate .nil) from
+      .unfold (.selectTail .here))
+  obtain ⟨next, finishes, _⟩ := middleTyped.receive_ready (message := old)
+    (show Scoped.Local.Step .receive 1 "Old" [] (.branch (.receive, 1) "Old" [] candidate .nil) candidate from
+      .selectHead)
+  exact ⟨[(.receive, (2 : Fin 3), b)], middle, old, next, .cons starts .empty, finishes⟩
+
+private theorem waiting_move {program next : Process.Proc (Fin 3) String Value 0}
+    {direction : Direction} {peer other : Fin 3} {message : Message}
+    (waits : WaitsFor program peer) (step : Process.Step other message direction program next) :
+    direction = .receive ∧ other = peer := by
+  obtain ⟨_, head⟩ := waits
+  have taken := head.step_iff.mp step
+  cases taken
+  exact ⟨rfl, rfl⟩
+
+private theorem peers_stay_blocked {run : Execution} {actual : Network}
+    (blocked : ∀ role, Process.Terminates (actual.programs role) ∨ ∃ peer, WaitsFor (actual.programs role) peer)
+    (empty : ∀ channel : Cfsm.Channel 3,
+      WaitsFor (actual.programs channel.receiver) channel.sender → actual.queues channel = [])
+    (samePrograms : ∀ role, role ≠ 0 → (run.states 0).programs role = actual.programs role)
+    (sameQueues : ∀ channel : Cfsm.Channel 3, channel.receiver ≠ 0 → (run.states 0).queues channel = actual.queues channel)
+    (passive : ∀ peer, ¬ MayAct ((run.states 0).programs 0) .send peer) :
+    ∀ time (event : ProcEvent), event.subject ≠ 0 → run.events time ≠ some event := by
+  have stepBlocked {time : Nat} (event : ProcEvent) (outside : event.subject ≠ 0)
+      (programs : ∀ role, role ≠ 0 → (run.states time).programs role = actual.programs role)
+      (queues : ∀ channel : Cfsm.Channel 3, channel.receiver ≠ 0 →
+        (run.states time).queues channel = actual.queues channel)
+      (fires : run.events time = some event) : False := by
+    have move := Cfsm.Execution.event_step fires
+    have localMove := move.1
+    rw [programs event.subject outside] at localMove
+    rcases blocked event.subject with done | ⟨peer, waits⟩
+    · have impossible := done.step_iff.mp localMove
+      cases event with
+      | mk direction channel message =>
+        cases direction <;> cases impossible
+    · obtain ⟨receive, other⟩ := waiting_move waits localMove
+      have receiver : event.subject = event.channel.receiver := by simp [Cfsm.Event.subject, receive]
+      have sender : event.channel.sender = peer := by
+        simpa only [Process.Event.erase, Scoped.Async.peer, receive] using other
+      have waiting : WaitsFor (actual.programs event.channel.receiver) event.channel.sender := by
+        rwa [← receiver, sender]
+      have queued := move.2.2.1
+      rw [receive] at queued
+      change (run.states time).queues event.channel = event.message :: _ at queued
+      rw [queues event.channel (receiver ▸ outside), empty event.channel waiting] at queued
+      cases queued
+  have still (time : Nat) :
+      (∀ role, role ≠ 0 → (run.states time).programs role = actual.programs role) ∧
+      (∀ channel : Cfsm.Channel 3, channel.receiver ≠ 0 →
+        (run.states time).queues channel = actual.queues channel) := by
+    induction time with
+    | zero => exact ⟨samePrograms, sameQueues⟩
+    | succ i ih =>
+      cases fire : run.events i with
+      | none =>
+        have unchanged := run.follows i
+        simp only [fire, Cfsm.ExecutionStep] at unchanged
+        simpa only [unchanged.1] using ih
+      | some event =>
+        have move := Cfsm.Execution.event_step fire
+        have belongs : event.subject = 0 := Classical.byContradiction (fun outside =>
+          stepBlocked event outside ih.1 ih.2 fire)
+        have direction : event.direction = .receive := by
+          cases sent : event.direction with
+          | receive => rfl
+          | send =>
+            have can := MayAct.of_network_step move
+            rw [belongs, sent] at can
+            exact (passive _ (MayAct.before_run (run.traceBefore_runs i) can)).elim
+        have receiver : event.channel.receiver = 0 := by
+          simpa only [Cfsm.Event.subject, direction] using belongs
+        refine ⟨fun role other => (move.2.1 role (belongs.symm ▸ other)).trans (ih.1 role other), ?_⟩
+        intro channel outside
+        have distinct : channel ≠ event.channel := fun eq => outside (eq.symm ▸ receiver)
+        exact (move.2.2.2 channel distinct).trans (ih.2 channel outside)
+  intro time event outside fire
+  exact stepBlocked event outside (still time).1 (still time).2 fire
+
+private theorem channel_same {first last : Cfsm.Channel 3}
+    (sender : first.sender = last.sender) (receiver : first.receiver = last.receiver) : first = last := by
+  cases first
+  cases last
+  congr
+
+private theorem no_error_at_cut {actual : Network} {after reference : Types}
+    (typed : actual.Implements after) (atCandidate : after.endpoints 0 = candidate)
+    (live : TypeLive reference) (atExpected : reference.endpoints 0 = expected)
+    (peers : ∀ role, role ≠ 0 → reference.endpoints role = after.endpoints role)
+    (queues : ∀ channel : Cfsm.Channel 3, channel.receiver ≠ 0 → reference.queues channel = after.queues channel)
+    (supplies : ∀ (channel : Cfsm.Channel 3) (message : String × List Unit),
+      message ∈ after.queues channel → message ∈ reference.queues channel)
+    (separate : ∀ role, Scoped.Global.peersDistinct role (reference.endpoints role)) : ¬ Error actual := by
+  let refProgram : Process.Proc (Fin 3) String Value 0 := Process.characteristic (fun _ => ()) expected
+  let refNetwork : Network :=
+    ⟨fun role => if role = 0 then refProgram else actual.programs role,
+      fun channel => if channel.receiver = 0 then
+        (reference.queues channel).map (defaultMessage (fun _ => ())) else actual.queues channel⟩
+  have refPrograms (role : Fin 3) (outside : role ≠ 0) :
+      refNetwork.programs role = actual.programs role := by simp [refNetwork, outside]
+  have refQueues (channel : Cfsm.Channel 3) (outside : channel.receiver ≠ 0) :
+      refNetwork.queues channel = actual.queues channel := by simp [refNetwork, outside]
+  have implements : refNetwork.Implements reference := by
+    constructor
+    · intro role
+      by_cases active : role = 0
+      · subst role
+        simpa [refNetwork, refProgram, atExpected] using Process.characteristic_typed (Value := Value) (fun _ => ()) expected
+      · rw [refPrograms role active, peers role active]
+        exact typed.1 role
+    · intro channel
+      by_cases active : channel.receiver = 0
+      · have concrete : refNetwork.queues channel =
+            Process.Async.defaultQueues (Value := Value) (fun _ => ()) reference channel := by
+          simp [refNetwork, Process.Async.defaultQueues, active]
+        rw [concrete]
+        exact Process.Async.erase_defaultQueues (Value := Value) (fun _ => ()) reference channel
+      · rw [refQueues channel active, typed.2 channel, queues channel active]
+  have canSendQ := eventual_q_send implements live atExpected
+  have passive (peer : Fin 3) : ¬ MayAct (refNetwork.programs 0) .send peer :=
+    no_expected_send (atExpected ▸ implements.1 0) peer
+  have noneReference : ¬ Error refNetwork := fun error =>
+    live.noReachableError implements separate ⟨[], refNetwork, .empty, error⟩
+  have readOriginal (channel : Cfsm.Channel 3) (receiver : channel.receiver = 0) (message : Message)
+      (member : message ∈ actual.queues channel) :
+      (channel.sender = 1 ∧ message.erase = ("Old", [])) ∨
+        (channel.sender = 2 ∧ message.erase = ("A", [])) := by
+    apply incoming_messages live (.inl atExpected) receiver
+    apply supplies channel
+    rw [← typed.2 channel]
+    exact List.mem_map_of_mem member
+  have candidateTyped : Process.Typed (actual.programs 0) candidate := atCandidate ▸ typed.1 0
+  intro error
+  cases error with
+  | mismatch channel message rest buffered waits refused =>
+    by_cases receiver : channel.receiver = 0
+    · have sender : channel.sender = 2 := waiting_only_for_q candidateTyped (receiver ▸ waits)
+      have isQ : channel = qChannel := channel_same sender receiver
+      subst channel
+      have member : message ∈ actual.queues qChannel := by rw [buffered]; exact List.mem_cons_self
+      obtain contradiction | ⟨_, signature⟩ := readOriginal qChannel rfl message member
+      · exact (by decide : (2 : Fin 3) ≠ 1) contradiction.1
+      · have first : message.label = "A" := congrArg Prod.fst signature
+        have second : message.sorts = [] := congrArg Prod.snd signature
+        have ready : Scoped.Local.Step .receive 2 message.label message.sorts candidate candidate := by
+          rw [first, second]
+          exact .unfold .selectHead
+        obtain ⟨after, moves, _⟩ := candidateTyped.receive_ready ready
+        exact refused after moves
+    · refine noneReference (.mismatch channel message rest ?_ ?_ ?_)
+      · rwa [refQueues channel receiver]
+      · rwa [refPrograms channel.receiver receiver]
+      · simpa only [refPrograms channel.receiver receiver] using refused
+  | orphan channel queued absent =>
+    by_cases receiver : channel.receiver = 0
+    · cases contents : actual.queues channel with
+      | nil => exact queued contents
+      | cons message rest =>
+        have member : message ∈ actual.queues channel := by rw [contents]; exact List.mem_cons_self
+        apply absent
+        rcases readOriginal channel receiver message member with ⟨sender, _⟩ | ⟨sender, _⟩
+        · simpa only [receiver, sender] using can_read_p candidateTyped
+        · simpa only [receiver, sender] using can_read_q candidateTyped
+    · refine noneReference (.orphan channel ?_ ?_)
+      · rwa [refQueues channel receiver]
+      · simpa only [refPrograms channel.receiver receiver] using absent
+  | starvation channel waiting empty absent =>
+    by_cases receiver : channel.receiver = 0
+    · have sender : channel.sender = 2 := waiting_only_for_q candidateTyped (receiver ▸ waiting)
+      have isQ : channel = qChannel := channel_same sender receiver
+      subst channel
+      obtain ⟨run, time, message, begins, fires⟩ := canSendQ
+      have acting : MayAct ((run.states time).programs 2) .send 0 :=
+        MayAct.of_network_step (Cfsm.Execution.event_step fires)
+      have sinceStart := MayAct.before_run (run.traceBefore_runs time) acting
+      rw [begins, refPrograms 2 (by decide)] at sinceStart
+      exact absent sinceStart
+    · refine noneReference (.starvation channel ?_ ?_ ?_)
+      · rwa [refPrograms channel.receiver receiver]
+      · rwa [refQueues channel receiver]
+      · by_cases sender : channel.sender = 0
+        · simpa only [sender] using passive channel.receiver
+        · simpa only [refPrograms channel.sender sender] using absent
+  | deadlock blocked _ empty =>
+    obtain ⟨run, time, message, begins, emits⟩ := canSendQ
+    have none := peers_stay_blocked (run := run) blocked empty
+      (fun role outside => by rw [begins, refPrograms role outside])
+      (fun channel outside => by rw [begins, refQueues channel outside])
+      (fun peer => by rw [begins]; exact passive peer)
+    exact none time ⟨.send, qChannel, message⟩ (by change (2 : Fin 3) ≠ 0; decide) emits
+
+private theorem distinct_after_run {before after : Endpoint} {trace : List Act} {role : Fin 3}
+    (run : Run actStep trace before after) (valid : Scoped.Global.peersDistinct role before) :
+    Scoped.Global.peersDistinct role after := by
+  induction run with
+  | empty => exact valid
+  | cons step _ ih => exact ih (Scoped.Global.peersDistinct_step valid step).2
+
+/-- Every accepting context is free of the current finite communication
+errors after replacement by the candidate. The Old message may remain
+queued forever, although the B branch makes its input locally reachable. -/
+theorem safe_replacement (context : Process.Sync.Context 3 String Value)
+    (hole : context.hole = 0) (queues : Cfsm.Queues 3 Message) :
+    Process.Async.SafeReplacementAt context queues candidate expected := by
+  intro accepts program typed
+  rintro ⟨trace, actual, ran, error⟩
+  obtain ⟨_, endpoints, target, valid, live, peerTypes⟩ := accepts
+  let original : Types := ⟨endpoints, fun channel => (queues channel).map Process.Message.erase⟩
+  have atExpected : original.endpoints 0 = expected := hole ▸ target
+  have beforeTyped : (⟨context.plug program, queues⟩ : Network).Implements (replaceEndpoint original 0 candidate) := by
+    refine ⟨?_, fun _ => rfl⟩
+    intro role
+    by_cases here : role = 0
+    · subst role
+      simpa [Process.Sync.Context.plug, hole, replaceEndpoint] using typed
+    · have other : role ≠ context.hole := hole.symm ▸ here
+      simpa [Process.Sync.Context.plug, replaceEndpoint, original, here, other] using peerTypes role other
+  obtain ⟨after, typeRun, typedAfter⟩ := Process.Configuration.run_preservation ran beforeTyped
+  have candidateAt := candidate_remains atExpected live typeRun
+  obtain ⟨reference, liveRef, expectedAt, peers, queueShape⟩ := frozen_reference atExpected live typeRun
+  apply no_error_at_cut typedAfter candidateAt liveRef expectedAt peers ?_ ?_ ?_ error
+  · intro channel outside
+    simp only [queueShape channel, ite_eq_right outside, List.nil_append]
+  · intro channel message member
+    rw [queueShape channel]
+    exact List.mem_append_right _ member
+  · intro role
+    by_cases here : role = 0
+    · subst role
+      rw [expectedAt]
+      exact ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩
+    · rw [peers role here]
+      apply distinct_after_run (Scoped.Async.Configuration.endpoint_run typeRun role)
+      simpa [replaceEndpoint, original, here] using (valid role).2.2
+
+/-- Guarded, label-deterministic endpoints with distinct peers can
+disagree on asynchronous subtyping while passing every finite-error
+replacement test in a live accepting context. -/
+theorem finite_error_completeness_fails :
+    ∃ candidate expected : Endpoint,
+      (candidate.guarded ∧ candidate.distinctLabels ∧ Scoped.Global.peersDistinct (0 : Fin 3) candidate) ∧
+      (expected.guarded ∧ expected.distinctLabels ∧ Scoped.Global.peersDistinct (0 : Fin 3) expected) ∧
+      (∃ context : Process.Sync.Context 3 String Value, context.hole = 0 ∧
+        Process.Async.Accepts context Cfsm.emptyQueues expected) ∧
+      ¬ Scoped.Local.Async.AsyncSubtype candidate expected ∧
+      ∀ (context : Process.Sync.Context 3 String Value), context.hole = 0 →
+        ∀ queues : Cfsm.Queues 3 Message, Process.Async.SafeReplacementAt context queues candidate expected := by
+  have validCandidate : Scoped.Global.peersDistinct (0 : Fin 3) candidate :=
+    ⟨by decide, trivial, ⟨by decide, trivial, trivial⟩, trivial⟩
+  have validExpected : Scoped.Global.peersDistinct (0 : Fin 3) expected :=
+    ⟨by decide, ⟨by decide, trivial, trivial⟩, trivial⟩
+  exact ⟨candidate, expected, ⟨by decide, by decide, validCandidate⟩, ⟨by decide, by decide, validExpected⟩,
+    Process.Async.exists_characteristic_fifo_context (fun _ => ()) (by decide) (by decide) validExpected,
+    not_subtype, safe_replacement⟩
+
 end Mpst.Examples.BranchAbsence

@@ -116,7 +116,10 @@
   shows that the selected refinement covers the replacement trace and transfers
   liveness to the replacement. The process theorem excludes reachable
   communication errors in every accepting context for guarded candidates with
-  distinct labels and no self-communication. Appendix C.2
+  distinct labels and no self-communication. Lean verifies a counterexample
+  to the converse for its finite-error safety criterion. The candidate has
+  an input branch that keeps an old message locally readable, while all live
+  accepting contexts exclude the label that selects that branch. Appendix C.2
   motivates regular witnesses. The Lean example checks a missing-input
   refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together
@@ -172,7 +175,7 @@
   [Lean realization of finite FIFO counterexamples](Mpst/Process/AsyncRealization.lean) ·
   [Lean typed implementations of selected output prunings](Mpst/Process/Characteristic.lean) ·
   [Lean extraction of typed output policies preserving action absence](Mpst/Process/AvoidingOutputPolicy.lean) ·
-  [Lean example of an input branch excluded by all live contexts](examples/AsyncPreciseness/BranchAbsence.lean) ·
+  [Lean counterexample to completeness for finite-error safety](examples/AsyncPreciseness/BranchAbsence.lean) ·
   [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)
 - Elaine Li, Felix Stutz, and Thomas Wies. **Deciding Subtyping for Asynchronous
   Multiparty Sessions.** ESOP 2024, LNCS 14576, pp. 176–205. Gives an automata-based

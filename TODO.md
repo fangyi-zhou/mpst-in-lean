@@ -179,6 +179,7 @@
 179. Realize syntax-directed output prunings at the original process type and distinguish a lost overtaken input.
 180. Extract a syntax-directed output policy from an unfolded pruning with uniform action absence and realize its orphan witness.
 181. Check a non-subtype whose alternate input branch remains locally possible but cannot be selected by any accepting context.
+182. Prove the unreachable input branch gives a counterexample to asynchronous completeness for finite-error safety.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -186,4 +187,4 @@
 
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
-96. Construct asynchronous distinguishing processes and prove operational completeness.
+96. Construct asynchronous distinguishing processes and prove operational completeness. Task 182 refutes the statement with the current finite-error criterion.

@@ -19,7 +19,7 @@ private theorem WaitsFor.step_direction_peer {program after : Proc (Fin n) Label
   cases action
   exact ⟨rfl, rfl⟩
 
-private theorem MayAct.of_network_step {network next : Network} {event : ProcEvent}
+theorem MayAct.of_network_step {network next : Network} {event : ProcEvent}
     (move : ProcStep event network next) :
     MayAct (network.programs event.subject) event.direction (Scoped.Async.peer event.erase) :=
   ⟨[], _, _, _, .empty, move.1⟩
@@ -35,7 +35,7 @@ private theorem MayAct.before_step {network next : Network} {event : ProcEvent}
       .cons move.1 steps, action⟩
   · rwa [move.2.1 role active] at acts
 
-private theorem MayAct.before_run {network next : Network} {trace : List ProcEvent}
+theorem MayAct.before_run {network next : Network} {trace : List ProcEvent}
     {role peer : Fin n} {direction : Direction}
     (run : Run ProcStep trace network next) (acts : MayAct (next.programs role) direction peer) :
     MayAct (network.programs role) direction peer := by
