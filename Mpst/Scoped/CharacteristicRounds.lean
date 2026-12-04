@@ -14,6 +14,31 @@ abbrev LocalAction (Role Label SortName : Type) := Direction × Role × Label ×
 def localStep (action : LocalAction (Fin n) Label SortName) (before after : L) : Prop :=
   Scoped.Local.Step action.1 action.2.1 action.2.2.1 action.2.2.2 before after
 
+/-- A terminating local endpoint with one branch per action. -/
+def linearEndpoint : List (LocalAction (Fin n) Label SortName) → L
+  | [] => .end
+  | (direction, peer, label, sorts) :: rest =>
+    .branch (direction, peer) label sorts (linearEndpoint rest) .nil
+
+/-- A finite run of a linear endpoint follows a prefix of its stated actions. -/
+theorem linearEndpoint_prefix {tested performed : List (LocalAction (Fin n) Label SortName)} {after : L}
+    (run : Run localStep performed (linearEndpoint tested) after) : performed <+: tested := by
+  induction tested generalizing performed after with
+  | nil =>
+    cases run with
+    | empty => exact ⟨[], rfl⟩
+    | cons first _ => cases first
+  | cons selected rest ih =>
+    obtain ⟨direction, peer, label, sorts⟩ := selected
+    cases run with
+    | empty => exact List.nil_prefix
+    | cons first moves =>
+      cases first with
+      | selectHead =>
+        obtain ⟨suffix, same⟩ := ih moves
+        exact ⟨suffix, congrArg (_ :: ·) same⟩
+      | selectTail selected => cases selected
+
 def atRole (role : Fin n) (action : A) : Option (LocalAction (Fin n) Label SortName) :=
   if role = action.sender then some (.send, action.receiver, action.label, action.payloads)
   else if role = action.receiver then some (.receive, action.sender, action.label, action.payloads)
@@ -131,6 +156,58 @@ private theorem trace_round_of_plan {hole role peer : Fin n} {direction : Direct
         (label := label) (sorts := sorts) atHole active
       simpa only [roundTrace, traceAt, List.filterMap_cons, skip, characteristicPeerPayload, Bool.false_eq_true,
         ite_false] using relay_trace_front (SortName := SortName) shown label
+
+/-- The complete characteristic communication trace of a linear endpoint. -/
+def linearRounds (hole : Fin n) (trace : List (LocalAction (Fin n) Label SortName)) : List A :=
+  trace.flatMap fun action => if different : hole ≠ action.2.1 then
+    roundTrace hole action.1 action.2.1 different action.2.2.1 action.2.2.2 else []
+
+private theorem relayLocal_linear (role : Fin n) (channels : List (Channel (Fin n))) (label : Label)
+    (rest : List (LocalAction (Fin n) Label SortName)) :
+    relayLocal role channels label (linearEndpoint rest) =
+      linearEndpoint (traceAt role (channels.map (relayMessage label)) ++ rest) := by
+  induction channels with
+  | nil => rfl
+  | cons channel channels ih =>
+    by_cases sender : role = channel.sender
+    · rw [relayLocal, ite_eq_left sender, ih]
+      simp only [traceAt, List.map_cons, List.filterMap_cons, atRole, relayMessage,
+        ite_eq_left sender, List.cons_append, linearEndpoint]
+    · by_cases receiver : role = channel.receiver
+      · rw [relayLocal, ite_eq_right sender, ite_eq_left receiver, ih]
+        simp only [traceAt, List.map_cons, List.filterMap_cons, atRole, relayMessage,
+          ite_eq_right sender, ite_eq_left receiver, List.cons_append, linearEndpoint]
+      · simpa [relayLocal, traceAt, atRole, relayMessage, sender, receiver] using ih
+
+/-- Projecting a finite linear tester gives a linear endpoint at every
+peer, with the actions it observes in the complete characteristic trace. -/
+theorem characteristicPeer_linear {hole role : Fin n} {tested : List (LocalAction (Fin n) Label SortName)}
+    {endpoint : L} (distinct : ∀ action ∈ tested, hole ≠ action.2.1)
+    (projected : characteristicPeer hole role (linearEndpoint tested) = some endpoint) :
+    endpoint = linearEndpoint (traceAt role (linearRounds hole tested)) := by
+  induction tested generalizing endpoint with
+  | nil =>
+    exact (Option.some.inj projected).symm
+  | cons action rest ih =>
+    obtain ⟨direction, peer, label, sorts⟩ := action
+    have different := distinct _ List.mem_cons_self
+    cases plan : characteristicPeerChoice hole role peer direction with
+    | none => simp [linearEndpoint, characteristicPeer, plan] at projected
+    | some planned =>
+      obtain ⟨⟨dir, actor⟩, keep, remaining⟩ := planned
+      cases next : characteristicPeer hole role (linearEndpoint rest) with
+      | none => simp [linearEndpoint, characteristicPeer, plan, next] at projected
+      | some residual =>
+        simp [linearEndpoint, characteristicPeer, characteristicPeerAlternatives, plan, next] at projected
+        subst endpoint
+        have continues := ih (fun a present => distinct a (List.mem_cons_of_mem _ present)) next
+        have first := trace_round_of_plan (distinct := different) (label := label) (sorts := sorts) plan
+        have split : traceAt role (linearRounds hole ((direction, peer, label, sorts) :: rest)) =
+            traceAt role (roundTrace hole direction peer different label sorts) ++
+              traceAt role (linearRounds hole rest) := by
+          simp only [linearRounds, List.flatMap_cons, dite_eq_left different, traceAt, List.filterMap_append]
+        rw [split, first, continues, relayLocal_linear]
+        rfl
 
 private theorem trace_round_nonempty {hole role peer : Fin n} {direction : Direction}
     {distinct : hole ≠ peer} {label : Label} {sorts : List SortName} :

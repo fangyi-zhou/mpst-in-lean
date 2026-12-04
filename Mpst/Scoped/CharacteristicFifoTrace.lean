@@ -18,6 +18,70 @@ local notation "LocalAct" => LocalAction (Fin n) Label SortName
 def LocalAction.toAsyncAction (action : LocalAct) : Act :=
   ⟨action.1, action.2.1, action.2.2.1, action.2.2.2⟩
 
+private theorem receives_from_traceAt {hole role : Fin n} (outside : role ≠ hole)
+    (trace : List Comm) :
+    Async.endpointMessages .receive hole ((traceAt role trace).map LocalAction.toAsyncAction) =
+      trace.filterMap (fun message =>
+        if message.sender = hole ∧ message.receiver = role then some (message.label, message.payloads) else none) := by
+  induction trace with
+  | nil => rfl
+  | cons message rest ih =>
+    by_cases sends : role = message.sender
+    · have foreign : message.sender ≠ hole := sends ▸ outside
+      simpa [traceAt, atRole, sends, foreign, LocalAction.toAsyncAction, Async.endpointMessages] using ih
+    · by_cases receives : role = message.receiver
+      · subst role
+        by_cases fromHole : message.sender = hole <;>
+          simpa [traceAt, atRole, sends, outside, fromHole, LocalAction.toAsyncAction,
+            Async.endpointMessages, Function.comp_def] using ih
+      · simpa [traceAt, atRole, sends, receives, Ne.symm receives] using ih
+
+private theorem receives_from_linearRounds {hole role : Fin n}
+    (outside : role ≠ hole) {tested : List LocalAct} (distinct : ∀ action ∈ tested, hole ≠ action.2.1) :
+    Async.endpointMessages .receive hole ((traceAt role (linearRounds hole tested)).map LocalAction.toAsyncAction) =
+      Async.endpointMessages .send role (tested.map LocalAction.toAsyncAction) := by
+  rw [receives_from_traceAt outside]
+  let pick (message : Comm) :=
+    if message.sender = hole ∧ message.receiver = role then some (message.label, message.payloads) else none
+  change (linearRounds hole tested).filterMap pick = _
+  induction tested with
+  | nil => rfl
+  | cons first rest ih =>
+    obtain ⟨direction, peer, label, sorts⟩ := first
+    have different : hole ≠ peer := distinct _ List.mem_cons_self
+    have later := ih (fun action member => distinct action (List.mem_cons_of_mem _ member))
+    have noRelay : ((relayRing hole peer).map (relayMessage label)).filterMap pick = [] := by
+      apply List.eq_nil_iff_forall_not_mem.mpr
+      intro payload seen
+      obtain ⟨message, comesFromRing, kept⟩ := List.mem_filterMap.mp seen
+      obtain ⟨channel, onRing, rfl⟩ := List.mem_map.mp comesFromRing
+      simp [pick, relayMessage, (relayRing_avoids different.symm onRing).1] at kept
+    have rounds : linearRounds hole ((direction, peer, label, sorts) :: rest) =
+        roundTrace hole direction peer different label sorts ++ linearRounds hole rest := by
+      simp [linearRounds, different]
+    rw [rounds, List.filterMap_append, later]
+    unfold roundTrace
+    rw [List.filterMap_cons, noRelay]
+    cases direction
+    · by_cases active : peer = role <;>
+        simp [pick, characteristicAction, characteristicChannel, LocalAction.toAsyncAction, Async.endpointMessages, active]
+    · simp [pick, characteristicAction, characteristicChannel, LocalAction.toAsyncAction, Async.endpointMessages, different.symm]
+
+/-- The signatures a characteristic peer can read from the hole are
+a FIFO prefix of the linear tester's sends to that peer. Relay messages
+cannot add a receive from the hole. -/
+theorem characteristicPeer_receive_prefix_of_linear {hole role : Fin n} (outside : role ≠ hole)
+    {tested performed : List LocalAct} {endpoint after : L}
+    (distinct : ∀ action ∈ tested, hole ≠ action.2.1)
+    (projected : characteristicPeer hole role (linearEndpoint tested) = some endpoint)
+    (run : Run localStep performed endpoint after) :
+    Async.endpointMessages .receive hole (performed.map LocalAction.toAsyncAction) <+:
+      Async.endpointMessages .send role (tested.map LocalAction.toAsyncAction) := by
+  rw [characteristicPeer_linear distinct projected] at run
+  have prefixTrace := (linearEndpoint_prefix run).map LocalAction.toAsyncAction
+  rw [← receives_from_linearRounds outside distinct]
+  exact prefixTrace.filterMap _
+
 private theorem endpointTrace_pair (role : Fin n) (message : Comm) :
     Async.endpointTrace role (Async.rendezvousTrace [message]) = (traceAt role [message]).map LocalAction.toAsyncAction := by
   let send : Fifo := Async.Event.toCfsm ⟨.send, message⟩

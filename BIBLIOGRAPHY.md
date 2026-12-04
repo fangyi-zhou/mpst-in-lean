@@ -163,7 +163,7 @@
   [Lean buffered replay of prefixes of FIFO executions](Mpst/Scoped/AsyncExecutionReplay.lean) ·
   [Lean cofinality of compatible prefixes and maximal replacement paths in fair runs](Mpst/Scoped/AsyncFairPrefix.lean) ·
   [Lean characteristic FIFO rounds](Mpst/Scoped/CharacteristicFairRound.lean) ·
-  [Lean characteristic replay through matched prefixes, deferred inputs, and pending outputs](Mpst/Scoped/CharacteristicFifoTrace.lean) ·
+  [Lean characteristic replay and per-channel receive prefixes of linear testers](Mpst/Scoped/CharacteristicFifoTrace.lean) ·
   [Lean distinguishing contexts for termination, FIFO head mismatches, and pending-output deadlock](Mpst/Process/AsyncCharacteristicFailure.lean) ·
   [Lean peer replay to starvation or an orphan after replacement termination](Mpst/Process/AsyncTerminatedReplay.lean) ·
   [Lean channel-action absence in characteristic peers](Mpst/Scoped/CharacteristicAbsence.lean) ·
