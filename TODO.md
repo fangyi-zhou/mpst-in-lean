@@ -190,6 +190,7 @@
 190. Lift finite receive-only refinements with unique maximal paths to an operational preciseness theorem.
 191. Extend finite receive-only preciseness from a unique expected path to an expected endpoint with branching.
 192. Replace candidate-path uniqueness with a maximal matched run for passive candidates against finite tester paths.
+193. Handle sends offered by the candidate against a finite receive-only expected endpoint.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -197,5 +198,5 @@
 
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
-193. Handle sends offered by the candidate against a finite receive-only expected endpoint.
+194. Bound the signatures a characteristic peer can receive from the hole when the tester has a finite linear path.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

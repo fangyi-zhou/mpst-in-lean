@@ -47,19 +47,6 @@ private theorem finite_receive_path_avoids_send {trace : List Act}
     cases sends
   · cases impossible
 
-private theorem passive_of_unique_receive_path [DecidableEq Label] {candidate : L} {trace : List Act}
-    (guarded : candidate.guarded) (distinct : candidate.distinctLabels)
-    (unique : ∀ path : Linear, Follows Local.observes candidate path → path = Path.prepend trace .end)
-    (inputs : ∀ action ∈ trace, action.direction = .receive) :
-    candidate.AllGuards (fun guard => guard.1 = .receive) := by
-  apply allGuards_of_maximal_paths guarded distinct
-  intro path follows index action atIndex
-  cases direction : action.direction with
-  | receive => rfl
-  | send =>
-    have absent := finite_receive_path_avoids_send inputs
-    exact (absent ⟨index, action, unique path follows ▸ atIndex, direction⟩).elim
-
 private theorem exists_linear_receive_tester [DecidableEq Label] {hole : Fin n} {source : L} {trace : List Act}
     (atPeers : Global.peersDistinct hole source)
     (follows : Follows Local.observes source (Path.prepend trace .end))
@@ -122,45 +109,38 @@ private theorem maximal_matched_local_run (source : L) (tested : List Act) :
 termination_by tested.length
 decreasing_by simp_wf; simp_all [List.length_append]
 
-private theorem passive_head_after_walk [DecidableEq Label]
+private theorem head_after_walk [DecidableEq Label]
     {source cut : L} {trace : List Act} (walk : FollowTrace Local.observes trace source cut)
-    (guarded : source.guarded) (distinct : source.distinctLabels)
-    (passive : source.AllGuards (fun guard => guard.1 = .receive)) :
-    Local.Exposes cut .end ∨ ∃ peer, Local.Ready cut .receive peer := by
+    (guarded : source.guarded) (distinct : source.distinctLabels) :
+    Local.Exposes cut .end ∨ ∃ direction peer, Local.Ready cut direction peer := by
   obtain ⟨invariant, initial, progress⟩ := Local.validated_observations guarded distinct
-  have stays {start letNext : L} {steps : List Act}
-      (path : FollowTrace Local.observes steps start letNext) (valid : invariant start)
-      (passive : start.AllGuards (fun guard => guard.1 = .receive)) :
-      invariant letNext ∧ letNext.AllGuards (fun guard => guard.1 = .receive) := by
+  have stays {start target : L} {steps : List Act}
+      (path : FollowTrace Local.observes steps start target) (valid : invariant start) : invariant target := by
     induction path with
-    | empty => exact ⟨valid, passive⟩
+    | empty => exact valid
     | cons observed _ ih =>
-      have keeps := (Local.observes_step_iff.mp observed).allGuards passive
       obtain ⟨head, visible, _, children⟩ := progress _ valid
       obtain ⟨_, observed, move⟩ := observed
       rw [Local.observes_functional observed visible] at move
       cases move with
-      | choose member => exact ih (children _ member) keeps.2
-  obtain ⟨active, stillPassive⟩ := stays walk initial passive
-  obtain ⟨head, observed, _, _⟩ := progress cut active
+      | choose member => exact ih (children _ member)
+  obtain ⟨head, observed, _, _⟩ := progress cut (stays walk initial)
   cases head with
   | «end» =>
     exact .inl (exposes_end_of_follows_end ((Follows.eq_1 _ _ _).mpr (.inl ⟨rfl, observed⟩)))
   | choice direction peer first rest =>
-    have moves := Local.observes_step_iff.mp ⟨_, observed, Local.Head.Step.choose List.mem_cons_self⟩
-    have receives := (moves.allGuards stillPassive).1
-    exact .inr ⟨peer, first.label, first.sorts, first.next, receives ▸ moves⟩
+    exact .inr ⟨direction, peer, first.label, first.sorts, first.next,
+      Local.observes_step_iff.mp ⟨_, observed, Local.Head.Step.choose List.mem_cons_self⟩⟩
 
-/-- A finite input tester that no complete run of a passive candidate
-matches gives a typed replacement with a reachable communication error.
-The candidate can branch and may have recursive input continuations. -/
+/-- A finite input tester that no complete run of the candidate matches
+gives a typed replacement with a reachable communication error. A send
+from the candidate can only leave an orphan in this context. -/
 theorem exists_error_replacement_of_unmatched_finite_tester [DecidableEq Label]
     (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected tester : L} {tested : List Act}
     (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
     (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
     (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
     (refines : Sync.Refines expected tester)
-    (passive : candidate.AllGuards (fun guard => guard.1 = .receive))
     (testerPath : Follows Local.observes tester (Path.prepend tested .end))
     (testerInputs : ∀ action ∈ tested, action.direction = .receive)
     (noComplete : ∀ {done : List Act} {cut : L}, FollowTrace Local.observes done candidate cut →
@@ -179,38 +159,44 @@ theorem exists_error_replacement_of_unmatched_finite_tester [DecidableEq Label]
       ((done.map Global.LocalAction.ofAsyncAction).map Global.LocalAction.toAsyncAction)
       ((tested.map Global.LocalAction.ofAsyncAction).map Global.LocalAction.toAsyncAction) pending := by
     simpa only [toAsyncAction_map] using matched
-  rcases passive_head_after_walk ownWalk candidateValid.1 candidateValid.2.1 passive with
-      ended | ⟨peer, label, sorts, residual, ready⟩
+  rcases head_after_walk ownWalk candidateValid.1 candidateValid.2.1 with
+      ended | ⟨direction, peer, label, sorts, residual, ready⟩
   · have leftover : pending ≠ [] := fun same => noComplete ownWalk ended (same ▸ matched)
     exact exists_error_replacement_of_terminal_left_ended value testerValid expectedValid refines
       testRun ownRun prefixMatch ended (.inl leftover)
-  · let action : Act := ⟨.receive, peer, label, sorts⟩
-    have unavailable : ¬ ∃ skipped later, pending = skipped ++ action :: later ∧
-        ∀ prior ∈ skipped, action.CanOvertake prior := by
-      rintro ⟨skipped, later, shape, legal⟩
-      exact blocked ⟨action, residual, skipped, later, Local.observes_step_iff.mpr ready, shape, legal⟩
-    rcases Refinement.receive_obstruction rfl deferred unavailable with
-      absent | ⟨skipped, wrong, later, shape, otherPeers, onPeer, _⟩
-    · exact exists_error_replacement_of_terminal_right_ended_with_inputs value testerValid expectedValid refines
-        candidateValid.2.2 testRun ownRun prefixMatch deferred (direction := .receive) (peer := peer)
-        (label := label) (sorts := sorts)
-        (fun prior member => ⟨deferred prior member, Ne.symm (absent prior member)⟩) endedTester ready
-    · have wrongInput := deferred wrong (shape.symm ▸ List.mem_append_right _ List.mem_cons_self)
-      obtain ⟨wrongDir, wrongPeer, wrongLabel, wrongSorts⟩ := wrong
-      change wrongPeer = peer at onPeer
-      change wrongDir = .receive at wrongInput
-      subst wrongDir
-      subst wrongPeer
-      have refuses (next : L) : ¬ Local.Step .receive peer wrongLabel wrongSorts cut next := by
-        intro accepts
-        refine blocked ⟨⟨.receive, peer, wrongLabel, wrongSorts⟩, next, skipped, later,
-          Local.observes_step_iff.mpr accepts, shape, ?_⟩
-        intro prior member
-        exact ⟨deferred prior (shape.symm ▸ List.mem_append_left _ member), Ne.symm (otherPeers prior member)⟩
-      exact exists_error_replacement_of_input_mismatch_before_output value testerValid expectedValid refines
-        candidateValid.2.2 testRun ownRun (shape ▸ prefixMatch)
-        (fun prior member => deferred prior (shape.symm ▸ List.mem_append_left _ member))
-        otherPeers ⟨label, sorts, residual, ready⟩ refuses
+  · cases direction with
+    | send =>
+      exact exists_error_replacement_of_terminal_right_ended_with_inputs value testerValid expectedValid refines
+        candidateValid.2.2 testRun ownRun prefixMatch deferred (direction := .send) (peer := peer)
+        (label := label) (sorts := sorts) (fun prior member => .inl (deferred prior member)) endedTester ready
+    | receive =>
+      let action : Act := ⟨.receive, peer, label, sorts⟩
+      have unavailable : ¬ ∃ skipped later, pending = skipped ++ action :: later ∧
+          ∀ prior ∈ skipped, action.CanOvertake prior := by
+        rintro ⟨skipped, later, shape, legal⟩
+        exact blocked ⟨action, residual, skipped, later, Local.observes_step_iff.mpr ready, shape, legal⟩
+      rcases Refinement.receive_obstruction rfl deferred unavailable with
+        absent | ⟨skipped, wrong, later, shape, otherPeers, onPeer, _⟩
+      · exact exists_error_replacement_of_terminal_right_ended_with_inputs value testerValid expectedValid refines
+          candidateValid.2.2 testRun ownRun prefixMatch deferred (direction := .receive) (peer := peer)
+          (label := label) (sorts := sorts)
+          (fun prior member => ⟨deferred prior member, Ne.symm (absent prior member)⟩) endedTester ready
+      · have wrongInput := deferred wrong (shape.symm ▸ List.mem_append_right _ List.mem_cons_self)
+        obtain ⟨wrongDir, wrongPeer, wrongLabel, wrongSorts⟩ := wrong
+        change wrongPeer = peer at onPeer
+        change wrongDir = .receive at wrongInput
+        subst wrongDir
+        subst wrongPeer
+        have refuses (next : L) : ¬ Local.Step .receive peer wrongLabel wrongSorts cut next := by
+          intro accepts
+          refine blocked ⟨⟨.receive, peer, wrongLabel, wrongSorts⟩, next, skipped, later,
+            Local.observes_step_iff.mpr accepts, shape, ?_⟩
+          intro prior member
+          exact ⟨deferred prior (shape.symm ▸ List.mem_append_left _ member), Ne.symm (otherPeers prior member)⟩
+        exact exists_error_replacement_of_input_mismatch_before_output value testerValid expectedValid refines
+          candidateValid.2.2 testRun ownRun (shape ▸ prefixMatch)
+          (fun prior member => deferred prior (shape.symm ▸ List.mem_append_left _ member))
+          otherPeers ⟨label, sorts, residual, ready⟩ refuses
 
 /-- Every failed SISO refinement between finite receive-only paths has a
 characteristic error witness when the candidate has a unique maximal path. -/
@@ -223,25 +209,24 @@ theorem exists_error_replacement_of_finite_receive_paths [DecidableEq Label]
     (_candidatePath : Follows Local.observes candidate (Path.prepend performed .end))
     (testerPath : Follows Local.observes tester (Path.prepend tested .end))
     (candidateUnique : ∀ path : Linear, Follows Local.observes candidate path → path = Path.prepend performed .end)
-    (candidateInputs : ∀ action ∈ performed, action.direction = .receive)
+    (_candidateInputs : ∀ action ∈ performed, action.direction = .receive)
     (testerInputs : ∀ action ∈ tested, action.direction = .receive)
     (failed : ¬ Refines (Path.prepend performed .end) (Path.prepend tested .end)) :
     ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
       context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
       Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
   apply exists_error_replacement_of_unmatched_finite_tester value candidateValid expectedValid testerValid refines
-    (passive_of_unique_receive_path candidateValid.1 candidateValid.2.1 candidateUnique candidateInputs) testerPath testerInputs
+    testerPath testerInputs
   intro _ _ walk ended matched
   exact failed (candidateUnique _ (completed_path walk ended) ▸ matched.refines_of_complete)
 
-/-- Asynchronous subtyping is exactly fair-liveness replacement for a
-passive candidate and an expected endpoint whose maximal paths are all
-finite and receive-only. The candidate can branch or recurse. -/
-theorem passive_preciseness_of_finite_receive_paths [DecidableEq Label]
+/-- Asynchronous subtyping is exactly fair-liveness replacement when
+every maximal path of the expected endpoint is finite and receive-only.
+The candidate is a validated endpoint with arbitrary directions. -/
+theorem preciseness_of_finite_receive_expected [DecidableEq Label]
     (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected : L}
     (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
     (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
-    (passive : candidate.AllGuards (fun guard => guard.1 = .receive))
     (expectedPaths : ∀ path : Linear, Follows Local.observes expected path →
       ∃ tested : List Act, path = Path.prepend tested .end ∧ ∀ action ∈ tested, action.direction = .receive) :
     AsyncSubtype candidate expected ↔
@@ -270,8 +255,21 @@ theorem passive_preciseness_of_finite_receive_paths [DecidableEq Label]
     obtain ⟨context, program, atHole, accepts, typed, reachable⟩ :=
       exists_error_replacement_of_unmatched_finite_tester value candidateValid expectedValid testerValid
         (.inr ⟨refines, Local.Unambiguous.of_validated expectedValid.1 expectedValid.2.1⟩)
-        passive testerPath testerInputs noComplete
+        testerPath testerInputs noComplete
     exact (preserves context atHole Cfsm.emptyQueues).safeReplacementAt (atHole.symm ▸ candidateValid.2.2) accepts program typed reachable
+
+/-- The case where the candidate also uses only receives. -/
+theorem passive_preciseness_of_finite_receive_paths [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected : L}
+    (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (_passive : candidate.AllGuards (fun guard => guard.1 = .receive))
+    (expectedPaths : ∀ path : Linear, Follows Local.observes expected path →
+      ∃ tested : List Act, path = Path.prepend tested .end ∧ ∀ action ∈ tested, action.direction = .receive) :
+    AsyncSubtype candidate expected ↔
+      ∀ (context : Sync.Context n Label Value), context.hole = hole →
+        ∀ queues, LiveReplacementAt context queues candidate expected :=
+  preciseness_of_finite_receive_expected value candidateValid expectedValid expectedPaths
 
 /-- The finite receive-only case with a unique maximal candidate path. -/
 theorem finite_receive_preciseness [DecidableEq Label]
@@ -279,15 +277,13 @@ theorem finite_receive_preciseness [DecidableEq Label]
     (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
     (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
     (_candidatePath : Follows Local.observes candidate (Path.prepend performed .end))
-    (candidateUnique : ∀ path : Linear, Follows Local.observes candidate path → path = Path.prepend performed .end)
-    (candidateInputs : ∀ action ∈ performed, action.direction = .receive)
+    (_candidateUnique : ∀ path : Linear, Follows Local.observes candidate path → path = Path.prepend performed .end)
+    (_candidateInputs : ∀ action ∈ performed, action.direction = .receive)
     (expectedPaths : ∀ path : Linear, Follows Local.observes expected path →
       ∃ tested : List Act, path = Path.prepend tested .end ∧ ∀ action ∈ tested, action.direction = .receive) :
     AsyncSubtype candidate expected ↔
       ∀ (context : Sync.Context n Label Value), context.hole = hole →
         ∀ queues, LiveReplacementAt context queues candidate expected :=
-  passive_preciseness_of_finite_receive_paths value candidateValid expectedValid
-    (passive_of_unique_receive_path candidateValid.1 candidateValid.2.1 candidateUnique candidateInputs)
-    expectedPaths
+  preciseness_of_finite_receive_expected value candidateValid expectedValid expectedPaths
 
 end Mpst.Process.Async
