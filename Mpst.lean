@@ -12,5 +12,6 @@ import Mpst.Scoped.AsyncChannelOrder
 import Mpst.Process.AsyncFiniteReceive
 import Mpst.Process.AsyncFiniteLinear
 import Mpst.Scoped.CharacteristicContactMatching
+import Mpst.Process.BoundedOutputPruning
 import Mpst.Scoped.AsyncRegularRefutation
 import Mpst.Scoped.AsyncInputPruning

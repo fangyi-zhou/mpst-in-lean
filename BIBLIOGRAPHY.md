@@ -198,6 +198,7 @@
   [Lean FIFO liveness under synchronous refinement](Mpst/Process/AsyncSynchronousRefinement.lean) ·
   [Lean realization of finite FIFO errors and buffer drainage failures](Mpst/Process/AsyncRealization.lean) ·
   [Lean typed implementations of selected output prunings](Mpst/Process/Characteristic.lean) ·
+  [Lean typed realization of bounded unfolded output prunings](Mpst/Process/BoundedOutputPruning.lean) ·
   [Lean extraction of typed output policies preserving action absence](Mpst/Process/AvoidingOutputPolicy.lean) ·
   [Lean finite-error counterexample and fair liveness witness](examples/AsyncPreciseness/BranchAbsence.lean) ·
   [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)
