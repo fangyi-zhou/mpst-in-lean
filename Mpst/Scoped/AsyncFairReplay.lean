@@ -1,7 +1,7 @@
 import Mpst.Scoped.AsyncDiamond
 import Mpst.Scoped.AsyncExecutionTrace
 import Mpst.Process.AsyncSchedule
-import Mpst.Theory.FifoExecutionPrefix
+import Mpst.Theory.FifoLivenessTransfer
 
 namespace Mpst.Scoped.Async
 
@@ -59,6 +59,30 @@ theorem Reschedules.trans {first middle last : Exec}
   obtain ⟨left, leftSuffix⟩ := Reschedules.after first commonFirst (Nat.le_max_left i j)
   obtain ⟨right, rightSuffix⟩ := Reschedules.after second commonSecond (Nat.le_max_right i j)
   exact ⟨max i j, fun role => (left role).trans (right role), leftSuffix.trans rightSuffix⟩
+
+/-- Finite rescheduling preserves both liveness obligations. The
+executions have a common suffix, and any earlier unresolved wait or
+queued head still needs progress at that suffix. -/
+theorem Reschedules.live {first second : Exec} (rescheduled : Reschedules first second)
+    (live : second.Live Configuration.queues
+      (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender)) :
+    first.Live Configuration.queues
+      (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender) := by
+  obtain ⟨cut, _, tail⟩ := rescheduled
+  apply Cfsm.Execution.Live.of_suffix (tail.symm ▸ live.suffix cut) (fun move => move.2.2)
+  intro event before after channel move waiting
+  by_cases active : event.subject = channel.receiver
+  · obtain ⟨label, sorts, next, awaits⟩ := waiting
+    have step := move.1
+    change Local.Step event.direction (peer event) event.message.1 event.message.2
+      (before.endpoints event.subject) _ at step
+    rw [active] at step
+    obtain ⟨direction, otherPeer⟩ := step.direction_peer awaits
+    let expected : Fifo := ⟨.receive, channel, (label, sorts)⟩
+    have same : event.channel = channel :=
+      congrArg Prod.snd (Cfsm.Event.key_of_subject_peer (second := expected) direction active otherPeer)
+    exact .inl ⟨direction, same⟩
+  · exact .inr ((move.2.1 channel.receiver (Ne.symm active)).symm ▸ waiting)
 
 /-- Rescheduling a suffix keeps the preceding finite trace unchanged. -/
 theorem reschedule_suffix {run rest : Exec} {start : Nat}

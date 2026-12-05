@@ -59,6 +59,76 @@ private theorem exists_receive_of_increased_count {run : Execution step} {channe
     obtain ⟨rfl, rfl⟩ := paired
     exact ⟨first + index, Nat.le_add_right _ _, message, fired⟩
 
+private theorem trace_without_receive {run : Execution step} (channel : Channel n) (start cut : Nat)
+    (absent : ¬ ∃ time, start ≤ time ∧ ∃ message, run.events time = some ⟨.receive, channel, message⟩) :
+    ∀ event ∈ (run.suffix start).traceBefore cut, ¬ (event.direction = .receive ∧ event.channel = channel) := by
+  intro event member same
+  obtain ⟨index, _, fired⟩ := mem_traceBefore_iff.mp member
+  obtain ⟨direction, actual, message⟩ := event
+  obtain ⟨rfl, rfl⟩ := same
+  exact absent ⟨start + index, Nat.le_add_right _ _, message, fired⟩
+
+private theorem waiting_without_receive {waiting : State → Channel n → Prop}
+    (keeps : ∀ {event before after} {channel : Channel n}, step event before after → waiting before channel →
+      (event.direction = .receive ∧ event.channel = channel) ∨ waiting after channel)
+    {before after : State} {trace : List (Event n Message)} {channel : Channel n}
+    (run : Run step trace before after) (absent : ∀ event ∈ trace, ¬ (event.direction = .receive ∧ event.channel = channel))
+    (waitingNow : waiting before channel) : waiting after channel := by
+  induction run with
+  | empty => exact waitingNow
+  | cons move _ ih =>
+    have still := (keeps move waitingNow).resolve_left (absent _ List.mem_cons_self)
+    exact ih (fun event member => absent event (List.mem_cons_of_mem _ member)) still
+
+/-- If the suffix of an execution is live, its finite prefix is live
+as well. A queued head or exposed wait either sees a receive during the
+prefix or persists into the live suffix. -/
+theorem Live.of_suffix {run : Execution step} {queues : State → Queues n Message}
+    {waiting : State → Channel n → Prop} {cut : Nat}
+    (live : (run.suffix cut).Live queues waiting)
+    (tracks : ∀ {event before after}, step event before after → QueueStep event (queues before) (queues after))
+    (keeps : ∀ {event before after} {channel : Channel n}, step event before after → waiting before channel →
+      (event.direction = .receive ∧ event.channel = channel) ∨ waiting after channel) :
+    run.Live queues waiting := by
+  have eventuallyReceives (start : Nat) (channel : Channel n)
+      (obligation : waiting (run.states start) channel ∨
+        ∃ message tail, queues (run.states start) channel = message :: tail) :
+      ∃ time, start ≤ time ∧ ∃ message, run.events time = some ⟨.receive, channel, message⟩ := by
+    apply Classical.byContradiction
+    intro absent
+    have trace : Run step ((run.suffix start).traceBefore cut) (run.states start) (run.states (start + cut)) :=
+      (run.suffix start).traceBefore_runs cut
+    have absentTrace := trace_without_receive channel start cut absent
+    rcases obligation with waits | ⟨message, tail, queued⟩
+    · have still := waiting_without_receive (step := step) keeps trace absentTrace waits
+      have atSuffix : waiting ((run.suffix cut).states start) channel := by
+        change waiting (run.states (cut + start)) channel
+        rwa [Nat.add_comm cut start]
+      obtain ⟨time, later, message, fired⟩ := live.2 start channel atSuffix
+      exact absent ⟨cut + time, by omega, message, fired⟩
+    · have receivedNone : channelMessages .receive channel ((run.suffix start).traceBefore cut) = [] := by
+        apply List.eq_nil_iff_forall_not_mem.mpr
+        intro message appears
+        obtain ⟨event, member, picked⟩ := List.mem_filterMap.mp appears
+        simp [show ¬ (event.direction = .receive ∧ event.channel = channel) from
+          absentTrace event member] at picked
+      have balance := queue_balance queues tracks trace channel
+      rw [receivedNone, List.nil_append] at balance
+      have atSuffix : queues ((run.suffix cut).states start) channel =
+          message :: (tail ++ channelMessages .send channel ((run.suffix start).traceBefore cut)) := by
+        change queues (run.states (cut + start)) channel = _
+        rw [Nat.add_comm cut start, ← balance, queued]
+        rfl
+      obtain ⟨time, later, fired⟩ := live.1 start channel _ _ atSuffix
+      exact absent ⟨cut + time, by omega, message, fired⟩
+  constructor
+  · intro start channel message tail queued
+    obtain ⟨time, later, _, received⟩ := eventuallyReceives start channel (.inr ⟨message, tail, queued⟩)
+    obtain ⟨first, started, _, fired⟩ := run.first_receive_head queues tracks queued later received
+    exact ⟨first, started, fired⟩
+  · intro start channel waits
+    exact eventuallyReceives start channel (.inl waits)
+
 /-- Every head currently in a queue is eventually consumed. -/
 def Drains (run : Execution step) (queues : State → Queues n Message) : Prop :=
   ∀ i channel message rest, queues (run.states i) channel = message :: rest →
