@@ -313,7 +313,8 @@ private theorem characteristic_fifo_cut_of_queue_replay {hole : Fin n}
       Async.endpointTrace hole remaining = pending ∧ CharacteristicPeers hole testerNext finalPeers ∧
       (∀ role, role ≠ hole → Run
         (fun (action : Act) => Scoped.Local.Step action.direction action.peer action.label action.sorts)
-        (Async.endpointTrace role remaining) (cut.endpoints role) (finalPeers role)) ∧ retains cut.queues := by
+        (Async.endpointTrace role remaining) (cut.endpoints role) (finalPeers role)) ∧
+      retains cut.queues ∧ Async.endpointTrace hole first = performed.map LocalAction.toAsyncAction := by
   classical
   obtain ⟨before, after, beforePeers, afterProjected, ordered⟩ :=
     characteristic_fifo_reference peers projected testRun
@@ -327,7 +328,44 @@ private theorem characteristic_fifo_cut_of_queue_replay {hole : Fin n}
     Async.Configuration.realize_replay_cut (replacement := .initial endpoints) ordered early beforePeers
       atPeerTrace walked
   exact ⟨first, remaining, cut, after, firstRun, atCandidate, atBuffers.symm ▸ late, pendingOrder,
-    afterProjected, peerRuns, atBuffers.symm ▸ preserved⟩
+    afterProjected, peerRuns, atBuffers.symm ▸ preserved, atOwnTrace⟩
+
+/-- Replay only the matched part of a characteristic trace. The cut
+contains the replacement continuation, the peers' actual residual
+controls, and the buffers needed for the remaining tester actions.
+The prefix also records the replacement's exact local actions. -/
+theorem characteristic_fifo_matched_cut_with_trace {hole : Fin n}
+    {tester testerNext candidate candidateNext : L} {endpoints : Ends}
+    {tested performed : List LocalAct} {pending : List Act}
+    (peers : peersDistinct hole tester) (atHole : endpoints hole = candidate)
+    (projected : CharacteristicPeers hole tester endpoints)
+    (testRun : Run localStep tested tester testerNext)
+    (ownRun : Run localStep performed candidate candidateNext)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map LocalAction.toAsyncAction)
+      (tested.map LocalAction.toAsyncAction) pending) :
+    ∃ (first remaining : List Fifo) (cut : Types) (finalPeers : Ends),
+      Run Async.Configuration.step first (.initial endpoints) cut ∧
+      cut.endpoints hole = candidateNext ∧
+      Run Cfsm.QueueStep remaining cut.queues Cfsm.emptyQueues ∧
+      Async.endpointTrace hole remaining = pending ∧ CharacteristicPeers hole testerNext finalPeers ∧
+      (∀ role, role ≠ hole → Run
+        (fun (action : Act) => Scoped.Local.Step action.direction action.peer action.label action.sorts)
+        (Async.endpointTrace role remaining) (cut.endpoints role) (finalPeers role)) ∧
+      Async.endpointTrace hole first = performed.map LocalAction.toAsyncAction := by
+  have replay (trace : List Fifo) (run : Run Cfsm.QueueStep trace Cfsm.emptyQueues Cfsm.emptyQueues)
+      (view : Async.endpointTrace hole trace = tested.map LocalAction.toAsyncAction) :
+      ∃ first remaining buffers, Run Cfsm.QueueStep first Cfsm.emptyQueues buffers ∧
+        Run Cfsm.QueueStep remaining buffers Cfsm.emptyQueues ∧
+        Async.endpointTrace hole first = performed.map LocalAction.toAsyncAction ∧
+        Async.endpointTrace hole remaining = pending ∧
+        (∀ role, role ≠ hole →
+          Async.endpointTrace role (first ++ remaining) = Async.endpointTrace role trace) ∧ True := by
+    obtain ⟨first, remaining, buffers, early, late, matchedOrder, pendingOrder, peerOrder⟩ :=
+      Async.exists_fifo_queue_cut_of_matches hole run view matched
+    exact ⟨first, remaining, buffers, early, late, matchedOrder, pendingOrder, peerOrder, trivial⟩
+  obtain ⟨first, remaining, cut, finalPeers, run, atCut, queues, pendingOrder, final, peerRuns, _, performedOrder⟩ :=
+    characteristic_fifo_cut_of_queue_replay peers atHole projected testRun ownRun replay
+  exact ⟨first, remaining, cut, finalPeers, run, atCut, queues, pendingOrder, final, peerRuns, performedOrder⟩
 
 /-- Replay only the matched part of a characteristic trace. The cut
 contains the replacement continuation, the peers' actual residual
@@ -349,19 +387,8 @@ theorem characteristic_fifo_matched_cut {hole : Fin n}
       ∀ role, role ≠ hole → Run
         (fun (action : Act) => Scoped.Local.Step action.direction action.peer action.label action.sorts)
         (Async.endpointTrace role remaining) (cut.endpoints role) (finalPeers role) := by
-  have replay (trace : List Fifo) (run : Run Cfsm.QueueStep trace Cfsm.emptyQueues Cfsm.emptyQueues)
-      (view : Async.endpointTrace hole trace = tested.map LocalAction.toAsyncAction) :
-      ∃ first remaining buffers, Run Cfsm.QueueStep first Cfsm.emptyQueues buffers ∧
-        Run Cfsm.QueueStep remaining buffers Cfsm.emptyQueues ∧
-        Async.endpointTrace hole first = performed.map LocalAction.toAsyncAction ∧
-        Async.endpointTrace hole remaining = pending ∧
-        (∀ role, role ≠ hole →
-          Async.endpointTrace role (first ++ remaining) = Async.endpointTrace role trace) ∧ True := by
-    obtain ⟨first, remaining, buffers, early, late, matchedOrder, pendingOrder, peerOrder⟩ :=
-      Async.exists_fifo_queue_cut_of_matches hole run view matched
-    exact ⟨first, remaining, buffers, early, late, matchedOrder, pendingOrder, peerOrder, trivial⟩
   obtain ⟨first, remaining, cut, finalPeers, run, atCut, queues, pendingOrder, final, peerRuns, _⟩ :=
-    characteristic_fifo_cut_of_queue_replay peers atHole projected testRun ownRun replay
+    characteristic_fifo_matched_cut_with_trace peers atHole projected testRun ownRun matched
   exact ⟨first, remaining, cut, finalPeers, run, atCut, queues, pendingOrder, final, peerRuns⟩
 
 /-- Complete the peers' part of a matched prefix while leaving the
@@ -405,6 +432,12 @@ theorem characteristic_fifo_defer_pending_inputs {hole : Fin n}
 def LocalAction.ofAsyncAction (action : Act) : LocalAct :=
   (action.direction, action.peer, action.label, action.sorts)
 
+private theorem mapped_actions (trace : List Act) :
+    (trace.map LocalAction.ofAsyncAction).map LocalAction.toAsyncAction = trace := by
+  induction trace with
+  | nil => rfl
+  | cons action rest ih => simp [LocalAction.ofAsyncAction, LocalAction.toAsyncAction, ih]
+
 private theorem local_run_of_endpoint_trace {source target : L} {trace : List Act}
     (run : Run (fun action => Scoped.Local.Step action.direction action.peer action.label action.sorts)
       trace source target) : Run localStep (trace.map LocalAction.ofAsyncAction) source target := by
@@ -425,12 +458,7 @@ theorem characteristic_fifo_receives_from_linear {tested : List LocalAct} {befor
   rw [characteristicEndpoint, ite_eq_right channel.distinct.symm] at projected
   have localRun := local_run_of_endpoint_trace (Async.Configuration.endpoint_run run channel.receiver)
   have prefixTrace := characteristicPeer_receive_prefix_of_linear channel.distinct.symm distinct projected localRun
-  have mapped (actions : List Act) :
-      (actions.map LocalAction.ofAsyncAction).map LocalAction.toAsyncAction = actions := by
-    induction actions with
-    | nil => rfl
-    | cons action rest ih => exact congrArg (action :: ·) ih
-  rw [mapped] at prefixTrace
+  rw [mapped_actions] at prefixTrace
   have view : Async.endpointMessages .receive channel.sender (Async.endpointTrace channel.receiver trace) = _ :=
     Async.endpointMessages_endpointTrace .receive channel trace
   rwa [view] at prefixTrace
@@ -478,7 +506,7 @@ theorem characteristic_fifo_overtaken_input_queued {hole : Fin n}
         Async.QueuedInput hole prior buffers := by
     simpa only [List.map_append, List.map_cons, List.map_nil, LocalAction.ofAsyncAction, LocalAction.toAsyncAction] using
       Async.exists_fifo_queue_cut_after_overtaking_input hole run view matched reads legal
-  obtain ⟨first, _, cut, _, reached, atCut, _, _, _, _, retains⟩ :=
+  obtain ⟨first, _, cut, _, reached, atCut, _, _, _, _, retains, _⟩ :=
     characteristic_fifo_cut_of_queue_replay peers atHole projected testRun ownRun replay
   exact ⟨first, cut, reached, atCut, retains⟩
 
@@ -494,12 +522,6 @@ private theorem follows_local_prefix {type : L} {trace : List Act}
   induction walked with
   | empty => exact .empty
   | cons moved _ ih => exact .cons (Scoped.Local.observes_step_iff.mp moved) ih
-
-private theorem mapped_actions (trace : List Act) :
-    (trace.map LocalAction.ofAsyncAction).map LocalAction.toAsyncAction = trace := by
-  induction trace with
-  | nil => rfl
-  | cons action rest ih => simp [LocalAction.ofAsyncAction, LocalAction.toAsyncAction, ih]
 
 private theorem outputs_for_queue_replay (hole blocked : Fin n) {actions : List Act}
     (allowed : ∀ action ∈ actions, action.direction = .send ∧ hole ≠ action.peer ∧ action.peer ≠ blocked)

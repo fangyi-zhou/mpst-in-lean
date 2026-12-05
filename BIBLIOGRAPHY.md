@@ -131,7 +131,8 @@
   or an unsolicited send leaves an orphan. The candidate may send, branch,
   or recurse. For a finite linear tester with sends, an output sequence
   outside the permitted FIFO prefix prevents drainage in every continuation
-  and gives a concrete process liveness failure.
+  and gives a concrete process liveness failure. This includes a send with no
+  legal match after a finite matched prefix.
   Appendix C.2 motivates regular witnesses. The Lean example checks a
   missing-input refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together

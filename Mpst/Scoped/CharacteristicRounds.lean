@@ -20,6 +20,14 @@ def linearEndpoint : List (LocalAction (Fin n) Label SortName) → L
   | (direction, peer, label, sorts) :: rest =>
     .branch (direction, peer) label sorts (linearEndpoint rest) .nil
 
+theorem linearEndpoint_run (trace : List (LocalAction (Fin n) Label SortName)) :
+    Run localStep trace (linearEndpoint trace) .end := by
+  induction trace with
+  | nil => exact .empty
+  | cons action rest ih =>
+    cases action
+    exact .cons .selectHead ih
+
 /-- A finite run of a linear endpoint follows a prefix of its stated actions. -/
 theorem linearEndpoint_prefix {tested performed : List (LocalAction (Fin n) Label SortName)} {after : L}
     (run : Run localStep performed (linearEndpoint tested) after) : performed <+: tested := by

@@ -3,6 +3,7 @@ import Mpst.Process.AvoidingOutputPolicy
 import Mpst.Process.AsyncTerminatedReplay
 import Mpst.Scoped.CharacteristicFifoTrace
 import Mpst.Scoped.CharacteristicAbsence
+import Mpst.Scoped.AsyncChannelOrder
 
 namespace Mpst.Process.Async
 
@@ -1035,5 +1036,53 @@ theorem exists_nonlive_replacement_from_characteristic_bad_send [DecidableEq Lab
   rw [empty, originalAtHole] at accepted
   rw [empty] at nonlive
   exact ⟨context, program, atContext, accepted, typed, nonlive⟩
+
+/-- A send that cannot be matched after a finite legal prefix gives a
+fair-liveness failure with the characteristic peers of a linear tester. -/
+theorem exists_nonlive_replacement_of_blocked_send_for_linear_test [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole peer : Fin n} {expected candidate cut next : L}
+    {tested performed : List (Global.LocalAction (Fin n) Label SortName)}
+    {pending : List (Scoped.Local.Async.Action (Fin n) Label SortName)} {label : Label} {sorts : List SortName}
+    (testerValid : (Global.linearEndpoint tested).guarded ∧ (Global.linearEndpoint tested).distinctLabels ∧
+      Global.peersDistinct hole (Global.linearEndpoint tested))
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected (Global.linearEndpoint tested))
+    (distinct : ∀ action ∈ tested, hole ≠ action.2.1)
+    (candidatePeers : Global.peersDistinct hole candidate) (ownRun : Run Global.localStep performed candidate cut)
+    (matched : Scoped.Local.Async.Refinement.MatchesPrefix (performed.map Global.LocalAction.toAsyncAction)
+      (tested.map Global.LocalAction.toAsyncAction) pending)
+    (output : Local.Step .send peer label sorts cut next)
+    (blocked : ¬ ∃ skipped later, pending = skipped ++ ⟨.send, peer, label, sorts⟩ :: later ∧
+      ∀ prior ∈ skipped,
+        (⟨.send, peer, label, sorts⟩ : Scoped.Local.Async.Action (Fin n) Label SortName).CanOvertake prior) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ ¬ ProcessLive ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  apply exists_nonlive_replacement_from_characteristic_bad_send value testerValid expectedValid refines distinct
+  intro endpoints atHole projected
+  obtain ⟨trace, _, before, _, prefixRun, atCut, _, _, _, _, ownTrace⟩ :=
+    Global.characteristic_fifo_matched_cut_with_trace testerValid.2.2 atHole projected
+      (Global.linearEndpoint_run tested) ownRun matched
+  have different := (Global.peersDistinct_step (peers_distinct_after_local_run ownRun candidatePeers) output).1
+  let channel : Cfsm.Channel n := ⟨hole, peer, different⟩
+  let emitted : Fifo := ⟨.send, channel, (label, sorts)⟩
+  obtain ⟨after, step⟩ := Scoped.Async.Configuration.enabled_of_endpoint_step (event := emitted)
+    (atCut.symm ▸ output : Local.Step .send peer label sorts (before.endpoints hole) next)
+    (fun impossible => nomatch impossible)
+  refine ⟨trace ++ [emitted], after, channel, rfl, prefixRun.append (.cons step .empty), ?_⟩
+  have sentPrefix : Cfsm.channelMessages .send channel trace =
+      Scoped.Async.endpointMessages .send peer (performed.map Global.LocalAction.toAsyncAction) := by
+    have view : Scoped.Async.endpointMessages .send peer (Scoped.Async.endpointTrace hole trace) = _ :=
+      Scoped.Async.endpointMessages_endpointTrace .send channel trace
+    rw [← view, ownTrace]
+  have extension : Cfsm.channelMessages .send channel (trace ++ [emitted]) =
+      Scoped.Async.endpointMessages .send peer (performed.map Global.LocalAction.toAsyncAction) ++ [(label, sorts)] := by
+    have split : Cfsm.channelMessages .send channel (trace ++ [emitted]) =
+        Cfsm.channelMessages .send channel trace ++ Cfsm.channelMessages .send channel [emitted] :=
+      List.filterMap_append
+    rw [split, sentPrefix]
+    simp [Cfsm.channelMessages, emitted]
+  rw [extension]
+  exact matched.send_not_prefix_of_blocked blocked
 
 end Mpst.Process.Async
