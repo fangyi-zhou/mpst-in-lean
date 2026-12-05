@@ -181,6 +181,106 @@ theorem fair_rendezvous_at_head {run : Exec} {global : G}
   exact ⟨ordered, action, selected, starts.trans begins, orderedFair, schedule.trans moves, sendsTo,
     receivesAt, chosen, asSend.symm ▸ sendAtZero, recvAtOne, selectedAfter⟩
 
+/-- A forced send on an empty channel and its enabled receive can lead a
+fair execution. All other endpoints and all queues are left as they were
+after the pair, so unrelated channels can contain buffered messages. -/
+theorem fair_rendezvous_of_fixed_send {run : Exec} (channel : Cfsm.Channel n)
+    (message : Label × List SortName) {senderNext receiverNext : Endpoint n Label SortName}
+    (fair : run.Fair) (empty : (run.states 0).queues channel = [])
+    (senderUnique : Local.Unambiguous ((run.states 0).endpoints channel.sender))
+    (receiverUnique : Local.Unambiguous ((run.states 0).endpoints channel.receiver))
+    (send : Local.Step .send channel.receiver message.1 message.2 ((run.states 0).endpoints channel.sender) senderNext)
+    (fixed : ∀ {label sorts next}, Local.Step .send channel.receiver label sorts
+      ((run.states 0).endpoints channel.sender) next → (label, sorts) = message)
+    (receive : Local.Step .receive channel.sender message.1 message.2
+      ((run.states 0).endpoints channel.receiver) receiverNext) :
+    ∃ ordered : Exec, ordered.states 0 = run.states 0 ∧ ordered.Fair ∧ Reschedules ordered run ∧
+      ordered.events 0 = some ⟨.send, channel, message⟩ ∧ ordered.events 1 = some ⟨.receive, channel, message⟩ ∧
+      (ordered.states 2).endpoints channel.sender = senderNext ∧
+      (ordered.states 2).endpoints channel.receiver = receiverNext ∧
+      (∀ role, role ≠ channel.sender → role ≠ channel.receiver →
+        (ordered.states 2).endpoints role = (run.states 0).endpoints role) ∧
+      (ordered.states 2).queues = (run.states 0).queues := by
+  let sent : Fifo := ⟨.send, channel, message⟩
+  obtain ⟨_, enabled⟩ := Configuration.enabled_of_endpoint_step (event := sent) send
+    (fun impossible => nomatch impossible)
+  obtain ⟨started, emitted, atStart, first, serves, stillFair, firstSchedule⟩ :=
+    fair_start_with_service fair enabled (fun owner left right =>
+      Local.Unambiguous.step_unique (owner.symm ▸ senderUnique) left right)
+  have dispatched := Cfsm.Execution.event_step first
+  obtain ⟨direction, sameChannel, _⟩ := serves
+  change emitted.direction = .send at direction
+  change emitted.channel = channel at sameChannel
+  have signature : emitted.message = message := by
+    apply fixed (next := (started.states 1).endpoints channel.sender)
+    have raw := dispatched.1
+    rw [atStart] at raw
+    simpa only [EndpointStep, Async.peer, Cfsm.Event.subject, direction, sameChannel] using raw
+  have same : emitted = sent := by
+    cases emitted
+    cases direction
+    cases sameChannel
+    cases signature
+    rfl
+  subst emitted
+  have senderAfter : (started.states 1).endpoints channel.sender = senderNext :=
+    Local.Unambiguous.step_unique senderUnique (atStart ▸ dispatched.1) send
+  have receiverIdle : (started.states 1).endpoints channel.receiver = (run.states 0).endpoints channel.receiver :=
+    (dispatched.2.1 channel.receiver channel.distinct.symm).trans (congrArg (·.endpoints channel.receiver) atStart)
+  have queued : (started.states 1).queues channel = [message] := by
+    have appended : (started.states 1).queues channel = (started.states 0).queues channel ++ [message] :=
+      dispatched.2.2.1
+    rw [appended, atStart, empty, List.nil_append]
+  let received : Fifo := ⟨.receive, channel, message⟩
+  let tail := started.suffix 1
+  have head : EndpointStep received ((tail.states 0).endpoints received.subject) receiverNext :=
+    receiverIdle.symm ▸ receive
+  obtain ⟨_, enabledReceive⟩ := Configuration.enabled_of_endpoint_step (event := received) head (fun _ => ⟨[], queued⟩)
+  have atReceiver : Local.Unambiguous ((tail.states 0).endpoints channel.receiver) :=
+    receiverIdle.symm ▸ receiverUnique
+  obtain ⟨finishes, event, continues, second, service, finallyFair, secondSchedule⟩ :=
+    fair_start_with_service (run := tail) (stillFair.suffix 1) enabledReceive (fun owner left right =>
+      Local.Unambiguous.step_unique (owner.symm ▸ atReceiver) left right)
+  have exactReceive := served_receive_eq service rfl
+  subst event
+  have consumed := Cfsm.Execution.event_step second
+  have receiverAfter : (finishes.states 1).endpoints channel.receiver = receiverNext :=
+    Local.Unambiguous.step_unique atReceiver (continues ▸ consumed.1) head
+  have preserved (role : Fin n) (different : role ≠ channel.receiver) :
+      (finishes.states 1).endpoints role = (started.states 1).endpoints role :=
+    (consumed.2.1 role different).trans (congrArg (·.endpoints role) continues)
+  have sameQueues : (finishes.states 1).queues = (run.states 0).queues := by
+    funext key
+    by_cases active : key = channel
+    · subst key
+      have taken : (finishes.states 0).queues channel = message :: (finishes.states 1).queues channel :=
+        consumed.2.2.1
+      rw [continues, show (tail.states 0).queues channel = [message] from queued] at taken
+      rw [← (List.cons.inj taken).2, empty]
+    · have unchanged := consumed.2.2.2 key active
+      rw [continues] at unchanged
+      exact unchanged.trans ((dispatched.2.2.2 key active).trans (congrArg (·.queues key) atStart))
+  have firstTrace : started.traceBefore 1 = [sent] := by
+    rw [show 1 = 0 + 1 by rfl, Cfsm.Execution.traceBefore_succ, first]
+    rfl
+  obtain ⟨ordered, begins, orderedFair, samePrefix, sameTail, schedule⟩ :=
+    reschedule_suffix secondSchedule continues finallyFair (by rw [firstTrace]; rfl)
+  have atZero : ordered.events 0 = some sent := by
+    have recorded := samePrefix.trans firstTrace
+    rw [show 1 = 0 + 1 by rfl, Cfsm.Execution.traceBefore_succ] at recorded
+    cases first : ordered.events 0 with
+    | none => simp [Cfsm.Execution.traceBefore, first] at recorded
+    | some event => simpa [Cfsm.Execution.traceBefore, first] using recorded
+  have atOne := (congrArg (fun sequence : Exec => sequence.events 0) sameTail).trans second
+  have after : ordered.states 2 = finishes.states 1 := congrArg (fun sequence : Exec => sequence.states 1) sameTail
+  refine ⟨ordered, begins.trans atStart, orderedFair, schedule.trans firstSchedule, atZero, atOne, ?_, ?_, ?_, ?_⟩
+  · rw [after]
+    exact (preserved channel.sender channel.distinct).trans senderAfter
+  · exact after ▸ receiverAfter
+  · intro role offSender offReceiver
+    rw [after, preserved role offReceiver, dispatched.2.1 role offSender, atStart]
+  · exact after ▸ sameQueues
+
 /-- Serialize a sequence of communications as send/receive pairs. -/
 def rendezvousTrace (trace : List Comm) : List Fifo :=
   trace.flatMap fun action => [(Event.toCfsm ⟨.send, action⟩), (Event.toCfsm ⟨.receive, action⟩)]

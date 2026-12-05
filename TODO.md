@@ -198,6 +198,7 @@
 198. Lift maximal matching on a finite tester through the candidate’s selected output pruning.
 199. Prove fair-liveness preciseness for arbitrary validated candidates and finite linear expected endpoints with both sends and receives.
 201. Reflect a characteristic peer’s boundary step to a tester choice and prove that a shared label determines the same branch despite relay payload erasure.
+202. Move a forced inter-peer send and its receive to the front of a fair FIFO execution while preserving all unrelated queues.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -206,4 +207,5 @@
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections.
+203. Normalize a characteristic relay after its label is selected, allowing waiting peers to branch on their first notification.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

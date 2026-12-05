@@ -161,6 +161,7 @@
   [Lean finite anticipation, FIFO residuals, and their failure witnesses](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean fair rescheduling](Mpst/Scoped/AsyncFairReplay.lean) ·
+  [Lean fair rendezvous with unrelated buffered channels](Mpst/Scoped/AsyncFairRendezvous.lean) ·
   [Lean FIFO reordering and receive deferral](Mpst/Theory/FifoQueueReplay.lean) ·
   [Lean matched prefixes, finite refinement, and receive-only obstructions](Mpst/Scoped/AsyncMatchedPrefix.lean) ·
   [Lean finite receive-only operational preciseness](Mpst/Process/AsyncFiniteReceive.lean) ·
