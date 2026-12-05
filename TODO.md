@@ -210,6 +210,7 @@
 211. Transfer both FIFO liveness obligations from a fair process execution to its typed erasure.
 212. Reify an input pruning of a recursion-free expected endpoint as a finite characteristic tester.
 213. Realize any bounded prefix of an unfolded output pruning by a typed candidate process.
+214. Prove fair-liveness preciseness for recursion-free branching expected endpoints.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -218,5 +219,7 @@
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections. Task 207 covers recursion-free testers.
-214. Prove fair-liveness preciseness for recursion-free branching expected endpoints.
+215. Extract coherent tester contact prefixes from live recursive characteristic executions without a terminal cut.
+216. Determine which recursive refutations admit bounded output policies and which require unbounded policies.
+217. Extend FIFO contact matching to infinite traces, using liveness to account for every peer contact.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

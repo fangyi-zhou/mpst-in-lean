@@ -264,7 +264,7 @@ private theorem follows_of_closed_run {trace : List Act} {source target : L}
   | cons move _ ih =>
     exact (Follows.eq_1 _ _ _).mpr (.inr ⟨_, _, rfl, Local.observes_step_iff.mpr move, ih stops⟩)
 
-private theorem follows_of_tester_run {trace : List (LocalAction (Fin n) Label SortName)} {source : L}
+theorem follows_of_tester_run {trace : List (LocalAction (Fin n) Label SortName)} {source : L}
     (walk : Run localStep trace source .end) :
     Follows Local.observes source (Path.prepend (trace.map LocalAction.toAsyncAction) .end) := by
   apply follows_of_closed_run _ (show Local.observes (.end : L) .end from ⟨_, .end, rfl⟩)
@@ -273,6 +273,64 @@ private theorem follows_of_tester_run {trace : List (LocalAction (Fin n) Label S
   induction walk with
   | empty => exact .empty
   | cons step _ ih => exact .cons step ih
+
+/-- A live execution of a replacement in a recursion-free characteristic
+tester admits a finite rescheduling that terminates with a complete match
+of the hole trace and the tester contacts. -/
+theorem finite_characteristic_match_of_live [DecidableEq Label]
+    {tester : L} {run : Exec} {hole : Fin n}
+    (finite : tester.recursionFree) (distinct : peersDistinct hole tester)
+    (peers : CharacteristicPeers hole tester (run.states 0).endpoints)
+    (empty : (run.states 0).queues = Cfsm.emptyQueues)
+    (unique : ∀ role, role ≠ hole → Local.Unambiguous ((run.states 0).endpoints role))
+    (holeValid : ((run.states 0).endpoints hole).guarded ∧ ((run.states 0).endpoints hole).distinctLabels ∧
+      peersDistinct hole ((run.states 0).endpoints hole))
+    (fair : run.Fair)
+    (live : run.Live Async.Configuration.queues
+      (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender)) :
+    ∃ (ordered : Exec) (cut : Nat) (tested : List (LocalAction (Fin n) Label SortName)),
+      ordered.states 0 = run.states 0 ∧ Async.Reschedules ordered run ∧ ordered.events cut = none ∧
+        Local.observes ((ordered.states cut).endpoints hole) .end ∧
+        Run localStep tested tester .end ∧
+        Refinement.MatchesPrefix (Async.endpointTrace hole (ordered.traceBefore cut))
+          (tested.map LocalAction.toAsyncAction) [] := by
+  obtain ⟨ordered, cut, tested, begins, _, reordered, _, contactPath, testerRun, ends, drained, stopped⟩ :=
+    finite_characteristic_execution finite distinct peers
+      (fun channel _ _ => congrFun empty channel) unique holeValid fair live
+  have path := ordered.traceBefore_runs cut
+  have queueRun := Async.Configuration.queue_run path
+  rw [begins, empty, drained] at queueRun
+  have matched := matches_contacts_of_drained hole _ queueRun
+  rw [contactPath] at matched
+  exact ⟨ordered, cut, tested, begins, reordered, stopped, ends hole, testerRun, matched⟩
+
+/-- After a finite rescheduling stops, the original execution reaches the
+same state with the same completed trace for each participant. -/
+theorem _root_.Mpst.Scoped.Async.Reschedules.replay_stopped_prefix {ordered run : Exec}
+    (reschedules : Async.Reschedules ordered run) {cut : Nat} (stopped : ordered.events cut = none) :
+    ∃ time, run.states time = ordered.states cut ∧
+      ∀ role, Async.endpointTrace role (run.traceBefore time) =
+        Async.endpointTrace role (ordered.traceBefore cut) := by
+  obtain ⟨common, same, suffix⟩ := reschedules
+  let time := max cut common
+  have followsCut : cut ≤ time := Nat.le_max_left _ _
+  have followsCommon : common ≤ time := Nat.le_max_right _ _
+  obtain ⟨sameTraces, sameSuffix⟩ := Async.Reschedules.after same suffix followsCommon
+  have stateEq : ordered.states time = run.states time := congrArg (fun run : Exec => run.states 0) sameSuffix
+  have unchanged : ordered.traceBefore time = ordered.traceBefore cut := by
+    obtain ⟨gap, arrives⟩ := Nat.exists_eq_add_of_le followsCut
+    rw [arrives, Cfsm.Execution.traceBefore_add]
+    have empty : (ordered.suffix cut).traceBefore gap = [] := by
+      apply List.eq_nil_iff_forall_not_mem.mpr
+      intro event seen
+      obtain ⟨index, _, fired⟩ := Cfsm.Execution.mem_traceBefore_iff.mp seen
+      have none := (Cfsm.Execution.stopped_after stopped (cut + index) (Nat.le_add_right _ _)).1
+      change ordered.events (cut + index) = some event at fired
+      rw [none] at fired
+      cases fired
+    simp [empty]
+  exact ⟨time, stateEq.symm.trans (Cfsm.Execution.stopped_after stopped time followsCut).2,
+    fun role => (sameTraces role).symm.trans (congrArg (Async.endpointTrace role) unchanged)⟩
 
 /-- A live execution of a replacement in a recursion-free characteristic
 tester yields a refining pair of maximal paths. The hole's path and the
@@ -295,17 +353,11 @@ theorem finite_characteristic_refinement_of_live [DecidableEq Label]
         Follows Local.observes tester (Path.prepend (tested.map LocalAction.toAsyncAction) .end) ∧
         Refines (Path.prepend (Async.endpointTrace hole (ordered.traceBefore cut)) .end)
           (Path.prepend (tested.map LocalAction.toAsyncAction) .end) := by
-  obtain ⟨ordered, cut, tested, begins, _, reordered, _, contactPath, testerRun, ends, drained, _⟩ :=
-    finite_characteristic_execution finite distinct peers
-      (fun channel _ _ => congrFun empty channel) unique holeValid fair live
-  have path := ordered.traceBefore_runs cut
-  have queueRun := Async.Configuration.queue_run path
-  rw [begins, empty, drained] at queueRun
-  have matched := matches_contacts_of_drained hole _ queueRun
-  rw [contactPath] at matched
-  have performed := Async.Configuration.endpoint_run path hole
+  obtain ⟨ordered, cut, tested, begins, reordered, _, ended, testerRun, matched⟩ :=
+    finite_characteristic_match_of_live finite distinct peers empty unique holeValid fair live
+  have performed := Async.Configuration.endpoint_run (ordered.traceBefore_runs cut) hole
   rw [begins] at performed
-  exact ⟨ordered, cut, tested, begins, reordered, follows_of_closed_run performed (ends hole),
+  exact ⟨ordered, cut, tested, begins, reordered, follows_of_closed_run performed ended,
     follows_of_tester_run testerRun, matched.refines_of_complete⟩
 
 end Mpst.Scoped.Global
