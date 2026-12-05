@@ -11,6 +11,6 @@ import Mpst.Process.SyncFailure
 import Mpst.Scoped.AsyncChannelOrder
 import Mpst.Process.AsyncFiniteReceive
 import Mpst.Process.AsyncFiniteLinear
-import Mpst.Scoped.CharacteristicContactReplay
+import Mpst.Scoped.CharacteristicFiniteReplay
 import Mpst.Scoped.AsyncRegularRefutation
 import Mpst.Scoped.AsyncInputPruning

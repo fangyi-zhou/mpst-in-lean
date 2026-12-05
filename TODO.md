@@ -203,6 +203,7 @@
 204. Recover a common tester continuation from the active peer’s first contact with the hole and normalize that round’s relay.
 205. Show that the first peer action of a live replacement run is the active peer’s characteristic contact, then normalize the entire round.
 206. Preserve FIFO execution liveness across a finite rescheduling so characteristic contact rounds can be iterated.
+207. Iterate characteristic contact normalization to extract one complete tester path for all peers of a recursion-free branching tester.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -210,6 +211,7 @@
 
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
-200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections.
-207. Iterate characteristic contact normalization to extract one complete tester path for all peers of a recursion-free branching tester.
+200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections. Task 207 covers recursion-free testers.
+208. Show that a live replacement execution with terminated peers finishes at the hole and drains the remaining buffers.
+209. Recover a complete legal SISO match from the ordered peer contacts and a completed hole trace.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

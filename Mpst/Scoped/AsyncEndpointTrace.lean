@@ -52,6 +52,19 @@ theorem Configuration.endpoint_run {before after : Configuration n Label SortNam
     · have idle := move.2.1 role (Ne.symm active)
       simpa [endpointTrace, active, idle] using ih
 
+/-- A run preserves label determinacy of any endpoint that had it initially. -/
+theorem Configuration.unambiguous_after_run {before after : Configuration n Label SortName}
+    {trace : List Fifo} (run : Run Configuration.step trace before after) (role : Fin n)
+    (unique : Local.Unambiguous (before.endpoints role)) : Local.Unambiguous (after.endpoints role) := by
+  suffices preserves : ∀ {source target : Endpoint n Label SortName} {performed : List Act},
+      Run (fun action => Local.Step action.direction action.peer action.label action.sorts) performed source target →
+      Local.Unambiguous source → Local.Unambiguous target from
+    preserves (Configuration.endpoint_run run role) unique
+  intro source target performed localRun determinacy
+  induction localRun with
+  | empty => exact determinacy
+  | cons step _ ih => exact ih (determinacy.step step)
+
 /-- A local guard invariant restricts every recorded action of that endpoint. -/
 theorem Configuration.endpointTrace_allGuards {before after : Configuration n Label SortName}
     {trace : List Fifo} (run : Run Configuration.step trace before after) (role : Fin n)

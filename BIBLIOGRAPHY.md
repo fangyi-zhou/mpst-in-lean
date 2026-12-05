@@ -174,6 +174,7 @@
   [Lean reflection of peer steps to tester branches](Mpst/Scoped/CharacteristicBoundary.lean) ·
   [Lean fair relay normalization and common continuation after peer contact](Mpst/Scoped/CharacteristicRelayReplay.lean) ·
   [Lean characteristic round extraction from a live replacement execution](Mpst/Scoped/CharacteristicContactReplay.lean) ·
+  [Lean common contact path for a recursion-free branching tester](Mpst/Scoped/CharacteristicFiniteReplay.lean) ·
   [Lean distinguishing contexts for termination, FIFO head mismatches, and pending-output deadlock](Mpst/Process/AsyncCharacteristicFailure.lean) ·
   [Lean peer replay to starvation or an orphan after replacement termination](Mpst/Process/AsyncTerminatedReplay.lean) ·
   [Lean channel-action absence in characteristic peers](Mpst/Scoped/CharacteristicAbsence.lean) ·

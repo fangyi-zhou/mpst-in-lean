@@ -166,14 +166,6 @@ theorem first_characteristic_contact {run : Exec} {hole active : Fin n} {source 
       rw [absent] at message
       cases message
 
-private theorem unambiguous_after_local_run {before after : L}
-    {trace : List (Scoped.Local.Async.Action (Fin n) Label SortName)}
-    (run : Run (fun action => Local.Step action.direction action.peer action.label action.sorts) trace before after)
-    (unique : Local.Unambiguous before) : Local.Unambiguous after := by
-  induction run with
-  | empty => exact unique
-  | cons step _ ih => exact ih (unique.step step)
-
 /-- A live fair replacement run can be rescheduled to its next
 characteristic boundary. Before the selected contact only the hole
 acts. The relay then puts every peer at the same continuation,
@@ -208,8 +200,7 @@ theorem fair_characteristic_contact_round {run : Exec} {hole active : Fin n} {so
   have step := Cfsm.Execution.event_step fired
   have tailUnique (role : Fin n) (away : role ≠ hole) :
       Local.Unambiguous ((tail.states 0).endpoints role) :=
-    unambiguous_after_local_run (Async.Configuration.endpoint_run (run.traceBefore_runs (time + 1)) role)
-      (unique role away)
+    Async.Configuration.unambiguous_after_run (run.traceBefore_runs (time + 1)) role (unique role away)
   obtain ⟨afterRelay, next, begins, relayFair, reordered, chosen, relayTrace, related, holeIdle, buffers⟩ :=
     fair_relay_after_characteristic_contact (run := tail) observed boundary step
       stillEmpty tailUnique (fair.suffix (time + 1))
