@@ -205,6 +205,7 @@
 206. Preserve FIFO execution liveness across a finite rescheduling so characteristic contact rounds can be iterated.
 207. Iterate characteristic contact normalization to extract one complete tester path for all peers of a recursion-free branching tester.
 208. Show that a live replacement execution with terminated peers finishes at the hole and drains the remaining buffers.
+210. Extract the first complete message pair of a used FIFO channel and remove it without changing the final queues of the remaining trace.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

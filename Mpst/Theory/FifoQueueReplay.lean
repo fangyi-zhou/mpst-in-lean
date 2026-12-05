@@ -73,6 +73,161 @@ theorem QueueStep.replay_of_channel_traces {trace replay : List Fifo} {before af
   rw [same channel]
   exact channel_run run channel
 
+private theorem channelTrace_of_untouched (channel : Channel n) (trace : List Fifo)
+    (untouched : ∀ event ∈ trace, event.channel ≠ channel) : channelTrace channel trace = [] := by
+  apply List.eq_nil_iff_forall_not_mem.mpr
+  intro event present
+  obtain ⟨actual, member, selected⟩ := List.mem_filterMap.mp present
+  simp [untouched actual member] at selected
+
+private theorem channelTrace_sends {channel : Channel n} {trace : List Fifo}
+    (noReceive : ∀ event ∈ trace, event.direction = .receive → event.channel ≠ channel) :
+    ∀ event ∈ channelTrace channel trace, event.direction = .send := by
+  intro event member
+  obtain ⟨raw, present, selected⟩ := List.mem_filterMap.mp member
+  have same : raw.channel = channel ∧ raw = event := by simpa using selected
+  obtain ⟨onChannel, rfl⟩ := same
+  cases direction : raw.direction
+  · rfl
+  · exact (noReceive raw present direction onChannel).elim
+
+private theorem QueueAction.drop_head_across_sends {message : Message} {source target : List Message}
+    {trace : List Fifo} (run : Run QueueAction trace (message :: source) target)
+    (sends : ∀ event ∈ trace, event.direction = .send) :
+    ∃ residual, target = message :: residual ∧ Run QueueAction trace source residual := by
+  generalize initial : message :: source = first at run
+  induction run generalizing source with
+  | empty => exact ⟨source, initial.symm, .empty⟩
+  | @cons event before middle after rest move _ ih =>
+    have sending := sends event List.mem_cons_self
+    have queued : middle = message :: (source ++ [event.message]) := by
+      unfold QueueAction at move
+      rw [sending, ← initial, List.cons_append] at move
+      exact move
+    obtain ⟨residual, same, keeps⟩ :=
+      ih (fun event member => sends event (List.mem_cons_of_mem _ member)) queued.symm
+    have enqueue : QueueAction event source (source ++ [event.message]) := by
+      simp [QueueAction, sending]
+    exact ⟨residual, same, .cons enqueue keeps⟩
+
+/-- Remove the first complete send/receive pair on a channel that starts
+empty. Later sends can occur between the pair; they keep their order and
+the residual run has the same final queues. -/
+theorem QueueStep.cancel_first_message {channel : Channel n} {message : Message}
+    {front middle rest : List Fifo} {before after : Buffers}
+    (run : Run QueueStep (front ++ ⟨.send, channel, message⟩ :: (middle ++ ⟨.receive, channel, message⟩ :: rest))
+      before after)
+    (empty : before channel = [])
+    (untouched : ∀ event ∈ front, event.channel ≠ channel)
+    (noEarlierReceive : ∀ event ∈ middle, event.direction = .receive → event.channel ≠ channel) :
+    Run QueueStep (front ++ middle ++ rest) before after := by
+  apply queue_run_of_channel_runs
+  intro key
+  by_cases tracked : key = channel
+  · subst key
+    have clearFront := channelTrace_of_untouched channel front untouched
+    have original := channel_run run channel
+    have unfolding : ∀ left right : List Fifo, channelTrace channel (left ++ right) =
+        channelTrace channel left ++ channelTrace channel right := fun _ _ => List.filterMap_append
+    have matching : channelTrace channel (front ++ middle ++ rest) =
+        channelTrace channel middle ++ channelTrace channel rest := by
+      rw [unfolding, unfolding, clearFront, List.nil_append]
+    rw [matching, empty]
+    rw [unfolding, clearFront, List.nil_append] at original
+    simp only [channelTrace, List.filterMap_cons, ite_true, List.filterMap_append] at original
+    change Run QueueAction (⟨.send, channel, message⟩ ::
+      (channelTrace channel middle ++ ⟨.receive, channel, message⟩ :: channelTrace channel rest))
+      (before channel) (after channel) at original
+    rw [empty] at original
+    cases original with
+    | @cons _ _ queued _ _ send remainder =>
+      have fills : queued = [message] := send
+      obtain ⟨cut, intervening, receives⟩ := remainder.split_append (channelTrace channel middle)
+      rw [fills] at intervening
+      obtain ⟨residual, remains, shorter⟩ := QueueAction.drop_head_across_sends intervening (channelTrace_sends noEarlierReceive)
+      cases receives with
+      | @cons _ _ next _ _ consume tail =>
+        have removes : cut = message :: next := consume
+        rw [remains] at removes
+        exact shorter.append ((List.cons.inj removes).2.symm ▸ tail)
+  · have old := channel_run run key
+    simpa only [channelTrace, List.filterMap_append, List.filterMap_cons, ite_eq_right (Ne.symm tracked),
+      List.append_assoc] using old
+
+/-- A channel used by a finite run with empty initial and final queues
+has a first send and a first receive of the same message. No earlier
+event uses the channel, and only sends on it can intervene. -/
+theorem QueueStep.first_message_pair {channel : Channel n} {trace : List Fifo} {before after : Buffers}
+    (run : Run QueueStep trace before after) (startsEmpty : before channel = []) (endsEmpty : after channel = [])
+    (active : ∃ event ∈ trace, event.channel = channel) :
+    ∃ (front middle rest : List Fifo) (message : Message),
+      trace = front ++ ⟨.send, channel, message⟩ :: (middle ++ ⟨.receive, channel, message⟩ :: rest) ∧
+      (∀ event ∈ front, event.channel ≠ channel) ∧
+      ∀ event ∈ middle, event.direction = .receive → event.channel ≠ channel := by
+  have used : channelTrace channel trace ≠ [] := by
+    intro absent
+    obtain ⟨event, member, same⟩ := active
+    have appears : event ∈ channelTrace channel trace :=
+      List.mem_filterMap.mpr ⟨event, member, by simp [same]⟩
+    exact List.not_mem_nil (absent ▸ appears)
+  cases events : channelTrace channel trace with
+  | nil => exact (used events).elim
+  | cons first later =>
+    obtain ⟨front, selected, suffix, traceShape, outside, pick, suffixTrace⟩ := List.filterMap_eq_cons_iff.mp events
+    have firstSelected : selected.channel = channel ∧ selected = first := by simpa using pick
+    obtain ⟨onChannel, rfl⟩ := firstSelected
+    have noChannel : ∀ event ∈ front, event.channel ≠ channel := by
+      intro event member
+      simpa using outside event member
+    have localRun := channel_run run channel
+    rw [events, startsEmpty, endsEmpty] at localRun
+    cases localRun with
+    | @cons _ _ middle _ _ step remaining =>
+      obtain ⟨direction, actual, message⟩ := selected
+      change actual = channel at onChannel
+      subst actual
+      cases direction with
+      | receive => cases step
+      | send =>
+        have single : middle = [message] := step
+        rw [single, ← suffixTrace] at remaining
+        have hasReceive : channelMessages .receive channel suffix ≠ [] := by
+          intro absent
+          have noReceive (event : Fifo) (member : event ∈ suffix) (reads : event.direction = .receive)
+              (atChannel : event.channel = channel) : False := by
+            have found : event.message ∈ channelMessages .receive channel suffix :=
+              List.mem_filterMap.mpr ⟨event, member, by simp [reads, atChannel]⟩
+            exact List.not_mem_nil (absent ▸ found)
+          obtain ⟨_, impossible, _⟩ := QueueAction.drop_head_across_sends remaining (channelTrace_sends noReceive)
+          cases impossible
+        obtain ⟨payload, tail, reads⟩ := List.exists_cons_of_ne_nil hasReceive
+        obtain ⟨between, received, rest, remainderShape, skips, selectedReceive, _⟩ :=
+          List.filterMap_eq_cons_iff.mp reads
+        have noReceive : ∀ event ∈ between, event.direction = .receive → event.channel ≠ channel := by
+          intro event member direction
+          simpa [direction] using skips event member
+        obtain ⟨receiveDirection, receiveChannel, receiveMessage⟩ := received
+        have fields : (receiveDirection = .receive ∧ receiveChannel = channel) ∧ receiveMessage = payload := by
+          simpa using selectedReceive
+        obtain ⟨⟨reading, onChannel⟩, signature⟩ := fields
+        subst receiveDirection
+        subst receiveChannel
+        subst payload
+        rw [remainderShape] at remaining
+        simp only [List.filterMap_append, List.filterMap_cons, ite_true] at remaining
+        change Run QueueAction
+          (channelTrace channel between ++ ⟨.receive, channel, receiveMessage⟩ :: channelTrace channel rest)
+          [message] [] at remaining
+        obtain ⟨cut, beforeReceive, continued⟩ := remaining.split_append (channelTrace channel between)
+        obtain ⟨_, head, _⟩ := QueueAction.drop_head_across_sends beforeReceive (channelTrace_sends noReceive)
+        cases continued with
+        | @cons _ _ afterReceive _ _ receive _ =>
+          have consumes : cut = receiveMessage :: afterReceive := receive
+          have sameMessage : receiveMessage = message := (List.cons.inj (consumes.symm.trans head)).1
+          subst receiveMessage
+          exact ⟨front, between, rest, message, traceShape.trans (congrArg (fun tail =>
+            front ++ ⟨.send, channel, message⟩ :: tail) remainderShape), noChannel, noReceive⟩
+
 /-- A queue action can cross any finite segment that leaves its channel
 untouched. This applies even when the events have the same subject. -/
 theorem QueueStep.move_earlier {segment suffix : List Fifo} {event : Fifo} {before after : Buffers}
@@ -83,20 +238,15 @@ theorem QueueStep.move_earlier {segment suffix : List Fifo} {event : Fifo} {befo
   clear run
   intro channel
   by_cases tracked : event.channel = channel
-  · have absent : channelTrace channel segment = [] := by
-      subst channel
-      induction segment with
-      | nil => rfl
-      | cons first rest ih =>
-        simp only [channelTrace, List.filterMap_cons, ite_eq_right (untouched _ List.mem_cons_self)]
-        exact ih (fun other appears => untouched other (List.mem_cons_of_mem _ appears))
+  · subst channel
+    have absent := channelTrace_of_untouched event.channel segment untouched
     have appendTrace (first last : List Fifo) :
-        channelTrace channel (first ++ last) = channelTrace channel first ++ channelTrace channel last :=
+        channelTrace event.channel (first ++ last) = channelTrace event.channel first ++ channelTrace event.channel last :=
       List.filterMap_append
     have kept (rest : List Fifo) :
-        channelTrace channel (event :: rest) = event :: channelTrace channel rest := by
-      simp only [channelTrace, List.filterMap_cons, ite_eq_left tracked]
-    change channelTrace channel (event :: (segment ++ suffix)) = channelTrace channel (segment ++ event :: suffix)
+        channelTrace event.channel (event :: rest) = event :: channelTrace event.channel rest := by
+      simp only [channelTrace, List.filterMap_cons, ite_true]
+    change channelTrace event.channel (event :: (segment ++ suffix)) = channelTrace event.channel (segment ++ event :: suffix)
     rw [kept, appendTrace, appendTrace, kept, absent, List.nil_append, List.nil_append]
   · simp only [channelTrace, List.filterMap_cons, ite_eq_right tracked, List.filterMap_append]
 
