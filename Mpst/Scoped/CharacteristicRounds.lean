@@ -217,22 +217,17 @@ theorem characteristicPeer_linear {hole role : Fin n} {tested : List (LocalActio
         rw [split, first, continues, relayLocal_linear]
         rfl
 
-private theorem trace_round_nonempty {hole role peer : Fin n} {direction : Direction}
-    {distinct : hole ≠ peer} {label : Label} {sorts : List SortName} :
-    traceAt role (roundTrace hole direction peer distinct label sorts) ≠ [] := by
-  have accepted : ∃ plan, characteristicPeerChoice hole role peer direction = some plan := by
-    by_cases atHole : role = hole
-    · exact ⟨((direction, peer), true, relayRing hole peer), by
-        simp only [characteristicPeerChoice, ite_eq_left atHole]⟩
-    · by_cases active : role = peer
-      · exact ⟨((opposite direction, hole), true, relayRing hole peer), by
-          simp only [characteristicPeerChoice, ite_eq_right atHole, ite_eq_left active]⟩
-      · obtain ⟨sender, suffix, shown⟩ := relayRing_first_receive atHole active
-        exact ⟨((.receive, sender), false, suffix), by
-          simp only [characteristicPeerChoice, ite_eq_right atHole, ite_eq_right active, shown, Option.map_some]⟩
-  obtain ⟨⟨guard, keep, remaining⟩, planned⟩ := accepted
-  rw [trace_round_of_plan planned]
-  exact List.cons_ne_nil _ _
+private theorem characteristicPeerChoice_has_plan (hole role peer : Fin n) (direction : Direction) :
+    ∃ plan, characteristicPeerChoice hole role peer direction = some plan := by
+  by_cases atHole : role = hole
+  · exact ⟨((direction, peer), true, relayRing hole peer), by
+      simp only [characteristicPeerChoice, ite_eq_left atHole]⟩
+  · by_cases active : role = peer
+    · exact ⟨((opposite direction, hole), true, relayRing hole peer), by
+        simp only [characteristicPeerChoice, ite_eq_right atHole, ite_eq_left active]⟩
+    · obtain ⟨sender, suffix, shown⟩ := relayRing_first_receive atHole active
+      exact ⟨((.receive, sender), false, suffix), by
+        simp only [characteristicPeerChoice, ite_eq_right atHole, ite_eq_right active, shown, Option.map_some]⟩
 
 local notation "Alts" => Branches (Direction × Fin n) Label SortName 0
 
@@ -268,35 +263,57 @@ private theorem projected_selection {hole role : Fin n} {keep : Bool}
         obtain ⟨target, built, chosen⟩ := ih tail
         exact ⟨target, built, .there chosen⟩
 
-private theorem characteristicPeer_head_round {hole role peer : Fin n} {direction : Direction}
-    {distinct : hole ≠ peer} {label : Label} {sorts : List SortName} {source after endpoint : L}
+private theorem characteristicPeer_head_step {hole role peer : Fin n} {direction : Direction}
+    {guard : Direction × Fin n} {keep : Bool} {remaining : List (Channel (Fin n))}
+    {label : Label} {sorts : List SortName} {source after endpoint : L}
     (move : Scoped.Local.HeadStep direction peer label sorts source after)
-    (projected : characteristicPeer hole role source = some endpoint) :
+    (projected : characteristicPeer hole role source = some endpoint)
+    (plan : characteristicPeerChoice hole role peer direction = some (guard, keep, remaining)) :
     ∃ target, characteristicPeer hole role after = some target ∧
-      Run localStep (traceAt role (roundTrace hole direction peer distinct label sorts)) endpoint target := by
+      Scoped.Local.Step guard.1 guard.2 label (characteristicPeerPayload keep sorts) endpoint
+        (relayLocal role remaining label target) := by
   cases move with
   | @select next first payload before rest chose =>
-    cases plan : characteristicPeerChoice hole role peer direction with
-    | none => simp [characteristicPeer, plan] at projected
-    | some planned =>
-      obtain ⟨guard, keep, remaining⟩ := planned
-      cases head : characteristicPeer hole role before with
-      | none => simp [characteristicPeer, plan, head] at projected
-      | some firstEndpoint =>
-        cases tail : characteristicPeerAlternatives hole role keep remaining rest with
-        | none => simp [characteristicPeer, plan, head, tail] at projected
-        | some restEndpoints =>
-          simp [characteristicPeer, plan, head, tail] at projected
-          subst endpoint
-          have all : characteristicPeerAlternatives hole role keep remaining (.cons first payload before rest) =
-              some (.cons first (characteristicPeerPayload keep payload)
-                (relayLocal role remaining first firstEndpoint) restEndpoints) := by
-            simp [characteristicPeerAlternatives, head, tail]
-          obtain ⟨target, targetProjection, selection⟩ := projected_selection chose all
-          rcases guard with ⟨action, actor⟩
-          refine ⟨target, targetProjection, ?_⟩
-          rw [trace_round_of_plan plan]
-          exact .cons (Scoped.Local.HeadStep.step (.select selection)) (relayLocal_run role remaining label target)
+    cases head : characteristicPeer hole role before with
+    | none => simp [characteristicPeer, plan, head] at projected
+    | some firstEndpoint =>
+      cases tail : characteristicPeerAlternatives hole role keep remaining rest with
+      | none => simp [characteristicPeer, plan, head, tail] at projected
+      | some restEndpoints =>
+        simp [characteristicPeer, plan, head, tail] at projected
+        subst endpoint
+        have all : characteristicPeerAlternatives hole role keep remaining (.cons first payload before rest) =
+            some (.cons first (characteristicPeerPayload keep payload)
+              (relayLocal role remaining first firstEndpoint) restEndpoints) := by
+          simp [characteristicPeerAlternatives, head, tail]
+        obtain ⟨target, targetProjection, selection⟩ := projected_selection chose all
+        rcases guard with ⟨action, actor⟩
+        exact ⟨target, targetProjection, Scoped.Local.HeadStep.step (.select selection)⟩
+
+/-- The tester's selected branch gives its characteristic peer's first
+action, followed by the remaining relay for that branch. -/
+theorem characteristicPeer_choice_step {hole role peer : Fin n} {direction : Direction}
+    {guard : Direction × Fin n} {keep : Bool} {remaining : List (Channel (Fin n))}
+    {label : Label} {sorts : List SortName} {source after endpoint : L}
+    (move : Scoped.Local.Step direction peer label sorts source after)
+    (projected : characteristicPeer hole role source = some endpoint)
+    (plan : characteristicPeerChoice hole role peer direction = some (guard, keep, remaining)) :
+    ∃ target, characteristicPeer hole role after = some target ∧
+      Scoped.Local.Step guard.1 guard.2 label (characteristicPeerPayload keep sorts) endpoint
+        (relayLocal role remaining label target) := by
+  obtain ⟨_, visible, action⟩ := move.exposes
+  clear move
+  induction visible generalizing endpoint with
+  | «end» | branch => exact characteristicPeer_head_step action projected plan
+  | @unfold _ body _ ih =>
+    cases bodyProjection : characteristicPeer hole role body with
+    | none => simp [characteristicPeer, bodyProjection] at projected
+    | some inner =>
+      simp [characteristicPeer, bodyProjection] at projected
+      subst endpoint
+      obtain ⟨target, targetProjection, first⟩ :=
+        ih (characteristicPeer_unfold hole role bodyProjection) action
+      exact ⟨target, targetProjection, .unfold first⟩
 
 /-- The projection of an entire characteristic round consumes exactly the
 expected actions at this role and leaves the projection of the original
@@ -307,24 +324,10 @@ theorem characteristicPeer_round {hole role peer : Fin n} {direction : Direction
     (projected : characteristicPeer hole role source = some endpoint) :
     ∃ target, characteristicPeer hole role after = some target ∧
       Run localStep (traceAt role (roundTrace hole direction peer distinct label sorts)) endpoint target := by
-  obtain ⟨_, visible, action⟩ := move.exposes
-  clear move
-  induction visible generalizing endpoint with
-  | «end» | branch => exact characteristicPeer_head_round action projected
-  | @unfold _ body _ ih =>
-    cases bodyProjection : characteristicPeer hole role body with
-    | none => simp [characteristicPeer, bodyProjection] at projected
-    | some inner =>
-      simp [characteristicPeer, bodyProjection] at projected
-      subst endpoint
-      obtain ⟨target, targetProjection, run⟩ :=
-        ih (characteristicPeer_unfold hole role bodyProjection) action
-      refine ⟨target, targetProjection, ?_⟩
-      have nonempty : traceAt role (roundTrace hole direction peer distinct label sorts) ≠ [] :=
-        trace_round_nonempty
-      generalize traceEq : traceAt role (roundTrace hole direction peer distinct label sorts) = actions at run ⊢
-      cases run with
-      | empty => exact (nonempty traceEq).elim
-      | cons first more => exact .cons (.unfold first) more
+  obtain ⟨⟨guard, keep, remaining⟩, plan⟩ := characteristicPeerChoice_has_plan hole role peer direction
+  obtain ⟨target, targetProjection, first⟩ := characteristicPeer_choice_step move projected plan
+  refine ⟨target, targetProjection, ?_⟩
+  rw [trace_round_of_plan plan]
+  exact .cons first (relayLocal_run role remaining label target)
 
 end Mpst.Scoped.Global

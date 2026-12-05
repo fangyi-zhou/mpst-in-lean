@@ -1,5 +1,6 @@
 import Mpst.Scoped.AsyncFairRendezvous
-import Mpst.Scoped.CharacteristicRounds
+import Mpst.Scoped.CharacteristicBoundary
+import Mpst.Scoped.CharacteristicFifoTrace
 
 namespace Mpst.Scoped.Global
 
@@ -7,6 +8,8 @@ variable {n : Nat} {Label SortName : Type}
 
 local notation "L" => Async.Endpoint n Label SortName
 local notation "Ends" => Async.Endpoints n Label SortName
+local notation "Types" => Async.Configuration n Label SortName
+local notation "Fifo" => Async.FifoEvent n Label SortName
 local notation "Exec" => Cfsm.Execution (Async.Configuration.step (n := n) (Label := Label) (SortName := SortName))
 
 /-- Each peer either knows the selected relay label or can learn it on
@@ -125,5 +128,102 @@ theorem fair_ready_relay {run : Exec} {hole : Fin n}
       exact untouched hole senderAway.symm receiverAway.symm
     · rw [length, cut, sameQueues]
       exact queues
+
+/-- The peer's side of its first communication with the hole in a
+characteristic round. The hole's side can take place at another time. -/
+def characteristicContact (hole active : Fin n) (different : hole ≠ active)
+    (direction : Direction) (label : Label) (sorts : List SortName) : Fifo :=
+  Async.Event.toCfsm ⟨opposite direction, characteristicAction hole direction active different label sorts⟩
+
+@[simp] theorem characteristicContact_subject {hole active : Fin n} {different : hole ≠ active}
+    {direction : Direction} {label : Label} {sorts : List SortName} :
+    (characteristicContact hole active different direction label sorts).subject = active := by
+  cases direction <;> rfl
+
+@[simp] theorem characteristicContact_peer {hole active : Fin n} {different : hole ≠ active}
+    {direction : Direction} {label : Label} {sorts : List SortName} :
+    Async.peer (characteristicContact hole active different direction label sorts) = hole := by
+  cases direction <;> rfl
+
+/-- The active peer's contact determines a tester branch and puts all
+peers in a state ready to relay that label. The hole's control is
+arbitrary and may have anticipated other actions. -/
+theorem relay_ready_after_characteristic_contact {hole active : Fin n} {different : hole ≠ active}
+    {source : L} {direction : Direction} {label : Label} {sorts : List SortName}
+    {first : Scoped.Local.Alternative Label SortName L} {rest : List (Scoped.Local.Alternative Label SortName L)}
+    {before after : Types} (observed : Local.observes source (.choice direction active first rest))
+    (projected : CharacteristicPeers hole source before.endpoints)
+    (contact : Async.Configuration.step (characteristicContact hole active different direction label sorts)
+      before after) :
+    ∃ (next : L) (targets : Ends), Local.Step direction active label sorts source next ∧
+      CharacteristicPeers hole next targets ∧
+      RelayReady hole (relayRing hole active) label after.endpoints targets := by
+  have activePlan : characteristicPeerChoice hole active active direction =
+      some ((opposite direction, hole), true, relayRing hole active) := by
+    simp [characteristicPeerChoice, different.symm]
+  have activeProjection := projected active different.symm
+  rw [characteristicEndpoint, ite_eq_right different.symm] at activeProjection
+  have activeMove : Local.Step (opposite direction) hole label sorts
+      (before.endpoints active) (after.endpoints active) := by
+    cases direction <;> exact contact.1
+  obtain ⟨selectedSorts, next, projectedActive, selected, sameSorts, activeNext, activeRelay⟩ :=
+    characteristicPeer_step_reflects_choice observed activeProjection activePlan activeMove
+  change sorts = selectedSorts at sameSorts
+  subst selectedSorts
+  classical
+  have continues (role : Fin n) :
+      ∃ target : L, (role ≠ hole → characteristicEndpoint hole role next = some target) ∧
+        (role ≠ hole →
+          after.endpoints role = relayLocal role (relayRing hole active) label target ∨
+            ∃ peer remaining, relayFront role (relayRing hole active) = some ((.receive, peer), remaining) ∧
+              Local.Step .receive peer label [] (after.endpoints role) (relayLocal role remaining label target)) := by
+    by_cases atHole : role = hole
+    · exact ⟨.end, fun away => (away atHole).elim, fun away => (away atHole).elim⟩
+    · by_cases acts : role = active
+      · subst role
+        exact ⟨projectedActive, fun _ => by simpa [characteristicEndpoint, different.symm] using activeNext,
+          fun _ => .inl activeRelay⟩
+      · obtain ⟨peer, remaining, front⟩ := relayRing_first_receive atHole acts
+        have passivePlan : characteristicPeerChoice hole role active direction =
+            some ((.receive, peer), false, remaining) := by
+          simp [characteristicPeerChoice, atHole, acts, front]
+        have passiveProjection := projected role atHole
+        rw [characteristicEndpoint, ite_eq_right atHole] at passiveProjection
+        obtain ⟨target, encoded, waits⟩ := characteristicPeer_choice_step selected passiveProjection passivePlan
+        refine ⟨target, fun _ => by simpa [characteristicEndpoint, atHole] using encoded, fun _ => .inr
+          ⟨peer, remaining, front, ?_⟩⟩
+        rw [contact.2.1 role (by simpa only [characteristicContact_subject] using acts)]
+        exact waits
+  let targets (role : Fin n) := (continues role).choose
+  exact ⟨next, targets, selected, fun role => (continues role).choose_spec.1,
+    fun role => (continues role).choose_spec.2⟩
+
+/-- Once the active peer has contacted the hole, its relay can be
+completed first in a fair rescheduling. At the cut all peers project
+the same selected continuation. The hole's state and buffers are kept. -/
+theorem fair_relay_after_characteristic_contact {run : Exec} {hole active : Fin n} {different : hole ≠ active}
+    {source : L} {direction : Direction} {label : Label} {sorts : List SortName}
+    {first : Scoped.Local.Alternative Label SortName L} {rest : List (Scoped.Local.Alternative Label SortName L)}
+    {before : Types} (observed : Local.observes source (.choice direction active first rest))
+    (projected : CharacteristicPeers hole source before.endpoints)
+    (contact : Async.Configuration.step (characteristicContact hole active different direction label sorts)
+      before (run.states 0))
+    (empty : ∀ (channel : Cfsm.Channel n), channel.sender ≠ hole → channel.receiver ≠ hole →
+      (run.states 0).queues channel = [])
+    (unique : ∀ role, role ≠ hole → Local.Unambiguous ((run.states 0).endpoints role)) (fair : run.Fair) :
+    ∃ ordered : Exec, ∃ next : L,
+      let trace := Async.rendezvousTrace ((relayRing hole active).map (relayMessage (SortName := SortName) label))
+      ordered.states 0 = run.states 0 ∧ ordered.Fair ∧ Async.Reschedules ordered run ∧
+        Local.Step direction active label sorts source next ∧ ordered.traceBefore trace.length = trace ∧
+        CharacteristicPeers hole next (ordered.states trace.length).endpoints ∧
+        (ordered.states trace.length).endpoints hole = (run.states 0).endpoints hole ∧
+        (ordered.states trace.length).queues = (run.states 0).queues := by
+  obtain ⟨next, targets, selected, related, relay⟩ :=
+    relay_ready_after_characteristic_contact observed projected contact
+  obtain ⟨ordered, starts, orderedFair, reorders, performed, atTargets, idle, queues⟩ :=
+    fair_ready_relay (relayRing hole active) label targets
+      (fun _ member => relayRing_avoids different.symm member) empty unique relay fair
+  exact ⟨ordered, next, starts, orderedFair, reorders, selected, performed,
+    fun role outside => (atTargets role outside).symm ▸ related role outside, idle, queues⟩
 
 end Mpst.Scoped.Global
