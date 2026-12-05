@@ -1,5 +1,6 @@
 import Mpst.Scoped.CharacteristicContactReplay
 import Mpst.Scoped.RecursiveProjection
+import Mpst.Scoped.AsyncTerminalLiveness
 
 namespace Mpst.Scoped.Global
 
@@ -154,5 +155,41 @@ theorem finite_characteristic_contacts (tester : L) {run : Exec} {hole : Fin n}
     · exact final.symm ▸ emptyLast
 termination_by sizeOf tester
 decreasing_by exact smaller
+
+/-- A live replacement run for a recursion-free characteristic tester
+reaches a fully drained, terminated network. The peer contacts up to that
+cut record a complete tester path. -/
+theorem finite_characteristic_execution [DecidableEq Label] {tester : L} {run : Exec} {hole : Fin n}
+    (finite : tester.recursionFree) (distinct : peersDistinct hole tester)
+    (projected : CharacteristicPeers hole tester (run.states 0).endpoints)
+    (empty : ∀ channel : Cfsm.Channel n, channel.sender ≠ hole → channel.receiver ≠ hole →
+      (run.states 0).queues channel = [])
+    (unique : ∀ role, role ≠ hole → Local.Unambiguous ((run.states 0).endpoints role))
+    (holeValid : ((run.states 0).endpoints hole).guarded ∧ ((run.states 0).endpoints hole).distinctLabels ∧
+      peersDistinct hole ((run.states 0).endpoints hole))
+    (fair : run.Fair) (live : run.Live Async.Configuration.queues Waits) :
+    ∃ (ordered : Exec) (cut : Nat) (tested : List LocalAct),
+      ordered.states 0 = run.states 0 ∧ ordered.Fair ∧ Async.Reschedules ordered run ∧
+        ordered.Live Async.Configuration.queues Waits ∧
+        contactTrace hole (ordered.traceBefore cut) = tested ∧ Run localStep tested tester .end ∧
+        (∀ role, Local.observes ((ordered.states cut).endpoints role) .end) ∧
+        (ordered.states cut).queues = Cfsm.emptyQueues ∧ ordered.events cut = none := by
+  obtain ⟨ordered, boundary, tested, starts, orderedFair, reorders, orderedLive, _, contacts, walked, peersEnd, _⟩ :=
+    finite_characteristic_contacts tester finite distinct projected empty unique fair live
+  obtain ⟨endIndex, allEnd, drained, stopped, onlyHole⟩ :=
+    Async.Configuration.live_hole_finishes (ordered.traceBefore_runs boundary) (orderedLive.suffix boundary)
+      peersEnd (starts.symm ▸ holeValid)
+  refine ⟨ordered, boundary + endIndex, tested, starts, orderedFair, reorders, orderedLive, ?_,
+    walked, allEnd, drained, stopped⟩
+  have noPeerContacts : contactTrace hole ((ordered.suffix boundary).traceBefore endIndex) = [] := by
+    apply contactTrace_of_hole_actions
+    intro event member
+    obtain ⟨time, _, fired⟩ := Cfsm.Execution.mem_traceBefore_iff.mp member
+    exact onlyHole time event fired
+  rw [Cfsm.Execution.traceBefore_add]
+  have split : contactTrace hole (ordered.traceBefore boundary ++ (ordered.suffix boundary).traceBefore endIndex) =
+      contactTrace hole (ordered.traceBefore boundary) ++ contactTrace hole ((ordered.suffix boundary).traceBefore endIndex) :=
+    List.filterMap_append
+  rw [split, contacts, noPeerContacts, List.append_nil]
 
 end Mpst.Scoped.Global
