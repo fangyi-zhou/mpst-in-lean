@@ -112,6 +112,21 @@ theorem Drains.initial_queue_prefix {run : Execution step} {queues : State → Q
   rw [deliveredPrefix, List.take_take, Nat.min_eq_left within]
   exact originalPrefix
 
+/-- A draining continuation receives all messages already sent in a finite
+run, in FIFO order after any messages that were initially queued. -/
+theorem Drains.sent_prefix_of_run {run : Execution step} {queues : State → Queues n Message}
+    (drains : run.Drains queues)
+    (tracks : ∀ {event before after}, step event before after → QueueStep event (queues before) (queues after))
+    {source cut : State} {trace : List (Event n Message)} (earlier : Run step trace source cut)
+    (begins : run.states 0 = cut) (channel : Channel n) :
+    ∃ time, (queues source channel ++ channelMessages .send channel trace) <+:
+      channelMessages .receive channel (trace ++ run.traceBefore time) := by
+  obtain ⟨time, remainder, drained⟩ := drains.initial_queue_prefix tracks channel
+  rw [begins] at drained
+  refine ⟨time, remainder, ?_⟩
+  rw [queue_balance queues tracks earlier channel, List.append_assoc, drained]
+  exact List.filterMap_append.symm
+
 /-- A continuously awaited channel receives arbitrarily many messages
 in a live execution. -/
 theorem Live.unbounded_receives_of_continuous_wait {run : Execution step}

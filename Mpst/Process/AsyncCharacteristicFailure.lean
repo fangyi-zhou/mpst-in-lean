@@ -989,4 +989,51 @@ theorem exists_error_replacement_of_terminal_left_ended [DecidableEq Label]
       (peers_distinct_after_local_run testRun testerValid.2.2) ready
     exact ⟨_, final, reached.append (moves.append progresses), fails⟩
 
+/-- If a candidate can send a sequence that the finite linear tester
+cannot receive on a channel, its characteristic peers distinguish the
+candidate by fair liveness. The original context starts with empty queues. -/
+theorem exists_nonlive_replacement_from_characteristic_bad_send [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n} {expected candidate : L}
+    {tested : List (Global.LocalAction (Fin n) Label SortName)}
+    (testerValid : (Global.linearEndpoint tested).guarded ∧ (Global.linearEndpoint tested).distinctLabels ∧
+      Global.peersDistinct hole (Global.linearEndpoint tested))
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (refines : Sync.Refines expected (Global.linearEndpoint tested))
+    (distinct : ∀ action ∈ tested, hole ≠ action.2.1)
+    (fails : ∀ endpoints : Ends, endpoints hole = candidate →
+      Global.CharacteristicPeers hole (Global.linearEndpoint tested) endpoints →
+      ∃ (trace : List Fifo) (after : Types) (channel : Cfsm.Channel n), channel.sender = hole ∧
+        Run Scoped.Async.Configuration.step trace (.initial endpoints) after ∧
+        ¬ Cfsm.channelMessages .send channel trace <+:
+          Scoped.Async.endpointMessages .send channel.receiver (tested.map Global.LocalAction.toAsyncAction)) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+      Typed program candidate ∧ ¬ ProcessLive ⟨context.plug program, Cfsm.emptyQueues⟩ := by
+  obtain ⟨global, encoded⟩ := Global.characteristic_defined hole testerValid.2.2
+  obtain ⟨endpoints, _, projected, aligned⟩ :=
+    Global.characteristic_configuration encoded testerValid.1 testerValid.2.1
+  let original := replaceEndpoint (.initial endpoints) hole expected
+  let replaced := replaceEndpoint original hole candidate
+  have atHole : replaced.endpoints hole = candidate := by simp [replaced, replaceEndpoint]
+  have peers : Global.CharacteristicPeers hole (Global.linearEndpoint tested) replaced.endpoints := by
+    intro role outside
+    simpa [replaced, original, replaceEndpoint, outside, Scoped.Async.Configuration.initial] using projected role
+  obtain ⟨trace, after, channel, sends, run, outsidePrefix⟩ := fails replaced.endpoints atHole peers
+  obtain ⟨valid, live⟩ := characteristic_fifo_environment encoded testerValid.1 testerValid.2.1 testerValid.2.2
+    expectedValid refines projected aligned
+  have empty : defaultQueues value original = Cfsm.emptyQueues := rfl
+  have originalAtHole : original.endpoints hole = expected := by simp [original, replaceEndpoint]
+  have undrained (continuation : Cfsm.Execution
+      (Scoped.Async.Configuration.step (n := n) (Label := Label) (SortName := SortName)))
+      (begins : continuation.states 0 = after) : ¬ continuation.Drains Scoped.Async.Configuration.queues := by
+    refine Global.characteristic_fifo_no_draining_of_bad_send_prefix channel
+      (sends.symm ▸ peers) (sends.symm ▸ distinct) run ?_ continuation begins
+    simpa only [Scoped.Async.Configuration.initial, Cfsm.emptyQueues, List.nil_append] using outsidePrefix
+  obtain ⟨context, program, atContext, accepted, typed, nonlive⟩ :=
+    exists_nonlive_replacement_of_no_draining_extension value (original := original) valid live
+      (fun _ _ => rfl) run (fun continuation begins _ => undrained continuation begins)
+  rw [empty, originalAtHole] at accepted
+  rw [empty] at nonlive
+  exact ⟨context, program, atContext, accepted, typed, nonlive⟩
+
 end Mpst.Process.Async

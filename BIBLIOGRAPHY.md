@@ -129,7 +129,9 @@
   The characteristic context selects a path of the expected endpoint and
   matches receives until the candidate terminates, an input is blocked,
   or an unsolicited send leaves an orphan. The candidate may send, branch,
-  or recurse.
+  or recurse. For a finite linear tester with sends, an output sequence
+  outside the permitted FIFO prefix prevents drainage in every continuation
+  and gives a concrete process liveness failure.
   Appendix C.2 motivates regular witnesses. The Lean example checks a
   missing-input refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together
@@ -183,7 +185,7 @@
   [Lean type-level asynchronous soundness](Mpst/Scoped/AsyncSubtypingSoundness.lean) ·
   [Lean asynchronous replacement soundness for safety and fair liveness](Mpst/Process/AsyncSafety.lean) ·
   [Lean FIFO liveness under synchronous refinement](Mpst/Process/AsyncSynchronousRefinement.lean) ·
-  [Lean realization of finite FIFO errors and undelivered-head liveness failures](Mpst/Process/AsyncRealization.lean) ·
+  [Lean realization of finite FIFO errors and buffer drainage failures](Mpst/Process/AsyncRealization.lean) ·
   [Lean typed implementations of selected output prunings](Mpst/Process/Characteristic.lean) ·
   [Lean extraction of typed output policies preserving action absence](Mpst/Process/AvoidingOutputPolicy.lean) ·
   [Lean finite-error counterexample and fair liveness witness](examples/AsyncPreciseness/BranchAbsence.lean) ·

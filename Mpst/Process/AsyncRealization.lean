@@ -125,6 +125,40 @@ theorem exists_error_replacement_of_fifo_run [DecidableEq Label]
     realize_fifo_replacement value valid live empty run typed
   exact ⟨context, program, atHole, accepts, candidateTyped, ⟨_, _, ran, err⟩⟩
 
+/-- If every fair type continuation fails to drain the buffers, the
+finite replacement run gives a concrete process liveness failure. -/
+theorem exists_nonlive_replacement_of_no_draining_extension [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n}
+    {original after : Types} {candidate : Scoped.Async.Endpoint n Label SortName}
+    {trace : List Fifo}
+    (valid : ValidEndpoints original.endpoints) (live : TypeLive original)
+    (empty : ∀ channel, channel.sender = hole → original.queues channel = [])
+    (run : Run TypeStep trace (replaceEndpoint original hole candidate) after)
+    (undrained : ∀ continuation : Cfsm.Execution TypeStep, continuation.states 0 = after →
+      continuation.Fair → ¬ continuation.Drains Scoped.Async.Configuration.queues) :
+    ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
+      context.hole = hole ∧ Accepts context (defaultQueues value original) (original.endpoints hole) ∧
+      Typed program candidate ∧ ¬ ProcessLive ⟨context.plug program, defaultQueues value original⟩ := by
+  let final : Network := ⟨fun role => characteristic value (after.endpoints role), defaultQueues value after⟩
+  have finalTyped : final.Implements after :=
+    ⟨fun _ => characteristic_typed value _, erase_defaultQueues value after⟩
+  obtain ⟨context, program, atHole, accepts, candidateTyped, ran⟩ :=
+    realize_fifo_replacement value valid live empty run finalTyped.1
+  refine ⟨context, program, atHole, accepts, candidateTyped, ?_⟩
+  intro initiallyLive
+  have finalLive : ProcessLive final := Cfsm.Live.after_run Configuration.persistent initiallyLive ran
+  obtain ⟨execution, begins, fair⟩ := Configuration.exists_fair final
+  obtain ⟨erased, erasedBegins, events, implements⟩ :=
+    Configuration.execution_preservation execution (begins.symm ▸ finalTyped)
+  apply undrained erased erasedBegins (Configuration.erased_fair fair events implements)
+  intro time channel signature rest queued
+  have concrete := (implements time).2 channel
+  rw [queued] at concrete
+  obtain ⟨message, tail, atHead, same, _⟩ := List.map_eq_cons_iff.mp concrete
+  obtain ⟨later, order, received⟩ := (finalLive execution begins fair).1 time channel message tail atHead
+  refine ⟨later, order, ?_⟩
+  simp [events, received, Event.erase, same]
+
 /-- A queued head that no fair type continuation receives witnesses a
 concrete process liveness failure in the original accepting context. -/
 theorem exists_nonlive_replacement_of_undelivered_head [DecidableEq Label]
@@ -140,21 +174,9 @@ theorem exists_nonlive_replacement_of_undelivered_head [DecidableEq Label]
     ∃ (context : Sync.Context n Label Value) (program : Proc (Fin n) Label Value 0),
       context.hole = hole ∧ Accepts context (defaultQueues value original) (original.endpoints hole) ∧
       Typed program candidate ∧ ¬ ProcessLive ⟨context.plug program, defaultQueues value original⟩ := by
-  let final : Network := ⟨fun role => characteristic value (after.endpoints role), defaultQueues value after⟩
-  have finalTyped : final.Implements after :=
-    ⟨fun _ => characteristic_typed value _, erase_defaultQueues value after⟩
-  obtain ⟨context, program, atHole, accepts, candidateTyped, ran⟩ :=
-    realize_fifo_replacement value valid live empty run finalTyped.1
-  refine ⟨context, program, atHole, accepts, candidateTyped, ?_⟩
-  intro initiallyLive
-  have finalLive : ProcessLive final := Cfsm.Live.after_run Configuration.persistent initiallyLive ran
-  obtain ⟨execution, begins, fair⟩ := Configuration.exists_fair final
-  have buffered : (execution.states 0).queues channel = defaultMessage value head :: tail.map (defaultMessage value) := by
-    simp [begins, final, defaultQueues, queued]
-  obtain ⟨time, _, emitted⟩ := (finalLive execution begins fair).1 0 channel _ _ buffered
-  obtain ⟨erased, erasedBegins, events, implements⟩ :=
-    Configuration.execution_preservation execution (begins.symm ▸ finalTyped)
-  apply undelivered erased erasedBegins (Configuration.erased_fair fair events implements) time
-  simp [events, emitted, Event.erase]
+  apply exists_nonlive_replacement_of_no_draining_extension value valid live empty run
+  intro continuation begins fair drains
+  obtain ⟨time, _, moves⟩ := drains 0 channel head tail (begins.symm ▸ queued)
+  exact undelivered continuation begins fair time moves
 
 end Mpst.Process.Async

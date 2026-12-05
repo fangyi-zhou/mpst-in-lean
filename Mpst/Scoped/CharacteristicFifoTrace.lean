@@ -1,6 +1,7 @@
 import Mpst.Scoped.AsyncFairRendezvous
 import Mpst.Scoped.AsyncFiniteReplay
 import Mpst.Scoped.CharacteristicRounds
+import Mpst.Theory.FifoLivenessTransfer
 
 namespace Mpst.Scoped.Global
 
@@ -403,6 +404,52 @@ theorem characteristic_fifo_defer_pending_inputs {hole : Fin n}
 /-- Interpret a SISO action as a local transition label. -/
 def LocalAction.ofAsyncAction (action : Act) : LocalAct :=
   (action.direction, action.peer, action.label, action.sorts)
+
+private theorem local_run_of_endpoint_trace {source target : L} {trace : List Act}
+    (run : Run (fun action => Scoped.Local.Step action.direction action.peer action.label action.sorts)
+      trace source target) : Run localStep (trace.map LocalAction.ofAsyncAction) source target := by
+  induction run with
+  | empty => exact .empty
+  | cons first _ ih => exact .cons first ih
+
+/-- A finite network run reads only a prefix of the tester's sends on
+each FIFO from the hole to a characteristic peer. -/
+theorem characteristic_fifo_receives_from_linear {tested : List LocalAct} {before after : Types}
+    {trace : List Fifo} (channel : Cfsm.Channel n)
+    (peers : CharacteristicPeers channel.sender (linearEndpoint tested) before.endpoints)
+    (distinct : ∀ action ∈ tested, channel.sender ≠ action.2.1)
+    (run : Run Async.Configuration.step trace before after) :
+    Cfsm.channelMessages .receive channel trace <+:
+      Async.endpointMessages .send channel.receiver (tested.map LocalAction.toAsyncAction) := by
+  have projected := peers channel.receiver channel.distinct.symm
+  rw [characteristicEndpoint, ite_eq_right channel.distinct.symm] at projected
+  have localRun := local_run_of_endpoint_trace (Async.Configuration.endpoint_run run channel.receiver)
+  have prefixTrace := characteristicPeer_receive_prefix_of_linear channel.distinct.symm distinct projected localRun
+  have mapped (actions : List Act) :
+      (actions.map LocalAction.ofAsyncAction).map LocalAction.toAsyncAction = actions := by
+    induction actions with
+    | nil => rfl
+    | cons action rest ih => exact congrArg (action :: ·) ih
+  rw [mapped] at prefixTrace
+  have view : Async.endpointMessages .receive channel.sender (Async.endpointTrace channel.receiver trace) = _ :=
+    Async.endpointMessages_endpointTrace .receive channel trace
+  rwa [view] at prefixTrace
+
+/-- A send sequence outside the tester's per-channel prefix makes it
+impossible for any continuation to drain its buffers. -/
+theorem characteristic_fifo_no_draining_of_bad_send_prefix {tested : List LocalAct}
+    {before cut : Types} {trace : List Fifo} (channel : Cfsm.Channel n)
+    (peers : CharacteristicPeers channel.sender (linearEndpoint tested) before.endpoints)
+    (distinct : ∀ action ∈ tested, channel.sender ≠ action.2.1)
+    (run : Run Async.Configuration.step trace before cut)
+    (wrong : ¬ (before.queues channel ++ Cfsm.channelMessages .send channel trace) <+:
+      Async.endpointMessages .send channel.receiver (tested.map LocalAction.toAsyncAction))
+    (continuation : Cfsm.Execution (Async.Configuration.step (n := n) (Label := Label) (SortName := SortName)))
+    (begins : continuation.states 0 = cut) : ¬ continuation.Drains Async.Configuration.queues := by
+  intro drains
+  obtain ⟨time, sent⟩ := drains.sent_prefix_of_run (fun move => move.2.2) run begins channel
+  have whole := run.append (begins ▸ continuation.traceBefore_runs time)
+  exact wrong (sent.trans (characteristic_fifo_receives_from_linear channel peers distinct whole))
 
 /-- After a matched prefix ending in input anticipation, replay can
 stop with the first overtaken input still queued at the hole. -/
