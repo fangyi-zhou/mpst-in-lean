@@ -58,6 +58,44 @@ private theorem contactTrace_contact {hole active : Fin n} (different : hole ≠
   rw [contactTrace, List.filterMap_cons, characteristicContact_peer, ite_eq_left rfl]
   cases direction <;> rfl
 
+/-- Normalize one completed tester round as an execution prefix. This
+also applies when the selected branch is exposed by unfolding recursion. -/
+theorem characteristic_contact_prefix {tester : L} {run : Exec} {hole active : Fin n}
+    {direction : Direction} {first : Local.Alternative Label SortName L}
+    {rest : List (Local.Alternative Label SortName L)}
+    (distinct : peersDistinct hole tester)
+    (observed : Local.observes tester (.choice direction active first rest))
+    (projected : CharacteristicPeers hole tester (run.states 0).endpoints)
+    (empty : ∀ channel : Cfsm.Channel n, channel.sender ≠ hole → channel.receiver ≠ hole →
+      (run.states 0).queues channel = [])
+    (unique : ∀ role, role ≠ hole → Local.Unambiguous ((run.states 0).endpoints role))
+    (fair : run.Fair) (live : run.Live Async.Configuration.queues Waits) :
+    ∃ (ordered : Exec) (cut : Nat) (next : L) (label : Label) (sorts : List SortName),
+      ordered.states 0 = run.states 0 ∧ ordered.Fair ∧ Async.Reschedules ordered run ∧
+      cut > 0 ∧ (ordered.traceBefore cut).length = cut ∧
+      Local.Step direction active label sorts tester next ∧
+      contactTrace hole (ordered.traceBefore cut) = [(direction, active, label, sorts)] ∧
+      CharacteristicPeers hole next (ordered.states cut).endpoints ∧
+      ∀ channel : Cfsm.Channel n, channel.sender ≠ hole → channel.receiver ≠ hole →
+        (ordered.states cut).queues channel = [] := by
+  have firstStep : Local.Step direction active first.label first.sorts tester first.next :=
+    Local.observes_step_iff.mp ⟨_, observed, .choose (by cases first; exact List.mem_cons_self)⟩
+  have different := (peersDistinct_step distinct firstStep).1
+  obtain ⟨ordered, next, time, label, sorts, starts, orderedFair, reorders, step, onlyHole,
+    orderedTrace, length, atEnd, _, _, innerEmpty⟩ :=
+    fair_characteristic_contact_round different observed projected empty unique fair live
+  let relay := Async.rendezvousTrace ((relayRing hole active).map (relayMessage (SortName := SortName) label))
+  let cut := time + 1 + relay.length
+  refine ⟨ordered, cut, next, label, sorts, starts, orderedFair, reorders, by omega,
+    length, step, ?_, atEnd, innerEmpty⟩
+  rw [orderedTrace]
+  simp only [contactTrace, List.filterMap_append]
+  change contactTrace hole (run.traceBefore time) ++
+    contactTrace hole [characteristicContact hole active different direction label sorts] ++
+    contactTrace hole relay = _
+  rw [contactTrace_of_hole_actions onlyHole, contactTrace_contact, contactTrace_relay different]
+  rfl
+
 /-- In a live replacement execution, all characteristic peers of a
 recursion-free tester follow one complete path of that tester. The
 order of their contacts with the hole records the selected branches. -/
@@ -86,17 +124,12 @@ theorem finite_characteristic_contacts (tester : L) {run : Exec} {hole : Fin n}
   | mu body => simp [shape, Term.recursionFree] at finite
   | branch guard label sorts first rest =>
     obtain ⟨direction, active⟩ := guard
-    have different : hole ≠ active := by
-      rw [shape] at distinct
-      exact distinct.1
     have observed : Local.observes tester (.choice direction active ⟨label, sorts, first⟩ rest.alternatives) := by
       rw [shape]
       exact ⟨_, .branch, rfl⟩
-    obtain ⟨front, next, time, selected, payload, starts, frontFair, reorders, step, onlyHole,
-      frontTrace, frontLength, atEnd, _, _, innerEmpty⟩ :=
-      fair_characteristic_contact_round different observed projected empty unique fair live
-    let relay := Async.rendezvousTrace ((relayRing hole active).map (relayMessage (SortName := SortName) selected))
-    let stop := time + 1 + relay.length
+    obtain ⟨front, stop, next, selected, payload, starts, frontFair, reorders, _, frontLength, step,
+      frontContacts, atEnd, innerEmpty⟩ :=
+      characteristic_contact_prefix distinct observed projected empty unique fair live
     have tailUnique (role : Fin n) (away : role ≠ hole) :
         Local.Unambiguous (((front.suffix stop).states 0).endpoints role) :=
       Async.Configuration.unambiguous_after_run (front.traceBefore_runs stop) role (starts.symm ▸ unique role away)
@@ -114,19 +147,10 @@ theorem finite_characteristic_contacts (tester : L) {run : Exec} {hole : Fin n}
     refine ⟨ordered, stop + cut, (direction, active, selected, payload) :: tested, begins.trans starts,
       orderedFair, completeSchedule, completeSchedule.live live, ?_, ?_, .cons (shape ▸ step) walked, ?_, ?_⟩
     · rw [full, List.length_append, frontLength, lastLength]
-    · have frontContacts : contactTrace hole (front.traceBefore stop) = [(direction, active, selected, payload)] := by
-        rw [frontTrace]
-        simp only [contactTrace, List.filterMap_append]
-        change contactTrace hole (run.traceBefore time) ++
-          contactTrace hole [characteristicContact hole active different direction selected payload] ++
-          contactTrace hole relay = _
-        rw [contactTrace_of_hole_actions onlyHole, contactTrace_contact, contactTrace_relay different]
-        rfl
-      rw [full]
-      have separates : contactTrace hole (front.traceBefore stop ++ last.traceBefore cut) =
-          contactTrace hole (front.traceBefore stop) ++ contactTrace hole (last.traceBefore cut) :=
-        List.filterMap_append
-      rw [separates, frontContacts, lastContacts]
+    · rw [full]
+      change contactTrace hole (front.traceBefore stop ++ last.traceBefore cut) = _
+      unfold contactTrace at frontContacts lastContacts ⊢
+      rw [List.filterMap_append, frontContacts, lastContacts]
       rfl
     · exact final.symm ▸ ended
     · exact final.symm ▸ emptyLast
