@@ -212,6 +212,7 @@
 213. Realize any bounded prefix of an unfolded output pruning by a typed candidate process.
 214. Prove fair-liveness preciseness for recursion-free branching expected endpoints.
 215. Extract coherent tester contact prefixes from live recursive characteristic executions without a terminal cut.
+219. Prove cofinal coverage of all non-hole actions along infinite normalized tester rounds.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

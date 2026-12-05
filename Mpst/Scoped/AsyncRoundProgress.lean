@@ -20,7 +20,7 @@ def NormalizesRounds (invariant : Cfg → Prop) : Prop :=
         ordered.traceBefore trace.length = trace ∧ invariant (ordered.states trace.length) ∧
         ∀ role, ∃ event ∈ trace, event.subject = role
 
-private theorem endpointTrace_nonempty_of_member {trace : List Fifo} {event : Fifo} {role : Fin n}
+theorem endpointTrace_nonempty_of_member {trace : List Fifo} {event : Fifo} {role : Fin n}
     (present : event ∈ trace) (subject : event.subject = role) :
     0 < (endpointTrace role trace).length := by
   apply List.length_pos_of_mem (a := endpointAction event)
@@ -95,7 +95,7 @@ private theorem endpointTrace_prefix (run : Exec) (role : Fin n) {fromTime toTim
     (prior : fromTime ≤ toTime) : endpointTrace role (run.traceBefore fromTime) <+: endpointTrace role (run.traceBefore toTime) :=
   (run.traceBefore_prefix prior).filterMap _
 
-private theorem Reschedules.role_prefix {first last : Exec} (schedule : Reschedules first last)
+theorem Reschedules.role_prefix {first last : Exec} (schedule : Reschedules first last)
     (role : Fin n) {i j : Nat}
     (length : (endpointTrace role (first.traceBefore i)).length ≤
       (endpointTrace role (last.traceBefore j)).length) :

@@ -76,8 +76,9 @@ theorem characteristic_contact_prefix {tester : L} {run : Exec} {hole active : F
       Local.Step direction active label sorts tester next ∧
       contactTrace hole (ordered.traceBefore cut) = [(direction, active, label, sorts)] ∧
       CharacteristicPeers hole next (ordered.states cut).endpoints ∧
-      ∀ channel : Cfsm.Channel n, channel.sender ≠ hole → channel.receiver ≠ hole →
-        (ordered.states cut).queues channel = [] := by
+      (∀ channel : Cfsm.Channel n, channel.sender ≠ hole → channel.receiver ≠ hole →
+        (ordered.states cut).queues channel = []) ∧
+      (∀ role, role ≠ hole → ∃ event ∈ ordered.traceBefore cut, event.subject = role) := by
   have firstStep : Local.Step direction active first.label first.sorts tester first.next :=
     Local.observes_step_iff.mp ⟨_, observed, .choose (by cases first; exact List.mem_cons_self)⟩
   have different := (peersDistinct_step distinct firstStep).1
@@ -87,14 +88,26 @@ theorem characteristic_contact_prefix {tester : L} {run : Exec} {hole active : F
   let relay := Async.rendezvousTrace ((relayRing hole active).map (relayMessage (SortName := SortName) label))
   let cut := time + 1 + relay.length
   refine ⟨ordered, cut, next, label, sorts, starts, orderedFair, reorders, by omega,
-    length, step, ?_, atEnd, innerEmpty⟩
-  rw [orderedTrace]
-  simp only [contactTrace, List.filterMap_append]
-  change contactTrace hole (run.traceBefore time) ++
-    contactTrace hole [characteristicContact hole active different direction label sorts] ++
-    contactTrace hole relay = _
-  rw [contactTrace_of_hole_actions onlyHole, contactTrace_contact, contactTrace_relay different]
-  rfl
+    length, step, ?_, atEnd, innerEmpty, ?_⟩
+  · rw [orderedTrace]
+    simp only [contactTrace, List.filterMap_append]
+    change contactTrace hole (run.traceBefore time) ++
+      contactTrace hole [characteristicContact hole active different direction label sorts] ++
+      contactTrace hole relay = _
+    rw [contactTrace_of_hole_actions onlyHole, contactTrace_contact, contactTrace_relay different]
+    rfl
+  · intro role outside
+    rw [orderedTrace]
+    by_cases activeRole : role = active
+    · subst role
+      exact ⟨_, List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self), characteristicContact_subject⟩
+    · obtain ⟨channel, visits, arrives⟩ := relayRing_visits outside activeRole
+      let message := relayMessage (SortName := SortName) label channel
+      have onRing : message ∈ (relayRing hole active).map (relayMessage (SortName := SortName) label) :=
+        List.mem_map_of_mem visits
+      let event : Fifo := (⟨.receive, message⟩ : Async.Event (Fin n) Label SortName).toCfsm
+      refine ⟨event, List.mem_append_right _ ?_, arrives⟩
+      exact List.mem_flatMap.mpr ⟨message, onRing, by simp [event]⟩
 
 /-- In a live replacement execution, all characteristic peers of a
 recursion-free tester follow one complete path of that tester. The
@@ -128,7 +141,7 @@ theorem finite_characteristic_contacts (tester : L) {run : Exec} {hole : Fin n}
       rw [shape]
       exact ⟨_, .branch, rfl⟩
     obtain ⟨front, stop, next, selected, payload, starts, frontFair, reorders, _, frontLength, step,
-      frontContacts, atEnd, innerEmpty⟩ :=
+      frontContacts, atEnd, innerEmpty, _⟩ :=
       characteristic_contact_prefix distinct observed projected empty unique fair live
     have tailUnique (role : Fin n) (away : role ≠ hole) :
         Local.Unambiguous (((front.suffix stop).states 0).endpoints role) :=

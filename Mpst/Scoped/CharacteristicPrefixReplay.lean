@@ -1,4 +1,5 @@
 import Mpst.Scoped.CharacteristicFiniteReplay
+import Mpst.Scoped.AsyncRoundProgress
 
 namespace Mpst.Scoped.Global
 
@@ -36,6 +37,9 @@ structure CharacteristicPrefix.Extends {hole : Fin n} {tester : L} {run : Exec}
   keeps : later.ordered.traceBefore prior.cut = prior.ordered.traceBefore prior.cut
   adds : later.tested = prior.tested ++ [action]
   step : localStep action prior.residual later.residual
+  peersAdvance : ∀ role, role ≠ hole →
+    (Async.endpointTrace role (prior.ordered.traceBefore prior.cut)).length <
+      (Async.endpointTrace role (later.ordered.traceBefore later.cut)).length
 
 private theorem CharacteristicPrefix.extend {hole active : Fin n} {tester : L} {run : Exec}
     (prior : CharacteristicPrefix hole tester run)
@@ -50,7 +54,7 @@ private theorem CharacteristicPrefix.extend {hole active : Fin n} {tester : L} {
     Async.Configuration.unambiguous_after_run (prior.ordered.traceBefore_runs prior.cut)
       role (prior.starts.symm ▸ unique role away)
   obtain ⟨front, stop, residual, label, sorts, starts, fairFront, replays, positive, slots,
-    step, contact, projected, empty⟩ :=
+    step, contact, projected, empty, peersAdvance⟩ :=
     characteristic_contact_prefix (run := prior.ordered.suffix prior.cut)
       prior.distinct observed prior.projected prior.empty tailUnique (prior.fair.suffix prior.cut)
       ((prior.reschedules.live live).suffix prior.cut)
@@ -74,7 +78,13 @@ private theorem CharacteristicPrefix.extend {hole active : Fin n} {tester : L} {
       reschedules.trans prior.reschedules, newSlots, newContacts, prior.path.append (.cons step .empty),
       (peersDistinct_step prior.distinct step).2, atEnd.symm ▸ projected, atEnd.symm ▸ empty⟩
   refine ⟨next, label, sorts, ?_⟩
-  exact ⟨by change prior.cut < prior.cut + stop; omega, before, rfl, step⟩
+  refine ⟨by change prior.cut < prior.cut + stop; omega, before, rfl, step, ?_⟩
+  intro role outside
+  obtain ⟨event, present, subject⟩ := peersAdvance role outside
+  have nonempty := Async.endpointTrace_nonempty_of_member present subject
+  change _ < (Async.endpointTrace role (ordered.traceBefore (prior.cut + stop))).length
+  rw [after, Async.endpointTrace_append, List.length_append]
+  omega
 
 /-- All finite prefixes of one tester path can be normalized coherently in
 a live replacement run, including along recursive visits. A terminating
@@ -112,6 +122,26 @@ theorem exists_characteristic_contact_prefixes [DecidableEq Label] {hole : Fin n
     ⟨⟨run, 0, [], tester, rfl, fair, Async.Reschedules.refl run, rfl, rfl, .empty, distinct, projected, empty⟩, initial⟩
   let prefixes (i : Nat) : State := Nat.rec seed (fun _ current => (advances current).choose) i
   exact ⟨fun i => (prefixes i).val, rfl, rfl, rfl, rfl, fun i => (advances (prefixes i)).choose_spec⟩
+
+/-- In an unending chain of normalized rounds, the prefix at round
+index `time` already covers every non-hole action before `time` in the
+original execution, in each participant's original order. -/
+theorem CharacteristicPrefix.peer_trace_cofinal {hole : Fin n} {tester : L} {run : Exec}
+    (prefixes : Nat → CharacteristicPrefix hole tester run)
+    (progress : ∀ i, ∃ action, (prefixes i).Extends (prefixes (i + 1)) action) (time : Nat)
+    (role : Fin n) (outside : role ≠ hole) :
+    Async.endpointTrace role (run.traceBefore time) <+:
+      Async.endpointTrace role ((prefixes time).ordered.traceBefore (prefixes time).cut) := by
+  have enough (i : Nat) :
+      i ≤ (Async.endpointTrace role ((prefixes i).ordered.traceBefore (prefixes i).cut)).length := by
+    induction i with
+    | zero => exact Nat.zero_le _
+    | succ i ih =>
+      obtain ⟨_, extension⟩ := progress i
+      exact Nat.succ_le_of_lt (Nat.lt_of_le_of_lt ih (extension.peersAdvance role outside))
+  have before : (Async.endpointTrace role (run.traceBefore time)).length ≤ time :=
+    Nat.le_trans (List.length_filterMap_le _ _) (run.traceBefore_length_le time)
+  exact (prefixes time).reschedules.symm.role_prefix role (Nat.le_trans before (enough time))
 
 /-- A coherent chain of rounds identifies one maximal tester path. All
 recorded contact prefixes are prefixes of that same path. -/
