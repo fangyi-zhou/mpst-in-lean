@@ -1,5 +1,6 @@
 import Mpst.Scoped.AsyncDecomposition
 import Mpst.Scoped.AsyncEndpointTrace
+import Mpst.Scoped.AsyncMatchedPrefix
 
 namespace Mpst.Scoped.Local.Async
 
@@ -12,6 +13,26 @@ local notation "Act" => Action Role Label SortName
 def FollowTrace (observe : Observe Role Label SortName A) (trace : List Act) (before after : A) : Prop :=
   Run (fun (action : Act) => ObservedStep observe action.direction action.peer action.label action.sorts)
     trace before after
+
+/-- Follow any legal matches until the finite tester cannot supply another
+action. Each match removes one action from the tester's remaining trace. -/
+theorem FollowTrace.exists_maximal_match (observe : Observe Role Label SortName A)
+    (source : A) (tested : List Act) :
+    ∃ (done pending : List Act) (cut : A), FollowTrace observe done source cut ∧
+      Refinement.MatchesPrefix done tested pending ∧
+      ¬ ∃ (action : Act) (next : A) (skipped later : List Act),
+        ObservedStep observe action.direction action.peer action.label action.sorts cut next ∧
+        pending = skipped ++ action :: later ∧ ∀ prior ∈ skipped, action.CanOvertake prior := by
+  classical
+  by_cases advances : ∃ (action : Act) (next : A) (skipped later : List Act),
+      ObservedStep observe action.direction action.peer action.label action.sorts source next ∧
+      tested = skipped ++ action :: later ∧ ∀ prior ∈ skipped, action.CanOvertake prior
+  · obtain ⟨action, next, skipped, later, step, rfl, canCross⟩ := advances
+    obtain ⟨done, pending, cut, walk, matched, blocked⟩ := FollowTrace.exists_maximal_match observe next (skipped ++ later)
+    exact ⟨action :: done, pending, cut, .cons step walk, .advance action skipped later canCross matched, blocked⟩
+  · exact ⟨[], tested, source, .empty, .empty _, advances⟩
+termination_by tested.length
+decreasing_by simp_wf; simp_all [List.length_append]
 
 namespace Pruning.Menu
 

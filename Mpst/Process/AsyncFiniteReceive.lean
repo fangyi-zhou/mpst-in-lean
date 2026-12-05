@@ -92,23 +92,6 @@ private theorem exists_linear_receive_tester [DecidableEq Label] {hole : Fin n} 
       obtain rfl := List.mem_singleton.mp available
       exact ⟨⟨label, sorts, next⟩, member, rfl, rfl, refines⟩
 
-private theorem maximal_matched_local_run (source : L) (tested : List Act) :
-    ∃ (done pending : List Act) (cut : L), FollowTrace Local.observes done source cut ∧
-      Refinement.MatchesPrefix done tested pending ∧
-      ¬ ∃ (action : Act) (next : L) (skipped later : List Act),
-        Scoped.Local.ObservedStep Local.observes action.direction action.peer action.label action.sorts cut next ∧
-        pending = skipped ++ action :: later ∧ ∀ prior ∈ skipped, action.CanOvertake prior := by
-  classical
-  by_cases advances : ∃ (action : Act) (next : L) (skipped later : List Act),
-      Scoped.Local.ObservedStep Local.observes action.direction action.peer action.label action.sorts source next ∧
-      tested = skipped ++ action :: later ∧ ∀ prior ∈ skipped, action.CanOvertake prior
-  · obtain ⟨action, next, skipped, later, step, rfl, canCross⟩ := advances
-    obtain ⟨done, pending, cut, walk, matched, blocked⟩ := maximal_matched_local_run next (skipped ++ later)
-    exact ⟨action :: done, pending, cut, .cons step walk, .advance action skipped later canCross matched, blocked⟩
-  · exact ⟨[], tested, source, .empty, .empty _, advances⟩
-termination_by tested.length
-decreasing_by simp_wf; simp_all [List.length_append]
-
 private theorem head_after_walk [DecidableEq Label]
     {source cut : L} {trace : List Act} (walk : FollowTrace Local.observes trace source cut)
     (guarded : source.guarded) (distinct : source.distinctLabels) :
@@ -151,7 +134,7 @@ theorem exists_error_replacement_of_unmatched_finite_tester [DecidableEq Label]
   obtain ⟨testerNext, testWalk, testEnd⟩ := Follows.split_prefix testerPath
   have testRun := characteristic_run_of_follow_trace testWalk
   have endedTester := exposes_end_of_follows_end testEnd
-  obtain ⟨done, pending, cut, ownWalk, matched, blocked⟩ := maximal_matched_local_run candidate tested
+  obtain ⟨done, pending, cut, ownWalk, matched, blocked⟩ := FollowTrace.exists_maximal_match Local.observes candidate tested
   have ownRun := characteristic_run_of_follow_trace ownWalk
   have deferred : ∀ action ∈ pending, action.direction = .receive :=
     fun action present => testerInputs action ((matched.mem_tested action).mpr (.inr present))

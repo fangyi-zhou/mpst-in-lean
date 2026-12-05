@@ -109,6 +109,59 @@ theorem Prunes.source_path {source : Observe Role Label SortName A} {resolve : D
   · obtain ⟨residual, moved, continues⟩ := chosen.back_step move
     exact .inr ⟨action, residual, head, moved, next, continues, tail⟩
 
+/-- Every finite path of a pruning is an actual path of its source, with
+the residual tree still pruning the source continuation. -/
+theorem Prunes.back_followTrace {source : Observe Role Label SortName A} {resolve : Direction}
+    {state : A} {tree after : BranchTree} {trace : List Act}
+    (pruned : Prunes resolve source state tree) (walk : FollowTrace Tree.observes trace tree after) :
+    ∃ residual, FollowTrace source trace state residual ∧ Prunes resolve source residual after := by
+  induction walk generalizing state with
+  | empty => exact ⟨state, .empty, pruned⟩
+  | cons first _ ih =>
+    obtain ⟨next, step, keeps⟩ := pruned.back_step first
+    obtain ⟨residual, tail, remains⟩ := ih keeps
+    exact ⟨residual, .cons step tail, remains⟩
+
+/-- Maximal matching against a finite tester selects a source run and a
+continuation of the same pruning. At the cut, no step of the pruning
+can consume a further tester action. -/
+theorem Prunes.exists_maximal_match {source : Observe Role Label SortName A} {resolve : Direction}
+    {state : A} {tree : BranchTree} (pruned : Prunes resolve source state tree) (tested : List Act) :
+    ∃ (done pending : List Act) (cut : A) (residual : BranchTree),
+      FollowTrace Tree.observes done tree residual ∧ FollowTrace source done state cut ∧
+      Prunes resolve source cut residual ∧ Refinement.MatchesPrefix done tested pending ∧
+      ¬ ∃ (action : Act) (next : BranchTree) (skipped later : List Act),
+        ObservedStep Tree.observes action.direction action.peer action.label action.sorts residual next ∧
+        pending = skipped ++ action :: later ∧ ∀ prior ∈ skipped, action.CanOvertake prior := by
+  obtain ⟨done, pending, residual, chosen, matched, blocked⟩ :=
+    FollowTrace.exists_maximal_match Tree.observes tree tested
+  obtain ⟨cut, actual, continues⟩ := pruned.back_followTrace chosen
+  exact ⟨done, pending, cut, residual, chosen, actual, continues, matched, blocked⟩
+
+/-- A step in the other direction survives every selection made by the
+pruning. -/
+theorem Prunes.retained_step {source : Observe Role Label SortName A} (functional : source.Functional)
+    {resolve direction : Direction} {state next : A} {tree : BranchTree}
+    {peer : Role} {label : Label} {sorts : List SortName}
+    (pruned : Prunes resolve source state tree) (retains : direction ≠ resolve)
+    (step : ObservedStep source direction peer label sorts state next) :
+    ∃ after, ObservedStep Tree.observes direction peer label sorts tree after ∧
+      Prunes resolve source next after := by
+  obtain ⟨head, observes, choices⟩ := pruned.heads
+  obtain ⟨_, visible, move⟩ := step
+  rw [functional visible observes] at move
+  generalize atHead : tree.head = prunedHead at choices
+  cases choices with
+  | «end» => cases move
+  | select _ =>
+    cases move
+    exact (retains rfl).elim
+  | retain _ menu =>
+    cases move with
+    | choose present =>
+      obtain ⟨⟨_, _, residual⟩, member, rfl, rfl, continues⟩ := menu.forward _ present
+      exact ⟨residual, ⟨_, atHead, .choose member⟩, continues⟩
+
 /-- Resolving one direction retains every maximal path that only uses the
 opposite direction, including paths that revisit recursive states. -/
 theorem Prunes.retained_path {source : Observe Role Label SortName A} (functional : source.Functional)
@@ -122,30 +175,18 @@ theorem Prunes.retained_path {source : Observe Role Label SortName A} (functiona
       ¬ path.Occurs (fun action => action.direction = resolve)
   apply Follows.coinduct Tree.observes related ?_ tree path ⟨state, prunes, follows, avoids⟩
   rintro current linear ⟨state, pruned, walks, absent⟩
-  obtain ⟨head, observes, choices⟩ := pruned.heads
-  generalize atHead : current.head = prunedHead at choices
   rcases (Follows.eq_1 _ _ _).mp walks with ⟨ended, visible⟩ | ⟨action, next, first, step, tail⟩
-  · rw [functional observes visible] at choices
+  · obtain ⟨head, observes, choices⟩ := pruned.heads
+    generalize atHead : current.head = prunedHead at choices
+    rw [functional observes visible] at choices
     cases choices
     exact .inl ⟨ended, atHead⟩
-  · obtain ⟨_, visible, move⟩ := step
-    rw [functional visible observes] at move
-    have different : action.direction ≠ resolve :=
+  · have different : action.direction ≠ resolve :=
       fun same => absent ⟨0, action, first, same⟩
     have tailAbsent : ¬ linear.tail.Occurs (fun action => action.direction = resolve) :=
       fun ⟨index, action, atIndex, same⟩ => absent ⟨index + 1, action, atIndex, same⟩
-    cases choices with
-    | «end» => cases move
-    | select _ =>
-      cases move
-      exact (different rfl).elim
-    | retain _ menu =>
-      obtain ⟨actionDir, actionPeer, label, sorts⟩ := action
-      cases move with
-      | choose present =>
-        obtain ⟨⟨otherLabel, otherSorts, residual⟩, member, rfl, rfl, continues⟩ := menu.forward _ present
-        exact .inr ⟨_, residual, first, ⟨_, atHead, .choose member⟩,
-          next, continues, tail, tailAbsent⟩
+    obtain ⟨residual, taken, continues⟩ := pruned.retained_step functional different step
+    exact .inr ⟨action, residual, first, taken, next, continues, tail, tailAbsent⟩
 
 /-- An action present in the syntax of a validated local type occurs on
 at least one maximal path. -/
