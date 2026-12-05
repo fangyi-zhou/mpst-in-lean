@@ -150,14 +150,8 @@ theorem exists_nonlive_replacement_of_no_draining_extension [DecidableEq Label]
   obtain ⟨execution, begins, fair⟩ := Configuration.exists_fair final
   obtain ⟨erased, erasedBegins, events, implements⟩ :=
     Configuration.execution_preservation execution (begins.symm ▸ finalTyped)
-  apply undrained erased erasedBegins (Configuration.erased_fair fair events implements)
-  intro time channel signature rest queued
-  have concrete := (implements time).2 channel
-  rw [queued] at concrete
-  obtain ⟨message, tail, atHead, same, _⟩ := List.map_eq_cons_iff.mp concrete
-  obtain ⟨later, order, received⟩ := (finalLive execution begins fair).1 time channel message tail atHead
-  refine ⟨later, order, ?_⟩
-  simp [events, received, Event.erase, same]
+  exact undrained erased erasedBegins (Configuration.erased_fair fair events implements)
+    (erased_execution_live (finalLive execution begins fair) events implements).1
 
 /-- A queued head that no fair type continuation receives witnesses a
 concrete process liveness failure in the original accepting context. -/

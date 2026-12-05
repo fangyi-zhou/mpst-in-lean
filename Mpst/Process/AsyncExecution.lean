@@ -94,6 +94,30 @@ def ProcessLive (network : Configuration n Label Value) : Prop :=
   Cfsm.Live Configuration.step Configuration.queues
     (fun state channel => WaitsFor (state.programs channel.receiver) channel.sender) network
 
+/-- Liveness of an individual process execution survives the erasure of
+payload values. Its typing witness relates both queue heads and waiting
+receivers to the corresponding state in the erased execution. -/
+theorem erased_execution_live {run : Cfsm.Execution ProcStep} {erased : Cfsm.Execution TypeStep}
+    (live : run.Live Configuration.queues
+      (fun state channel => WaitsFor (state.programs channel.receiver) channel.sender))
+    (events : ∀ time, erased.events time = (run.events time).map Event.erase)
+    (typed : ∀ time, (run.states time).Implements (erased.states time)) :
+    erased.Live Scoped.Async.Configuration.queues TypeWaitsFor := by
+  constructor
+  · intro time channel signature rest queued
+    have concrete := (typed time).2 channel
+    rw [queued] at concrete
+    obtain ⟨message, tail, head, same, _⟩ := List.map_eq_cons_iff.mp concrete
+    obtain ⟨later, order, received⟩ := live.1 time channel message tail head
+    refine ⟨later, order, ?_⟩
+    simp [events, received, Event.erase, same]
+  · intro time channel waiting
+    obtain ⟨_, _, _, step⟩ := waiting
+    have concrete := ((typed time).1 channel.receiver).receive_exposed step
+    obtain ⟨later, order, message, received⟩ := live.2 time channel concrete
+    refine ⟨later, order, message.erase, ?_⟩
+    simp [events, received, Event.erase]
+
 /-- Every well-typed candidate implementation preserves fair FIFO liveness
 with the peers and queues of an accepting context. -/
 def LiveReplacementAt [DecidableEq Label] (context : Sync.Context n Label Value)

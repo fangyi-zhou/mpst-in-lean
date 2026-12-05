@@ -129,6 +129,21 @@ theorem Typed.send_ready {program : Proc Role Label Value depth} {peer : Role} {
     | send => exact ⟨_, _, hot.step .send⟩
     | cond => cases normal
 
+/-- A type waiting for an input on a channel exposes the same receive
+in any process implementing it. No payload value is needed. -/
+theorem Typed.receive_exposed {program : Proc Role Label Value depth} {peer : Role}
+    {type next : Scoped.Local Role Label SortName depth} {label : Label} {sorts : List SortName}
+    (typed : Typed program type) (enabled : Scoped.Local.Step .receive peer label sorts type next) :
+    ∃ inputs, Exposes program (.recv peer inputs) := by
+  obtain ⟨_, exposed, headStep⟩ := enabled.exposes
+  cases headStep with
+  | select =>
+    obtain ⟨_, hot, headTyping⟩ := typed.exposes exposed
+    have normal := hot.nonConditional
+    cases headTyping with
+    | recv => exact ⟨_, hot⟩
+    | cond => cases normal
+
 private theorem TypedInputs.realizes {inputs : Inputs Role Label Value depth}
     {types : Scoped.Branches (Direction × Role) Label SortName depth}
     {label : Label} {sorts : List SortName} {nextType : Scoped.Local Role Label SortName depth}

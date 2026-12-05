@@ -190,7 +190,7 @@
   [Lean fair scheduling with a common deterministic peer output policy](Mpst/Scoped/AsyncOutputPolicy.lean) ·
   [Lean finite peer replay, input determinacy under refinement, and peer alignment](Mpst/Scoped/AsyncPeerExtension.lean) ·
   [Lean single-input pruning and fair realization of its maximal paths](Mpst/Scoped/AsyncInputPruning.lean) ·
-  [Lean liveness transfer](Mpst/Process/AsyncExecution.lean) ·
+  [Lean FIFO liveness transfer between process executions and their typed erasures](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
   [Lean type-level asynchronous soundness](Mpst/Scoped/AsyncSubtypingSoundness.lean) ·
   [Lean asynchronous replacement soundness for safety and fair liveness](Mpst/Process/AsyncSafety.lean) ·
