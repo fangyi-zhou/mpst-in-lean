@@ -155,7 +155,7 @@
   [Lean preservation of linear refutations](Mpst/Scoped/AsyncRefutationPrefix.lean) ·
   [Lean regular refutation witnesses for finite path families](Mpst/Scoped/AsyncRegularRefutation.lean) ·
   [Lean counterexamples for finite prefixes and common cuts](examples/AsyncPreciseness/Refinement.lean) ·
-  [Lean finite anticipation, FIFO prefix coverage, and their failure witnesses](Mpst/Scoped/AsyncChannelOrder.lean) ·
+  [Lean finite anticipation, FIFO residuals, and their failure witnesses](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean fair rescheduling](Mpst/Scoped/AsyncFairReplay.lean) ·
   [Lean FIFO reordering and receive deferral](Mpst/Theory/FifoQueueReplay.lean) ·

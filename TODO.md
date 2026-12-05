@@ -193,6 +193,7 @@
 193. Handle sends offered by the candidate against a finite receive-only expected endpoint.
 194. Bound the signatures a characteristic peer can receive from the hole when the tester has a finite linear path.
 195. Turn a send sequence outside a finite linear tester’s FIFO prefix into a process liveness failure.
+196. Show that a matched prefix leaves the exact residual of the tester sequence on each FIFO channel.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -200,6 +201,5 @@
 
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
-196. Show that a matched prefix leaves the exact residual of the tester sequence on each FIFO channel.
 197. Distinguish a blocked send after a matched prefix for finite linear testers.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

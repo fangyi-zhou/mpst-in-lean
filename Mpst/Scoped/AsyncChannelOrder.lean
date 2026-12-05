@@ -102,6 +102,68 @@ private theorem Action.off_channel_of_overtaken {early crossed : Act} {key : Dir
     simp [Action.CanOvertake, earlyDir, same, peer] at could
   | receive => simp [Action.CanOvertake, earlyDir, peer] at could
 
+/-- A finite match consumes exactly the performed prefix of each channel.
+The unmatched actions give the exact remaining sequence on that channel. -/
+theorem Refinement.MatchesPrefix.channel_messages_eq [DecidableEq Role] {Message : Type}
+    {performed tested pending : List Act} (matched : Refinement.MatchesPrefix performed tested pending)
+    (key : Direction × Role) (signature : Act → Message) :
+    let pick := fun action : Act => if action.direction = key.1 ∧ action.peer = key.2 then some (signature action) else none
+    tested.filterMap pick = performed.filterMap pick ++ pending.filterMap pick := by
+  let pick := fun action : Act => if action.direction = key.1 ∧ action.peer = key.2 then some (signature action) else none
+  change tested.filterMap pick = performed.filterMap pick ++ pending.filterMap pick
+  induction matched with
+  | empty => rfl
+  | advance action skipped later legal _ ih =>
+    by_cases on : action.OnChannel key
+    · have away : skipped.filterMap pick = [] := by
+        apply List.eq_nil_iff_forall_not_mem.mpr
+        intro message member
+        obtain ⟨prior, present, selected⟩ := List.mem_filterMap.mp member
+        have off : ¬ (prior.direction = key.1 ∧ prior.peer = key.2) :=
+          Action.off_channel_of_overtaken on (legal prior present)
+        simp [pick, off] at selected
+      have picked : pick action = some (signature action) := ite_eq_left on
+      simp only [List.filterMap_append, List.filterMap_cons, picked, away, List.nil_append, List.cons_append] at ih ⊢
+      exact congrArg (signature action :: ·) ih
+    · have picked : pick action = none := ite_eq_right on
+      simpa only [List.filterMap_append, List.filterMap_cons, picked] using ih
+
+/-- If the next send has no legal match, appending its signature to the
+already performed sends produces a sequence outside the tester's FIFO prefix. -/
+theorem Refinement.MatchesPrefix.send_not_prefix_of_blocked [DecidableEq Role]
+    {performed tested pending : List Act} (matched : Refinement.MatchesPrefix performed tested pending)
+    {peer : Role} {label : Label} {sorts : List SortName}
+    (blocked : ¬ ∃ skipped later, pending = skipped ++ ⟨.send, peer, label, sorts⟩ :: later ∧
+      ∀ prior ∈ skipped, (⟨.send, peer, label, sorts⟩ : Act).CanOvertake prior) :
+    let pick := fun action : Act =>
+      if action.direction = .send ∧ action.peer = peer then some (action.label, action.sorts) else none
+    ¬ (performed.filterMap pick ++ [(label, sorts)]) <+: tested.filterMap pick := by
+  let pick := fun action : Act =>
+    if action.direction = .send ∧ action.peer = peer then some (action.label, action.sorts) else none
+  change ¬ (performed.filterMap pick ++ [(label, sorts)]) <+: tested.filterMap pick
+  rintro ⟨tail, expanded⟩
+  have balance : tested.filterMap pick = performed.filterMap pick ++ pending.filterMap pick :=
+    matched.channel_messages_eq (.send, peer) (fun action => (action.label, action.sorts))
+  rw [balance, List.append_assoc] at expanded
+  have head : pending.filterMap pick = (label, sorts) :: tail :=
+    (List.append_cancel_left expanded).symm
+  obtain ⟨skipped, selected, later, shape, invisible, picked, _⟩ :=
+    List.filterMap_eq_cons_iff.mp head
+  have same : selected = (⟨.send, peer, label, sorts⟩ : Act) := by
+    obtain ⟨direction, actor, actualLabel, actualSorts⟩ := selected
+    have fields : (direction = .send ∧ actor = peer) ∧ (actualLabel = label ∧ actualSorts = sorts) := by
+      simpa [pick] using picked
+    obtain ⟨⟨rfl, rfl⟩, rfl, rfl⟩ := fields
+    rfl
+  subst selected
+  apply blocked ⟨skipped, later, shape, ?_⟩
+  intro prior member
+  have off : ¬ (prior.direction = .send ∧ prior.peer = peer) := by
+    simpa [pick] using invisible prior member
+  cases direction : prior.direction with
+  | receive => exact .inl direction
+  | send => exact .inr (fun equal => off ⟨direction, equal.symm⟩)
+
 theorem Refines.channel_prefix_forward {key : Direction × Role} {left right : Linear} {trace : List Act}
     (related : Refines left right) (records : ChannelPrefix key left trace) :
     ChannelPrefix key right trace := by
