@@ -180,7 +180,8 @@
   [Lean peer replay to starvation or an orphan after replacement termination](Mpst/Process/AsyncTerminatedReplay.lean) ·
   [Lean channel-action absence in characteristic peers](Mpst/Scoped/CharacteristicAbsence.lean) ·
   [Lean liveness of characteristic sessions](Mpst/Scoped/CharacteristicLiveness.lean) ·
-  [Lean acceptance of characteristic contexts](Mpst/Process/AsyncCharacteristic.lean) ·
+  [Lean recursion-free representations of unfolded prunings](Mpst/Scoped/RecursionFreePruning.lean) ·
+  [Lean acceptance of characteristic contexts and finite single-input testers](Mpst/Process/AsyncCharacteristic.lean) ·
   [Lean pruning along unbounded runs](Mpst/Scoped/AsyncPruningSchedule.lean) ·
   [Lean realization of FIFO type errors](Mpst/Process/AsyncTypeError.lean) ·
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·

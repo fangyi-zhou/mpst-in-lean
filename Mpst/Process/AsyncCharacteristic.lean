@@ -2,7 +2,7 @@ import Mpst.Process.AsyncSynchronousRefinement
 import Mpst.Process.Characteristic
 import Mpst.Scoped.CharacteristicLiveness
 import Mpst.Scoped.CharacteristicValidation
-import Mpst.Scoped.AsyncRegularDecomposition
+import Mpst.Scoped.RecursionFreePruning
 
 namespace Mpst.Process.Async
 
@@ -104,5 +104,22 @@ theorem exists_characteristic_fifo_context_of_regular_input (value : ∀ sort, V
       projected aligned⟩
   exact .inr ⟨decomposition.receive_reified_sync,
     Scoped.Local.Unambiguous.of_validated expectedValid.1 expectedValid.2.1⟩
+
+/-- An input pruning of a recursion-free expected type gives a finite
+characteristic tester with exactly the selected maximal paths. -/
+theorem exists_finite_characteristic_tester {hole : Fin n} {expected : L}
+    {tree : Scoped.Local.Async.Tree (Fin n) Label SortName}
+    (finite : expected.recursionFree)
+    (valid : expected.guarded ∧ expected.distinctLabels ∧ Scoped.Global.peersDistinct hole expected)
+    (pruned : Scoped.Local.Async.Prunes .receive Scoped.Local.observes expected tree) :
+    ∃ tester : L, tester.recursionFree ∧
+      (tester.guarded ∧ tester.distinctLabels ∧ Scoped.Global.peersDistinct hole tester) ∧
+      Sync.Refines expected tester ∧
+      Scoped.Local.Bisimilar Scoped.Local.Async.Tree.observes Scoped.Local.observes tree tester := by
+  obtain ⟨tester, recursionFree, guarded, labels, peers, bisimilar⟩ :=
+    pruned.exists_finite_representation finite valid.2.1 valid.2.2
+  refine ⟨tester, recursionFree, ⟨guarded, labels, peers⟩, .inr ⟨?_, ?_⟩, bisimilar⟩
+  · exact pruned.receive_sync.trans Scoped.Local.Async.Tree.observes_functional bisimilar.half.sync
+  · exact Scoped.Local.Unambiguous.of_validated valid.1 valid.2.1
 
 end Mpst.Process.Async

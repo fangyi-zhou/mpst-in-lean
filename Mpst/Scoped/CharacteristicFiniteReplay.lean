@@ -58,29 +58,6 @@ private theorem contactTrace_contact {hole active : Fin n} (different : hole ≠
   rw [contactTrace, List.filterMap_cons, characteristicContact_peer, ite_eq_left rfl]
   cases direction <;> rfl
 
-private theorem finite_selection {Guard : Type} [SizeOf Guard] {depth : Nat}
-    {label : Label} {sorts : List SortName} {next : Term Guard Label SortName depth}
-    {branches : Branches Guard Label SortName depth}
-    (selected : branches.Selects label sorts next) (finite : branches.recursionFree) :
-    next.recursionFree ∧ sizeOf next < sizeOf branches := by
-  induction selected with
-  | here =>
-    exact ⟨(Bool.and_eq_true_iff.mp finite).1, by simp [Branches.cons.sizeOf_spec]; omega⟩
-  | there _ ih =>
-    obtain ⟨recursionFree, smaller⟩ := ih (Bool.and_eq_true_iff.mp finite).2
-    exact ⟨recursionFree, by simp [Branches.cons.sizeOf_spec]; omega⟩
-
-private theorem finite_step {source next : L} {direction : Direction} {peer : Fin n}
-    {label : Label} {sorts : List SortName} (step : Local.Step direction peer label sorts source next)
-    (finite : source.recursionFree) : next.recursionFree ∧ sizeOf next < sizeOf source := by
-  cases step with
-  | selectHead => exact ⟨(Bool.and_eq_true_iff.mp finite).1, by simp [Term.branch.sizeOf_spec]; omega⟩
-  | selectTail choice =>
-    obtain ⟨recursionFree, smaller⟩ := finite_selection choice (Bool.and_eq_true_iff.mp finite).2
-    refine ⟨recursionFree, Nat.lt_trans smaller ?_⟩
-    simp [Term.branch.sizeOf_spec] <;> omega
-  | unfold _ => cases finite
-
 /-- In a live replacement execution, all characteristic peers of a
 recursion-free tester follow one complete path of that tester. The
 order of their contacts with the hole records the selected branches. -/
@@ -123,7 +100,7 @@ theorem finite_characteristic_contacts (tester : L) {run : Exec} {hole : Fin n}
     have tailUnique (role : Fin n) (away : role ≠ hole) :
         Local.Unambiguous (((front.suffix stop).states 0).endpoints role) :=
       Async.Configuration.unambiguous_after_run (front.traceBefore_runs stop) role (starts.symm ▸ unique role away)
-    obtain ⟨continues, smaller⟩ := finite_step step finite
+    obtain ⟨continues, smaller⟩ := step.finite_continuation finite
     obtain ⟨last, cut, tested, lastStarts, lastFair, lastSchedule, _, lastLength, lastContacts,
       walked, ended, emptyLast⟩ :=
       finite_characteristic_contacts next (run := front.suffix stop) continues (peersDistinct_step distinct step).2

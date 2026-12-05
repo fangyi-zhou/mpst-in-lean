@@ -19,6 +19,30 @@ mutual
     | _, .cons _ _ next rest => next.recursionFree && rest.recursionFree
 end
 
+private theorem finite_selection {Guard : Type} [SizeOf Guard] {depth : Nat}
+    {label : Label} {sorts : List SortName} {next : Term Guard Label SortName depth}
+    {branches : Branches Guard Label SortName depth}
+    (selected : branches.Selects label sorts next) (finite : branches.recursionFree) :
+    next.recursionFree ∧ sizeOf next < sizeOf branches := by
+  induction selected with
+  | here =>
+    exact ⟨(Bool.and_eq_true_iff.mp finite).1, by simp [Branches.cons.sizeOf_spec]; omega⟩
+  | there _ ih =>
+    obtain ⟨recursionFree, smaller⟩ := ih (Bool.and_eq_true_iff.mp finite).2
+    exact ⟨recursionFree, by simp [Branches.cons.sizeOf_spec]; omega⟩
+
+/-- A recursion-free endpoint step enters a smaller recursion-free continuation. -/
+theorem Local.Step.finite_continuation [SizeOf Role] {source next : Local Role Label SortName 0} {direction : Direction} {peer : Role}
+    {label : Label} {sorts : List SortName} (step : Local.Step direction peer label sorts source next)
+    (finite : source.recursionFree) : next.recursionFree ∧ sizeOf next < sizeOf source := by
+  cases step with
+  | selectHead => exact ⟨(Bool.and_eq_true_iff.mp finite).1, by simp [Term.branch.sizeOf_spec]; omega⟩
+  | selectTail choice =>
+    obtain ⟨recursionFree, smaller⟩ := finite_selection choice (Bool.and_eq_true_iff.mp finite).2
+    refine ⟨recursionFree, Nat.lt_trans smaller ?_⟩
+    simp [Term.branch.sizeOf_spec] <;> omega
+  | unfold _ => cases finite
+
 private abbrev BinderFlags (depth : Nat) := Fin depth → Bool
 
 private theorem extend_flags_mono {depth : Nat} {smaller larger : BinderFlags depth}
@@ -61,6 +85,10 @@ mutual
       exact Bool.and_eq_true_iff.mpr
         ⟨Term.recursionFree_guardedFrom next _ head, Branches.recursionFree_guardedContinuations rest tail⟩
 end
+
+theorem Term.recursionFree_guarded {depth : Nat} {term : Term Guard Label SortName depth}
+    (finite : term.recursionFree) : term.guarded :=
+  term.recursionFree_guardedFrom _ finite
 
 namespace Global
 
