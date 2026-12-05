@@ -13,19 +13,6 @@ open Scoped.Local.Async
 local notation "Act" => Action (Fin n) Label SortName
 local notation "Linear" => Path Act
 
-private theorem characteristic_run_of_follow_trace {trace : List Act} {source target : L}
-    (walk : FollowTrace Local.observes trace source target) :
-    Run Global.localStep (trace.map Global.LocalAction.ofAsyncAction) source target := by
-  induction walk with
-  | empty => exact .empty
-  | cons move _ ih => exact .cons (Local.observes_step_iff.mp move) ih
-
-private theorem toAsyncAction_map {trace : List Act} :
-    (trace.map Global.LocalAction.ofAsyncAction).map Global.LocalAction.toAsyncAction = trace := by
-  induction trace with
-  | nil => rfl
-  | cons action rest ih => exact congrArg (action :: ·) ih
-
 private theorem exposes_end_of_follows_end {type : L} (done : Follows Local.observes type .end) :
     Local.Exposes type .end := by
   rcases (Follows.eq_1 _ _ _).mp done with ⟨_, head⟩ | ⟨_, _, impossible, _⟩
@@ -132,16 +119,16 @@ theorem exists_error_replacement_of_unmatched_finite_tester [DecidableEq Label]
       context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
       Typed program candidate ∧ CanReachError ⟨context.plug program, Cfsm.emptyQueues⟩ := by
   obtain ⟨testerNext, testWalk, testEnd⟩ := Follows.split_prefix testerPath
-  have testRun := characteristic_run_of_follow_trace testWalk
+  have testRun := Global.local_run_of_followTrace testWalk
   have endedTester := exposes_end_of_follows_end testEnd
   obtain ⟨done, pending, cut, ownWalk, matched, blocked⟩ := FollowTrace.exists_maximal_match Local.observes candidate tested
-  have ownRun := characteristic_run_of_follow_trace ownWalk
+  have ownRun := Global.local_run_of_followTrace ownWalk
   have deferred : ∀ action ∈ pending, action.direction = .receive :=
     fun action present => testerInputs action ((matched.mem_tested action).mpr (.inr present))
   have prefixMatch : Refinement.MatchesPrefix
       ((done.map Global.LocalAction.ofAsyncAction).map Global.LocalAction.toAsyncAction)
       ((tested.map Global.LocalAction.ofAsyncAction).map Global.LocalAction.toAsyncAction) pending := by
-    simpa only [toAsyncAction_map] using matched
+    simpa only [Global.LocalAction.map_ofAsyncAction_toAsyncAction] using matched
   rcases head_after_walk ownWalk candidateValid.1 candidateValid.2.1 with
       ended | ⟨direction, peer, label, sorts, residual, ready⟩
   · have leftover : pending ≠ [] := fun same => noComplete ownWalk ended (same ▸ matched)

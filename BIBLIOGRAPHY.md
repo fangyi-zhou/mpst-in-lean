@@ -132,7 +132,9 @@
   or recurse. For a finite linear tester with sends, an output sequence
   outside the permitted FIFO prefix prevents drainage in every continuation
   and gives a concrete process liveness failure. This includes a send with no
-  legal match after a finite matched prefix.
+  legal match after a finite matched prefix. Lean proves fair-liveness
+  preciseness for finite linear expected endpoints with both directions,
+  against arbitrary validated candidates.
   Appendix C.2 motivates regular witnesses. The Lean example checks a
   missing-input refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together
@@ -162,6 +164,7 @@
   [Lean FIFO reordering and receive deferral](Mpst/Theory/FifoQueueReplay.lean) ·
   [Lean matched prefixes, finite refinement, and receive-only obstructions](Mpst/Scoped/AsyncMatchedPrefix.lean) ·
   [Lean finite receive-only operational preciseness](Mpst/Process/AsyncFiniteReceive.lean) ·
+  [Lean finite linear operational preciseness](Mpst/Process/AsyncFiniteLinear.lean) ·
   [Lean FIFO replay of finite SISO prefixes](Mpst/Scoped/AsyncFiniteReplay.lean) ·
   [Lean buffered replay of prefixes of FIFO executions](Mpst/Scoped/AsyncExecutionReplay.lean) ·
   [Lean cofinality of compatible prefixes and maximal replacement paths in fair runs](Mpst/Scoped/AsyncFairPrefix.lean) ·

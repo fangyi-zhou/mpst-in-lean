@@ -432,11 +432,18 @@ theorem characteristic_fifo_defer_pending_inputs {hole : Fin n}
 def LocalAction.ofAsyncAction (action : Act) : LocalAct :=
   (action.direction, action.peer, action.label, action.sorts)
 
-private theorem mapped_actions (trace : List Act) :
+theorem LocalAction.map_ofAsyncAction_toAsyncAction (trace : List Act) :
     (trace.map LocalAction.ofAsyncAction).map LocalAction.toAsyncAction = trace := by
   induction trace with
   | nil => rfl
   | cons action rest ih => simp [LocalAction.ofAsyncAction, LocalAction.toAsyncAction, ih]
+
+theorem local_run_of_followTrace {source target : L} {trace : List Act}
+    (walk : Scoped.Local.Async.FollowTrace Scoped.Local.observes trace source target) :
+    Run localStep (trace.map LocalAction.ofAsyncAction) source target := by
+  induction walk with
+  | empty => exact .empty
+  | cons first _ ih => exact .cons (Scoped.Local.observes_step_iff.mp first) ih
 
 private theorem local_run_of_endpoint_trace {source target : L} {trace : List Act}
     (run : Run (fun action => Scoped.Local.Step action.direction action.peer action.label action.sorts)
@@ -458,7 +465,7 @@ theorem characteristic_fifo_receives_from_linear {tested : List LocalAct} {befor
   rw [characteristicEndpoint, ite_eq_right channel.distinct.symm] at projected
   have localRun := local_run_of_endpoint_trace (Async.Configuration.endpoint_run run channel.receiver)
   have prefixTrace := characteristicPeer_receive_prefix_of_linear channel.distinct.symm distinct projected localRun
-  rw [mapped_actions] at prefixTrace
+  rw [LocalAction.map_ofAsyncAction_toAsyncAction] at prefixTrace
   have view : Async.endpointMessages .receive channel.sender (Async.endpointTrace channel.receiver trace) = _ :=
     Async.endpointMessages_endpointTrace .receive channel trace
   rwa [view] at prefixTrace
@@ -517,11 +524,7 @@ private theorem follows_local_prefix {type : L} {trace : List Act}
     ∃ after, Run localStep (trace.map LocalAction.ofAsyncAction) type after ∧
       Scoped.Local.Async.Follows Scoped.Local.observes after tail := by
   obtain ⟨after, walked, remaining⟩ := follows.split_prefix
-  refine ⟨after, ?_, remaining⟩
-  clear follows remaining
-  induction walked with
-  | empty => exact .empty
-  | cons moved _ ih => exact .cons (Scoped.Local.observes_step_iff.mp moved) ih
+  exact ⟨after, local_run_of_followTrace walked, remaining⟩
 
 private theorem outputs_for_queue_replay (hole blocked : Fin n) {actions : List Act}
     (allowed : ∀ action ∈ actions, action.direction = .send ∧ hole ≠ action.peer ∧ action.peer ≠ blocked)
@@ -599,7 +602,7 @@ theorem characteristic_fifo_before_pending_output {hole : Fin n}
   | @cons _ _ next _ _ output _ =>
     have prefixView := endpointTrace_rounds_hole hole (front.map LocalAction.ofAsyncAction)
       (distinct_in_local_trace earlier peers)
-    rw [mapped_actions] at prefixView
+    rw [LocalAction.map_ofAsyncAction_toAsyncAction] at prefixView
     obtain ⟨reference, residual, samePeers, laterPeers, ordered⟩ :=
       characteristic_fifo_reference peers projected earlier
     have canSend (act : Act) (member : act ∈ extra) :
@@ -687,7 +690,7 @@ theorem characteristic_fifo_refutation_cut {hole : Fin n} {tester candidate : L}
   have matchRuns : Scoped.Local.Async.Refinement.MatchesPrefix
       ((performed.map LocalAction.ofAsyncAction).map LocalAction.toAsyncAction)
       ((tested.map LocalAction.ofAsyncAction).map LocalAction.toAsyncAction) pending := by
-    simpa only [mapped_actions] using matched
+    simpa only [LocalAction.map_ofAsyncAction_toAsyncAction] using matched
   obtain ⟨first, remaining, cut, finalPeers, reached, atCut, queueRun, pendingOrder, expectedPeers, peerRuns⟩ :=
     characteristic_fifo_matched_cut peers atHole projected testRun ownRun matchRuns
   exact ⟨first, remaining, cut, finalPeers, testerTail, leftTail, rightTail, reached,
