@@ -149,6 +149,8 @@
   non-subtyping. A checked three-state graph has two endpoints that fail
   asynchronous subtyping. For every pair of their prunings, uniform finite
   cuts fail to preserve all the path refutations under these suffix restrictions.
+  The graph still gives a fair FIFO liveness counterexample by using its
+  reified expected endpoint as the characteristic tester.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·

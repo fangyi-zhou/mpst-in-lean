@@ -2,6 +2,7 @@ import Mpst.Scoped.AsyncChannelOrder
 import Mpst.Scoped.AsyncRefutationPrefix
 import Mpst.Scoped.AsyncPruningSchedule
 import Mpst.Scoped.AsyncRegularDecomposition
+import Mpst.Process.AsyncRecursiveRefutation
 
 namespace Mpst.Examples.AsyncPreciseness
 
@@ -269,6 +270,32 @@ theorem delayedWrongPong_has_no_uniform_cuts : delayGraph.WellFormed ∧
     exact ⟨delayedWrongPong leftDepth, Path.cons notice pongForever, delayedNotice leftDepth,
       Path.cons notice pongForever,
       kept, follows, removesWrongPong leftDepth, sameAtCut rightDepth _, delayedNotice_refines leftDepth⟩
+
+open Mpst.Process (characteristic_typed)
+
+/-- The graph with no uniform cuts still gives a fair FIFO liveness
+counterexample through its characteristic programs. -/
+theorem delayedWrongPong_nonlive_replacement :
+    ∃ context : Mpst.Process.Sync.Context 3 String (fun _ : Unit => Unit),
+      context.hole = 0 ∧
+      Mpst.Process.Async.Accepts context Mpst.Cfsm.emptyQueues (delayGraph.reify .notify) ∧
+      ¬ Mpst.Process.Async.LiveReplacementAt context Mpst.Cfsm.emptyQueues
+        (delayGraph.reify .delay) (delayGraph.reify .notify) := by
+  have valid (state : DelayState) : (delayGraph.reify state).guarded ∧ (delayGraph.reify state).distinctLabels ∧
+      Mpst.Scoped.Global.peersDistinct 0 (delayGraph.reify state) :=
+    ⟨delayGraph.reify_guarded state, delayGraph.reify_distinct delayedWrongPong_has_no_uniform_cuts.1 state,
+      delayGraph.reify_peersDistinct 0 (by
+        intro state direction peer first rest visible
+        cases state <;> cases visible <;> decide) state⟩
+  apply Mpst.Process.Async.exists_nonlive_replacement_of_separating_tester
+    (candidate := delayGraph.reify .delay) (policy := delayGraph.reify .delay)
+    (tester := delayGraph.reify .notify) (fun _ => ())
+    (characteristic_typed (fun _ => ()) _) (characteristic_typed (fun _ => ()) _)
+    (valid .delay) (valid .notify) (valid .notify) (.inl rfl)
+  intro first last walks tested
+  exact delayRejects
+    (walks.of_bisimilar Mpst.Scoped.Local.observes_functional (delayGraph.reify_bisimilar _))
+    (tested.of_bisimilar Mpst.Scoped.Local.observes_functional (delayGraph.reify_bisimilar _))
 
 private def stop : Event := ⟨.send, 1, "Stop", []⟩
 
