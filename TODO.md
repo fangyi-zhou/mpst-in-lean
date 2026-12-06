@@ -239,6 +239,10 @@
 242. Derive fair replacement liveness from the paths executed by send-only typed programs.
 243. Exhibit a recursive type comparison whose alternating controls skip every data send in the expected path.
 246. Match every eventually constant producer word against the scheduler by comparing their FIFO channel projections.
+240. Exhibit a recursive comparison that requires changes in output choice beyond those expressible by syntax-directed process typing.
+244. Show that every typed producer execution in task 243 eventually repeats one control and data pair.
+245. Prove fair-liveness replacement for the producer in every accepting context.
+96. Refute general asynchronous operational completeness for fair-liveness replacement with the current process typing. Task 182 separately refutes completeness for finite-error safety.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -248,7 +252,3 @@
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections. Task 207 covers recursion-free testers.
 216. Determine which recursive refutations admit bounded output policies and which require unbounded policies.
-240. Check whether recursive refutations can require output choices that alternate across visits to the same binder.
-244. Show that each typed implementation of the candidate in task 243 eventually repeats a control and data pair.
-245. Show that the eventual control repetition suffices for fair-liveness replacement in every accepting context.
-96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

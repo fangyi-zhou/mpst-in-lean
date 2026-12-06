@@ -29,6 +29,16 @@ coinductive_fixpoint monotonicity by
   · exact .inl ended
   · exact .inr ⟨action, next, head, step, implies _ _ continues⟩
 
+/-- A send commits the first action of every execution path and fixes
+the process that executes the remaining path. -/
+theorem ExecutesPath.starts_with_send {program after : P} {peer : Role} {message : Message Label Value}
+    {path : Trace} (runs : ExecutesPath program path) (move : Step peer message .send program after) :
+    path.atIndex 0 = some (LocalAction.toAsyncAction (.send, peer, message)) ∧ ExecutesPath after path.tail := by
+  rcases (ExecutesPath.eq_1 _ _).mp runs with ⟨_, ended⟩ | ⟨⟨direction, otherPeer, actual⟩, next, head, first, tail⟩
+  · cases ended.step_iff.mp move
+  · obtain ⟨rfl, rfl, rfl, rfl⟩ := move.send_deterministic rfl first
+    exact ⟨head, tail⟩
+
 /-- Executing a program gives a maximal path of every local type it implements. -/
 theorem ExecutesPath.typed_follows {program : P} {path : Trace} {type : L}
     (executed : ExecutesPath program path) (typed : Typed program type) :

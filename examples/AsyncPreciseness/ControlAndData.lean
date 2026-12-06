@@ -1,4 +1,4 @@
-import Mpst.Process.AsyncSafety
+import Mpst.Process.AsyncCharacteristic
 import Mpst.Scoped.AsyncRegularDecomposition
 
 namespace Mpst.Examples.AsyncPreciseness.ControlAndData
@@ -369,5 +369,230 @@ theorem eventual_controls_refine {word : Nat → Bool} (constant : EventuallyCon
           have empty := rounds_no_other_channels word _ 0 controlChannel dataChannel recorded
           rw [empty]
           exact .empty
+
+open Process (ExecutesPath Message Proc Step Typed)
+
+private abbrev Program := Proc (Fin 3) Bool Value
+private abbrev Msg := Message Bool Value
+
+private def controlMessage (bit : Bool) : Msg := ⟨bit, [], ()⟩
+private def dataMessage : Msg := ⟨false, [], ()⟩
+
+private def Round (bit : Bool) (before after : Program 0) : Prop :=
+  ∃ middle, Step 1 (controlMessage bit) .send before middle ∧ Step 2 dataMessage .send middle after
+
+private def SendsFrom (program reference : Program 0) : Prop :=
+  ∀ {peer message after}, Step peer message .send reference after → Step peer message .send program after
+
+private theorem Round.precompose {bit : Bool} {program after lifted : Program 0}
+    (round : Round bit program after) (starts : SendsFrom lifted program) : Round bit lifted after := by
+  obtain ⟨middle, controlStep, dataStep⟩ := round
+  exact ⟨middle, starts controlStep, dataStep⟩
+
+private theorem variable_sends {replacement : Program 0} :
+    ∀ {program : Program 1}, Typed program (.var 0 : Scoped.Local (Fin 3) Bool Unit 1) →
+      SendsFrom (program.substitute (Fin.cases replacement Proc.var)) replacement
+  | _, .var => id
+  | _, .cond (test := true) yes _ => fun move => .condTrue (variable_sends yes move)
+  | _, .cond (test := false) _ no => fun move => .condFalse (variable_sends no move)
+
+private theorem selected_data {tail next : Scoped.Local (Fin 3) Bool Unit depth} {message : Msg}
+    (selected : Scoped.Branches.Selects message.label message.sorts next (.cons false [] tail .nil)) :
+    message = dataMessage ∧ next = tail := by
+  obtain ⟨label, sorts, payload⟩ := message
+  cases selected with
+  | here =>
+    cases payload
+    exact ⟨rfl, rfl⟩
+  | there impossible => cases impossible
+
+private theorem selected_control {tail next : Scoped.Local (Fin 3) Bool Unit depth} {message : Msg}
+    (selected : Scoped.Branches.Selects message.label message.sorts next (.cons false [] tail (.cons true [] tail .nil))) :
+    ∃ bit, message = controlMessage bit ∧ next = tail := by
+  obtain ⟨label, sorts, payload⟩ := message
+  cases selected with
+  | here =>
+    cases payload
+    exact ⟨false, rfl, rfl⟩
+  | there later =>
+    cases later with
+    | here =>
+      cases payload
+      exact ⟨true, rfl, rfl⟩
+    | there impossible => cases impossible
+
+private theorem open_data (replacement : Program 0) :
+    ∀ {program : Program 1}, Typed program (dataBranch (.var 0)) →
+      ∃ after, Step 2 dataMessage .send (program.substitute (Fin.cases replacement Proc.var)) after ∧ SendsFrom after replacement
+  | _, .send selected next => by
+    obtain ⟨rfl, rfl⟩ := selected_data selected
+    exact ⟨_, .send, variable_sends next⟩
+  | _, .cond (test := true) yes _ => by
+    obtain ⟨after, move, returns⟩ := open_data replacement yes
+    exact ⟨after, .condTrue move, returns⟩
+  | _, .cond (test := false) _ no => by
+    obtain ⟨after, move, returns⟩ := open_data replacement no
+    exact ⟨after, .condFalse move, returns⟩
+
+private theorem open_control (replacement : Program 0) :
+    ∀ {program : Program 1}, Typed program producerBody →
+      ∃ bit after, Round bit (program.substitute (Fin.cases replacement Proc.var)) after ∧ SendsFrom after replacement
+  | _, .send selected next => by
+    obtain ⟨bit, rfl, rfl⟩ := selected_control selected
+    obtain ⟨after, move, returns⟩ := open_data replacement next
+    exact ⟨bit, after, ⟨_, .send, move⟩, returns⟩
+  | _, .cond (test := true) yes _ => by
+    obtain ⟨bit, after, round, returns⟩ := open_control replacement yes
+    exact ⟨bit, after, round.precompose (fun move => .condTrue move), returns⟩
+  | _, .cond (test := false) _ no => by
+    obtain ⟨bit, after, round, returns⟩ := open_control replacement no
+    exact ⟨bit, after, round.precompose (fun move => .condFalse move), returns⟩
+
+private inductive RepeatsRounds : Program 0 → Prop where
+  | steady : Round bit program cycle → Round bit cycle cycle → RepeatsRounds program
+  | advance : Round bit program after → RepeatsRounds after → RepeatsRounds program
+
+private theorem RepeatsRounds.precompose {program lifted : Program 0}
+    (rounds : RepeatsRounds program) (starts : SendsFrom lifted program) : RepeatsRounds lifted := by
+  cases rounds with
+  | steady first loops => exact .steady (first.precompose starts) loops
+  | advance first later => exact .advance (first.precompose starts) later
+
+mutual
+  private theorem typed_producer_repeats : ∀ {program : Program 0}, Typed program producer → RepeatsRounds program
+    | _, .mu (body := programBody) body => by
+      obtain ⟨_, after, round, returns⟩ := open_control (.mu programBody) body
+      have first : Round _ (.mu programBody) after := round.precompose (fun move => .unfold move)
+      exact .steady first (first.precompose returns)
+    | _, .roll body => (typed_control_repeats body).precompose (fun move => .roll move)
+    | _, .cond (test := true) yes _ => (typed_producer_repeats yes).precompose (fun move => .condTrue move)
+    | _, .cond (test := false) _ no => (typed_producer_repeats no).precompose (fun move => .condFalse move)
+
+  private theorem typed_control_repeats :
+      ∀ {program : Program 0}, Typed program (controls (dataBranch producer) (dataBranch producer)) →
+        RepeatsRounds program
+    | _, .send selected next => by
+      obtain ⟨_, rfl, rfl⟩ := selected_control selected
+      obtain ⟨after, sendData, repeats⟩ := typed_data_repeats next
+      exact .advance ⟨_, .send, sendData⟩ repeats
+    | _, .cond (test := true) yes _ => (typed_control_repeats yes).precompose (fun move => .condTrue move)
+    | _, .cond (test := false) _ no => (typed_control_repeats no).precompose (fun move => .condFalse move)
+
+  private theorem typed_data_repeats :
+      ∀ {program : Program 0}, Typed program (dataBranch producer) →
+        ∃ after, Step 2 dataMessage .send program after ∧ RepeatsRounds after
+    | _, .send selected next => by
+      obtain ⟨rfl, rfl⟩ := selected_data selected
+      exact ⟨_, .send, typed_producer_repeats next⟩
+    | _, .cond (test := true) yes _ => by
+      obtain ⟨after, move, repeats⟩ := typed_data_repeats yes
+      exact ⟨after, .condTrue move, repeats⟩
+    | _, .cond (test := false) _ no => by
+      obtain ⟨after, move, repeats⟩ := typed_data_repeats no
+      exact ⟨after, .condFalse move, repeats⟩
+end
+
+private theorem Round.read {word : Bool} {program after : Program 0} {path : Linear}
+    (round : Round word program after) (runs : ExecutesPath program path) :
+    path.atIndex 0 = some (control word) ∧ path.atIndex 1 = some data ∧ ExecutesPath after path.tail.tail := by
+  obtain ⟨_, sendControl, sendData⟩ := round
+  obtain ⟨first, continues⟩ := runs.starts_with_send sendControl
+  obtain ⟨second, remaining⟩ := continues.starts_with_send sendData
+  exact ⟨first, second, remaining⟩
+
+private def ReadsWord (path : Linear) (word : Nat → Bool) : Prop :=
+  ∀ index, path.atIndex (2 * index) = some (control (word index)) ∧ path.atIndex (2 * index + 1) = some data
+
+private theorem steady_reads_word {bit : Bool} {program cycle : Program 0} {path : Linear}
+    (first : Round bit program cycle) (loops : Round bit cycle cycle)
+    (runs : ExecutesPath program path) : ReadsWord path (fun _ => bit) := by
+  intro index
+  induction index generalizing program path with
+  | zero => exact ⟨(first.read runs).1, (first.read runs).2.1⟩
+  | succ index ih =>
+    simpa only [Path.tail, Nat.mul_succ] using ih loops (first.read runs).2.2
+
+private theorem RepeatsRounds.reads_word {program : Program 0} {path : Linear}
+    (repeats : RepeatsRounds program) (runs : ExecutesPath program path) :
+    ∃ word, EventuallyConstant word ∧ ReadsWord path word := by
+  induction repeats generalizing path with
+  | @steady bit program cycle first loops =>
+    exact ⟨fun _ => bit, ⟨0, bit, fun _ _ => rfl⟩, steady_reads_word first loops runs⟩
+  | @advance bit program after first later ih =>
+    have walked := first.read runs
+    obtain ⟨word, ⟨bound, stable, constant⟩, reads⟩ := ih walked.2.2
+    let extended (index : Nat) : Bool := match index with
+      | 0 => bit
+      | i + 1 => word i
+    refine ⟨extended, ⟨bound + 1, stable, ?_⟩, ?_⟩
+    · intro index lower
+      cases index with
+      | zero => omega
+      | succ index => exact constant index (Nat.le_of_succ_le_succ lower)
+    · intro index
+      cases index with
+      | zero => exact ⟨walked.1, walked.2.1⟩
+      | succ index => simpa only [Path.tail, Nat.mul_succ, extended] using reads index
+
+private theorem rounds_reads_word (word : Nat → Bool) (start : Nat) :
+    ReadsWord (rounds word (fun _ => true) start) (fun index => word (start + index)) := by
+  intro index
+  induction index generalizing start with
+  | zero =>
+    rw [rounds_cons]
+    exact ⟨rfl, rfl⟩
+  | succ index ih =>
+    rw [rounds_cons]
+    simpa only [Nat.mul_succ, Nat.add_assoc, Nat.add_comm 1 index, ite_true, Path.cons] using ih (start + 1)
+
+/-- Every maximal path executed by a typed producer sends control and data
+in pairs and eventually repeats the same control label. -/
+theorem typed_producer_eventual_controls {program : Program 0} {path : Linear}
+    (typed : Typed program producer) (runs : ExecutesPath program path) :
+    ∃ word, EventuallyConstant word ∧ path = rounds word (fun _ => true) 0 := by
+  obtain ⟨word, stable, reads⟩ := (typed_producer_repeats typed).reads_word runs
+  refine ⟨word, stable, Path.ext (funext fun index => ?_)⟩
+  have scheduled := rounds_reads_word word 0 (index / 2)
+  by_cases even : index % 2 = 0
+  · have atControl : index = 2 * (index / 2) := by omega
+    rw [atControl]
+    exact (reads (index / 2)).1.trans (by simpa only [Nat.zero_add] using scheduled.1.symm)
+  · have atData : index = 2 * (index / 2) + 1 := by omega
+    rw [atData]
+    exact (reads (index / 2)).2.trans scheduled.2.symm
+
+/-- Async subtyping fails, but all syntax-directed typed replacements
+preserve FIFO liveness in every accepting context and queue environment. -/
+theorem control_and_data_refute_operational_completeness :
+    ¬ AsyncSubtype producer expected ∧
+      ∀ (context : Process.Sync.Context 3 Bool Value), context.hole = 0 →
+        ∀ queues, Process.Async.LiveReplacementAt context queues producer expected := by
+  refine ⟨alternating_controls_refute_subtyping, fun context atHole queues => ?_⟩
+  apply Process.Async.liveReplacementAt_of_send_paths
+    ⟨producer_valid.1, producer_valid.2.1, atHole.symm ▸ producer_valid.2.2⟩ producer_sends
+  intro program path typed runs tree pruned
+  obtain ⟨word, stable, rfl⟩ := typed_producer_eventual_controls typed runs
+  have follows := (scheduled_follows word).of_bisimilar scheduler.observe_functional
+    (scheduler.reify_bisimilar scheduler.start).symm
+  refine ⟨_, pruned.retained_path Local.observes_functional follows ?_, eventual_controls_refine stable⟩
+  rintro ⟨index, action, seen, receives⟩
+  rcases rounds_action word (controlMatches word) 0 index seen with rfl | ⟨bit, rfl⟩ <;> cases receives
+
+/-- A validated recursive pair refutes completeness for the existing
+syntax-directed process calculus. The expected endpoint has an accepting
+characteristic context, and the liveness result covers all contexts. -/
+theorem asynchronous_operational_completeness_fails :
+    ∃ candidate expected : Endpoint,
+      (candidate.guarded ∧ candidate.distinctLabels ∧ Scoped.Global.peersDistinct 0 candidate) ∧
+      (expected.guarded ∧ expected.distinctLabels ∧ Scoped.Global.peersDistinct 0 expected) ∧
+      (∃ context : Process.Sync.Context 3 Bool Value,
+        context.hole = 0 ∧ Process.Async.Accepts context Cfsm.emptyQueues expected) ∧
+      ¬ AsyncSubtype candidate expected ∧
+      ∀ (context : Process.Sync.Context 3 Bool Value), context.hole = 0 →
+        ∀ queues, Process.Async.LiveReplacementAt context queues candidate expected :=
+  ⟨producer, expected, producer_valid, expected_valid,
+    Process.Async.exists_characteristic_fifo_context (fun _ => ())
+      expected_valid.1 expected_valid.2.1 expected_valid.2.2,
+    control_and_data_refute_operational_completeness⟩
 
 end Mpst.Examples.AsyncPreciseness.ControlAndData

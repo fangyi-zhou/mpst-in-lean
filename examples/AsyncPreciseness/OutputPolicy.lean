@@ -82,33 +82,25 @@ end
 
 private def sent (message : Msg) : Event := ⟨.send, 1, message.label, message.sorts⟩
 
-private theorem send_path_head {program after : P 0} {message : Msg} {path : Path Event}
-    (move : Step 1 message .send program after) (runs : ExecutesPath program path) :
-    path.atIndex 0 = some (sent message) ∧ ExecutesPath after path.tail := by
-  rcases (ExecutesPath.eq_1 _ _).mp runs with ⟨_, ended⟩ | ⟨⟨direction, peer, actual⟩, next, head, first, tail⟩
-  · cases ended.step_iff.mp move
-  · obtain ⟨rfl, rfl, rfl, rfl⟩ := move.send_deterministic rfl first
-    exact ⟨head, tail⟩
-
 private theorem repeat_send {program : P 0} {message : Msg} {path : Path Event}
     (repeats : Step 1 message .send program program) (runs : ExecutesPath program path) (index : Nat) :
     path.atIndex index = some (sent message) := by
   induction index generalizing path with
-  | zero => exact (send_path_head repeats runs).1
-  | succ index ih => exact ih (send_path_head repeats runs).2
+  | zero => exact (runs.starts_with_send repeats).1
+  | succ index ih => exact ih (runs.starts_with_send repeats).2
 
 private theorem EventuallyRepeatsSend.eventually_constant {program : P 0} {path : Path Event}
     (settled : EventuallyRepeatsSend program) (runs : ExecutesPath program path) :
     ∃ start event, ∀ index ≥ start, path.atIndex index = some event := by
   induction settled generalizing path with
   | @steady msg _ _ first repeats =>
-    obtain ⟨head, tail⟩ := send_path_head first runs
+    obtain ⟨head, tail⟩ := runs.starts_with_send first
     refine ⟨0, sent msg, fun index _ => ?_⟩
     cases index with
     | zero => exact head
     | succ index => exact repeat_send repeats tail index
   | advance first _ ih =>
-    obtain ⟨start, event, later⟩ := ih (send_path_head first runs).2
+    obtain ⟨start, event, later⟩ := ih (runs.starts_with_send first).2
     refine ⟨start + 1, event, fun index reached => ?_⟩
     cases index with
     | zero => omega

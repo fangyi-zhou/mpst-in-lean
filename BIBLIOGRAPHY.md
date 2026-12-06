@@ -143,8 +143,7 @@
   use only suffix action keys that coexist on some original suffix. The
   resulting characteristic tester can use a different covering suffix for
   each path. Each failed linear refinement has finite prefix observations
-  and suffix action-absence
-  constraints sufficient to preserve the failure. When each pruning has finitely
+  and suffix action-absence constraints sufficient to preserve the failure. When each pruning has finitely
   many maximal paths, common finite cuts give finite graph witnesses of
   non-subtyping. A checked three-state graph has two endpoints that fail
   asynchronous subtyping. For every pair of their prunings, uniform finite
@@ -159,7 +158,11 @@
   recursive endpoint eventually repeats one send. A separate control and data
   example compares two send-only endpoints. Alternating control labels refute
   subtyping, while eventually constant control streams have matching FIFO
-  projections and refine the scheduler.
+  projections and refine the scheduler. Every program typed at the producer
+  eventually repeats one control label. Lean proves that the producer
+  preserves fair FIFO liveness in every accepting context, including for
+  arbitrary queues admitted by the context. This refutes general
+  operational completeness for the repository’s syntax-directed typing.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·
@@ -178,7 +181,7 @@
   [Lean regular refutation witnesses for finite path families](Mpst/Scoped/AsyncRegularRefutation.lean) ·
   [Lean counterexamples for finite prefixes and common cuts](examples/AsyncPreciseness/Refinement.lean) ·
   [Lean two-state alternating pruning and its typed implementation limit](examples/AsyncPreciseness/OutputPolicy.lean) ·
-  [Lean control and data refinement proof and refutation for control and data streams](examples/AsyncPreciseness/ControlAndData.lean) ·
+  [Lean counterexample to general operational completeness for fair FIFO liveness](examples/AsyncPreciseness/ControlAndData.lean) ·
   [Lean finite anticipation and send-only refinement from FIFO channel projections](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean fair rescheduling and preservation of FIFO liveness](Mpst/Scoped/AsyncFairReplay.lean) ·

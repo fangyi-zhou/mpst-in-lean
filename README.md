@@ -88,6 +88,7 @@ to serialize either result with `Lean.toJson`.
 | Asynchronous core | Send and receive are distinct events. The global semantics records pending selections, and runtime projection relates them to local types with directed FIFO queues. Forward and backward simulation preserve the relation on residual configurations. [Global semantics](Mpst/Scoped/Async.lean) · [Queue projection](Mpst/Scoped/AsyncQueueProjection.lean) · [Trace correspondence](Mpst/Scoped/AsyncCompleteness.lean) |
 | CFSM compilation | `compileLocal_bisimulation` matches a compiled machine to its local type, including recursive back edges. `compiled_traces_iff` and `full_compiled_traces_iff` give exact finite send/receive trace correspondence between a closed global type and its successfully projected and compiled machines, starting with empty, unbounded FIFO queues. [Compiler proof](Mpst/Theory/CompileCfsm.lean) · [Network theorems](Mpst/Scoped/CompiledTraces.lean) |
 | Endpoint processes | `Step.preservation` and `Configuration.step_preservation` cover endpoint and network steps. After erasing values to sorts, every finite process run is admitted by its global type and compiled CFSM network under the projection, typing, and compilation hypotheses. [Typing](Mpst/Process/Typing.lean) · [FIFO network](Mpst/Process/Network.lean) · [Conformance](Mpst/Process/Conformance.lean) |
+| Subtyping | Synchronous subtyping is operationally precise for validated endpoints that address distinct peers. Asynchronous subtyping preserves fair FIFO liveness. The converse fails for the syntax-directed process typing, which can require a program to repeat one send choice at a recursion binder. [Synchronous proof](Mpst/Process/SyncFailure.lean) · [Asynchronous soundness](Mpst/Process/AsyncSafety.lean) · [Completeness counterexample](examples/AsyncPreciseness/ControlAndData.lean) |
 
 The repository also contains the port of the recursion-free synchronous Agda
 fragment and its synchronous automaton correspondence. The ICALP 2013 development
@@ -114,6 +115,7 @@ derivation. [Process syntax](Mpst/Process/Syntax.lean) · [Typing](Mpst/Process/
 | [Independent loops](examples/IndependentLoops/Proof.lean) | Two disjoint communication pairs can interleave under a shared recursion binder, subject to per-channel FIFO order. |
 | [Full merge](examples/FullMerge/README.md) | Checked counterexamples for pruning outputs and for a wider coinductive projection that admits an extra finite prefix. |
 | [Recursive process round trip](examples/ProcessRoundTrip/RoundTrip.lean) | A server computes its response from a received value. Lean checks both responses, two successive rounds, and FIFO ordering for messages with the same label and sorts. |
+| [Control and data](examples/AsyncPreciseness/ControlAndData.lean) | Alternating control labels refute asynchronous subtyping, while every typed replacement preserves fair FIFO liveness. |
 
 Run the recursive pipeline walkthrough, check the process example, and run the
 regression tests.
