@@ -125,7 +125,7 @@ variable [DecidableEq Label] [DecidableEq SortName]
 
 private def allSame {depth : Nat} (first : L depth) : LBranches depth → Bool
   | .nil => true
-  | .cons _ _ next rest => decide (Local.erase first = Local.erase next) && allSame first rest
+  | .cons _ _ next rest => decide (first = next) && allSame first rest
 
 private def bindLocal {depth : Nat} (body : L (depth + 1)) : L depth :=
   match body with
@@ -470,7 +470,7 @@ private theorem allSame_cons {depth : Nat} {first other : CLocal depth}
     (checked : allSame first (.cons label sorts other rest) = true) :
     first = other ∧ allSame first rest = true := by
   simp only [allSame, Bool.and_eq_true, decide_eq_true_eq] at checked
-  exact ⟨Local.erase_injective checked.1, checked.2⟩
+  exact checked
 
 private theorem candidate_branches (role : Fin n) : ∀ {depth : Nat} (rest : CGBranches depth)
     {types : CLBranches depth} {globals : Fin depth → CGlobal 0} {locals : Fin depth → CLocal 0},
@@ -656,11 +656,11 @@ private theorem allSame_erased {depth : Nat} (first : L depth) : ∀ rest : LBra
     allSame first rest = ((Local.eraseBranches rest).map (·.2.2)).all (fun next => decide (next = Local.erase first))
   | .nil => rfl
   | .cons _ _ next rest => by
-    have symmetric : decide (Local.erase first = Local.erase next) =
-        decide (Local.erase next = Local.erase first) := by
-      by_cases same : Local.erase first = Local.erase next
-      · exact (decide_eq_true same).trans (decide_eq_true same.symm).symm
-      · exact (decide_eq_false same).trans (decide_eq_false (Ne.symm same)).symm
+    have symmetric : decide (first = next) = decide (Local.erase next = Local.erase first) := by
+      by_cases same : first = next
+      · subst next
+        simp
+      · exact (decide_eq_false same).trans (decide_eq_false (fun erased => same (Local.erase_injective erased.symm))).symm
     simp only [allSame, Local.eraseBranches, List.map_cons, List.all_cons, symmetric, allSame_erased first rest]
 
 private theorem projectChoice_erase {depth : Nat} (role : Role) (channel : Channel Role)

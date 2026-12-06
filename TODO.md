@@ -248,6 +248,8 @@
 
 247. Remove the unscoped Scribble control and its duplicate desugaring proofs.
 
+251. Check plain-merge equality directly on intrinsically scoped endpoints.
+
 ## To do
 
 248. Port the retained synchronous projection correspondence to intrinsically scoped terms.

@@ -20,10 +20,13 @@ mutual
         Branches Guard Label SortName depth
 end
 
+deriving instance DecidableEq for Term, Branches
+
 structure Channel (Role : Type) where
   sender : Role
   receiver : Role
   distinct : sender ≠ receiver
+  deriving DecidableEq
 
 abbrev Global (Role Label SortName : Type) := Term (Channel Role) Label SortName
 
