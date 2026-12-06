@@ -156,7 +156,10 @@
   in the other directions. The two-state alternating output example
   also checks a limit of syntax-directed process typing. Every finite
   prefix has a typed implementation, while every typed process at the
-  recursive endpoint eventually repeats one send.
+  recursive endpoint eventually repeats one send. A separate control and data
+  example compares two send-only endpoints. Alternating control labels refute
+  subtyping, while eventually constant control streams have matching FIFO
+  projections and refine the scheduler.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·
@@ -175,7 +178,7 @@
   [Lean regular refutation witnesses for finite path families](Mpst/Scoped/AsyncRegularRefutation.lean) ·
   [Lean counterexamples for finite prefixes and common cuts](examples/AsyncPreciseness/Refinement.lean) ·
   [Lean two-state alternating pruning and its typed implementation limit](examples/AsyncPreciseness/OutputPolicy.lean) ·
-  [Lean control and data subtyping counterexample under alternating control labels](examples/AsyncPreciseness/ControlAndData.lean) ·
+  [Lean control and data refinement proof and refutation for control and data streams](examples/AsyncPreciseness/ControlAndData.lean) ·
   [Lean finite anticipation and send-only refinement from FIFO channel projections](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean fair rescheduling and preservation of FIFO liveness](Mpst/Scoped/AsyncFairReplay.lean) ·

@@ -77,16 +77,26 @@ private theorem remove_off {action : Act} (off : ¬ action.OnChannel key) (skipp
     · rw [Path.prepend_cons, Path.prepend_cons, cons_off on, cons_off on]
       exact ih
 
+/-- A recorded channel action occurs with its full signature in the path. -/
+theorem mem_occurs {path : Linear} {trace : List Act} {action : Act}
+    (records : ChannelPrefix key path trace) (present : action ∈ trace) :
+    action.OnChannel key ∧ path.Occurs (· = action) := by
+  induction records with
+  | empty => cases present
+  | take on _ ih =>
+    rcases List.mem_cons.mp present with rfl | later
+    · exact ⟨on, Path.occurs_cons.mpr (.inl rfl)⟩
+    · obtain ⟨onChannel, occurs⟩ := ih later
+      exact ⟨onChannel, Path.occurs_cons.mpr (.inr occurs)⟩
+  | skip _ _ ih =>
+    obtain ⟨onChannel, occurs⟩ := ih present
+    exact ⟨onChannel, Path.occurs_cons.mpr (.inr occurs)⟩
+
 private theorem head_occurs {path : Linear} {first : Act} {tail : List Act}
     (records : ChannelPrefix key path (first :: tail)) :
     path.Occurs (fun action => action.OnChannel key) := by
-  generalize shape : first :: tail = trace at records
-  induction records with
-  | empty => cases shape
-  | take on _ _ => exact ⟨0, _, rfl, on⟩
-  | skip _ _ ih =>
-    obtain ⟨i, action, present, on⟩ := ih shape
-    exact ⟨i + 1, action, present, on⟩
+  obtain ⟨on, index, _, present, rfl⟩ := records.mem_occurs List.mem_cons_self
+  exact ⟨index, _, present, on⟩
 
 end ChannelPrefix
 
