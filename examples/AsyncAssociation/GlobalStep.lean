@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationCounting
+import Mpst.Scoped.AsyncAssociationBalanced
 
 namespace Mpst.Examples.AsyncAssociation
 
@@ -83,5 +83,25 @@ private def disagreeingCounts : Runtime :=
     (.cons "Right" [] .end .nil)
 
 example : count (Global.channel data) disagreeingCounts = none := by decide
+
+private def unbalancedLoop : Runtime :=
+  .mu (.branch (.ready (Global.channel (control "Again"))) "Again" [] (.var 0)
+    (.cons "Exit" [] (ready data .end) .nil))
+
+private def setup : Communication (Fin 3) String Unit :=
+  ⟨2, 0, by decide, "Setup", []⟩
+
+/-- A finite source depth for every participant does not imply finite depth
+in the residuals. The first send exposes role 2's unbounded depth. -/
+example : (∀ role : Fin 3, participantDepth role (ready setup unbalancedLoop) ≠ none) ∧
+    ¬ Balanced (ready setup unbalancedLoop) := by
+  refine ⟨by decide, ?_⟩
+  intro balanced
+  have walked : Run Step [⟨.send, setup⟩] (ready setup unbalancedLoop) (pending setup unbalancedLoop) :=
+    .cons (.send .here) .empty
+  obtain ⟨amount, finite⟩ := balanced walked 2 (by decide)
+  have unbounded : participantDepth 2 (pending setup unbalancedLoop) = none := by decide
+  rw [unbounded] at finite
+  cases finite
 
 end Mpst.Examples.AsyncAssociation

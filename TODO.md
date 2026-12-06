@@ -263,13 +263,13 @@
 256. Define the journal's global transitions on scoped runtime types and verify branch-pruning nondeterminism and the pending FIFO receive barrier.
 257. Embed existing asynchronous steps and runs in the journal semantics by erasing unselected pending continuations. Preserve FIFO projection and reuse the full-projection trace theorem for compiled CFSMs.
 258. Prove the sender-queue quotient, queue steps, and covariant queue subtyping agree with the existing per-channel FIFO representation. Define action comparison with payload variance.
-
+259. Define the journal's role sets, participant depth, balancedness and balanced+. Prove preservation of balancedness and balanced+ under journal steps. Check the residual-based reading of Definition 14 against a counterexample to the source-only reading.
 269. Implement the partial en-route count and prove that journal steps preserve exact FIFO projection, so every runtime reached from source syntax has the paper's defined en-route counts.
 270. Prove en-route count preservation for arbitrary runtime steps with a defined source count, including vacuous recursive binders enclosing pending messages.
 
 ## To do
 
-259. Define participant depth, balanced global types and balanced+ runtime states. Prove their transition invariants.
+271. Define en-route message depth and establish the participant-depth and message-depth estimates of Lemma 4.
 260. Define the journal's coinductive projection to endpoint and queue types with full merge. Relate existing validated projection proofs to it.
 261. Lift asynchronous SISO refinement and local subtyping to payload subsorting, reusing the equality-payload proofs.
 262. Define asynchronous association between a well-formed global runtime type and optimized local types and queues.

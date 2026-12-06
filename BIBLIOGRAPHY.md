@@ -282,6 +282,7 @@
   [Lean equivalence of sender queues and channel FIFOs](Mpst/Scoped/AsyncAssociationQueues.lean) ·
   [Lean FIFO projection along journal runs](Mpst/Scoped/AsyncAssociationQueueProjection.lean) ·
   [Lean en-route counts](Mpst/Scoped/AsyncAssociationCounting.lean) ·
+  [Lean participant depths and balancedness](Mpst/Scoped/AsyncAssociationBalanced.lean) ·
   [Lean queue and action subtyping](Mpst/Scoped/AsyncAssociationSubsort.lean) ·
   [Relation to the regular-witness counterexample](examples/AsyncPreciseness/NonregularOutput.md#the-later-top-down-result)
 - Kai Pischke and Nobuko Yoshida. **Top-down = Bottom-up: Sound and Complete
