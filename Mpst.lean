@@ -1,5 +1,6 @@
 import Mpst.Scoped.PlainFullAgreement
 import Mpst.Scoped.AsyncAssociationStep
+import Mpst.Scoped.AsyncAssociationEmbedding
 import Mpst.Scoped.AsyncAssociationQueues
 import Mpst.Scribble.ScopedDesugaring
 import Mpst.Theory.Cfsm

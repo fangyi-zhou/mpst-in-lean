@@ -1,5 +1,6 @@
 import Mpst.Scoped.AsyncHalfCompleteness
 import Mpst.Scoped.AsyncFullInitial
+import Mpst.Scoped.AsyncAssociationEmbedding
 import Mpst.Scoped.Projection
 import Mpst.Theory.CompileCfsm
 
@@ -43,5 +44,16 @@ theorem full_compiled_traces_iff {global : Scoped.Global (Fin n) Label SortName 
     Traces global trace ↔ ∃ after, Run Cfsm.Step (trace.map Event.toCfsm) (Cfsm.initial system) after :=
   (half_global_local_traces_iff (Global.projectFull_initial_configuration projected)).trans
     (endpoint_compiled_traces_iff compiled _)
+
+/-- A network compiled from full projection produces traces admitted
+by the journal global semantics. -/
+theorem Association.full_compiled_traces {global : Scoped.Global (Fin n) Label SortName 0}
+    {endpoints : Endpoints n Label SortName} {system : Cfsm.Network n (Label × List SortName)}
+    (projected : ∀ role, Global.projectFull role global = some (endpoints role))
+    (compiled : ∀ role, Cfsm.compileLocal role (endpoints role) = .ok (system role))
+    {trace : List (Event (Fin n) Label SortName)}
+    (walks : ∃ after, Run Cfsm.Step (trace.map Event.toCfsm) (Cfsm.initial system) after) :
+    Association.Traces global trace :=
+  Association.traces_of_existing ((full_compiled_traces_iff projected compiled trace).mpr walks)
 
 end Mpst.Scoped.Async

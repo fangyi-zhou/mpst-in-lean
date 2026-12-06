@@ -277,6 +277,7 @@
   [Publisher](https://doi.org/10.1016/j.ic.2026.105501) ·
   [Journal manuscript](https://mrg.cs.ox.ac.uk/publications/asynchronous-global-protocols-precisely-journal/main.pdf) ·
   [Lean global transitions for their asynchronous association](Mpst/Scoped/AsyncAssociationStep.lean) ·
+  [Lean embedding of the existing asynchronous semantics](Mpst/Scoped/AsyncAssociationEmbedding.lean) ·
   [Lean examples of anticipation and nondeterminism](examples/AsyncAssociation/GlobalStep.lean) ·
   [Lean equivalence of sender queues and channel FIFOs](Mpst/Scoped/AsyncAssociationQueues.lean) ·
   [Lean queue and action subtyping](Mpst/Scoped/AsyncAssociationSubsort.lean) ·
