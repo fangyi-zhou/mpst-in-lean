@@ -214,6 +214,7 @@
 215. Extract coherent tester contact prefixes from live recursive characteristic executions without a terminal cut.
 219. Prove cofinal coverage of all non-hole actions along infinite normalized tester rounds.
 220. Cover every hole send along infinite normalized tester rounds and derive cofinal coverage when sends continue indefinitely.
+221. Show that the next receive is enabled when the receiver history agrees and the sender prefix has been replayed.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

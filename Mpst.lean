@@ -13,6 +13,7 @@ import Mpst.Process.AsyncFiniteReceive
 import Mpst.Process.AsyncFiniteLinear
 import Mpst.Scoped.CharacteristicContactMatching
 import Mpst.Scoped.CharacteristicPrefixReplay
+import Mpst.Scoped.CharacteristicHoleReplay
 import Mpst.Process.AsyncFiniteBranching
 import Mpst.Scoped.AsyncRegularRefutation
 import Mpst.Scoped.AsyncInputPruning
