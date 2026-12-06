@@ -107,7 +107,8 @@ private theorem endpointTrace_pair (role : Fin n) (message : Comm) :
       simp only [Async.endpointTrace, List.filterMap_cons, sends, ite_false, receives,
         List.filterMap_nil, traceAt, atRole, sender, receiver, List.map_nil]
 
-private theorem endpointTrace_rendezvous (role : Fin n) (communications : List Comm) :
+/-- Projecting both sides of each rendezvous gives the corresponding local trace. -/
+theorem endpointTrace_rendezvous (role : Fin n) (communications : List Comm) :
     Async.endpointTrace role (Async.rendezvousTrace communications) =
       (traceAt role communications).map LocalAction.toAsyncAction := by
   have split (first rest : List Fifo) :

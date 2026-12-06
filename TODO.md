@@ -253,9 +253,10 @@
 252. Derive finite linear preciseness from the stronger recursion-free theorem and trim redundant imports.
 250. Audit the remaining proof modules for superseded implementations and verify the supported results.
 
+200. Relate every characteristic peer’s FIFO trace, including relay messages, to the same complete branch sequence of a recursion-free branching tester.
+
 ## To do
 
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
-200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections. Task 207 covers recursion-free testers.
 216. Determine which recursive refutations admit bounded output policies and which require unbounded policies.
