@@ -188,6 +188,25 @@ theorem Prunes.retained_path {source : Observe Role Label SortName A} (functiona
     obtain ⟨residual, taken, continues⟩ := pruned.retained_step functional different step
     exact .inr ⟨action, residual, first, taken, next, continues, tail, tailAbsent⟩
 
+/-- Every action on an observed local path satisfies a guard predicate
+of the initial scoped type. -/
+theorem Follows.allGuards {type : Local Role Label SortName 0} {path : Linear}
+    {allowed : Direction × Role → Prop} (follows : Follows observes type path)
+    (guards : type.AllGuards allowed) {index : Nat} {action : Act}
+    (seen : path.atIndex index = some action) : allowed (action.direction, action.peer) := by
+  induction index generalizing type path with
+  | zero =>
+    rcases (Follows.eq_1 _ _ _).mp follows with ⟨ended, _⟩ | ⟨first, _, head, step, _⟩
+    · rw [ended] at seen
+      cases seen
+    · obtain rfl := Option.some.inj (seen.symm.trans head)
+      exact ((observes_step_iff.mp step).allGuards guards).1
+  | succ index ih =>
+    rcases (Follows.eq_1 _ _ _).mp follows with ⟨ended, _⟩ | ⟨_, _, _, step, rest⟩
+    · rw [Path.eq_end ended] at seen
+      cases seen
+    · exact ih rest ((observes_step_iff.mp step).allGuards guards).2 seen
+
 /-- An action present in the syntax of a validated local type occurs on
 at least one maximal path. -/
 theorem allGuards_of_maximal_paths [DecidableEq Label] {type : Local Role Label SortName 0}

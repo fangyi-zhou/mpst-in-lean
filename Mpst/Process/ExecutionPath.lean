@@ -1,10 +1,9 @@
 import Mpst.Process.Characteristic
-import Mpst.Scoped.AsyncSubtyping
-import Mpst.Scoped.Guards
+import Mpst.Scoped.AsyncPruningProperties
 
 namespace Mpst.Process
 
-open Scoped.Local.Async (Action Path)
+open Scoped.Local.Async (Action Follows Path)
 
 variable {Role Label SortName : Type} {Value : SortName → Type}
 
@@ -30,26 +29,25 @@ coinductive_fixpoint monotonicity by
   · exact .inl ended
   · exact .inr ⟨action, next, head, step, implies _ _ continues⟩
 
+/-- Executing a program gives a maximal path of every local type it implements. -/
+theorem ExecutesPath.typed_follows {program : P} {path : Trace} {type : L}
+    (executed : ExecutesPath program path) (typed : Typed program type) :
+    Follows Scoped.Local.observes type path := by
+  let related (type : L) (path : Trace) := ∃ program : P, Typed program type ∧ ExecutesPath program path
+  apply Follows.coinduct Scoped.Local.observes related ?_ type path ⟨program, typed, executed⟩
+  rintro _ _ ⟨_, typed, executed⟩
+  rcases (ExecutesPath.eq_1 _ _).mp executed with ⟨ended, terminates⟩ | ⟨action, _, head, move, continues⟩
+  · exact .inl ⟨ended, .end, terminates.exposes_end typed, rfl⟩
+  · obtain ⟨_, step, keeps⟩ := Step.preservation move typed
+    exact .inr ⟨action.toAsyncAction, _, head, Scoped.Local.observes_step_iff.mpr step, _, keeps, continues⟩
+
 /-- Every action on an executed path satisfies the guard predicate of a
 type implemented by the initial program. -/
 theorem ExecutesPath.allGuards {program : P} {path : Trace} {type : L}
     {allowed : Direction × Role → Prop} (executed : ExecutesPath program path)
     (typed : Typed program type) (guards : type.AllGuards allowed)
     {index : Nat} {action : A} (seen : path.atIndex index = some action) :
-    allowed (action.direction, action.peer) := by
-  induction index generalizing program path type with
-  | zero =>
-    rcases (ExecutesPath.eq_1 _ _).mp executed with ⟨ended, _⟩ | ⟨concrete, next, head, move, _⟩
-    · rw [ended] at seen
-      cases seen
-    · obtain rfl := Option.some.inj (seen.symm.trans head)
-      obtain ⟨_, step, _⟩ := Step.preservation move typed
-      exact (step.allGuards guards).1
-  | succ index ih =>
-    rcases (ExecutesPath.eq_1 _ _).mp executed with ⟨ended, _⟩ | ⟨_, next, _, move, continues⟩
-    · rw [Path.eq_end ended] at seen
-      cases seen
-    · obtain ⟨_, step, nextTyped⟩ := Step.preservation move typed
-      exact ih continues nextTyped (step.allGuards guards).2 seen
+    allowed (action.direction, action.peer) :=
+  (executed.typed_follows typed).allGuards guards seen
 
 end Mpst.Process

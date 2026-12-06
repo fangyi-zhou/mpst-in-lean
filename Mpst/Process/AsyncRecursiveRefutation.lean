@@ -1,19 +1,19 @@
 import Mpst.Process.AsyncCharacteristic
+import Mpst.Process.AsyncExecutionPath
+import Mpst.Process.OutputPruningCut
 import Mpst.Scoped.CharacteristicTestRefinement
+import Mpst.Scoped.CompiledPruning
 
 namespace Mpst.Process.Async
 
 open Scoped (Global Local)
-open Scoped.Local.Async (Follows Prunes Refines Tree)
+open Scoped.Local.Async (Follows Path Prunes Refines Tree)
 
 variable {n : Nat} {Label SortName : Type} {Value : SortName → Type}
 
 local notation "L" => Scoped.Async.Endpoint n Label SortName
 
-/-- A separating characteristic tester and a program implementing both
-the candidate and its chosen output policy give a concrete replacement
-that violates fair FIFO liveness. The policy and tester may recurse. -/
-theorem exists_nonlive_replacement_of_separating_tester [DecidableEq Label]
+private theorem exists_nonlive_replacement_of_separating_executions [DecidableEq Label]
     (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected policy tester : L}
     {program : Proc (Fin n) Label Value 0}
     (candidateTyped : Typed program candidate) (policyTyped : Typed program policy)
@@ -21,7 +21,7 @@ theorem exists_nonlive_replacement_of_separating_tester [DecidableEq Label]
     (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
     (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
     (expectedFits : Sync.Refines expected tester)
-    (rejects : ∀ first last, Follows Local.observes policy first → Follows Local.observes tester last →
+    (rejects : ∀ first last, ExecutesPath program first → Follows Local.observes tester last →
       ¬ Refines first last) :
     ∃ context : Sync.Context n Label Value,
       context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
@@ -64,7 +64,31 @@ theorem exists_nonlive_replacement_of_separating_tester [DecidableEq Label]
   obtain ⟨tested, followsTester, followsOutput, related⟩ :=
     Global.characteristic_refinement_of_live testerValid peers empty unique (atHole.symm ▸ policyValid)
       erasedFair erasedLive
-  exact rejects _ tested (atHole ▸ followsOutput) followsTester related
+  have beginsProgram : (execution.states 0).programs hole = program := by
+    simp [starts, network, context, Sync.Context.plug]
+  have validOutput : Local.Unambiguous ((erased.states 0).endpoints hole) :=
+    atHole.symm ▸ Local.Unambiguous.of_validated policyValid.1 policyValid.2.1
+  have runs := Configuration.erased_endpoint_executesPath events implements hole validOutput followsOutput 0
+  exact rejects _ tested (beginsProgram ▸ runs) followsTester related
+
+/-- A separating characteristic tester and a program implementing both
+the candidate and its chosen output policy give a concrete replacement
+that violates fair FIFO liveness. The policy and tester may recurse. -/
+theorem exists_nonlive_replacement_of_separating_tester [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected policy tester : L}
+    {program : Proc (Fin n) Label Value 0}
+    (candidateTyped : Typed program candidate) (policyTyped : Typed program policy)
+    (policyValid : policy.guarded ∧ policy.distinctLabels ∧ Global.peersDistinct hole policy)
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (expectedFits : Sync.Refines expected tester)
+    (rejects : ∀ first last, Follows Local.observes policy first → Follows Local.observes tester last →
+      ¬ Refines first last) :
+    ∃ context : Sync.Context n Label Value,
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+        ¬ LiveReplacementAt context Cfsm.emptyQueues candidate expected :=
+  exists_nonlive_replacement_of_separating_executions value candidateTyped policyTyped policyValid testerValid
+    expectedValid expectedFits (fun first last executes => rejects first last (executes.typed_follows policyTyped))
 
 /-- A regular input pruning and a syntax-directed output policy suffice
 for an operational witness if all their maximal SISO comparisons fail. -/
@@ -92,5 +116,70 @@ theorem exists_nonlive_replacement_of_regular_input_policy [DecidableEq Label]
   intro first last followsPolicy followsTester
   exact rejects first last followsPolicy
     (followsTester.of_bisimilar Local.observes_functional (Local.Async.reify_bisimilar_unfolding graph root))
+
+/-- A recursive tester separates the candidate when every comparison
+fails after the output prefix and suffix restrictions required at its
+cuts. The program's output choices may vary across unfolded visits. -/
+theorem exists_nonlive_replacement_of_covering_output_cuts [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected tester : L}
+    (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
+    (testerValid : tester.guarded ∧ tester.distinctLabels ∧ Global.peersDistinct hole tester)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (expectedFits : Sync.Refines expected tester) {output : Tree (Fin n) Label SortName}
+    (pruning : Prunes .send Local.observes candidate output) (depth : Nat)
+    (cuts : output.ForallAtCut Tree.HasCoveringPath depth)
+    (rejects : ∀ witness first last, Follows Tree.observes output witness →
+      Path.Restricts depth witness first → Follows Local.observes tester last → ¬ Refines first last) :
+    ∃ context : Sync.Context n Label Value,
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+        ¬ LiveReplacementAt context Cfsm.emptyQueues candidate expected := by
+  obtain ⟨program, typed, follows⟩ := exists_typed_following_pruning_with_covering_cuts value pruning depth cuts
+  apply exists_nonlive_replacement_of_separating_executions value typed typed candidateValid testerValid
+    expectedValid expectedFits
+  intro first last executes tested
+  obtain ⟨witness, chosen, restricted⟩ := follows.restricts_of_executes executes
+  exact rejects witness first last chosen restricted tested
+
+/-- A subtype refutation preserved by finite cut restrictions yields a
+concrete counterexample. The input tester is regularized in its control
+graph, and the program realizes the output cuts directly in the candidate. -/
+theorem exists_nonlive_replacement_of_covering_cuts [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected : L}
+    (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    {output input : Tree (Fin n) Label SortName}
+    (prunesOutput : Prunes .send Local.observes candidate output)
+    (prunesInput : Prunes .receive Local.observes expected input)
+    (outputDepth inputDepth : Nat)
+    (outputCuts : output.ForallAtCut Tree.HasCoveringPath outputDepth)
+    (inputCuts : input.ForallAtCut Tree.HasCoveringPath inputDepth)
+    (rejects : ∀ first last, Follows Tree.observes output first → Follows Tree.observes input last →
+      ∀ actual tested, Path.Restricts outputDepth first actual → Path.Restricts inputDepth last tested →
+        ¬ Refines actual tested) :
+    ∃ context : Sync.Context n Label Value,
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+        ¬ LiveReplacementAt context Cfsm.emptyQueues candidate expected := by
+  obtain ⟨control, compiled⟩ := Scoped.Control.compile_accepts expectedValid.1 expectedValid.2.1
+  have represented := (Scoped.Control.compile_prunes_iff compiled).mp prunesInput
+  obtain ⟨graph, root, wellFormed, prunesRegular, restricts⟩ :=
+    Local.Async.exists_regular_pruning_restricting_paths control.toLocal control.start .receive
+      control.toLocal_wellFormed inputDepth represented inputCuts
+  have regular := (Scoped.Control.compile_prunes_iff compiled).mpr prunesRegular
+  let tester := graph.reify root
+  have guarded : tester.guarded := graph.reify_guarded root
+  have labels : tester.distinctLabels := graph.reify_distinct wellFormed root
+  have distinct : Global.peersDistinct hole tester := by
+    apply Local.Async.allGuards_of_maximal_paths guarded labels
+    intro path follows index action seen
+    have regularPath := (Local.Async.follows_reified_iff graph root path).mp follows
+    exact (regular.source_path regularPath).allGuards expectedValid.2.2 seen
+  have expectedFits : Sync.Refines expected tester :=
+    .inr ⟨regular.receive_reified_sync, Local.Unambiguous.of_validated expectedValid.1 expectedValid.2.1⟩
+  apply exists_nonlive_replacement_of_covering_output_cuts value candidateValid ⟨guarded, labels, distinct⟩
+    expectedValid expectedFits prunesOutput outputDepth outputCuts
+  intro witness actual tested outputPath outputRestricted followsTester
+  obtain ⟨original, inputPath, inputRestricted⟩ :=
+    restricts tested ((Local.Async.follows_reified_iff graph root tested).mp followsTester)
+  exact rejects witness original outputPath inputPath actual tested outputRestricted inputRestricted
 
 end Mpst.Process.Async
