@@ -1,4 +1,4 @@
-import Mpst.Process.AsyncExecution
+import Mpst.Process.AsyncExecutionPath
 import Mpst.Scoped.AsyncSubtypingSoundness
 
 namespace Mpst.Process.Async
@@ -364,6 +364,47 @@ theorem liveReplacementAt_of_async_subtype [DecidableEq Label]
     (distinct : candidate.distinctLabels) :
     LiveReplacementAt context queues candidate expected :=
   liveReplacementAt_of_preserves_typeLive (preservesTypeLive_of_async_subtype subtype guarded distinct)
+
+/-- A send-only candidate preserves fair FIFO liveness if every path its
+well-typed programs can execute refines a path of each expected input
+pruning. A typed program can resolve fewer output paths than the type. -/
+theorem liveReplacementAt_of_send_paths [DecidableEq Label]
+    {context : Sync.Context n Label Value} {queues : Cfsm.Queues n (Message Label Value)}
+    {candidate expected : Scoped.Async.Endpoint n Label SortName}
+    (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Scoped.Global.peersDistinct context.hole candidate)
+    (sends : candidate.AllGuards (fun guard => guard.1 = .send))
+    (findMatch : ∀ {program : Proc (Fin n) Label Value 0} {path : Scoped.Local.Async.Path
+        (Scoped.Local.Async.Action (Fin n) Label SortName)},
+      Typed program candidate → ExecutesPath program path →
+      ∀ tree, Scoped.Local.Async.Prunes .receive Scoped.Local.observes expected tree →
+        ∃ reference, Scoped.Local.Async.Follows Scoped.Local.Async.Tree.observes tree reference ∧
+          Scoped.Local.Async.Refines path reference) :
+    LiveReplacementAt context queues candidate expected := by
+  rintro ⟨_, endpoints, atHole, valid, live, peers⟩ program typed run starts fair
+  let reference : Types := ⟨endpoints, fun channel => (queues channel).map Message.erase⟩
+  let types := replaceEndpoint reference context.hole candidate
+  have implementsInitial : (run.states 0).Implements types :=
+    starts.symm ▸ replacement_implements typed peers
+  obtain ⟨erased, begins, events, implements⟩ := Configuration.execution_preservation run implementsInitial
+  have erasedFair := Configuration.erased_fair fair events implements
+  have candidateAtHole : (erased.states 0).endpoints context.hole = candidate := by
+    simp [begins, types, replaceEndpoint]
+  have guarded := candidateAtHole.symm ▸ candidateValid.1
+  have distinct := candidateAtHole.symm ▸ candidateValid.2.1
+  have unique := Scoped.Local.Unambiguous.of_validated guarded distinct
+  have maximal := Scoped.Async.endpointPath_maximal_of_sends erasedFair guarded distinct
+    (candidateAtHole.symm ▸ candidateValid.2.2) (candidateAtHole.symm ▸ sends)
+  have runs := Configuration.erased_endpoint_executesPath events implements context.hole unique maximal 0
+  have startsProgram : (run.states 0).programs context.hole = program := by simp [starts, Sync.Context.plug]
+  refine process_execution_live_of_erased
+    (Scoped.Async.Configuration.execution_live_of_endpoint_path_refinement
+      (expected := reference) erasedFair valid unique ?_ ?_ live maximal ?_) events implements
+  · intro role outside
+    simp [begins, types, replaceEndpoint, outside]
+  · rw [begins]
+    rfl
+  · intro tree selected
+    exact findMatch typed (startsProgram ▸ runs) tree (atHole ▸ selected)
 
 /-- A guarded asynchronous subtype with distinct labels and peers can
 replace the expected endpoint in any accepting process context. -/

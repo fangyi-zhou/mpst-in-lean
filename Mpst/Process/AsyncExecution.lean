@@ -126,14 +126,13 @@ def LiveReplacementAt [DecidableEq Label] (context : Sync.Context n Label Value)
   Accepts context queues expected →
     ∀ program, Typed program candidate → ProcessLive ⟨context.plug program, queues⟩
 
-/-- A live queue-typed network inherits both liveness obligations, even
-when its processes select a particular output branch. -/
-theorem TypeLive.processLive {network : Configuration n Label Value}
-    {types : Scoped.Async.Configuration n Label SortName}
-    (live : TypeLive types) (typed : network.Implements types) : ProcessLive network := by
-  intro run starts fair
-  obtain ⟨erased, begins, events, implements⟩ := Configuration.execution_preservation run (starts.symm ▸ typed)
-  have progress := live erased begins (Configuration.erased_fair fair events implements)
+/-- The progress of the erased run carries back to concrete queue heads
+and to the receivers waiting in its implementing programs. -/
+theorem process_execution_live_of_erased {run : Cfsm.Execution ProcStep} {erased : Cfsm.Execution TypeStep}
+    (progress : erased.Live Scoped.Async.Configuration.queues TypeWaitsFor)
+    (events : ∀ time, erased.events time = (run.events time).map Event.erase)
+    (implements : ∀ time, (run.states time).Implements (erased.states time)) :
+    run.Live Configuration.queues (fun state channel => WaitsFor (state.programs channel.receiver) channel.sender) := by
   constructor
   · intro i channel message tail queued
     have erasedHead : (erased.states i).queues channel = message.erase :: tail.map Message.erase := by
@@ -160,6 +159,16 @@ theorem TypeLive.processLive {network : Configuration n Label Value}
     subst direction
     subst actualChannel
     exact ⟨j, later, concrete, emitted⟩
+
+/-- A live queue-typed network inherits both liveness obligations, even
+when its processes select a particular output branch. -/
+theorem TypeLive.processLive {network : Configuration n Label Value}
+    {types : Scoped.Async.Configuration n Label SortName}
+    (live : TypeLive types) (typed : network.Implements types) : ProcessLive network := by
+  intro run starts fair
+  obtain ⟨erased, begins, events, implements⟩ := Configuration.execution_preservation run (starts.symm ▸ typed)
+  have progress := live erased begins (Configuration.erased_fair fair events implements)
+  exact process_execution_live_of_erased progress events implements
 
 end Async
 end Mpst.Process

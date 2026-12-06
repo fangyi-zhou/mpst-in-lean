@@ -209,12 +209,12 @@ theorem covers_of_realized_refinement {run reference : Exec} {hole : Fin n} {tre
   obtain ⟨_, _, last, _, _, _, _, _, exactPrefix⟩ := shared time
   exact ⟨last, exactPrefix⟩
 
-private theorem endpointPath_maximal_of_validation [DecidableEq Label] {run : Exec} {role : Fin n}
-    (fair : run.Fair) (live : run.Live Configuration.queues Waiting)
+private theorem endpoint_observations_at_time [DecidableEq Label] {run : Exec} {role : Fin n}
     (guarded : ((run.states 0).endpoints role).guarded)
     (distinct : ((run.states 0).endpoints role).distinctLabels)
     (separate : Global.peersDistinct role ((run.states 0).endpoints role)) :
-    Follows Local.observes ((run.states 0).endpoints role) (endpointPath run role 0) := by
+    ∀ time, (∃ head, Local.observes ((run.states time).endpoints role) head) ∧
+      Global.peersDistinct role ((run.states time).endpoints role) := by
   obtain ⟨invariant, initial, progress⟩ := Local.validated_observations guarded distinct
   have preserves {source target : L} {actions : List Act}
       (walk : Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
@@ -229,12 +229,93 @@ private theorem endpointPath_maximal_of_validation [DecidableEq Label] {run : Ex
       cases moved with
       | choose member =>
         exact ih (children _ member) (Global.peersDistinct_step peers step).2
-  have atTime (time : Nat) :=
-    preserves (Configuration.endpoint_run (run.traceBefore_runs time) role) initial separate
-  apply endpointPath_follows_of_live run role fair live ?_ (fun time => (atTime time).2) 0
   intro time
-  obtain ⟨head, exposed, _, _⟩ := progress _ (atTime time).1
-  exact ⟨head, exposed⟩
+  obtain ⟨active, peers⟩ :=
+    preserves (Configuration.endpoint_run (run.traceBefore_runs time) role) initial separate
+  obtain ⟨head, exposed, _, _⟩ := progress _ active
+  exact ⟨⟨head, exposed⟩, peers⟩
+
+private theorem endpointPath_maximal_of_validation [DecidableEq Label] {run : Exec} {role : Fin n}
+    (fair : run.Fair) (live : run.Live Configuration.queues Waiting)
+    (guarded : ((run.states 0).endpoints role).guarded)
+    (distinct : ((run.states 0).endpoints role).distinctLabels)
+    (separate : Global.peersDistinct role ((run.states 0).endpoints role)) :
+    Follows Local.observes ((run.states 0).endpoints role) (endpointPath run role 0) := by
+  have ready := endpoint_observations_at_time guarded distinct separate
+  exact endpointPath_follows_of_live run role fair live (fun time => (ready time).1) (fun time => (ready time).2) 0
+
+/-- A fair run schedules all of a send-only endpoint's actions. Its
+projected path is maximal even before liveness of the full run is known. -/
+theorem endpointPath_maximal_of_sends [DecidableEq Label] {run : Exec} {role : Fin n}
+    (fair : run.Fair) (guarded : ((run.states 0).endpoints role).guarded)
+    (distinct : ((run.states 0).endpoints role).distinctLabels)
+    (separate : Global.peersDistinct role ((run.states 0).endpoints role))
+    (sends : ((run.states 0).endpoints role).AllGuards (fun guard => guard.1 = .send)) :
+    Follows Local.observes ((run.states 0).endpoints role) (endpointPath run role 0) := by
+  have ready := endpoint_observations_at_time guarded distinct separate
+  have preserves {source target : L} {actions : List Act}
+      (walk : Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
+        actions source target) (allowed : source.AllGuards (fun guard => guard.1 = .send)) :
+      target.AllGuards (fun guard => guard.1 = .send) := by
+    induction walk with
+    | empty => exact allowed
+    | cons step _ ih => exact ih (step.allGuards allowed).2
+  apply endpointPath_follows run role ?_ 0
+  intro time ended
+  obtain ⟨⟨head, exposed⟩, peers⟩ := ready time
+  cases head with
+  | «end» => exact exposed
+  | choice direction peer first rest =>
+    have moves := Local.observes_step_iff.mp
+      (show Local.ObservedStep Local.observes direction peer first.label first.sorts
+          ((run.states time).endpoints role) first.next from
+        ⟨_, exposed, .choose (by cases first; exact List.mem_cons_self)⟩)
+    have allowed := preserves (Configuration.endpoint_run (run.traceBefore_runs time) role) sends
+    have send : direction = .send := (moves.allGuards allowed).1
+    subst direction
+    let event : Fifo := ⟨.send, ⟨role, peer, (Global.peersDistinct_step peers moves).1⟩,
+      (first.label, first.sorts)⟩
+    obtain ⟨_, enabled⟩ := Configuration.enabled_of_endpoint_step (event := event) moves
+      (fun impossible => nomatch impossible)
+    exact (no_enabled_of_endpointPath_ended fair ended (Nat.le_refl time) (event := event) rfl enabled).elim
+
+/-- For an individual fair run, refinement of its actual maximal path at
+the hole suffices for liveness. The target path may depend on the reference
+input pruning that fixes the peers' output policy. -/
+theorem Configuration.execution_live_of_endpoint_path_refinement [DecidableEq Label]
+    {run : Exec} {expected : Types} {hole : Fin n} (fair : run.Fair)
+    (valid : ∀ role, (expected.endpoints role).guarded ∧ (expected.endpoints role).distinctLabels ∧
+      Global.peersDistinct role (expected.endpoints role))
+    (validHole : Local.Unambiguous ((run.states 0).endpoints hole))
+    (sameTypes : ∀ role, role ≠ hole → (run.states 0).endpoints role = expected.endpoints role)
+    (queues : (run.states 0).queues = expected.queues)
+    (live : Cfsm.Live Configuration.step Configuration.queues Waiting expected)
+    (maximal : Follows Local.observes ((run.states 0).endpoints hole) (endpointPath run hole 0))
+    (findMatch : ∀ tree, Prunes .receive Local.observes (expected.endpoints hole) tree →
+      ∃ path, Follows Tree.observes tree path ∧ Refines (endpointPath run hole 0) path) :
+    run.Live Configuration.queues Waiting := by
+  have unique (role : Fin n) := Local.Unambiguous.of_validated (valid role).1 (valid role).2.1
+  obtain ⟨tree, pruned, realizes⟩ :=
+    exists_realizable_input_pruning expected (fun role => endpointPath run role 0) hole
+      (valid hole).1 (valid hole).2.1 unique (valid hole).2.2 live
+  obtain ⟨path, follows, refined⟩ := findMatch tree pruned
+  obtain ⟨reference, begins, referenceFair, uses, referencePath⟩ := realizes path follows
+  have referenceLive := live reference begins referenceFair
+  have samePeers (role : Fin n) (outside : role ≠ hole) :
+      (reference.states 0).endpoints role = (run.states 0).endpoints role := by
+    rw [begins, sameTypes role outside]
+  have copies := uses.copiesReplacement samePeers (fun role _ => begins.symm ▸ unique role)
+  apply live_of_refined_path_with_copied_outputs fair referenceFair referenceLive copies
+    (begins.symm ▸ queues) (fun role outside => (samePeers role outside).symm)
+    maximal (referencePath.symm ▸ refined) (fun _ _ taken => taken)
+  · intro role
+    by_cases atHole : role = hole
+    · exact atHole.symm ▸ validHole
+    · exact (sameTypes role atHole).symm ▸ unique role
+  · intro role _
+    obtain ⟨guarded, distinct, separate⟩ := valid role
+    exact endpointPath_maximal_of_validation referenceFair referenceLive
+      (begins.symm ▸ guarded) (begins.symm ▸ distinct) (begins.symm ▸ separate)
 
 /-- Asynchronous subtyping preserves FIFO liveness when replacing one
 endpoint in a live typed configuration with identical initial queues. -/
