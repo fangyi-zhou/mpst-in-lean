@@ -237,6 +237,7 @@
 239. Prove that a regular alternating output policy at a single recursive binder has no syntax-directed well-typed implementation, though every finite prefix does.
 241. Derive send-only SISO refinement directly from equality of finite FIFO channel projections.
 242. Derive fair replacement liveness from the paths executed by send-only typed programs.
+243. Exhibit a recursive type comparison whose alternating controls skip every data send in the expected path.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -247,7 +248,7 @@
 200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections. Task 207 covers recursion-free testers.
 216. Determine which recursive refutations admit bounded output policies and which require unbounded policies.
 240. Check whether recursive refutations can require output choices that alternate across visits to the same binder.
-243. Exhibit a recursive type comparison whose alternating controls skip every data send in the expected path.
+246. Match every eventually constant producer word against the scheduler by comparing their FIFO channel projections.
 244. Show that each typed implementation of the candidate in task 243 eventually repeats a control and data pair.
 245. Show that the eventual control repetition suffices for fair-liveness replacement in every accepting context.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.
