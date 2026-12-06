@@ -444,15 +444,20 @@ private theorem follows_of_closed_run {trace : List Act} {source target : L}
   | cons move _ ih =>
     exact (Follows.eq_1 _ _ _).mpr (.inr ⟨_, _, rfl, Local.observes_step_iff.mpr move, ih stops⟩)
 
-theorem follows_of_tester_run {trace : List (LocalAction (Fin n) Label SortName)} {source : L}
-    (walk : Run localStep trace source .end) :
+theorem follows_of_tester_run_to_end
+    {trace : List (LocalAction (Fin n) Label SortName)} {source target : L}
+    (walk : Run localStep trace source target) (ended : Local.observes target .end) :
     Follows Local.observes source (Path.prepend (trace.map LocalAction.toAsyncAction) .end) := by
-  apply follows_of_closed_run _ (show Local.observes (.end : L) .end from ⟨_, .end, rfl⟩)
-  generalize ending : (Scoped.Term.end : L) = target at walk ⊢
-  clear ending
+  apply follows_of_closed_run _ ended
+  clear ended
   induction walk with
   | empty => exact .empty
   | cons step _ ih => exact .cons step ih
+
+theorem follows_of_tester_run {trace : List (LocalAction (Fin n) Label SortName)} {source : L}
+    (walk : Run localStep trace source .end) :
+    Follows Local.observes source (Path.prepend (trace.map LocalAction.toAsyncAction) .end) :=
+  follows_of_tester_run_to_end walk ⟨_, .end, rfl⟩
 
 /-- A live execution of a replacement in a recursion-free characteristic
 tester admits a finite rescheduling that terminates with a complete match

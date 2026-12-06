@@ -221,6 +221,7 @@
 224. Cancel one FIFO pair in an infinite execution while preserving its suffix and message progress.
 225. Project infinite FIFO executions to hole actions and peer contacts and prove exact prefix decomposition.
 217. Extend FIFO contact matching to infinite traces, using liveness to account for every peer contact.
+226. Derive SISO refinement for any live execution with a recursive characteristic tester, accounting for terminating and infinite tester paths.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -230,5 +231,5 @@
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections. Task 207 covers recursion-free testers.
 216. Determine which recursive refutations admit bounded output policies and which require unbounded policies.
-226. Derive SISO refinement for any live execution with a recursive characteristic tester, accounting for terminating and infinite tester paths.
+227. Turn a separating recursive tester and a jointly typed output policy into a process liveness counterexample.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

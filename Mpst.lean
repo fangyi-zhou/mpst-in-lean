@@ -13,7 +13,7 @@ import Mpst.Process.AsyncFiniteReceive
 import Mpst.Process.AsyncFiniteLinear
 import Mpst.Scoped.CharacteristicContactMatching
 import Mpst.Scoped.CharacteristicPrefixReplay
-import Mpst.Scoped.CharacteristicInfiniteReplay
+import Mpst.Scoped.CharacteristicTestRefinement
 import Mpst.Theory.FifoQueueExecution
 import Mpst.Process.AsyncFiniteBranching
 import Mpst.Scoped.AsyncRegularRefutation

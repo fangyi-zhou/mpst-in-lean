@@ -28,7 +28,8 @@ private theorem contactTrace_avoids_hole {hole : Fin n} {trace : List Fifo}
   obtain ⟨event, member, selected⟩ := List.mem_filterMap.mp seen
   simp [away event member] at selected
 
-private theorem contactTrace_of_hole_actions {hole : Fin n} {trace : List Fifo}
+/-- The hole's own actions contribute no peer contacts. -/
+theorem contactTrace_of_hole_actions {hole : Fin n} {trace : List Fifo}
     (holeActs : ∀ event ∈ trace, event.subject = hole) : contactTrace hole trace = [] := by
   apply contactTrace_avoids_hole
   intro event member isHole

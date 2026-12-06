@@ -16,17 +16,23 @@ local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := L
 private abbrev Waiting (state : Configuration n Label SortName) (channel : Cfsm.Channel n) : Prop :=
   Local.Ready (state.endpoints channel.receiver) .receive channel.sender
 
-private theorem ended_stays {run : Exec} {role : Fin n} (ended : (run.states 0).endpoints role = .end)
-    (time : Nat) : (run.states time).endpoints role = .end := by
+private theorem ended_stays {run : Exec} {role : Fin n}
+    (ended : Local.observes ((run.states 0).endpoints role) .end) (time : Nat) :
+    Local.observes ((run.states time).endpoints role) .end := by
   have stays {before after : L} {trace : List Act}
-      (run : Run (fun action => Local.Step action.direction action.peer action.label action.sorts) trace before after)
-      (ended : before = .end) : after = .end := by
-    cases run with
-    | empty => exact ended
-    | cons step _ => rw [ended] at step; cases step
+      (walk : Run (fun action => Local.Step action.direction action.peer action.label action.sorts) trace before after)
+      (observedEnd : Local.observes before .end) : Local.observes after .end := by
+    cases walk with
+    | empty => exact observedEnd
+    | cons step _ =>
+      obtain ⟨_, visible, moved⟩ := Local.observes_step_iff.mpr step
+      rw [Local.observes_functional visible observedEnd] at moved
+      cases moved
   exact stays (Configuration.endpoint_run (run.traceBefore_runs time) role) ended
 
-private theorem observed_after_run [DecidableEq Label] {before after : L} {role : Fin n} {trace : List Act}
+/-- Reachable states of a validated endpoint still expose a head and use
+only peers distinct from that endpoint's role. -/
+theorem observed_after_run [DecidableEq Label] {before after : L} {role : Fin n} {trace : List Act}
     (run : Run (fun action => Local.Step action.direction action.peer action.label action.sorts) trace before after)
     (guarded : before.guarded) (unique : before.distinctLabels) (peers : Global.peersDistinct role before) :
     (∃ head, Local.observes after head) ∧ Global.peersDistinct role after := by
@@ -51,11 +57,11 @@ private theorem observed_after_run [DecidableEq Label] {before after : L} {role 
 /-- In a live FIFO execution with terminated peers, the hole finishes
 after consuming its remaining messages. There are no further events
 and all queues are empty at the final cut. -/
-theorem Configuration.live_hole_finishes {run : Exec} {hole : Fin n} [DecidableEq Label]
+theorem Configuration.live_hole_finishes_of_ended_peers {run : Exec} {hole : Fin n} [DecidableEq Label]
     {before : Types} {prior : List Fifo}
     (prefixRun : Run Configuration.step prior before (run.states 0))
     (live : run.Live Configuration.queues Waiting)
-    (ended : ∀ role, role ≠ hole → (run.states 0).endpoints role = .end)
+    (ended : ∀ role, role ≠ hole → Local.observes ((run.states 0).endpoints role) .end)
     (valid : (before.endpoints hole).guarded ∧ (before.endpoints hole).distinctLabels ∧
       Global.peersDistinct hole (before.endpoints hole)) :
     ∃ cut, (∀ role, Local.observes ((run.states cut).endpoints role) .end) ∧
@@ -65,8 +71,9 @@ theorem Configuration.live_hole_finishes {run : Exec} {hole : Fin n} [DecidableE
     apply Classical.byContradiction
     intro outside
     have step := (Cfsm.Execution.event_step fires).1
-    rw [ended_stays (ended event.subject outside) time] at step
-    cases step
+    obtain ⟨_, visible, moved⟩ := Local.observes_step_iff.mpr step
+    rw [Local.observes_functional visible (ended_stays (ended event.subject outside) time)] at moved
+    cases moved
   have emptyToPeers (time : Nat) (channel : Cfsm.Channel n) (outside : channel.receiver ≠ hole) :
       (run.states time).queues channel = [] := by
     cases contents : (run.states time).queues channel with
@@ -171,7 +178,20 @@ theorem Configuration.live_hole_finishes {run : Exec} {hole : Fin n} [DecidableE
         have none := (Cfsm.Execution.stopped_after stopped later order).1
         rw [none] at fires
         cases fires
-  · rw [ended_stays (ended role same) cut]
-    exact ⟨_, .end, rfl⟩
+  · exact ended_stays (ended role same) cut
+
+/-- The termination and drainage result for peers at a syntactic end. -/
+theorem Configuration.live_hole_finishes {run : Exec} {hole : Fin n} [DecidableEq Label]
+    {before : Types} {prior : List Fifo}
+    (prefixRun : Run Configuration.step prior before (run.states 0))
+    (live : run.Live Configuration.queues Waiting)
+    (ended : ∀ role, role ≠ hole → (run.states 0).endpoints role = .end)
+    (valid : (before.endpoints hole).guarded ∧ (before.endpoints hole).distinctLabels ∧
+      Global.peersDistinct hole (before.endpoints hole)) :
+    ∃ cut, (∀ role, Local.observes ((run.states cut).endpoints role) .end) ∧
+      (run.states cut).queues = Cfsm.emptyQueues ∧ run.events cut = none ∧
+      ∀ time event, run.events time = some event → event.subject = hole :=
+  live_hole_finishes_of_ended_peers prefixRun live
+    (fun role outside => ended role outside ▸ ⟨_, .end, rfl⟩) valid
 
 end Mpst.Scoped.Async

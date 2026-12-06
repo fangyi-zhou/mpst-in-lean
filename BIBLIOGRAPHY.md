@@ -182,6 +182,7 @@
   [Lean path projections of FIFO executions and exact decomposition at finite cuts](Mpst/Scoped/FifoExecutionPath.lean) ·
   [Lean common contact path and terminal drainage for a recursion-free branching tester](Mpst/Scoped/CharacteristicFiniteReplay.lean) ·
   [Lean SISO refinement from finite drained traces and infinite FIFO executions with eventual delivery](Mpst/Scoped/CharacteristicContactMatching.lean) ·
+  [Lean SISO refinement for live recursive characteristic tests with finite or infinite paths](Mpst/Scoped/CharacteristicTestRefinement.lean) ·
   [Lean distinguishing contexts for termination, FIFO head mismatches, and pending-output deadlock](Mpst/Process/AsyncCharacteristicFailure.lean) ·
   [Lean peer replay to starvation or an orphan after replacement termination](Mpst/Process/AsyncTerminatedReplay.lean) ·
   [Lean channel-action absence in characteristic peers](Mpst/Scoped/CharacteristicAbsence.lean) ·
