@@ -286,6 +286,9 @@
   [Lean coinductive full merge](Mpst/Scoped/CoinductiveMerge.lean) ·
   [Lean journal endpoint and queue projection](Mpst/Scoped/AsyncAssociationProjection.lean) ·
   [Lean projection examples](examples/AsyncAssociation/Projection.lean) ·
+  [Lean typing contexts and transitions](Mpst/Scoped/AsyncAssociationContext.lean) ·
+  [Lean association and idle extra entries](Mpst/Scoped/AsyncAssociation.lean) ·
+  [Extra-role counterexample to printed completeness](examples/AsyncAssociation/ExtraContextRole.md) ·
   [Lean queue and action subtyping](Mpst/Scoped/AsyncAssociationSubsort.lean) ·
   [Lean SISO refinement and local subtyping with payload variance](Mpst/Scoped/AsyncAssociationLocalSubtyping.lean) ·
   [Relation to the regular-witness counterexample](examples/AsyncPreciseness/NonregularOutput.md#the-later-top-down-result)

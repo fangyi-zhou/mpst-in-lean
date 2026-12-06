@@ -6,6 +6,7 @@ import Mpst.Scoped.AsyncAssociationCounting
 import Mpst.Scoped.AsyncAssociationBalanced
 import Mpst.Scoped.AsyncAssociationProjection
 import Mpst.Scoped.AsyncAssociationLocalSubtyping
+import Mpst.Scoped.AsyncAssociation
 import Mpst.Scribble.ScopedDesugaring
 import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility

@@ -245,12 +245,30 @@ variable {Label SortName : Type} (subsort : SortName → SortName → Prop)
 
 local notation "Msg" => Label × List SortName
 
-/-- Covariant sender-queue subtyping after using structural congruence on
-both queues. Corresponding messages keep their recipient and label. -/
+/-- Covariant comparison of one sender's queue modulo commutation.
+Corresponding messages keep their recipient and label. -/
+def SenderQueueSubtype (first last : List (Fin n × Msg)) : Prop :=
+  ∃ left right, QueueCongruent first left ∧ QueueCongruent last right ∧
+    ListRelated (fun a b => a.1 = b.1 ∧ MessageSubsort subsort a.2 b.2) left right
+
+theorem SenderQueueSubtype.refl (reflexive : ∀ sort, subsort sort sort) (queue : List (Fin n × Msg)) :
+    SenderQueueSubtype subsort queue queue :=
+  ⟨queue, queue, .refl, .refl, ListRelated.refl (fun _ => ⟨rfl, rfl, ListRelated.refl reflexive _⟩) queue⟩
+
+theorem senderQueueSubtype_eq_iff {first last : List (Fin n × Msg)} :
+    SenderQueueSubtype Eq first last ↔ QueueCongruent first last := by
+  constructor
+  · rintro ⟨left, right, firstCong, lastCong, compared⟩
+    have same : left = right := ListRelated.eq_iff.mp (compared.mono (fun matched =>
+      Prod.ext matched.1 (Prod.ext matched.2.1 (ListRelated.eq_iff.mp matched.2.2))))
+    exact firstCong.trans (same.symm ▸ lastCong.symm)
+  · intro congruent
+    exact ⟨last, last, congruent, .refl, ListRelated.refl (fun _ =>
+      ⟨rfl, rfl, ListRelated.refl (fun _ => rfl) _⟩) last⟩
+
+/-- The sender queues of a context compare pointwise. -/
 def SenderQueues.Subtype (first last : SenderQueues n Msg) : Prop :=
-  ∀ sender, ∃ left right,
-    QueueCongruent (first sender) left ∧ QueueCongruent (last sender) right ∧
-      ListRelated (fun a b => a.1 = b.1 ∧ MessageSubsort subsort a.2 b.2) left right
+  ∀ sender, SenderQueueSubtype subsort (first sender) (last sender)
 
 private theorem related_messagesFor {first last : List (Fin n × Msg)}
     (matched : ListRelated (fun a b => a.1 = b.1 ∧ MessageSubsort subsort a.2 b.2) first last)
@@ -262,6 +280,13 @@ private theorem related_messagesFor {first last : List (Fin n × Msg)}
     by_cases seen : last.1 = recipient
     · simpa [messagesFor, heads.1, seen] using ListRelated.cons heads.2 ih
     · simpa [messagesFor, heads.1, seen] using ih
+
+theorem SenderQueueSubtype.messagesFor {first last : List (Fin n × Msg)}
+    (compared : SenderQueueSubtype subsort first last) (recipient : Fin n) :
+    ListRelated (MessageSubsort subsort) (Association.messagesFor recipient first) (Association.messagesFor recipient last) := by
+  obtain ⟨left, right, leftCong, rightCong, matched⟩ := compared
+  rw [leftCong.messagesFor_eq recipient, rightCong.messagesFor_eq recipient]
+  exact related_messagesFor subsort matched recipient
 
 private theorem related_tagQueues {first last : Cfsm.Queues n Msg}
     (matched : QueueSubtype subsort first last) (sender : Fin n) (recipients : List (Fin n)) :
@@ -285,11 +310,7 @@ theorem SenderQueues.subtype_iff_fifo_subtype {first last : SenderQueues n Msg}
     SenderQueues.Subtype subsort first last ↔ QueueSubtype subsort first.fifos last.fifos := by
   constructor
   · intro subtype channel
-    obtain ⟨left, right, leftCong, rightCong, matched⟩ := subtype channel.sender
-    change ListRelated (MessageSubsort subsort) (messagesFor channel.receiver (first channel.sender))
-      (messagesFor channel.receiver (last channel.sender))
-    rw [leftCong.messagesFor_eq channel.receiver, rightCong.messagesFor_eq channel.receiver]
-    exact related_messagesFor subsort matched channel.receiver
+    exact (subtype channel.sender).messagesFor subsort channel.receiver
   · intro subtype sender
     let left := SenderQueues.ofFifos first.fifos
     let right := SenderQueues.ofFifos last.fifos

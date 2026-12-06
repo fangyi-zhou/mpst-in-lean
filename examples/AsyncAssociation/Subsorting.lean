@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncAssociationLocalSubtyping
+import Mpst.Scoped.AsyncAssociationContext
 
 namespace Mpst.Examples.AsyncAssociation
 
@@ -29,5 +30,33 @@ example : RefinesSubsort (· ≤ ·)
     exact .inl rfl
   · intro _
     exact continues.sameActions _
+
+open Scoped.Async.Association
+
+private abbrev Endpoint := Scoped.Local (Fin 2) String Nat 0
+private abbrev Context := TypingContext 2 String Nat Endpoint
+
+private def receiverType : Endpoint :=
+  .branch (.receive, 0) "Request" [1] .end .nil
+
+private def queuedRequest : Context :=
+  Fin.cases (some ([(1, ("Request", [0]))], .end)) (fun _ => some ([], receiverType))
+
+private def drained : Context :=
+  fun _ => some ([], .end)
+
+private def receiveRequest : Scoped.Async.FifoEvent 2 String Nat :=
+  ⟨.receive, ⟨0, 1, by decide⟩, ("Request", [1])⟩
+
+/-- The event has the endpoint's accepted payload, and the queue loses
+the actual narrower payload at its head. -/
+example : ContextStep (· ≤ ·) Scoped.Local.observes receiveRequest queuedRequest drained := by
+  refine ⟨⟨receiverType, .end, rfl, rfl, Scoped.Local.observes_step_iff.mpr .selectHead⟩, ?_, ?_⟩
+  · decide
+  · refine ⟨[0], ⟨rfl, .cons (by decide) .nil⟩, ?_⟩
+    intro sender
+    refine Fin.cases ?_ (fun other => ?_) sender
+    · exact .refl
+    · exact .refl
 
 end Mpst.Examples.AsyncAssociation

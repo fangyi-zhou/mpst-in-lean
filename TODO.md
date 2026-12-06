@@ -271,13 +271,15 @@
 
 261. Lift asynchronous SISO refinement and local subtyping to payload subsorting. Reuse SO/SI decomposition, prove agreement at equality payloads, and transfer the existing action-set invariant after payload erasure.
 
+273. Define partial typing contexts and their labelled transitions. Show coincidence with existing FIFO configurations at equality payloads, and check a receive with proper subsorting.
+262. Define asynchronous association between global runtime types and optimized local types and queues. Check the extra-role counterexample to the printed completeness statement and define the idle-entry condition.
+
 ## To do
 
 271. Define en-route message depth and establish the participant-depth and message-depth estimates of Lemma 4.
 260. Relate the existing validated endpoint projection to the journal's coinductive full-merge projection.
-262. Define asynchronous association between a well-formed global runtime type and optimized local types and queues.
 263. Establish structural inversion under asynchronous subtyping and verify the global and local contexts used to track earlier actions and retained branches.
-264. Prove completeness of asynchronous association for local steps, including label comparison and association of residual states.
+264. Prove completeness for contexts whose additional entries are idle, including action comparison and association of residual states.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
 267. Transfer safety, deadlock-freedom, and fair liveness to associated contexts under asynchronous subtyping.
