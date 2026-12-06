@@ -261,11 +261,11 @@
 254. Explain the nonregular output counterexample, the scope of Theorem C.13, and its relation to the Coq completeness theorem.
 255. Compare the journal version of Asynchronous Global Protocols, Precisely with the local subtyping relation and the regular-witness claim.
 256. Define the journal's global transitions on scoped runtime types and verify branch-pruning nondeterminism and the pending FIFO receive barrier.
+258. Prove the sender-queue quotient, queue steps, and covariant queue subtyping agree with the existing per-channel FIFO representation. Define action comparison with payload variance.
 
 ## To do
 
 257. Relate the existing global transitions to the journal semantics by erasing the unselected continuations of pending communications.
-258. Connect sender queues modulo independent recipients to the existing per-channel FIFO model and formalize queue and action subtyping.
 259. Define balanced global types, en-route message counts, and balanced+ runtime states. Prove their transition invariants.
 260. Define the journal's coinductive projection to endpoint and queue types with full merge. Relate existing validated projection proofs to it.
 261. Lift asynchronous SISO refinement and local subtyping to payload subsorting, reusing the equality-payload proofs.
