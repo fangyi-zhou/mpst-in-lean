@@ -1,5 +1,5 @@
 import Mpst.Process.Characteristic
-import Mpst.Scoped.AsyncPruningProperties
+import Mpst.Scoped.AsyncAvoidingPruning
 
 namespace Mpst.Process
 
@@ -15,16 +15,21 @@ local notation "I" => Inputs Role Label Value 0
 local notation "T" => Tree Role Label SortName
 local notation "Alts" => Branches (Direction × Role) Label SortName 0
 
-/-- Every process action up to the given bound follows the selected
-tree. Termination at any depth, including the bound, matches its end. -/
-def FollowsPruning : Nat → P → T → Prop
+/-- Follow a pruning through the given depth, then enforce a predicate
+on the program and the residual pruning. Early termination matches the
+tree's end. -/
+def FollowsPruningThrough (atCut : P → T → Prop) : Nat → P → T → Prop
   | budget, program, tree =>
     (Terminates program → Tree.observes tree .end) ∧
       match budget with
-      | 0 => True
+      | 0 => atCut program tree
       | remaining + 1 => ∀ {direction peer message after}, Step peer message direction program after →
         ∃ next, ObservedStep Tree.observes direction peer message.label message.sorts tree next ∧
-          FollowsPruning remaining after next
+          FollowsPruningThrough atCut remaining after next
+
+/-- Follow a pruning for a bounded number of actions. -/
+abbrev FollowsPruning : Nat → P → T → Prop :=
+  FollowsPruningThrough (fun _ _ => True)
 
 /-- Forget concrete values while preserving an endpoint action's payload signature. -/
 def LocalAction.toAsyncAction (action : LocalAction Role Label Value) : Action Role Label SortName :=
@@ -70,14 +75,14 @@ private theorem lift_exposed {source head : L} {program : P}
     obtain ⟨lifted, hasType, steps⟩ := ih typed
     exact ⟨.roll lifted, .roll hasType, fun move => by cases move with | roll moved => exact steps moved⟩
 
-private theorem build_inputs {tree : T} {peer : Role} {budget : Nat} (types : Alts)
+private theorem build_inputs {atCut : P → T → Prop} {tree : T} {peer : Role} {budget : Nat} (types : Alts)
     (build : ∀ alt ∈ types.alternatives, ∃ program : P, Typed program alt.next ∧
       ∃ next, ObservedStep Tree.observes .receive peer alt.label alt.sorts tree next ∧
-        FollowsPruning budget program next) :
+        FollowsPruningThrough atCut budget program next) :
     ∃ inputs : I, TypedInputs inputs types ∧
       ∀ {message after}, Inputs.Selects message after inputs →
         ∃ next, ObservedStep Tree.observes .receive peer message.label message.sorts tree next ∧
-          FollowsPruning budget after next := by
+          FollowsPruningThrough atCut budget after next := by
   cases types with
   | nil => exact ⟨.nil, .nil, fun move => nomatch move⟩
   | cons label sorts first rest =>
@@ -96,21 +101,25 @@ decreasing_by
   rw [shape]
   simp [Branches.cons.sizeOf_spec] <;> omega
 
-/-- Realize a bounded unfolding of an output pruning by a well-typed
-process. The selected output can vary across visits to a recursive type. -/
-theorem exists_typed_following_pruning (value : ∀ sort, Value sort)
-    {source : L} {tree : T} (pruned : Prunes .send Scoped.Local.observes source tree) (budget : Nat) :
-    ∃ program : P, Typed program source ∧ FollowsPruning budget program tree := by
+/-- Follow a finite unfolding of an output pruning and install a typed
+continuation at every reachable cut. -/
+theorem exists_typed_following_pruning_through (value : ∀ sort, Value sort)
+    {cutCondition : T → Prop} {atCut : P → T → Prop}
+    (realizeCut : ∀ {source : L} {tree : T}, Prunes .send Scoped.Local.observes source tree →
+      cutCondition tree → ∃ program, Typed program source ∧ atCut program tree)
+    {source : L} {tree : T} (pruned : Prunes .send Scoped.Local.observes source tree) (budget : Nat)
+    (cuts : tree.ForallAtCut cutCondition budget) :
+    ∃ program : P, Typed program source ∧ FollowsPruningThrough atCut budget program tree := by
   induction budget generalizing source tree with
   | zero =>
-    exact ⟨characteristic value source, characteristic_typed value source,
-      pruned_end (characteristic_typed value source) pruned, trivial⟩
+    obtain ⟨program, typed, follows⟩ := realizeCut pruned cuts
+    exact ⟨program, typed, pruned_end typed pruned, follows⟩
   | succ budget ih =>
     obtain ⟨_, ⟨head, exposed, view⟩, rule⟩ := pruned.heads
     have construct : ∃ program : P, Typed program head ∧
         ∀ {direction peer message after}, Step peer message direction program after →
           ∃ next, ObservedStep Tree.observes direction peer message.label message.sorts tree next ∧
-            FollowsPruning budget after next := by
+            FollowsPruningThrough atCut budget after next := by
       cases head with
       | «end» =>
         exact ⟨.stop, .stop, fun step => nomatch step⟩
@@ -119,11 +128,12 @@ theorem exists_typed_following_pruning (value : ∀ sort, Value sort)
       | branch guard label sorts first rest =>
         obtain ⟨direction, peer⟩ := guard
         cases view
-        generalize shape : tree.head = selected at rule
+        change ∀ alt ∈ tree.head.alternatives, alt.next.ForallAtCut cutCondition budget at cuts
+        generalize shape : tree.head = selected at rule cuts
         cases rule with
         | select included =>
           obtain ⟨alt, member, sameLabel, sameSorts, continues⟩ := included _ List.mem_cons_self
-          obtain ⟨program, typed, follows⟩ := ih continues
+          obtain ⟨program, typed, follows⟩ := ih continues (cuts _ List.mem_cons_self)
           let chosen : Message Label Value := ⟨alt.label, alt.sorts, defaultPayload value alt.sorts⟩
           have selection : (Branches.cons label sorts first rest).Selects chosen.label chosen.sorts alt.next :=
             (Branches.selects_iff_mem _).mpr (by cases alt; exact member)
@@ -142,7 +152,7 @@ theorem exists_typed_following_pruning (value : ∀ sort, Value sort)
           | receive =>
             obtain ⟨inputs, typed, follows⟩ := build_inputs (.cons label sorts first rest) (fun alt member => by
               obtain ⟨chosen, present, sameLabel, sameSorts, continues⟩ := menu.forward alt member
-              obtain ⟨program, typed, follows⟩ := ih continues
+              obtain ⟨program, typed, follows⟩ := ih continues (cuts _ present)
               refine ⟨program, typed, chosen.next, ⟨_, shape, .choose ?_⟩, follows⟩
               obtain ⟨_, _, _⟩ := chosen
               cases sameLabel
@@ -152,5 +162,18 @@ theorem exists_typed_following_pruning (value : ∀ sort, Value sort)
     obtain ⟨headProgram, headTyping, follows⟩ := construct
     obtain ⟨program, typed, lift⟩ := lift_exposed exposed headTyping
     exact ⟨program, typed, pruned_end typed pruned, fun step => follows (lift step)⟩
+
+/-- Realize a bounded unfolding of an output pruning by a well-typed
+process. The selected output can vary across visits to a recursive type. -/
+theorem exists_typed_following_pruning (value : ∀ sort, Value sort)
+    {source : L} {tree : T} (pruned : Prunes .send Scoped.Local.observes source tree) (budget : Nat) :
+    ∃ program : P, Typed program source ∧ FollowsPruning budget program tree := by
+  have trivialCuts (depth : Nat) (tree : T) : tree.ForallAtCut (fun _ => True) depth := by
+    induction depth generalizing tree with
+    | zero => trivial
+    | succ depth ih => exact fun next _ => ih next.next
+  exact exists_typed_following_pruning_through value
+    (fun {source _} _ _ => ⟨characteristic value source, characteristic_typed value source, trivial⟩)
+    pruned budget (trivialCuts budget tree)
 
 end Mpst.Process
