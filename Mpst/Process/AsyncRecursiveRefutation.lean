@@ -7,11 +7,12 @@ import Mpst.Scoped.CompiledPruning
 namespace Mpst.Process.Async
 
 open Scoped (Global Local)
-open Scoped.Local.Async (Follows Path Prunes Refines Tree)
+open Scoped.Local.Async (Action AsyncSub AsyncSubtype Follows Path Prunes Refines Tree)
 
 variable {n : Nat} {Label SortName : Type} {Value : SortName → Type}
 
 local notation "L" => Scoped.Async.Endpoint n Label SortName
+local notation "Linear" => Path (Action (Fin n) Label SortName)
 
 private theorem exists_nonlive_replacement_of_separating_executions [DecidableEq Label]
     (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected policy tester : L}
@@ -181,5 +182,54 @@ theorem exists_nonlive_replacement_of_covering_cuts [DecidableEq Label]
   obtain ⟨original, inputPath, inputRestricted⟩ :=
     restricts tested ((Local.Async.follows_reified_iff graph root tested).mp followsTester)
   exact rejects witness original outputPath inputPath actual tested outputRestricted inputRestricted
+
+/-- Finite families of maximal paths in a refuting pair of prunings
+give an operational counterexample, even when those paths are infinite. -/
+theorem exists_nonlive_replacement_of_finite_path_refutations [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected : L}
+    (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    {output input : Tree (Fin n) Label SortName}
+    (prunesOutput : Prunes .send Local.observes candidate output)
+    (prunesInput : Prunes .receive Local.observes expected input)
+    (outputPaths inputPaths : List Linear)
+    (listsOutput : ∀ path, Follows Tree.observes output path → path ∈ outputPaths)
+    (listsInput : ∀ path, Follows Tree.observes input path → path ∈ inputPaths)
+    (rejects : ∀ first last, Follows Tree.observes output first → Follows Tree.observes input last →
+      ¬ Refines first last) :
+    ∃ context : Sync.Context n Label Value,
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+        ¬ LiveReplacementAt context Cfsm.emptyQueues candidate expected := by
+  obtain ⟨outputDepth, inputDepth, outputCuts, inputCuts, preserves⟩ :=
+    Local.Async.exists_covering_cuts_of_finite_paths outputPaths inputPaths listsOutput listsInput rejects
+  exact exists_nonlive_replacement_of_covering_cuts value candidateValid expectedValid prunesOutput prunesInput
+    outputDepth inputDepth outputCuts inputCuts preserves
+
+/-- Fair FIFO liveness characterizes asynchronous subtyping between
+validated endpoints with finitely many maximal paths. The endpoints may
+recurse, and the listed paths may be infinite. -/
+theorem preciseness_of_finitely_many_maximal_paths [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected : L}
+    (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (candidatePaths expectedPaths : List Linear)
+    (listsCandidate : ∀ path, Follows Local.observes candidate path → path ∈ candidatePaths)
+    (listsExpected : ∀ path, Follows Local.observes expected path → path ∈ expectedPaths) :
+    AsyncSubtype candidate expected ↔
+      ∀ (context : Sync.Context n Label Value), context.hole = hole →
+        ∀ queues, LiveReplacementAt context queues candidate expected := by
+  constructor
+  · intro subtype context _ queues
+    exact liveReplacementAt_of_async_subtype subtype candidateValid.1 candidateValid.2.1
+  · intro preserves
+    apply Classical.byContradiction
+    intro failed
+    obtain ⟨output, prunesOutput, input, prunesInput, rejects⟩ := AsyncSub.not_iff.mp failed
+    obtain ⟨context, atHole, _, nonlive⟩ :=
+      exists_nonlive_replacement_of_finite_path_refutations value candidateValid expectedValid
+        prunesOutput prunesInput candidatePaths expectedPaths
+        (fun path follows => listsCandidate path (prunesOutput.source_path follows))
+        (fun path follows => listsExpected path (prunesInput.source_path follows)) rejects
+    exact nonlive (preserves context atHole Cfsm.emptyQueues)
 
 end Mpst.Process.Async

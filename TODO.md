@@ -227,6 +227,7 @@
 229. Relate executed process paths to the original pruning with the suffix restrictions at each cut.
 231. Transport input and output prunings in both directions between a scoped endpoint and its compiled control graph.
 230. Turn a refutation preserved by finite cut restrictions into a fair FIFO liveness counterexample.
+232. Prove fair-liveness preciseness for recursive endpoints with finitely many maximal paths.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -236,5 +237,4 @@
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections. Task 207 covers recursion-free testers.
 216. Determine which recursive refutations admit bounded output policies and which require unbounded policies.
-232. Prove fair-liveness preciseness for recursive endpoints with finitely many maximal paths.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

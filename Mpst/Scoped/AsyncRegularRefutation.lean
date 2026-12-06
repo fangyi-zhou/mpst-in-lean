@@ -205,23 +205,18 @@ private theorem exists_separating_depth (paths : List Linear) :
     simpa only [measure, dite_eq_left different] using upper
   exact (differentIndex different).choose_spec (agrees _ inside)
 
-/-- Finite families of maximal paths admit a uniform cut that both
-distinguishes their paths and preserves every cross-family refutation. -/
-theorem exists_regular_refutation_of_finite_paths
-    (left right : TypeGraph) (a : left.State) (b : right.State)
-    (leftForm : left.WellFormed) (rightForm : right.WellFormed) {output input : BranchTree}
-    (prunesOutput : Prunes .send left.observe a output) (prunesInput : Prunes .receive right.observe b input)
+/-- Finite families of maximal paths admit cuts that distinguish their
+paths and preserve every cross-family refutation. -/
+theorem exists_covering_cuts_of_finite_paths {output input : BranchTree}
     (firstPaths lastPaths : List Linear)
     (listsOutput : ∀ path, Follows Tree.observes output path → path ∈ firstPaths)
     (listsInput : ∀ path, Follows Tree.observes input path → path ∈ lastPaths)
     (rejects : ∀ first last, Follows Tree.observes output first →
       Follows Tree.observes input last → ¬ Refines first last) :
-    ∃ (so : TypeGraph) (soRoot : so.State) (si : TypeGraph) (siRoot : si.State),
-      so.WellFormed ∧ si.WellFormed ∧
-        Prunes .send left.observe a (Tree.ofHeads so.head soRoot) ∧
-        Prunes .receive right.observe b (Tree.ofHeads si.head siRoot) ∧
-        ∀ first last, Follows Tree.observes (Tree.ofHeads so.head soRoot) first →
-          Follows Tree.observes (Tree.ofHeads si.head siRoot) last → ¬ Refines first last := by
+    ∃ ld rd, output.ForallAtCut Tree.HasCoveringPath ld ∧ input.ForallAtCut Tree.HasCoveringPath rd ∧
+      ∀ first last, Follows Tree.observes output first → Follows Tree.observes input last →
+        ∀ candidate target, Path.Restricts ld first candidate → Path.Restricts rd last target →
+          ¬ Refines candidate target := by
   classical
   let remains (p : Linear × Linear) (ld rd : Nat) : Prop := ∀ first last,
     Path.Restricts ld p.1 first → Path.Restricts rd p.2 last → ¬ Refines first last
@@ -237,8 +232,7 @@ theorem exists_regular_refutation_of_finite_paths
   obtain ⟨sepLast, separatesLast⟩ := exists_separating_depth lastPaths
   let ld := max bound sepFirst
   let rd := max bound sepLast
-  apply exists_regular_refutation_of_cut_restrictions left right a b leftForm rightForm ld rd
-    prunesOutput prunesInput
+  refine ⟨ld, rd, ?_, ?_, ?_⟩
   · refine covering_at_cut_of_separation ld (fun first last followsFirst followsLast agrees => ?_)
     exact separatesFirst first (listsOutput first followsFirst) last (listsOutput last followsLast)
       (fun index inside => agrees index (Nat.lt_of_lt_of_le inside (Nat.le_max_right _ _)))
@@ -259,6 +253,27 @@ theorem exists_regular_refutation_of_finite_paths
       Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans upper (Nat.le_max_left _ _))
     exact (certificate pair fails).choose_spec.choose_spec candidate target
       (restrictFirst.of_le leftBound) (restrictLast.of_le rightBound)
+
+/-- Finite refuting path families have regular pruning witnesses. -/
+theorem exists_regular_refutation_of_finite_paths
+    (left right : TypeGraph) (a : left.State) (b : right.State)
+    (leftForm : left.WellFormed) (rightForm : right.WellFormed) {output input : BranchTree}
+    (prunesOutput : Prunes .send left.observe a output) (prunesInput : Prunes .receive right.observe b input)
+    (firstPaths lastPaths : List Linear)
+    (listsOutput : ∀ path, Follows Tree.observes output path → path ∈ firstPaths)
+    (listsInput : ∀ path, Follows Tree.observes input path → path ∈ lastPaths)
+    (rejects : ∀ first last, Follows Tree.observes output first →
+      Follows Tree.observes input last → ¬ Refines first last) :
+    ∃ (so : TypeGraph) (soRoot : so.State) (si : TypeGraph) (siRoot : si.State),
+      so.WellFormed ∧ si.WellFormed ∧
+        Prunes .send left.observe a (Tree.ofHeads so.head soRoot) ∧
+        Prunes .receive right.observe b (Tree.ofHeads si.head siRoot) ∧
+        ∀ first last, Follows Tree.observes (Tree.ofHeads so.head soRoot) first →
+          Follows Tree.observes (Tree.ofHeads si.head siRoot) last → ¬ Refines first last := by
+  obtain ⟨ld, rd, outputCuts, inputCuts, stillRejects⟩ :=
+    exists_covering_cuts_of_finite_paths firstPaths lastPaths listsOutput listsInput rejects
+  exact exists_regular_refutation_of_cut_restrictions left right a b leftForm rightForm ld rd
+    prunesOutput prunesInput outputCuts inputCuts stillRejects
 
 /-- A refuting pair of single-path prunings of finite graphs has regular
 witnesses, even if its original pruning choices depend on unbounded history. -/
