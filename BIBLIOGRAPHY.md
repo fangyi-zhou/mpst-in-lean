@@ -172,6 +172,10 @@
   have matching paths, even with arbitrary input prunings. Lean proves
   the result for scoped endpoints and rules out any fixed finite output
   cut with suffix action-set restrictions for this pair.
+  For finite, label-deterministic source graphs, a refuting pair admits a
+  finite-state output policy exactly when there is a refuting pair with
+  finitely many reachable output continuations after normalization. The
+  input pruning can remain arbitrary.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·
@@ -182,7 +186,7 @@
   [Lean preservation of ordered input and output prunings by control graph compilation](Mpst/Scoped/CompiledPruning.lean) ·
   [Lean regular prunings that preserve prefixes and action absence](Mpst/Scoped/AsyncAvoidingPruning.lean) ·
   [Lean regular pruning under finite-state action-key safety constraints](Mpst/Scoped/AsyncPruningMonitor.lean) ·
-  [Lean preservation of suffix action sets under regularization](Mpst/Scoped/AsyncPruningSupport.lean) ·
+  [Lean regularization under suffix action-set restrictions and the finite-output criterion](Mpst/Scoped/AsyncPruningSupport.lean) ·
   [Lean pruning, structural variance, and maximal matching through a pruning](Mpst/Scoped/AsyncPruningProperties.lean) ·
   [Lean finite refinement refutations](Mpst/Scoped/AsyncRefutation.lean) ·
   [Lean classification of terminal failures](Mpst/Scoped/AsyncFailure.lean) ·

@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncPruningMonitor
+import Mpst.Scoped.AsyncRegularDecomposition
 import Mpst.Scoped.AsyncRegularRefutation
 
 namespace Mpst.Scoped.Local.Async
@@ -228,5 +229,51 @@ theorem exists_regular_output_refutation_of_cut_restrictions [DecidableEq Role]
   intro candidate tested walks testedWalk
   obtain ⟨reference, originalWalk, restricted⟩ := compares candidate walks
   exact rejects reference candidate tested originalWalk restricted testedWalk
+
+private theorem Prunes.at_residual {graph : Graph Role Label SortName} {resolve : Direction}
+    {state : graph.State} {tree residual : T} (pruned : Prunes resolve graph.observe state tree)
+    (reached : tree.Reaches residual) : ∃ after, Prunes resolve graph.observe after residual := by
+  induction reached with
+  | root => exact ⟨state, pruned⟩
+  | @next prior alt _ member ih =>
+    obtain ⟨current, steps⟩ := ih
+    cases visible : prior.head with
+    | «end» => rw [visible] at member; cases member
+    | choice direction peer first rest =>
+      have selected : ObservedStep Tree.observes direction peer alt.label alt.sorts prior alt.next :=
+        ⟨_, visible, .choose (by cases alt; simpa only [visible, Head.alternatives] using member)⟩
+      obtain ⟨after, _, pruned⟩ := steps.back_step selected
+      exact ⟨after, pruned⟩
+
+/-- A bounded output policy exists exactly when some refuting pair has
+only finitely many distinct output continuations after normalizing
+branch indices and removing unreachable histories. The selected input
+tree can have infinitely many distinct continuations. -/
+theorem exists_bounded_output_refutation_iff {B : Type}
+    (left : Graph Role Label SortName) (a : left.State) (valid : left.WellFormed)
+    (right : Observe Role Label SortName B) (b : B) :
+    (∃ output input : T, output.HasRegularPresentation ∧
+      Prunes .send left.observe a output ∧ Prunes .receive right b input ∧
+      ∀ first last, Follows Tree.observes output first → Follows Tree.observes input last → ¬ Refines first last) ↔
+    (∃ output input : T, output.normalize.HasFiniteResiduals ∧
+      Prunes .send left.observe a output ∧ Prunes .receive right b input ∧
+      ∀ first last, Follows Tree.observes output first → Follows Tree.observes input last → ¬ Refines first last) := by
+  constructor
+  · rintro ⟨_, input, ⟨regular, state, form, rfl⟩, first, last, rejects⟩
+    refine ⟨_, input, ?_, first, last, rejects⟩
+    rw [Tree.normalize_ofHeads]
+    exact Tree.HasRegularPresentation.hasFiniteResiduals ⟨regular, state, form, rfl⟩
+  · rintro ⟨output, input, finite, out, inp, rejects⟩
+    have pruned := out.normalize
+    have unique : ∀ residual, output.normalize.Reaches residual →
+        (residual.head.alternatives.map Alternative.label).Nodup := by
+      intro residual reachable
+      obtain ⟨after, continued⟩ := pruned.at_residual reachable
+      obtain ⟨_, observed, rule⟩ := continued.heads
+      exact rule.unique (observed ▸ valid after)
+    have regular := (Tree.hasRegularPresentation_iff_finiteResiduals
+      (Tree.normalize_ofHeads Tree.head output) unique).mpr finite
+    exact ⟨_, input, regular, pruned, inp,
+      fun first last walks tested => rejects first last ((output.follows_normalize_iff first).mp walks) tested⟩
 
 end Mpst.Scoped.Local.Async

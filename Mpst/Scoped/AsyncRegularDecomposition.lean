@@ -1,7 +1,8 @@
 import Mpst.Scoped.AsyncPruningProperties
+import Mpst.Scoped.AsyncRegularGraft
 import Mpst.Scoped.ReifyGraph
 import Mpst.Scoped.CompiledPruning
-import Mpst.Scoped.AsyncPrunedTrace
+import Mpst.Scoped.AsyncPruningSchedule
 
 namespace Mpst.Scoped.Local.Async
 
@@ -81,6 +82,32 @@ theorem reify_prunes_iff (graph : Graph Role Label SortName) (state : graph.Stat
     intro current type related
     obtain ⟨localHead, graphHead, exposed, visible, aligned⟩ := heads related
     exact ⟨graphHead, localHead, visible, exposed, aligned.symm⟩
+
+private theorem Tree.normalize_bisimilar (tree : BranchTree) :
+    Bisimilar Tree.observes Tree.observes tree tree.normalize := by
+  let linked (before after : BranchTree) := after = before.normalize
+  refine ⟨linked, rfl, ?_⟩
+  rintro before _ ⟨⟩
+  exact ⟨before.head, before.head.map Tree.normalize, rfl, before.head_normalize,
+    before.head.half_map Tree.normalize (fun _ => rfl), before.head.map_half Tree.normalize (fun _ => rfl)⟩
+
+/-- Normalizing a tree preserves all of its maximal paths. -/
+theorem Tree.follows_normalize_iff (tree : BranchTree) (path : Path Act) :
+    Follows Tree.observes tree.normalize path ↔ Follows Tree.observes tree path :=
+  ⟨fun walks => walks.of_bisimilar Tree.observes_functional (tree.normalize_bisimilar).symm,
+    fun walks => walks.of_bisimilar Tree.observes_functional tree.normalize_bisimilar⟩
+
+/-- Normalization keeps the ordered menus and the original pruning choices. -/
+theorem Prunes.normalize {source : Observe Role Label SortName A} {resolve : Direction}
+    {state : A} {tree : BranchTree} (pruned : Prunes resolve source state tree) :
+    Prunes resolve source state tree.normalize := by
+  let linked state tree := ∃ original, Prunes resolve source state original ∧ tree = original.normalize
+  apply Prunes.coinduct resolve source linked ?_ state tree.normalize ⟨tree, pruned, rfl⟩
+  rintro state _ ⟨original, prior, rfl⟩
+  obtain ⟨visible, observed, selection⟩ := prior.heads
+  refine ⟨visible, observed, ?_⟩
+  rw [Tree.head_normalize]
+  exact selection.map_right Tree.normalize (fun next => ⟨_, next, rfl⟩)
 
 theorem Prunes.send_reified_sync {source : L} {graph : Graph Role Label SortName} {state : graph.State}
     (regular : Prunes .send observes source (Tree.ofHeads graph.head state)) :

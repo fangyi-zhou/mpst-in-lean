@@ -113,4 +113,87 @@ theorem Tree.hasRegularPresentation_graft (head : Head Role Label SortName Branc
   simp only [equality]
   exact congrArg Tree.graft (indexedHead_map head).symm
 
+/-- Reachability through offered alternatives. Histories that mention
+an unavailable branch do not contribute a continuation. -/
+inductive Tree.Reaches (root : BranchTree) : BranchTree → Prop where
+  | root : Reaches root root
+  | next {tree : BranchTree} {alt : Alternative Label SortName BranchTree} :
+      Reaches root tree → alt ∈ tree.head.alternatives → Reaches root alt.next
+
+/-- Reset branch indices to menu order and discard unreachable histories. -/
+def Tree.normalize (tree : BranchTree) : BranchTree := Tree.ofHeads Tree.head tree
+
+theorem Tree.head_normalize (tree : BranchTree) : tree.normalize.head = tree.head.map Tree.normalize :=
+  Tree.head_ofHeads _ _
+
+@[simp] theorem Tree.normalize_ofHeads (heads : A → Head Role Label SortName A) (state : A) :
+    (Tree.ofHeads heads state).normalize = Tree.ofHeads heads state :=
+  Tree.ofHeads_embed heads Tree.head (Tree.ofHeads heads) (Tree.head_ofHeads heads) state
+
+/-- A finite bound on the number of distinct reachable continuations. -/
+def Tree.HasFiniteResiduals (tree : BranchTree) : Prop :=
+  ∃ residuals : List BranchTree, ∀ residual, tree.Reaches residual → residual ∈ residuals
+
+private theorem Tree.reaches_ofHeads {heads : A → Head Role Label SortName A} {start : A}
+    {residual : BranchTree} (reachable : (Tree.ofHeads heads start).Reaches residual) :
+    ∃ state, residual = Tree.ofHeads heads state := by
+  induction reachable with
+  | root => exact ⟨start, rfl⟩
+  | @next tree alt _ member ih =>
+    obtain ⟨state, rfl⟩ := ih
+    rw [Tree.head_ofHeads, Head.alternatives_map] at member
+    obtain ⟨branch, _, rfl⟩ := List.mem_map.mp member
+    exact ⟨branch.next, rfl⟩
+
+theorem Tree.HasRegularPresentation.hasFiniteResiduals {tree : BranchTree}
+    (regular : tree.HasRegularPresentation) : tree.HasFiniteResiduals := by
+  obtain ⟨graph, root, _, rfl⟩ := regular
+  refine ⟨graph.states.map (Tree.ofHeads graph.head), ?_⟩
+  intro residual reachable
+  obtain ⟨state, rfl⟩ := Tree.reaches_ofHeads reachable
+  exact List.mem_map_of_mem (graph.allStates state)
+
+private abbrev Residual (tree : BranchTree) := { residual // tree.Reaches residual }
+
+private def residualHead (root : BranchTree) (state : Residual root) :
+    Head Role Label SortName (Residual root) :=
+  (indexedHead state.val.head).map fun index =>
+    ⟨state.val.head.alternatives[index.val].next,
+      .next state.property (List.getElem_mem index.isLt)⟩
+
+private theorem residualHead_projects (root : BranchTree) (state : Residual root) :
+    (residualHead root state).map Subtype.val = state.val.head := by
+  have compose {X Y Z : Type} (head : Head Role Label SortName X)
+      (f : X → Y) (g : Y → Z) : (head.map f).map g = head.map (g ∘ f) := by
+    cases head <;> simp [Head.map, Alternative.map, List.map_map, Function.comp_def]
+  rw [residualHead, compose]
+  exact indexedHead_map state.val.head
+
+/-- A normalized tree with distinct labels has a finite graph presentation
+exactly when it has finitely many reachable residuals. The list of residuals
+supplies the states and each offered branch supplies its graph edge. -/
+theorem Tree.hasRegularPresentation_iff_finiteResiduals {tree : BranchTree}
+    (normalized : tree.normalize = tree)
+    (unique : ∀ residual, tree.Reaches residual → (residual.head.alternatives.map Alternative.label).Nodup) :
+    tree.HasRegularPresentation ↔ tree.HasFiniteResiduals := by
+  refine ⟨Tree.HasRegularPresentation.hasFiniteResiduals, ?_⟩
+  rintro ⟨residuals, finite⟩
+  classical
+  let includeResidual (residual : BranchTree) : Option (Residual tree) :=
+    if reachable : tree.Reaches residual then some ⟨residual, reachable⟩ else none
+  let graph : TypeGraph :=
+    ⟨Residual tree, residuals.filterMap includeResidual, (fun residual => by
+      apply List.mem_filterMap.mpr
+      exact ⟨residual.val, finite residual.val residual.property, dite_eq_left residual.property⟩),
+      inferInstance, ⟨tree, .root⟩, residualHead tree⟩
+  have projects (state : graph.State) : (graph.head state).map Subtype.val = state.val.head :=
+    residualHead_projects tree state
+  refine ⟨graph, graph.start, ?_, ?_⟩
+  · intro state
+    change ((graph.head state).alternatives.map Alternative.label).Nodup
+    rw [← Head.map_labels (graph.head state) Subtype.val, projects]
+    exact unique state.val state.property
+  · exact normalized.symm.trans (Tree.ofHeads_embed graph.head Tree.head Subtype.val
+      (fun state => (projects state).symm) graph.start)
+
 end Mpst.Scoped.Local.Async

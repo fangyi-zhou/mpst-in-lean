@@ -257,7 +257,8 @@
 120. Connect supported terminal failures to concrete characteristic FIFO errors and exhibit a lost-action terminal failure with no reachable error in any accepting characteristic FIFO context.
 132. Preserve suffix action absence when regularizing at finite cuts, and exhibit guarded recursive endpoints for which no finite-graph output pruning refutes asynchronous subtyping.
 253. Classify the refuting streams of a recursive producer and scheduler, and show that every finite output cut with suffix action-set restrictions still admits a match.
+216. Characterize bounded output refutations by finiteness of the reachable normalized output continuations, and verify that every refutation of the comparison in task 253 requires infinitely many continuations.
 
 ## To do
 
-216. Characterize which recursive comparisons admit a bounded output policy, using the nonregular example in task 253 as a negative case.
+No pending tasks.

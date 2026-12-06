@@ -939,4 +939,19 @@ theorem output_cuts_do_not_certify_refutation {output input : Tree Peer Bool Uni
   obtain ⟨reference, original, restricted⟩ := compares candidate chosen
   exact ⟨reference, candidate, tested, original, restricted, last, related⟩
 
+/-- Every refuting output policy for this comparison has infinitely many
+distinct reachable continuations after normalization. -/
+theorem every_refuting_output_has_infinite_residuals {output input : Tree Peer Bool Unit}
+    (out : Prunes .send producerGraph.observe producerGraph.start output)
+    (inp : Prunes .receive schedulerGraph.observe schedulerGraph.start input)
+    (rejects : ∀ first last, Follows Tree.observes output first → Follows Tree.observes input last →
+      ¬ Refines first last) : ¬ output.normalize.HasFiniteResiduals := by
+  intro finite
+  obtain ⟨_, tester, ⟨regular, root, _, rfl⟩, stillOut, stillIn, rejectsRegular⟩ :=
+    (exists_bounded_output_refutation_iff producerGraph producerGraph.start producer_label_deterministic
+      schedulerGraph.observe schedulerGraph.start).mpr ⟨output, input, finite, out, inp, rejects⟩
+  obtain ⟨first, last, walks, tested, related⟩ :=
+    every_regular_output_pruning_matches regular root stillOut stillIn
+  exact rejectsRegular first last walks tested related
+
 end Mpst.Examples.AsyncPreciseness.NonregularOutput
