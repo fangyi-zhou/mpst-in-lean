@@ -70,6 +70,10 @@ private def vacuousPending : Runtime :=
 
 example : count (Global.channel (control "Left")) vacuousPending = some 1 := by decide
 
+example : count (Global.channel (control "Left")) (.end : Runtime) = some 0 :=
+  (count_step (tracked := Global.channel (control "Left")) (event := ⟨.receive, control "Left"⟩)
+    (before := vacuousPending) (amount := 1) (.unfold .receive) (by decide)).1
+
 example :
     count (Global.channel (control "Left")) (depth := 0) (ready (control "Left") (pending (control "Left") .end)) = none := by
   decide

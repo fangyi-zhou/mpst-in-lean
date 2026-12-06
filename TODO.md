@@ -265,11 +265,11 @@
 258. Prove the sender-queue quotient, queue steps, and covariant queue subtyping agree with the existing per-channel FIFO representation. Define action comparison with payload variance.
 
 269. Implement the partial en-route count and prove that journal steps preserve exact FIFO projection, so every runtime reached from source syntax has the paper's defined en-route counts.
+270. Prove en-route count preservation for arbitrary runtime steps with a defined source count, including vacuous recursive binders enclosing pending messages.
 
 ## To do
 
 259. Define participant depth, balanced global types and balanced+ runtime states. Prove their transition invariants.
-270. Prove en-route count preservation for arbitrary runtime steps with a defined source count, including vacuous recursive binders enclosing pending messages.
 260. Define the journal's coinductive projection to endpoint and queue types with full merge. Relate existing validated projection proofs to it.
 261. Lift asynchronous SISO refinement and local subtyping to payload subsorting, reusing the equality-payload proofs.
 262. Define asynchronous association between a well-formed global runtime type and optimized local types and queues.
