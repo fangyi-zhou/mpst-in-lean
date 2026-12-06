@@ -138,12 +138,11 @@ theorem Prunes.exists_maximal_match {source : Observe Role Label SortName A} {re
   obtain ⟨cut, actual, continues⟩ := pruned.back_followTrace chosen
   exact ⟨done, pending, cut, residual, chosen, actual, continues, matched, blocked⟩
 
-/-- A step in the other direction survives every selection made by the
-pruning. -/
-theorem Prunes.retained_step {source : Observe Role Label SortName A} (functional : source.Functional)
+private theorem Prunes.preserves_step {source : Observe Role Label SortName A} (functional : source.Functional)
     {resolve direction : Direction} {state next : A} {tree : BranchTree}
     {peer : Role} {label : Label} {sorts : List SortName}
-    (pruned : Prunes resolve source state tree) (retains : direction ≠ resolve)
+    (pruned : Prunes resolve source state tree)
+    (singleton : direction = resolve → ∀ {first rest}, source state (.choice resolve peer first rest) → rest = [])
     (step : ObservedStep source direction peer label sorts state next) :
     ∃ after, ObservedStep Tree.observes direction peer label sorts tree after ∧
       Prunes resolve source next after := by
@@ -153,14 +152,71 @@ theorem Prunes.retained_step {source : Observe Role Label SortName A} (functiona
   generalize atHead : tree.head = prunedHead at choices
   cases choices with
   | «end» => cases move
-  | select _ =>
-    cases move
-    exact (retains rfl).elim
+  | select includes =>
+    cases move with
+    | choose present =>
+      obtain rfl := singleton rfl observes
+      obtain ⟨alt, member, labels, signatures, continues⟩ := includes _ List.mem_cons_self
+      obtain rfl := List.mem_singleton.mp member
+      obtain rfl := List.mem_singleton.mp present
+      cases labels
+      cases signatures
+      exact ⟨_, ⟨_, atHead, .choose List.mem_cons_self⟩, continues⟩
   | retain _ menu =>
     cases move with
     | choose present =>
       obtain ⟨⟨_, _, residual⟩, member, rfl, rfl, continues⟩ := menu.forward _ present
       exact ⟨residual, ⟨_, atHead, .choose member⟩, continues⟩
+
+/-- A step in the other direction survives every selection made by the
+pruning. -/
+theorem Prunes.retained_step {source : Observe Role Label SortName A} (functional : source.Functional)
+    {resolve direction : Direction} {state next : A} {tree : BranchTree}
+    {peer : Role} {label : Label} {sorts : List SortName}
+    (pruned : Prunes resolve source state tree) (retains : direction ≠ resolve)
+    (step : ObservedStep source direction peer label sorts state next) :
+    ∃ after, ObservedStep Tree.observes direction peer label sorts tree after ∧
+      Prunes resolve source next after :=
+  pruned.preserves_step functional (fun same _ => (retains same).elim) step
+
+/-- Whenever an endpoint reaches a menu in the given direction, that
+menu has exactly one alternative. -/
+def SingletonMenus (source : Observe Role Label SortName A) (resolve : Direction) (start : A) : Prop :=
+  ∀ {trace state}, FollowTrace source trace start state →
+    ∀ {peer first rest}, source state (.choice resolve peer first rest) → rest = []
+
+private theorem SingletonMenus.step {source : Observe Role Label SortName A} {resolve : Direction}
+    {state next : A} {action : Act} (singleton : SingletonMenus source resolve state)
+    (step : ObservedStep source action.direction action.peer action.label action.sorts state next) :
+    SingletonMenus source resolve next :=
+  fun {_ _} walks {_ _ _} head =>
+    singleton ((Run.cons step .empty : FollowTrace source [action] state next).append walks) head
+
+private theorem Prunes.preserves_path {source : Observe Role Label SortName A} (functional : source.Functional)
+    {resolve : Direction} {state : A} {tree : BranchTree} {path : Linear}
+    (prunes : Prunes resolve source state tree)
+    (follows : Follows source state path)
+    (singleton : path.Occurs (fun action => action.direction = resolve) → SingletonMenus source resolve state) :
+    Follows Tree.observes tree path := by
+  let related (tree : BranchTree) (path : Linear) :=
+    ∃ state, Prunes resolve source state tree ∧ Follows source state path ∧
+      (path.Occurs (fun action => action.direction = resolve) → SingletonMenus source resolve state)
+  apply Follows.coinduct Tree.observes related ?_ tree path ⟨state, prunes, follows, singleton⟩
+  rintro current linear ⟨state, pruned, walks, fixed⟩
+  rcases (Follows.eq_1 _ _ _).mp walks with ⟨ended, visible⟩ | ⟨action, next, first, step, tail⟩
+  · obtain ⟨head, observes, choices⟩ := pruned.heads
+    generalize atHead : current.head = prunedHead at choices
+    rw [functional observes visible] at choices
+    cases choices
+    exact .inl ⟨ended, atHead⟩
+  · obtain ⟨residual, taken, continues⟩ := pruned.preserves_step functional
+      (fun same {_ _} head => by
+        have unique : SingletonMenus source resolve state := fixed ⟨0, action, first, same⟩
+        exact unique .empty head) step
+    refine .inr ⟨action, residual, first, taken, next, continues, tail, ?_⟩
+    rintro ⟨index, other, atIndex, same⟩
+    have unique : SingletonMenus source resolve state := fixed ⟨index + 1, other, atIndex, same⟩
+    exact fun {_ _} walks {_ _ _} head => unique.step (action := action) step walks head
 
 /-- Resolving one direction retains every maximal path that only uses the
 opposite direction, including paths that revisit recursive states. -/
@@ -168,25 +224,15 @@ theorem Prunes.retained_path {source : Observe Role Label SortName A} (functiona
     {resolve : Direction} {state : A} {tree : BranchTree} {path : Linear}
     (prunes : Prunes resolve source state tree)
     (follows : Follows source state path)
-    (avoids : ¬ path.Occurs (fun action => action.direction = resolve)) :
-    Follows Tree.observes tree path := by
-  let related (tree : BranchTree) (path : Linear) :=
-    ∃ state, Prunes resolve source state tree ∧ Follows source state path ∧
-      ¬ path.Occurs (fun action => action.direction = resolve)
-  apply Follows.coinduct Tree.observes related ?_ tree path ⟨state, prunes, follows, avoids⟩
-  rintro current linear ⟨state, pruned, walks, absent⟩
-  rcases (Follows.eq_1 _ _ _).mp walks with ⟨ended, visible⟩ | ⟨action, next, first, step, tail⟩
-  · obtain ⟨head, observes, choices⟩ := pruned.heads
-    generalize atHead : current.head = prunedHead at choices
-    rw [functional observes visible] at choices
-    cases choices
-    exact .inl ⟨ended, atHead⟩
-  · have different : action.direction ≠ resolve :=
-      fun same => absent ⟨0, action, first, same⟩
-    have tailAbsent : ¬ linear.tail.Occurs (fun action => action.direction = resolve) :=
-      fun ⟨index, action, atIndex, same⟩ => absent ⟨index + 1, action, atIndex, same⟩
-    obtain ⟨residual, taken, continues⟩ := pruned.retained_step functional different step
-    exact .inr ⟨action, residual, first, taken, next, continues, tail, tailAbsent⟩
+    (avoids : ¬ path.Occurs (fun action => action.direction = resolve)) : Follows Tree.observes tree path :=
+  prunes.preserves_path functional follows (fun present => (avoids present).elim)
+
+/-- Resolving singleton menus retains every maximal path of the endpoint. -/
+theorem Prunes.retains_path_of_singleton_menus {source : Observe Role Label SortName A} (functional : source.Functional)
+    {resolve : Direction} {state : A} {tree : BranchTree} {path : Linear}
+    (prunes : Prunes resolve source state tree) (singleton : SingletonMenus source resolve state)
+    (follows : Follows source state path) : Follows Tree.observes tree path :=
+  prunes.preserves_path functional follows (fun _ => singleton)
 
 /-- Every action on an observed local path satisfies a guard predicate
 of the initial scoped type. -/

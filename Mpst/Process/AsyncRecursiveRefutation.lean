@@ -92,6 +92,36 @@ theorem exists_nonlive_replacement_of_separating_tester [DecidableEq Label]
   exists_nonlive_replacement_of_separating_executions value candidateTyped policyTyped policyValid testerValid
     expectedValid expectedFits (fun first last executes => rejects first last (executes.typed_follows policyTyped))
 
+/-- If resolution in the relevant directions leaves each endpoint's path
+set unchanged, the expected endpoint itself is a separating tester for
+every failed comparison. The endpoints can have infinitely many paths. -/
+theorem preciseness_of_singleton_menus [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected : L}
+    (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    (singleOutputs : Local.Async.SingletonMenus Local.observes .send candidate)
+    (singleInputs : Local.Async.SingletonMenus Local.observes .receive expected) :
+    AsyncSubtype candidate expected ↔
+      ∀ (context : Sync.Context n Label Value), context.hole = hole →
+        ∀ queues, LiveReplacementAt context queues candidate expected := by
+  constructor
+  · intro subtype context _ queues
+    exact liveReplacementAt_of_async_subtype subtype candidateValid.1 candidateValid.2.1
+  · intro preserves
+    apply Classical.byContradiction
+    intro failed
+    obtain ⟨output, out, input, inp, rejects⟩ := AsyncSub.not_iff.mp failed
+    have separates : ∀ first last, Follows Local.observes candidate first →
+        Follows Local.observes expected last → ¬ Refines first last := by
+      intro first last walks tested
+      exact rejects first last
+        (out.retains_path_of_singleton_menus Local.observes_functional singleOutputs walks)
+        (inp.retains_path_of_singleton_menus Local.observes_functional singleInputs tested)
+    obtain ⟨context, atHole, _, nonlive⟩ := exists_nonlive_replacement_of_separating_tester value
+      (characteristic_typed value candidate) (characteristic_typed value candidate)
+      candidateValid expectedValid expectedValid (.inl rfl) separates
+    exact nonlive (preserves context atHole Cfsm.emptyQueues)
+
 /-- A regular input pruning and a syntax-directed output policy suffice
 for an operational witness if all their maximal SISO comparisons fail. -/
 theorem exists_nonlive_replacement_of_regular_input_policy [DecidableEq Label]

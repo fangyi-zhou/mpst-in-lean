@@ -150,7 +150,10 @@
   asynchronous subtyping. For every pair of their prunings, uniform finite
   cuts fail to preserve all the path refutations under these suffix restrictions.
   The graph still gives a fair FIFO liveness counterexample by using its
-  reified expected endpoint as the characteristic tester.
+  reified expected endpoint as the characteristic tester. More generally,
+  Lean proves fair-liveness preciseness when all reachable candidate output
+  menus and expected input menus are singletons, with arbitrary branching
+  in the other directions.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·
@@ -177,7 +180,7 @@
   [Lean finite receive-only operational preciseness](Mpst/Process/AsyncFiniteReceive.lean) ·
   [Lean finite linear operational preciseness](Mpst/Process/AsyncFiniteLinear.lean) ·
   [Lean fair-liveness preciseness for recursion-free branching expected endpoints](Mpst/Process/AsyncFiniteBranching.lean) ·
-  [Lean fair-liveness preciseness for recursive endpoints with finitely many maximal paths](Mpst/Process/AsyncRecursiveRefutation.lean) ·
+  [Lean fair-liveness preciseness for finite path families or singleton resolved menus](Mpst/Process/AsyncRecursiveRefutation.lean) ·
   [Lean FIFO replay of finite SISO prefixes](Mpst/Scoped/AsyncFiniteReplay.lean) ·
   [Lean buffered replay of prefixes of FIFO executions](Mpst/Scoped/AsyncExecutionReplay.lean) ·
   [Lean cofinality of compatible prefixes and maximal replacement paths in fair runs](Mpst/Scoped/AsyncFairPrefix.lean) ·

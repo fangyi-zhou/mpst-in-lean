@@ -233,6 +233,7 @@
 235. Use action-set preserving regularization on tester inputs without a covering-path assumption.
 236. Exhibit finite control endpoints where no pair of prunings has uniform finite cuts preserving all path refutations.
 237. Construct a concrete fair-liveness counterexample for the finite graph pair from task 236 without uniform cuts.
+238. Prove cut-free fair-liveness preciseness when the candidate has singleton send menus and the expected endpoint has singleton receive menus.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -242,5 +243,5 @@
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections. Task 207 covers recursion-free testers.
 216. Determine which recursive refutations admit bounded output policies and which require unbounded policies.
-238. Prove cut-free fair-liveness preciseness when the candidate has singleton send menus and the expected endpoint has singleton receive menus.
+239. Determine whether a syntax-directed well-typed program can alternate between two outputs that recur through the same binder.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.
