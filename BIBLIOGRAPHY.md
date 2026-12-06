@@ -34,7 +34,8 @@
   projection and the Two Buyer example.
   [Conference paper](https://doi.org/10.1145/1328438.1328472) ·
   [Journal article](https://doi.org/10.1145/2827695) ·
-  [Two Buyer](examples/TwoBuyer/README.md)
+  [Two Buyer](examples/TwoBuyer/README.md) ·
+  [Scoped plain projection and synchronous correspondence](Mpst/Scoped/Projection.lean)
 - David Castro-Perez, Francisco Ferreira, Lorenzo Gheri, and Nobuko Yoshida. **Zooid: A
   DSL for Certified Multiparty Computation.** PLDI 2021, pp. 237–251. Its mechanised
   asynchronous semantics and runtime projection informed ready and pending choices,

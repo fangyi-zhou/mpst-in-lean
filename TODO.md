@@ -251,10 +251,9 @@
 248. Port the retained synchronous projection correspondence to intrinsically scoped terms.
 249. Remove erased global and local types after replacing their remaining projection and display uses.
 252. Derive finite linear preciseness from the stronger recursion-free theorem and trim redundant imports.
+250. Audit the remaining proof modules for superseded implementations and verify the supported results.
 
 ## To do
-
-250. Audit the remaining proof modules for superseded implementations and verify the supported results.
 
 132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
