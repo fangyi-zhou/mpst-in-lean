@@ -104,7 +104,7 @@ private theorem Pruning.Menu.labels {related : A → B → Prop}
   | nil => rfl
   | cons label _ _ _ ih => simp [label, ih]
 
-private theorem Pruning.Rule.unique {resolve : Direction} {related : A → B → Prop}
+theorem Pruning.Rule.unique {resolve : Direction} {related : A → B → Prop}
     {source : Local.Head Role Label SortName A} {target : Local.Head Role Label SortName B}
     (rule : Pruning.Rule resolve related source target)
     (form : (source.alternatives.map Alternative.label).Nodup) : (target.alternatives.map Alternative.label).Nodup := by

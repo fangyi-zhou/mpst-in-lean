@@ -153,6 +153,7 @@
   [Lean reification of regular prunings](Mpst/Scoped/AsyncRegularDecomposition.lean) ·
   [Lean preservation of ordered input and output prunings by control graph compilation](Mpst/Scoped/CompiledPruning.lean) ·
   [Lean regular prunings that preserve prefixes and action absence](Mpst/Scoped/AsyncAvoidingPruning.lean) ·
+  [Lean regular pruning under finite-state action-key safety constraints](Mpst/Scoped/AsyncPruningMonitor.lean) ·
   [Lean pruning, structural variance, and maximal matching through a pruning](Mpst/Scoped/AsyncPruningProperties.lean) ·
   [Lean finite refinement refutations](Mpst/Scoped/AsyncRefutation.lean) ·
   [Lean classification of terminal failures](Mpst/Scoped/AsyncFailure.lean) ·
