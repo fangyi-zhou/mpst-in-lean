@@ -258,6 +258,8 @@
 132. Preserve suffix action absence when regularizing at finite cuts, and exhibit guarded recursive endpoints for which no finite-graph output pruning refutes asynchronous subtyping.
 253. Classify the refuting streams of a recursive producer and scheduler, and show that every finite output cut with suffix action-set restrictions still admits a match.
 216. Characterize bounded output refutations by finiteness of the reachable normalized output continuations, and verify that every refutation of the comparison in task 253 requires infinitely many continuations.
+254. Explain the nonregular output counterexample, the scope of Theorem C.13, and its relation to the Coq completeness theorem.
+255. Compare the journal version of Asynchronous Global Protocols, Precisely with the local subtyping relation and the regular-witness claim.
 
 ## To do
 

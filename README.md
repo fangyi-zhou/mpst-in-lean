@@ -117,6 +117,7 @@ derivation. [Process syntax](Mpst/Process/Syntax.lean) · [Typing](Mpst/Process/
 | [Full merge](examples/FullMerge/README.md) | Checked counterexamples for pruning outputs and for a wider coinductive projection that admits an extra finite prefix. |
 | [Recursive process round trip](examples/ProcessRoundTrip/RoundTrip.lean) | A server computes its response from a received value. Lean checks both responses, two successive rounds, and FIFO ordering for messages with the same label and sorts. |
 | [Control and data](examples/AsyncPreciseness/ControlAndData.lean) | Alternating control labels refute asynchronous subtyping, while every typed replacement preserves fair FIFO liveness. |
+| [Nonregular output witness](examples/AsyncPreciseness/NonregularOutput.md) | A Thue–Morse output policy refutes asynchronous subtyping even though every finite-state output policy has a match. |
 
 Run the recursive pipeline walkthrough, check the process example, and run the
 regression tests.

@@ -194,6 +194,7 @@
   [Lean regular refutation witnesses for finite path families](Mpst/Scoped/AsyncRegularRefutation.lean) ·
   [Lean counterexamples for finite prefixes and common cuts](examples/AsyncPreciseness/Refinement.lean) ·
   [Lean counterexample to regular output refutations](examples/AsyncPreciseness/NonregularOutput.lean) ·
+  [Explanation of the nonregular witness and Theorem C.13](examples/AsyncPreciseness/NonregularOutput.md) ·
   [Lean two-state alternating pruning and its typed implementation limit](examples/AsyncPreciseness/OutputPolicy.lean) ·
   [Lean counterexample to general operational completeness for fair FIFO liveness](examples/AsyncPreciseness/ControlAndData.lean) ·
   [Lean finite anticipation and send-only refinement from FIFO channel projections](Mpst/Scoped/AsyncChannelOrder.lean) ·
@@ -267,6 +268,15 @@
   [Publisher](https://doi.org/10.1145/3704872) ·
   [Full version](https://arxiv.org/abs/2411.07452) ·
   [Graph projection](Mpst/Scoped/GraphProjection.lean)
+- Kai Pischke, Jake Masters, and Nobuko Yoshida. **Asynchronous Global
+  Protocols, Precisely.** *Information and Computation* 312, article 105501,
+  2026. Uses asynchronous subtyping to relate global transitions to
+  typing contexts with optimized endpoint and queue types. Provides a
+  runtime global semantics and coinductive full-merge projection, and
+  proves operational correspondence and liveness for associated contexts.
+  [Publisher](https://doi.org/10.1016/j.ic.2026.105501) ·
+  [Journal manuscript](https://mrg.cs.ox.ac.uk/publications/asynchronous-global-protocols-precisely-journal/main.pdf) ·
+  [Relation to the regular-witness counterexample](examples/AsyncPreciseness/NonregularOutput.md#the-later-top-down-result)
 - Kai Pischke and Nobuko Yoshida. **Top-down = Bottom-up: Sound and Complete
   Characterisations of Liveness by Multiparty Global Protocols.** *Proceedings of the
   ACM on Programming Languages* 10 (OOPSLA), article 406, 2026. A comparison point for
