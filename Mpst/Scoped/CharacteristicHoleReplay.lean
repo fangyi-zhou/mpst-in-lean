@@ -133,7 +133,7 @@ private theorem CharacteristicPrefix.prioritizeHole {hole : Fin n} {tester : L} 
     simp [CharacteristicPrefix.holeTrace, Async.endpointTrace, does]
   · exact ⟨prior, Nat.le_refl _, rfl, rfl, rfl, fun impossible => (available impossible).elim⟩
 
-private theorem CharacteristicPrefix.Extends.trace_prefix {hole : Fin n} {tester : L} {run : Exec}
+theorem CharacteristicPrefix.Extends.trace_prefix {hole : Fin n} {tester : L} {run : Exec}
     {prior next : CharacteristicPrefix hole tester run} {action : LocalAction (Fin n) Label SortName}
     (extension : prior.Extends next action) :
     prior.ordered.traceBefore prior.cut <+: next.ordered.traceBefore next.cut :=
