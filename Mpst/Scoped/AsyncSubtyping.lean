@@ -120,11 +120,13 @@ coinductive_fixpoint monotonicity by
 
 namespace Path
 
-private def unfoldAt {State : Type} (advance : State → Option (Act × State)) : Nat → State → Option Act
+variable {Item : Type}
+
+private def unfoldAt {State : Type} (advance : State → Option (Item × State)) : Nat → State → Option Item
   | 0, state => (advance state).map Prod.fst
   | index + 1, state => (advance state).bind fun (_, next) => unfoldAt advance index next
 
-private theorem unfoldAt_staysEnded {State : Type} (advance : State → Option (Act × State)) :
+private theorem unfoldAt_staysEnded {State : Type} (advance : State → Option (Item × State)) :
     ∀ index state, unfoldAt advance index state = none → unfoldAt advance (index + 1) state = none
   | 0, state, ended => by
     cases choice : advance state with
@@ -138,18 +140,29 @@ private theorem unfoldAt_staysEnded {State : Type} (advance : State → Option (
       exact unfoldAt_staysEnded advance index move.2 ended
 
 /-- Read a possibly infinite linear path from a deterministic transition function. -/
-def unfold {State : Type} (advance : State → Option (Act × State)) (state : State) : Linear :=
+def unfoldFrom {State : Type} (advance : State → Option (Item × State)) (state : State) : Path Item :=
   ⟨fun index => unfoldAt advance index state, fun index => unfoldAt_staysEnded advance index state⟩
 
-@[simp] theorem unfold_head {State : Type} (advance : State → Option (Act × State)) (state : State) :
-    (unfold advance state).atIndex 0 = (advance state).map Prod.fst := rfl
+@[simp] theorem unfoldFrom_head {State : Type} (advance : State → Option (Item × State)) (state : State) :
+    (unfoldFrom advance state).atIndex 0 = (advance state).map Prod.fst := rfl
 
-theorem unfold_tail {State : Type} {advance : State → Option (Act × State)} {state next : State}
-    {action : Act} (step : advance state = some (action, next)) :
-    (unfold advance state).tail = unfold advance next := by
+theorem unfoldFrom_tail {State : Type} {advance : State → Option (Item × State)} {state next : State}
+    {action : Item} (step : advance state = some (action, next)) :
+    (unfoldFrom advance state).tail = unfoldFrom advance next := by
   apply Path.ext
   funext index
-  simp [Path.tail, unfold, unfoldAt, step]
+  simp [Path.tail, unfoldFrom, unfoldAt, step]
+
+def unfold {State : Type} (advance : State → Option (Act × State)) (state : State) : Linear :=
+  unfoldFrom advance state
+
+@[simp] theorem unfold_head {State : Type} (advance : State → Option (Act × State)) (state : State) :
+    (unfold advance state).atIndex 0 = (advance state).map Prod.fst :=
+  unfoldFrom_head advance state
+
+theorem unfold_tail {State : Type} {advance : State → Option (Act × State)} {state next : State}
+    {action : Act} (step : advance state = some (action, next)) : (unfold advance state).tail = unfold advance next :=
+  unfoldFrom_tail step
 
 end Path
 
@@ -166,10 +179,10 @@ theorem Follows.of_unfold {State : Type} {observe : Observe Role Label SortName 
   rintro _ _ ⟨seed, rfl, rfl⟩
   have move := valid seed
   cases step : advance seed with
-  | none => exact .inl ⟨by simp [Path.unfold, Path.unfoldAt, step], by simpa [step] using move⟩
+  | none => exact .inl ⟨by simp [Path.unfold, step], by simpa [step] using move⟩
   | some chosen =>
     obtain ⟨action, next⟩ := chosen
-    refine .inr ⟨action, project next, by simp [Path.unfold, Path.unfoldAt, step], ?_, next, rfl, ?_⟩
+    refine .inr ⟨action, project next, by simp [Path.unfold, step], ?_, next, rfl, ?_⟩
     · simpa [step] using move
     · exact Path.unfold_tail step
 

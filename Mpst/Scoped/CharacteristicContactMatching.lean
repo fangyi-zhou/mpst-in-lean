@@ -1,4 +1,5 @@
 import Mpst.Scoped.CharacteristicFiniteReplay
+import Mpst.Theory.FifoQueueExecution
 
 namespace Mpst.Scoped.Global
 
@@ -27,6 +28,21 @@ private theorem contacts_agree (hole : Fin n) (trace : List Fifo) :
     · simp only [contacts, contactTrace, List.filterMap_cons, ite_eq_left onHole, List.map_cons] at ih ⊢
       exact congrArg (_ :: ·) ih
     · simpa only [contacts, contactTrace, List.filterMap_cons, ite_eq_right onHole] using ih
+
+/-- Read the peers' contacts with the hole as tester actions, in the exact
+order they occurred in the FIFO execution. -/
+noncomputable def contactPath {State : Type} {step : Fifo → State → State → Prop}
+    (run : Cfsm.Execution step) (hole : Fin n) (start : Nat) : Path Act :=
+  run.projectedPath (fun event => Async.peer event = hole) contactAction start
+
+theorem contactPath_prepend_traceBefore {State : Type} {step : Fifo → State → State → Prop}
+    (run : Cfsm.Execution step) (hole : Fin n) (cut : Nat) :
+    contactPath run hole 0 =
+      Path.prepend ((contactTrace hole (run.traceBefore cut)).map LocalAction.toAsyncAction)
+        (contactPath (run.suffix cut) hole 0) := by
+  rw [contactPath, Cfsm.Execution.projectedPath_prepend_traceBefore run _ _ cut, ← contacts_agree]
+  rw [contactPath, Cfsm.Execution.projectedPath_suffix, Nat.add_zero]
+  simp only [Cfsm.Execution.projectedTrace_eq_filterMap, contacts]
 
 private theorem contacts_append (hole : Fin n) (first rest : List Fifo) :
     contacts hole (first ++ rest) = contacts hole first ++ contacts hole rest := List.filterMap_append
@@ -172,6 +188,84 @@ private theorem receive_crosses_contacts {hole : Fin n} {channel : Cfsm.Channel 
   · exact (cannot_receive_before_hole_sends run idle ⟨.receive, actual, signature⟩
       present rfl otherSide).elim
 
+private theorem split_projected_pair {hole : Fin n} {trace front middle rest : List Fifo}
+    {event : Fifo} {first : Act} {tail : List Act} {after : Buffers} {message : Label × List SortName}
+    (run : Run Cfsm.QueueStep trace Cfsm.emptyQueues after)
+    (view : Async.endpointTrace hole trace = first :: tail)
+    (active : event.subject = hole) (atFront : Async.endpointAction event = first)
+    (shape : trace = front ++ (⟨.send, event.channel, message⟩ : Fifo) ::
+      (middle ++ (⟨.receive, event.channel, message⟩ : Fifo) :: rest))
+    (untouched : ∀ action ∈ front, action.channel ≠ event.channel)
+    (noReceive : ∀ action ∈ middle, action.direction = .receive → action.channel ≠ event.channel) :
+    ∃ action skipped remaining,
+      Async.endpointTrace hole trace = action :: Async.endpointTrace hole (front ++ middle ++ rest) ∧
+      contacts hole trace = skipped ++ action :: remaining ∧
+      contacts hole (front ++ middle ++ rest) = skipped ++ remaining ∧
+      ∀ prior ∈ skipped, action.CanOvertake prior := by
+  let channel := event.channel
+  let emit : Fifo := ⟨.send, channel, message⟩
+  let take : Fifo := ⟨.receive, channel, message⟩
+  have pairShape : trace = front ++ emit :: (middle ++ take :: rest) := shape
+  cases direction : event.direction
+  · have sender : channel.sender = hole := by simpa only [channel, Cfsm.Event.subject, direction] using active
+    have receiver : channel.receiver ≠ hole := fun same => channel.distinct (sender.trans same.symm)
+    have emitActs : emit.subject = hole := sender
+    have takeInactive : take.subject ≠ hole := receiver
+    have takeContact : Async.peer take = hole := sender
+    have emitSilent : Async.peer emit ≠ hole := receiver
+    have equal : contactAction take = Async.endpointAction emit := rfl
+    have noHole := prefix_without_hole (rest := emit :: (middle ++ take :: rest))
+      (pairShape ▸ view) active atFront (fun action member _ => untouched action member)
+    have own : Async.endpointTrace hole trace =
+        Async.endpointAction emit :: Async.endpointTrace hole (front ++ middle ++ rest) := by
+      rw [pairShape]
+      simp only [Async.endpointTrace_append, endpoint_cons emitActs, endpoint_skip takeInactive,
+        noHole, List.nil_append]
+    have old : contacts hole trace =
+        (contacts hole front ++ contacts hole middle) ++ Async.endpointAction emit :: contacts hole rest := by
+      rw [pairShape]
+      simp only [contacts_append, contacts_skip emitSilent, contacts_cons takeContact, equal, List.append_assoc]
+    refine ⟨_, _, _, own, old, ?_, send_crosses_contacts sender untouched noReceive⟩
+    simp only [contacts_append]
+  · have receiver : channel.receiver = hole := by simpa only [channel, Cfsm.Event.subject, direction] using active
+    have sender : channel.sender ≠ hole := fun same => channel.distinct (same.trans receiver.symm)
+    have takeActs : take.subject = hole := receiver
+    have emitInactive : emit.subject ≠ hole := sender
+    have emitContact : Async.peer emit = hole := receiver
+    have takeSilent : Async.peer take ≠ hole := sender
+    have equal : contactAction emit = Async.endpointAction take := rfl
+    have earlier : trace = (front ++ emit :: middle) ++ take :: rest := by
+      rw [pairShape, List.append_assoc, List.cons_append]
+    have noHole := prefix_without_hole (rest := take :: rest) (earlier ▸ view) active atFront
+      (fun action member actor => by
+        rcases List.mem_append.mp member with before | inside
+        · exact untouched action before
+        · rcases List.mem_cons.mp inside with rfl | between
+          · exact (emitInactive actor).elim
+          · intro same
+            cases side : action.direction
+            · have isSender : channel.sender = hole := by simpa only [Cfsm.Event.subject, side, same] using actor
+              exact sender isSender
+            · exact noReceive action between side same)
+    have noEarlierHole : Async.endpointTrace hole front = [] := by
+      have noActions := noHole
+      rw [Async.endpointTrace_append] at noActions
+      exact (List.append_eq_nil_iff.mp noActions).1
+    have own : Async.endpointTrace hole trace =
+        Async.endpointAction take :: Async.endpointTrace hole (front ++ middle ++ rest) := by
+      rw [earlier, Async.endpointTrace_append, noHole]
+      have noMiddle : Async.endpointTrace hole middle = [] := by
+        rw [Async.endpointTrace_append, noEarlierHole, List.nil_append] at noHole
+        simpa only [endpoint_skip emitInactive] using noHole
+      simp only [Async.endpointTrace_append, noMiddle, noEarlierHole, List.nil_append, endpoint_cons takeActs]
+    have old : contacts hole trace =
+        contacts hole front ++ Async.endpointAction take :: contacts hole (middle ++ rest) := by
+      rw [pairShape]
+      simp only [contacts_append, contacts_skip takeSilent, contacts_cons emitContact, equal]
+    obtain ⟨_, prefixRun, _⟩ := (pairShape ▸ run).split_append front
+    refine ⟨_, _, _, own, old, ?_, receive_crosses_contacts receiver prefixRun noEarlierHole untouched⟩
+    simp only [contacts_append, List.append_assoc]
+
 /-- A drained FIFO trace matches the hole's local actions to the peer
 contacts, in their recorded tester order. Every anticipation is legal. -/
 theorem matches_contacts_of_drained (hole : Fin n) (trace : List Fifo)
@@ -186,75 +280,15 @@ theorem matches_contacts_of_drained (hole : Fin n) (trace : List Fifo)
     let channel := event.channel
     obtain ⟨front, middle, rest, message, shape, untouched, noReceive⟩ :=
       Cfsm.QueueStep.first_message_pair run (channel := channel) rfl rfl ⟨event, belongs, rfl⟩
-    let emit : Fifo := ⟨.send, channel, message⟩
-    let take : Fifo := ⟨.receive, channel, message⟩
-    have pairShape : trace = front ++ emit :: (middle ++ take :: rest) := shape
-    have reduced := Cfsm.QueueStep.cancel_first_message (pairShape ▸ run) rfl untouched noReceive
+    have reduced := Cfsm.QueueStep.cancel_first_message (shape ▸ run) rfl untouched noReceive
     have inductionResult := matches_contacts_of_drained hole (front ++ middle ++ rest) reduced
     rw [← contacts_agree] at inductionResult
-    cases direction : event.direction
-    · have sender : channel.sender = hole := by simpa only [channel, Cfsm.Event.subject, direction] using active
-      have receiver : channel.receiver ≠ hole := fun same => channel.distinct (sender.trans same.symm)
-      have emitActs : emit.subject = hole := sender
-      have takeInactive : take.subject ≠ hole := receiver
-      have takeContact : Async.peer take = hole := sender
-      have emitSilent : Async.peer emit ≠ hole := receiver
-      have equal : contactAction take = Async.endpointAction emit := rfl
-      have noHole := prefix_without_hole (rest := emit :: (middle ++ take :: rest))
-        (pairShape ▸ view) active atFront (fun action member _ => untouched action member)
-      have own : Async.endpointTrace hole trace =
-          Async.endpointAction emit :: Async.endpointTrace hole (front ++ middle ++ rest) := by
-        rw [pairShape]
-        simp only [Async.endpointTrace_append, endpoint_cons emitActs, endpoint_skip takeInactive,
-          noHole, List.nil_append]
-      have old : contacts hole trace =
-          (contacts hole front ++ contacts hole middle) ++ Async.endpointAction emit :: contacts hole rest := by
-        rw [pairShape]
-        simp only [contacts_append, contacts_skip emitSilent, contacts_cons takeContact, equal, List.append_assoc]
-      rw [← view, own, old]
-      apply Refinement.MatchesPrefix.advance _ _ _ (send_crosses_contacts sender untouched noReceive)
-      simpa only [contacts_append] using inductionResult
-    · have receiver : channel.receiver = hole := by simpa only [channel, Cfsm.Event.subject, direction] using active
-      have sender : channel.sender ≠ hole := fun same => channel.distinct (same.trans receiver.symm)
-      have takeActs : take.subject = hole := receiver
-      have emitInactive : emit.subject ≠ hole := sender
-      have emitContact : Async.peer emit = hole := receiver
-      have takeSilent : Async.peer take ≠ hole := sender
-      have equal : contactAction emit = Async.endpointAction take := rfl
-      have earlier : trace = (front ++ emit :: middle) ++ take :: rest := by
-        rw [pairShape, List.append_assoc, List.cons_append]
-      have noHole := prefix_without_hole (rest := take :: rest) (earlier ▸ view) active atFront
-        (fun action member actor => by
-          rcases List.mem_append.mp member with before | inside
-          · exact untouched action before
-          · rcases List.mem_cons.mp inside with rfl | between
-            · exact (emitInactive actor).elim
-            · intro same
-              cases side : action.direction
-              · have isSender : channel.sender = hole := by simpa only [Cfsm.Event.subject, side, same] using actor
-                exact sender isSender
-              · exact noReceive action between side same)
-      have noEarlierHole : Async.endpointTrace hole front = [] := by
-        have noActions := noHole
-        rw [Async.endpointTrace_append] at noActions
-        exact (List.append_eq_nil_iff.mp noActions).1
-      have own : Async.endpointTrace hole trace =
-          Async.endpointAction take :: Async.endpointTrace hole (front ++ middle ++ rest) := by
-        rw [earlier, Async.endpointTrace_append, noHole]
-        have noMiddle : Async.endpointTrace hole middle = [] := by
-          rw [Async.endpointTrace_append, noEarlierHole, List.nil_append] at noHole
-          simpa only [endpoint_skip emitInactive] using noHole
-        simp only [Async.endpointTrace_append, noMiddle, noEarlierHole, List.nil_append, endpoint_cons takeActs]
-      have old : contacts hole trace =
-          contacts hole front ++ Async.endpointAction take :: contacts hole (middle ++ rest) := by
-        rw [pairShape]
-        simp only [contacts_append, contacts_skip takeSilent, contacts_cons emitContact, equal]
-      obtain ⟨_, prefixRun, _⟩ := (pairShape ▸ run).split_append front
-      rw [← view, own, old]
-      apply Refinement.MatchesPrefix.advance _ _ _ (receive_crosses_contacts receiver prefixRun noEarlierHole untouched)
-      simpa only [contacts_append, List.append_assoc] using inductionResult
+    obtain ⟨action, skipped, remaining, own, tested, residual, legal⟩ :=
+      split_projected_pair run view active atFront shape untouched noReceive
+    rw [← view, own, tested]
+    exact .advance action skipped remaining legal (residual ▸ inductionResult)
 termination_by trace.length
-decreasing_by simp [pairShape, List.length_append]; omega
+decreasing_by simp [shape, List.length_append]; omega
 
 private theorem follows_of_closed_run {trace : List Act} {source target : L}
     (walk : Run (fun action => Local.Step action.direction action.peer action.label action.sorts) trace source target)

@@ -1,6 +1,6 @@
 import Mpst.Scoped.AsyncPruningProperties
 import Mpst.Scoped.AsyncPruningSchedule
-import Mpst.Theory.FifoSelection
+import Mpst.Scoped.FifoExecutionPath
 import Mpst.Scoped.CharacteristicGlobal
 
 namespace Mpst.Scoped.Async
@@ -25,16 +25,11 @@ theorem Configuration.enabled_of_endpoint_step {state : Env} {event : Fifo} {nex
   · intro role idle
     simp [endpoints, idle]
 
-private noncomputable def advanceEndpoint (run : Exec) (role : Fin n) (start : Nat) :
-    Option (Act × Nat) :=
-  (run.nextSelected (fun event => event.subject = role) start).map
-    fun (index, event) => (endpointAction event, index + 1)
-
 /-- The executed local actions of one participant, in the order in which
 they occurred. The path ends if the participant takes no further steps,
 even if it still has an exposed input. -/
 noncomputable def endpointPath (run : Exec) (role : Fin n) (start : Nat) : Local.Async.Path Act :=
-  Local.Async.Path.unfold (advanceEndpoint run role) start
+  run.projectedPath (fun event => event.subject = role) endpointAction start
 
 theorem endpoint_idle {run : Exec} {role : Fin n} {start stop : Nat}
     (bounded : start ≤ stop)
@@ -68,18 +63,18 @@ theorem endpointPath_step {run : Exec} {role : Fin n} {start index : Nat} {event
       (endpointPath run role start).tail = endpointPath run role (index + 1) := by
   have next := Cfsm.Execution.nextSelected_spec selected
   have idle := endpoint_idle next.1 next.2.2.2
-  have advance : advanceEndpoint run role start = some (endpointAction event, index + 1) := by
-    rw [advanceEndpoint, selected]
-    rfl
+  have shape : endpointPath run role start =
+      Local.Async.Path.cons (endpointAction event) (endpointPath run role (index + 1)) :=
+    Cfsm.Execution.projectedPath_cons_selected selected
   have step := (Cfsm.Execution.event_step next.2.1).1
   rw [next.2.2.1, idle] at step
-  exact ⟨by simp [endpointPath, advance], step, Local.Async.Path.unfold_tail advance⟩
+  exact ⟨congrArg (·.atIndex 0) shape, step, by
+    simpa only [Local.Async.Path.cons_tail] using congrArg Local.Async.Path.tail shape⟩
 
 theorem endpointPath_ended_iff {run : Exec} {role : Fin n} {start : Nat} :
     (endpointPath run role start).atIndex 0 = none ↔
-      run.nextSelected (fun event => event.subject = role) start = none := by
-  rw [endpointPath, Local.Async.Path.unfold_head, advanceEndpoint]
-  cases run.nextSelected (fun event => event.subject = role) start <;> simp
+      run.nextSelected (fun event => event.subject = role) start = none :=
+  Cfsm.Execution.projectedPath_ended_iff
 
 /-- A role with no future scheduled actions has no enabled step at any
 subsequent state of a fair FIFO execution. -/
@@ -163,13 +158,13 @@ theorem exists_pruning_of_execution [DecidableEq Label] (run : Exec) (role : Fin
     obtain ⟨head, visible, _, ready⟩ := guards state active
     exact ⟨head, visible, ready⟩
   have scheduled (i : Nat) (action : Act) (j : Nat)
-      (selected : advanceEndpoint run role i = some (action, j)) :
+      (selected : run.advanceProjection (fun event => event.subject = role) endpointAction i = some (action, j)) :
       Local.ObservedStep Local.observes action.direction action.peer action.label action.sorts
         ((run.states i).endpoints role) ((run.states j).endpoints role) := by
     obtain ⟨⟨index, event⟩, dispatched, same⟩ := Option.map_eq_some_iff.mp selected
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj same
     exact Local.observes_step_iff.mpr (endpointPath_step dispatched).2.1
   exact Local.Async.Prunes.exists_following_schedule Local.observes_functional progress resolve
-    (fun i => (run.states i).endpoints role) (advanceEndpoint run role) scheduled start valid
+    (fun i => (run.states i).endpoints role) (run.advanceProjection (fun event => event.subject = role) endpointAction) scheduled start valid
 
 end Mpst.Scoped.Async
