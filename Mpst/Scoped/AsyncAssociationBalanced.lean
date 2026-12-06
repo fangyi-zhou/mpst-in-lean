@@ -28,6 +28,24 @@ mutual
     | _, index + 1, .cons _ _ _ rest => hasRoleAt ready pending index rest
 end
 
+mutual
+  private theorem no_pending_roles_initial (pending : Channel Role → Bool) :
+      ∀ {depth : Nat} (state : Scoped.Global Role Label SortName depth),
+        hasRole (fun _ => false) pending (initial state) = false
+    | _, .end => rfl
+    | _, .var _ => rfl
+    | _, .mu body => no_pending_roles_initial pending body
+    | _, .branch _ _ _ first rest => by
+      simp [initial, hasRole, no_pending_roles_initial pending first, no_pending_roles_initialMenu pending rest]
+
+  private theorem no_pending_roles_initialMenu (pending : Channel Role → Bool) :
+      ∀ {depth : Nat} (menu : Branches (Channel Role) Label SortName depth),
+        hasRoleIn (fun _ => false) pending (initialAlternatives menu) = false
+    | _, .nil => rfl
+    | _, .cons _ _ first rest => by
+      simp [initialAlternatives, hasRoleIn, no_pending_roles_initial pending first, no_pending_roles_initialMenu pending rest]
+end
+
 variable [DecidableEq Role]
 
 private def involves (role : Role) (channel : Channel Role) : Bool :=
@@ -44,6 +62,9 @@ def hasActingParticipant {depth : Nat} (role : Role) (state : Runtime depth) : B
 /-- Membership in `sRoles`, the senders of en-route messages. -/
 def hasQueuedSender {depth : Nat} (role : Role) (state : Runtime depth) : Bool :=
   hasRole (fun _ => false) (fun channel => decide (role = channel.sender)) state
+
+theorem hasQueuedSender_initial {depth : Nat} (role : Role) (state : Scoped.Global Role Label SortName depth) :
+    hasQueuedSender role (initial state) = false := no_pending_roles_initial _ state
 
 private def absentAndClosed {depth : Nat} (role : Role) (state : Runtime depth) : Bool :=
   !hasParticipant role state && decide (∀ index, state.usesVar index = false)

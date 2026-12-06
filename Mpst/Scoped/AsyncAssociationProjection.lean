@@ -1,0 +1,187 @@
+import Mpst.Scoped.AsyncAssociationBalanced
+import Mpst.Scoped.AsyncAssociationQueues
+import Mpst.Scoped.AsyncHalfProjection
+import Mpst.Scoped.CoinductiveMerge
+import Mpst.Scoped.ControlGraph
+
+namespace Mpst.Scoped.Async.Association
+
+open Control (MenuMatches)
+open Local (Alternative FullMerge Head Observe)
+
+variable {n : Nat} {Label SortName Endpoint : Type} [DecidableEq Label]
+
+local notation "Runtime" => State (Fin n) Label SortName 0
+local notation "Queue" => List (Fin n × (Label × List SortName))
+local notation "LocalBranch" => Alternative Label SortName Endpoint
+
+/-- The projection rules after exposing the global head. Queues are
+represented by sender lists modulo permutation across different recipients. -/
+inductive ProjectionHead (observe : Observe (Fin n) Label SortName Endpoint) (role : Fin n)
+    (related : Runtime → Queue → Endpoint → Prop) : Runtime → Queue → Endpoint → Prop where
+  | end : observe localType .end → ProjectionHead observe role related .end [] localType
+  | readyActive {channel : Channel (Fin n)} {peer : Fin n} {menu : List LocalBranch} :
+      VisibleTo role (.ready channel) direction peer →
+      observe localType (.choice direction peer localFirst localRest) →
+      (localFirst :: localRest).Perm menu →
+      MenuMatches (fun next endpoint => related next queue endpoint) menu (.cons label sorts first rest) →
+      ProjectionHead observe role related (.branch (.ready channel) label sorts first rest) queue localType
+  | readyHidden {channel : Channel (Fin n)} {menu : List LocalBranch} :
+      role ≠ channel.sender → role ≠ channel.receiver →
+      MenuMatches (fun next endpoint => related next queue endpoint) menu (.cons label sorts first rest) →
+      FullMerge observe (menu.map Alternative.next) localType →
+      ProjectionHead observe role related (.branch (.ready channel) label sorts first rest) queue localType
+  | pendingSender {channel : Channel (Fin n)} :
+      role = channel.sender →
+      QueueCongruent queue ((channel.receiver, (label, sorts)) :: tail) →
+      related next tail localType →
+      ProjectionHead observe role related (.branch (.pending channel 0) label sorts next .nil) queue localType
+  | pendingReceiver {channel : Channel (Fin n)} :
+      role = channel.receiver →
+      observe localType (.choice .receive channel.sender ⟨label, sorts, continuation⟩ []) →
+      related next queue continuation →
+      ProjectionHead observe role related (.branch (.pending channel 0) label sorts next .nil) queue localType
+  | pendingHidden {channel : Channel (Fin n)} :
+      role ≠ channel.sender → role ≠ channel.receiver →
+      related next queue localType →
+      ProjectionHead observe role related (.branch (.pending channel 0) label sorts next .nil) queue localType
+
+omit [DecidableEq Label] in
+private theorem menu_mono {left right : Runtime → Queue → Endpoint → Prop} {queue : Queue}
+    {menu : List LocalBranch} {branches : Alternatives (Fin n) Label SortName 0}
+    (matched : MenuMatches (fun next endpoint => left next queue endpoint) menu branches)
+    (lift : ∀ {global queue endpoint}, left global queue endpoint → right global queue endpoint) :
+    MenuMatches (fun next endpoint => right next queue endpoint) menu branches := by
+  induction matched with
+  | nil => exact .nil
+  | cons head _ ih => exact .cons (lift head) ih
+
+theorem ProjectionHead.mono {observe : Observe (Fin n) Label SortName Endpoint} {role : Fin n}
+    {left right : Runtime → Queue → Endpoint → Prop} {global : Runtime} {queue : Queue} {localType : Endpoint}
+    (projected : ProjectionHead observe role left global queue localType)
+    (lift : ∀ {global queue endpoint}, left global queue endpoint → right global queue endpoint) :
+    ProjectionHead observe role right global queue localType := by
+  cases projected with
+  | «end» visible => exact .end visible
+  | readyActive participant visible order branches => exact .readyActive participant visible order (menu_mono branches lift)
+  | readyHidden sender receiver branches merged => exact .readyHidden sender receiver (menu_mono branches lift) merged
+  | pendingSender sender queued next => exact .pendingSender sender queued (lift next)
+  | pendingReceiver receiver visible next => exact .pendingReceiver receiver visible (lift next)
+  | pendingHidden sender receiver next => exact .pendingHidden sender receiver (lift next)
+
+/-- Definition 4 as a greatest fixed point. The local observer supports
+scoped syntax, regular graphs, and session trees with nonregular behavior. -/
+def Projects (observe : Observe (Fin n) Label SortName Endpoint) (role : Fin n)
+    (global : Runtime) (queue : Queue) (localType : Endpoint) : Prop :=
+  (hasActingParticipant role global = false → observe localType .end) ∧
+  (hasQueuedSender role global = false → queue = []) ∧
+  ∃ head, Term.Exposes global head ∧ ProjectionHead observe role (Projects observe role) head queue localType
+coinductive_fixpoint monotonicity by
+  intro left right included _ _ _
+  rintro ⟨inactive, empty, head, exposed, projected⟩
+  exact ⟨inactive, empty, head, exposed, projected.mono (fun proof => included _ _ _ proof)⟩
+
+theorem Projects.heads {observe : Observe (Fin n) Label SortName Endpoint} {role : Fin n}
+    {global : Runtime} {queue : Queue} {localType : Endpoint}
+    (projected : Projects observe role global queue localType) :
+    (hasActingParticipant role global = false → observe localType .end) ∧
+    (hasQueuedSender role global = false → queue = []) ∧
+    ∃ head, Term.Exposes global head ∧ ProjectionHead observe role (Projects observe role) head queue localType :=
+  Projects.eq_1 observe role global queue localType ▸ projected
+
+theorem Projects.of_head {observe : Observe (Fin n) Label SortName Endpoint} {role : Fin n}
+    {global head : Runtime} {queue : Queue} {localType : Endpoint}
+    (inactive : hasActingParticipant role global = false → observe localType .end)
+    (empty : hasQueuedSender role global = false → queue = [])
+    (exposed : Term.Exposes global head)
+    (projected : ProjectionHead observe role (Projects observe role) head queue localType) :
+    Projects observe role global queue localType :=
+  (Projects.eq_1 observe role global queue localType).symm ▸ ⟨inactive, empty, head, exposed, projected⟩
+
+theorem Projects.terminated {observe : Observe (Fin n) Label SortName Endpoint} {role : Fin n} {localType : Endpoint}
+    (visible : observe localType .end) : Projects observe role .end [] localType :=
+  .of_head (fun _ => visible) (fun _ => rfl) .end (.end visible)
+
+omit [DecidableEq Label] in
+private theorem eq_channel_iff_receiver {tracked : Cfsm.Channel n} {channel : Channel (Fin n)}
+    (sameSender : tracked.sender = channel.sender) : tracked = fifoChannel channel ↔ tracked.receiver = channel.receiver := by
+  cases tracked
+  cases channel
+  simp_all [fifoChannel, Cfsm.Channel.mk.injEq]
+
+/-- The journal projection's sender queue agrees with the existing
+per-channel projection on every channel for which both are defined. -/
+theorem Projects.agrees_on_channel {observe : Observe (Fin n) Label SortName Endpoint}
+    {tracked : Cfsm.Channel n} {global : Runtime} {queue : Queue} {localType : Endpoint}
+    {messages : List (Label × List SortName)} (projected : Projects observe tracked.sender global queue localType)
+    (channelProjection : ChannelProjection tracked global messages) :
+    messagesFor tracked.receiver queue = messages := by
+  revert queue localType
+  refine ChannelProjection.rec
+    (motive_1 := fun term messages _ => ∀ {queue localType},
+      Projects observe tracked.sender term queue localType → messagesFor tracked.receiver queue = messages)
+    (motive_2 := fun _ _ _ => True)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ channelProjection
+  · intro _ _ projected
+    have empty := projected.heads.2.1 rfl
+    simp [empty, messagesFor]
+  · intro index
+    exact index.elim0
+  · intro body _ _ projected
+    have empty := projected.heads.2.1 (hasQueuedSender_initial _ (.mu body))
+    simp [empty, messagesFor]
+  · intro _ _ _ _ _ _ _ _ _ ih _ _ _ projected
+    obtain ⟨_, _, _, exposed, atHead⟩ := projected.heads
+    have shown := exposed.unique Term.Exposes.branch
+    subst shown
+    cases atHead with
+    | readyActive _ _ _ branches | readyHidden _ _ branches _ =>
+      cases branches with
+      | cons first _ => exact ih first
+  · intro _ _ _ _ _ _ _ _ _ channel chosen _ ih _ _ projected
+    obtain ⟨_, _, _, exposed, atHead⟩ := projected.heads
+    have shown := exposed.unique Term.Exposes.branch
+    subst shown
+    cases atHead with
+    | pendingSender sender queued next =>
+      cases chosen
+      rw [queued.messagesFor_eq tracked.receiver]
+      have tail := ih next
+      unfold messagesFor at tail
+      simp only [messagesFor, List.filterMap_cons, tail, prependMessage, eq_channel_iff_receiver sender]
+      by_cases same : tracked.receiver = channel.receiver <;> simp [same, eq_comm]
+    | pendingReceiver receiver _ next =>
+      cases chosen
+      have different : tracked ≠ fifoChannel channel := fun same =>
+        channel.distinct ((congrArg Cfsm.Channel.sender same).symm.trans receiver)
+      simpa [prependMessage, different] using ih next
+    | pendingHidden sender _ next =>
+      cases chosen
+      have different : tracked ≠ fifoChannel channel := fun same =>
+        sender (congrArg Cfsm.Channel.sender same)
+      simpa [prependMessage, different] using ih next
+  · intros
+    trivial
+  · intros
+    trivial
+
+theorem Projects.fifos_eq {observe : Observe (Fin n) Label SortName Endpoint}
+    {global : Runtime} {endpoints : Fin n → Endpoint} {queues : SenderQueues n (Label × List SortName)}
+    {fifos : Cfsm.Queues n (Label × List SortName)}
+    (projected : ∀ role, Projects observe role global (queues role) (endpoints role))
+    (fifoProjection : QueueProjection global fifos) : queues.fifos = fifos := by
+  funext channel
+  exact (projected channel.sender).agrees_on_channel (fifoProjection channel)
+
+/-- A projected context at the end of a source run has the FIFO contents
+obtained by executing that run from the empty queues. -/
+theorem Projects.fifos_after_run {observe : Observe (Fin n) Label SortName Endpoint}
+    {global : Scoped.Global (Fin n) Label SortName 0} {after : Runtime} {trace : List (Event (Fin n) Label SortName)}
+    {endpoints : Fin n → Endpoint} {queues : SenderQueues n (Label × List SortName)}
+    (run : Run Step trace (initial global) after)
+    (projected : ∀ role, Projects observe role after (queues role) (endpoints role)) :
+    Run Cfsm.QueueStep (trace.map Event.toCfsm) Cfsm.emptyQueues queues.fifos := by
+  obtain ⟨_, walked, fifoProjection⟩ := initial_run_projects_queues run
+  rwa [Projects.fifos_eq projected fifoProjection]
+
+end Mpst.Scoped.Async.Association

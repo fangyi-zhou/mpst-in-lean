@@ -267,10 +267,12 @@
 269. Implement the partial en-route count and prove that journal steps preserve exact FIFO projection, so every runtime reached from source syntax has the paper's defined en-route counts.
 270. Prove en-route count preservation for arbitrary runtime steps with a defined source count, including vacuous recursive binders enclosing pending messages.
 
+272. Define the journal's coinductive projection and full merge. Prove full merge is a greatest lower bound under existing half subtyping and that the journal queue projection agrees with FIFO projection along source runs.
+
 ## To do
 
 271. Define en-route message depth and establish the participant-depth and message-depth estimates of Lemma 4.
-260. Define the journal's coinductive projection to endpoint and queue types with full merge. Relate existing validated projection proofs to it.
+260. Relate the existing validated endpoint projection to the journal's coinductive full-merge projection.
 261. Lift asynchronous SISO refinement and local subtyping to payload subsorting, reusing the equality-payload proofs.
 262. Define asynchronous association between a well-formed global runtime type and optimized local types and queues.
 263. Establish structural inversion under asynchronous subtyping and verify the global and local contexts used to track earlier actions and retained branches.
