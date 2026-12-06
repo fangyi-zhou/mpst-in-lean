@@ -287,6 +287,7 @@
   [Lean journal endpoint and queue projection](Mpst/Scoped/AsyncAssociationProjection.lean) ·
   [Lean projection examples](examples/AsyncAssociation/Projection.lean) ·
   [Lean queue and action subtyping](Mpst/Scoped/AsyncAssociationSubsort.lean) ·
+  [Lean SISO refinement and local subtyping with payload variance](Mpst/Scoped/AsyncAssociationLocalSubtyping.lean) ·
   [Relation to the regular-witness counterexample](examples/AsyncPreciseness/NonregularOutput.md#the-later-top-down-result)
 - Kai Pischke and Nobuko Yoshida. **Top-down = Bottom-up: Sound and Complete
   Characterisations of Liveness by Multiparty Global Protocols.** *Proceedings of the

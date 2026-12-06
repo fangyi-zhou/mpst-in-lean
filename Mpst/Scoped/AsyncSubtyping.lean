@@ -186,14 +186,27 @@ theorem Follows.of_unfold {State : Type} {observe : Observe Role Label SortName 
     · simpa [step] using move
     · exact Path.unfold_tail step
 
-/-- Definition 3.7 of Ghilezan et al. over observations. A path through a
-single-output tree resolves its remaining input choices, and a path
-through a single-input tree resolves its remaining output choices. -/
-def AsyncSub (left : Observe Role Label SortName A) (right : Observe Role Label SortName B)
+/-- SO/SI decomposition over observations, parameterized by the
+refinement between the resulting single-input single-output paths. -/
+def AsyncSubBy (refines : Linear → Linear → Prop)
+    (left : Observe Role Label SortName A) (right : Observe Role Label SortName B)
     (a : A) (b : B) : Prop :=
   ∀ outputTree, Prunes .send left a outputTree →
     ∀ inputTree, Prunes .receive right b inputTree →
-      ∃ first last, Follows Tree.observes outputTree first ∧ Follows Tree.observes inputTree last ∧ Refines first last
+      ∃ first last, Follows Tree.observes outputTree first ∧ Follows Tree.observes inputTree last ∧ refines first last
+
+theorem AsyncSubBy.mono {first last : Linear → Linear → Prop}
+    {left : Observe Role Label SortName A} {right : Observe Role Label SortName B} {a : A} {b : B}
+    (related : AsyncSubBy first left right a b) (included : ∀ {p q}, first p q → last p q) :
+    AsyncSubBy last left right a b := by
+  intro output outputPruned input inputPruned
+  obtain ⟨p, q, fromOutput, fromInput, refines⟩ := related output outputPruned input inputPruned
+  exact ⟨p, q, fromOutput, fromInput, included refines⟩
+
+/-- Definition 3.7 of Ghilezan et al. at equality payload signatures. -/
+def AsyncSub (left : Observe Role Label SortName A) (right : Observe Role Label SortName B)
+    (a : A) (b : B) : Prop :=
+  AsyncSubBy Refines left right a b
 
 private def Together (first : Observe Role Label SortName A) (last : Observe Role Label SortName B)
     (related : A → B → Prop) (a : A) (b : B) : Prop :=
