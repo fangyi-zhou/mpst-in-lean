@@ -2,6 +2,7 @@ import Mpst.Scoped.PlainFullAgreement
 import Mpst.Scoped.AsyncAssociationStep
 import Mpst.Scoped.AsyncAssociationEmbedding
 import Mpst.Scoped.AsyncAssociationQueues
+import Mpst.Scoped.AsyncAssociationCounting
 import Mpst.Scribble.ScopedDesugaring
 import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility

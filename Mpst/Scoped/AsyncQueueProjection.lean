@@ -62,6 +62,12 @@ theorem initial_unfold (body : Scoped.Global (Fin n) Label SortName (depth + 1))
 def fifoChannel (channel : Scoped.Channel (Fin n)) : Cfsm.Channel n :=
   ⟨channel.sender, channel.receiver, channel.distinct⟩
 
+theorem fifoChannel_eq_iff {left right : Scoped.Channel (Fin n)} :
+    fifoChannel left = fifoChannel right ↔ left = right := by
+  cases left
+  cases right
+  simp [fifoChannel]
+
 private theorem fifoChannel_communication (a : Communication (Fin n) Label SortName) (d : Direction) :
     fifoChannel (Global.channel a) = (Event.toCfsm ⟨d, a⟩).channel := rfl
 
@@ -141,7 +147,10 @@ theorem AlternativesProjection.at {tracked : Cfsm.Channel n} {rest : Alts}
   | here => cases projected; assumption
   | there _ ih => cases projected; exact ih ‹_›
 
-private def advance (event : FifoEvent n Label SortName) (tracked : Cfsm.Channel n)
+namespace QueueProjection
+
+/-- The update to one channel induced by a FIFO action. -/
+def advance (event : FifoEvent n Label SortName) (tracked : Cfsm.Channel n)
     (messages : Messages Label SortName) : Messages Label SortName :=
   if tracked = event.channel then
     match event.direction with
@@ -149,43 +158,49 @@ private def advance (event : FifoEvent n Label SortName) (tracked : Cfsm.Channel
     | .receive => messages.tail
   else messages
 
-private def ReadyToReceive (event : FifoEvent n Label SortName) (tracked : Cfsm.Channel n)
+/-- A receive on the tracked channel must match the FIFO head. -/
+def ReadyToReceive (event : FifoEvent n Label SortName) (tracked : Cfsm.Channel n)
     (messages : Messages Label SortName) : Prop :=
   tracked = event.channel → event.direction = .receive → messages = event.message :: messages.tail
 
-private theorem advance_prepend (event : Event (Fin n) Label SortName) (tracked : Cfsm.Channel n)
-    (channel : Scoped.Channel (Fin n)) (message : Label × List SortName)
-    (messages : Messages Label SortName) (different : event.subject ≠ channel.receiver) :
-    advance event.toCfsm tracked (prependMessage tracked (fifoChannel channel) message messages) =
-      prependMessage tracked (fifoChannel channel) message (advance event.toCfsm tracked messages) := by
-  by_cases active : tracked = event.toCfsm.channel
-  · by_cases trackedPending : tracked = fifoChannel channel
-    · cases direction : event.direction with
-      | send =>
-        have sending : event.toCfsm.direction = .send := direction
-        have same := active.symm.trans trackedPending
-        simp only [advance, prependMessage, active, same, ite_eq_left, sending, List.cons_append]
-      | receive =>
-        have same : event.toCfsm.channel = fifoChannel channel := active.symm.trans trackedPending
-        have receiver := congrArg Cfsm.Channel.receiver same
-        exact (different (by simpa [Event.toCfsm, fifoChannel, Event.subject, direction] using receiver)).elim
+theorem advance_prepend (event : FifoEvent n Label SortName) (tracked channel : Cfsm.Channel n)
+    (message : Label × List SortName) (messages : Messages Label SortName)
+    (permitted : event.direction = .send ∨ event.channel ≠ channel) :
+    advance event tracked (prependMessage tracked channel message messages) =
+      prependMessage tracked channel message (advance event tracked messages) := by
+  by_cases active : tracked = event.channel
+  · by_cases trackedPending : tracked = channel
+    · rcases permitted with sending | different
+      · simp only [advance, prependMessage, ite_eq_left active, ite_eq_left trackedPending, sending, List.cons_append]
+      · exact (different (active.symm.trans trackedPending)).elim
     · simp [prependMessage, trackedPending]
   · simp [advance, active]
 
-private theorem readyToReceive_prepend (event : Event (Fin n) Label SortName) (tracked : Cfsm.Channel n)
-    (channel : Scoped.Channel (Fin n)) (message : Label × List SortName)
-    (messages : Messages Label SortName) (different : event.subject ≠ channel.receiver)
-    (ready : ReadyToReceive event.toCfsm tracked messages) :
-    ReadyToReceive event.toCfsm tracked (prependMessage tracked (fifoChannel channel) message messages) := by
+theorem readyToReceive_prepend (event : FifoEvent n Label SortName) (tracked channel : Cfsm.Channel n)
+    (message : Label × List SortName) (messages : Messages Label SortName)
+    (permitted : event.direction = .send ∨ event.channel ≠ channel)
+    (ready : ReadyToReceive event tracked messages) :
+    ReadyToReceive event tracked (prependMessage tracked channel message messages) := by
   intro active direction
-  have trackedDifferent : tracked ≠ fifoChannel channel := by
+  have trackedDifferent : tracked ≠ channel := by
     intro trackedPending
-    have same := congrArg Cfsm.Channel.receiver (active.symm.trans trackedPending)
-    exact different (by simpa [Event.toCfsm, fifoChannel, Event.subject] using
-      (show event.direction = .receive from direction) ▸ same)
+    rcases permitted with sending | different
+    · cases direction.symm.trans sending
+    · exact different (active.symm.trans trackedPending)
   simpa [prependMessage, trackedDifferent] using ready active direction
 
-private theorem head_send {a : Communication (Fin n) Label SortName}
+private theorem permission_of_other_receiver (event : Event (Fin n) Label SortName)
+    (channel : Scoped.Channel (Fin n)) (different : event.subject ≠ channel.receiver) :
+    event.toCfsm.direction = .send ∨ event.toCfsm.channel ≠ fifoChannel channel := by
+  cases direction : event.direction with
+  | send => exact .inl direction
+  | receive =>
+    right
+    intro same
+    apply different
+    simpa [Event.subject, direction, Event.toCfsm, fifoChannel] using congrArg Cfsm.Channel.receiver same
+
+theorem head_send {a : Communication (Fin n) Label SortName}
     {tracked : Cfsm.Channel n} {messages : Messages Label SortName}
     (empty : tracked = fifoChannel (Global.channel a) → messages = []) :
     prependMessage tracked (fifoChannel (Global.channel a)) (a.label, a.payloads) messages =
@@ -195,7 +210,7 @@ private theorem head_send {a : Communication (Fin n) Label SortName}
     rfl
   · simp [prependMessage, advance, ← fifoChannel_communication, active]
 
-private theorem head_receive {a : Communication (Fin n) Label SortName}
+theorem head_receive {a : Communication (Fin n) Label SortName}
     {tracked : Cfsm.Channel n} {messages : Messages Label SortName} :
     let before := prependMessage tracked (fifoChannel (Global.channel a)) (a.label, a.payloads) messages
     advance (Event.toCfsm ⟨.receive, a⟩) tracked before = messages ∧
@@ -277,16 +292,18 @@ private theorem step_projects_channel {event : Event (Fin n) Label SortName}
     | pending selected continuation =>
       cases selected
       obtain ⟨firstAfter, receive⟩ := ih continuation
-      exact ⟨(advance_prepend event tracked channel (label, sorts) _ different).symm ▸
-        .pending .here firstAfter, readyToReceive_prepend event tracked channel (label, sorts) _ different receive⟩
+      have permitted := permission_of_other_receiver event channel different
+      exact ⟨(advance_prepend event.toCfsm tracked (fifoChannel channel) (label, sorts) _ permitted).symm ▸
+        .pending .here firstAfter, readyToReceive_prepend event.toCfsm tracked (fifoChannel channel) (label, sorts) _ permitted receive⟩
   · intro index rest nextRest label sorts first event channel different step ih messages projected
     cases projected with
     | pending selected continuation =>
       cases selected with
       | there selected =>
         obtain ⟨_, pos, projected, receive⟩ := ih selected continuation
-        exact ⟨(advance_prepend event tracked channel _ _ different).symm ▸ .pending (.there pos) projected,
-          readyToReceive_prepend event tracked channel _ _ different receive⟩
+        have permitted := permission_of_other_receiver event channel different
+        exact ⟨(advance_prepend event.toCfsm tracked (fifoChannel channel) _ _ permitted).symm ▸ .pending (.there pos) projected,
+          readyToReceive_prepend event.toCfsm tracked (fifoChannel channel) _ _ permitted receive⟩
   · intro event messages _
     exact .nil
   · intro event before after rest nextRest label sorts step steps ih ihAll messages projected
@@ -301,34 +318,52 @@ private theorem step_projects_channel {event : Event (Fin n) Label SortName}
       obtain ⟨after, afterPos, nextProjected, receive⟩ := ih pos projected
       exact ⟨after, .there afterPos, nextProjected, receive⟩
 
+theorem step_of_channels {event : FifoEvent n Label SortName} {after : G}
+    {queues : Cfsm.Queues n (Label × List SortName)}
+    (projectedStep : ∀ channel, ChannelProjection channel after (advance event channel (queues channel)) ∧
+      ReadyToReceive event channel (queues channel)) :
+    ∃ next, Cfsm.QueueStep event queues next ∧ QueueProjection after next := by
+  let next := fun tracked => advance event tracked (queues tracked)
+  refine ⟨next, ⟨?_, ?_⟩, fun channel => (projectedStep channel).1⟩
+  · cases direction : event.direction with
+    | send => simp [next, advance, direction]
+    | receive =>
+      simpa [next, advance, direction] using (projectedStep event.channel).2 rfl direction
+  · intro channel different
+    simp [next, advance, different]
+
+theorem run_of_steps {step : Event (Fin n) Label SortName → G → G → Prop}
+    (preserved : ∀ {event before after}, step event before after →
+      ∀ {queues : Cfsm.Queues n (Label × List SortName)}, QueueProjection before queues →
+        ∃ next, Cfsm.QueueStep event.toCfsm queues next ∧ QueueProjection after next)
+    {trace : List (Event (Fin n) Label SortName)} {before after : G}
+    (run : Run step trace before after) {queues : Cfsm.Queues n (Label × List SortName)}
+    (projected : QueueProjection before queues) :
+    ∃ next, Run Cfsm.QueueStep (trace.map Event.toCfsm) queues next ∧ QueueProjection after next := by
+  induction run generalizing queues with
+  | empty => exact ⟨queues, .empty, projected⟩
+  | cons step _ ih =>
+    obtain ⟨middle, queued, middleProjection⟩ := preserved step projected
+    obtain ⟨next, rest, residual⟩ := ih middleProjection
+    exact ⟨next, .cons queued rest, residual⟩
+
+end QueueProjection
+
 /-- Global reduction changes the projected buffers by exactly the same FIFO
 operation as the local and CFSM products. -/
 theorem step_projects_queues {event : Event (Fin n) Label SortName} {before after : G}
     (step : Step event before after) {queues : Cfsm.Queues n (Label × List SortName)}
     (projected : QueueProjection before queues) :
-    ∃ next, Cfsm.QueueStep event.toCfsm queues next ∧ QueueProjection after next := by
-  let next := fun tracked => advance event.toCfsm tracked (queues tracked)
-  have projectedStep := fun channel => step_projects_channel step channel (projected channel)
-  refine ⟨next, ⟨?_, ?_⟩, fun channel => (projectedStep channel).1⟩
-  · cases direction : event.toCfsm.direction with
-    | send => simp [next, advance, direction]
-    | receive =>
-      simpa [next, advance, direction] using (projectedStep event.toCfsm.channel).2 rfl direction
-  · intro channel different
-    simp [next, advance, different]
+    ∃ next, Cfsm.QueueStep event.toCfsm queues next ∧ QueueProjection after next :=
+  QueueProjection.step_of_channels (fun channel => QueueProjection.step_projects_channel step channel (projected channel))
 
 /-- Every global run determines a run of the queues and projects to its
 residual queues at the end. -/
 theorem run_projects_queues {trace : List (Event (Fin n) Label SortName)} {before after : G}
     (run : Run Step trace before after) {queues : Cfsm.Queues n (Label × List SortName)}
     (projected : QueueProjection before queues) :
-    ∃ next, Run Cfsm.QueueStep (trace.map Event.toCfsm) queues next ∧ QueueProjection after next := by
-  induction run generalizing queues with
-  | empty => exact ⟨queues, .empty, projected⟩
-  | cons step _ ih =>
-    obtain ⟨middle, queued, middleProjection⟩ := step_projects_queues step projected
-    obtain ⟨next, rest, residual⟩ := ih middleProjection
-    exact ⟨next, .cons queued rest, residual⟩
+    ∃ next, Run Cfsm.QueueStep (trace.map Event.toCfsm) queues next ∧ QueueProjection after next :=
+  QueueProjection.run_of_steps step_projects_queues run projected
 
 theorem ChannelProjection.unique {tracked : Cfsm.Channel n} {state : G}
     {first second : Messages Label SortName}

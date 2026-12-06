@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationStep
+import Mpst.Scoped.AsyncAssociationCounting
 
 namespace Mpst.Examples.AsyncAssociation
 
@@ -17,20 +17,22 @@ private def data : Communication (Fin 3) String Unit :=
 private def acknowledgement : Communication (Fin 3) String Unit :=
   ⟨1, 2, by decide, "Ack", []⟩
 
-private def ready (message : Communication (Fin 3) String Unit) (next : Runtime) : Runtime :=
+private def ready (message : Communication (Fin 3) String Unit)
+    (next : State (Fin 3) String Unit depth) : State (Fin 3) String Unit depth :=
   .branch (.ready (Global.channel message)) message.label message.payloads next .nil
 
-private def pending (message : Communication (Fin 3) String Unit) (next : Runtime) : Runtime :=
+private def pending (message : Communication (Fin 3) String Unit)
+    (next : State (Fin 3) String Unit depth) : State (Fin 3) String Unit depth :=
   .branch (.pending (Global.channel message) 0) message.label message.payloads next .nil
 
 /-- The receiver of an earlier unsent control may send on another channel. -/
-example : Step ⟨.send, acknowledgement⟩
+example : Step (depth := 0) ⟨.send, acknowledgement⟩
     (ready (control "Left") (ready acknowledgement .end))
     (ready (control "Left") (pending acknowledgement .end)) :=
   .underReady (by decide) (.keep (.send .here) .nil)
 
 /-- The receiver of a pending control may send before consuming that control. -/
-example : Step ⟨.send, acknowledgement⟩
+example : Step (depth := 0) ⟨.send, acknowledgement⟩
     (pending (control "Left") (ready acknowledgement .end))
     (pending (control "Left") (pending acknowledgement .end)) :=
   .underPending (.inl rfl) (.send .here)
@@ -57,5 +59,25 @@ example (after : Runtime) :
   intro step
   have label := (pending_receive_eq rfl rfl step).1
   exact (by decide : "Right" ≠ "Left") label
+
+private def recursivePending : Runtime :=
+  .mu (pending (control "Left") (.var 0))
+
+example : count (Global.channel (control "Left")) recursivePending = none := by decide
+
+private def vacuousPending : Runtime :=
+  .mu (pending (control "Left") .end)
+
+example : count (Global.channel (control "Left")) vacuousPending = some 1 := by decide
+
+example :
+    count (Global.channel (control "Left")) (depth := 0) (ready (control "Left") (pending (control "Left") .end)) = none := by
+  decide
+
+private def disagreeingCounts : Runtime :=
+  .branch (.ready (Global.channel (control "Left"))) "Left" [] (pending data .end)
+    (.cons "Right" [] .end .nil)
+
+example : count (Global.channel data) disagreeingCounts = none := by decide
 
 end Mpst.Examples.AsyncAssociation
