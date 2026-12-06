@@ -154,11 +154,8 @@ theorem QueueStep.cancel_first_message {channel : Channel n} {message : Message}
     simpa only [channelTrace, List.filterMap_append, List.filterMap_cons, ite_eq_right (Ne.symm tracked),
       List.append_assoc] using old
 
-/-- A channel used by a finite run with empty initial and final queues
-has a first send and a first receive of the same message. No earlier
-event uses the channel, and only sends on it can intervene. -/
-theorem QueueStep.first_message_pair {channel : Channel n} {trace : List Fifo} {before after : Buffers}
-    (run : Run QueueStep trace before after) (startsEmpty : before channel = []) (endsEmpty : after channel = [])
+private theorem QueueStep.first_message_pair_of_used {channel : Channel n} {trace : List Fifo} {before after : Buffers}
+    (run : Run QueueStep trace before after) (startsEmpty : before channel = []) (completes : after channel = [] ∨ ∃ message, (⟨.receive, channel, message⟩ : Fifo) ∈ trace)
     (active : ∃ event ∈ trace, event.channel = channel) :
     ∃ (front middle rest : List Fifo) (message : Message),
       trace = front ++ ⟨.send, channel, message⟩ :: (middle ++ ⟨.receive, channel, message⟩ :: rest) ∧
@@ -180,7 +177,7 @@ theorem QueueStep.first_message_pair {channel : Channel n} {trace : List Fifo} {
       intro event member
       simpa using outside event member
     have localRun := channel_run run channel
-    rw [events, startsEmpty, endsEmpty] at localRun
+    rw [events, startsEmpty] at localRun
     cases localRun with
     | @cons _ _ middle _ _ step remaining =>
       obtain ⟨direction, actual, message⟩ := selected
@@ -198,8 +195,17 @@ theorem QueueStep.first_message_pair {channel : Channel n} {trace : List Fifo} {
             have found : event.message ∈ channelMessages .receive channel suffix :=
               List.mem_filterMap.mpr ⟨event, member, by simp [reads, atChannel]⟩
             exact List.not_mem_nil (absent ▸ found)
-          obtain ⟨_, impossible, _⟩ := QueueAction.drop_head_across_sends remaining (channelTrace_sends noReceive)
-          cases impossible
+          rcases completes with endsEmpty | ⟨received, present⟩
+          · obtain ⟨_, remains, _⟩ :=
+              QueueAction.drop_head_across_sends remaining (channelTrace_sends noReceive)
+            rw [endsEmpty] at remains
+            cases remains
+          · rw [traceShape] at present
+            rcases List.mem_append.mp present with before | later
+            · exact noChannel _ before rfl
+            · rcases List.mem_cons.mp later with directionEq | after
+              · exact Direction.noConfusion (congrArg Event.direction directionEq)
+              · exact noReceive _ after rfl rfl
         obtain ⟨payload, tail, reads⟩ := List.exists_cons_of_ne_nil hasReceive
         obtain ⟨between, received, rest, remainderShape, skips, selectedReceive, _⟩ :=
           List.filterMap_eq_cons_iff.mp reads
@@ -217,7 +223,7 @@ theorem QueueStep.first_message_pair {channel : Channel n} {trace : List Fifo} {
         simp only [List.filterMap_append, List.filterMap_cons, ite_true] at remaining
         change Run QueueAction
           (channelTrace channel between ++ ⟨.receive, channel, receiveMessage⟩ :: channelTrace channel rest)
-          [message] [] at remaining
+          [message] (after channel) at remaining
         obtain ⟨cut, beforeReceive, continued⟩ := remaining.split_append (channelTrace channel between)
         obtain ⟨_, head, _⟩ := QueueAction.drop_head_across_sends beforeReceive (channelTrace_sends noReceive)
         cases continued with
@@ -227,6 +233,29 @@ theorem QueueStep.first_message_pair {channel : Channel n} {trace : List Fifo} {
           subst receiveMessage
           exact ⟨front, between, rest, message, traceShape.trans (congrArg (fun tail =>
             front ++ ⟨.send, channel, message⟩ :: tail) remainderShape), noChannel, noReceive⟩
+
+/-- A channel used by a finite run with empty initial and final queues
+has a first send and a first receive of the same message. No earlier
+event uses the channel, and only sends on it can intervene. -/
+theorem QueueStep.first_message_pair {channel : Channel n} {trace : List Fifo} {before after : Buffers}
+    (run : Run QueueStep trace before after) (startsEmpty : before channel = []) (endsEmpty : after channel = [])
+    (active : ∃ event ∈ trace, event.channel = channel) :
+    ∃ (front middle rest : List Fifo) (message : Message),
+      trace = front ++ ⟨.send, channel, message⟩ :: (middle ++ ⟨.receive, channel, message⟩ :: rest) ∧
+      (∀ event ∈ front, event.channel ≠ channel) ∧
+      ∀ event ∈ middle, event.direction = .receive → event.channel ≠ channel := by
+  exact QueueStep.first_message_pair_of_used run startsEmpty (.inl endsEmpty) active
+
+/-- A receive on an initially empty channel identifies its first complete
+FIFO pair, even if other messages remain buffered afterward. -/
+theorem QueueStep.first_message_pair_of_receive {channel : Channel n} {trace : List Fifo} {before after : Buffers}
+    (run : Run QueueStep trace before after) (startsEmpty : before channel = [])
+    {received : Message} (present : (⟨.receive, channel, received⟩ : Fifo) ∈ trace) :
+    ∃ (front middle rest : List Fifo) (message : Message),
+      trace = front ++ ⟨.send, channel, message⟩ :: (middle ++ ⟨.receive, channel, message⟩ :: rest) ∧
+      (∀ event ∈ front, event.channel ≠ channel) ∧
+      ∀ event ∈ middle, event.direction = .receive → event.channel ≠ channel :=
+  QueueStep.first_message_pair_of_used run startsEmpty (.inr ⟨received, present⟩) ⟨_, present, rfl⟩
 
 /-- A queue action can cross any finite segment that leaves its channel
 untouched. This applies even when the events have the same subject. -/

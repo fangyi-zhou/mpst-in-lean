@@ -178,6 +178,7 @@
   [Lean coherent recursive tester rounds, their common maximal contact path, and coverage of peer actions and hole sends](Mpst/Scoped/CharacteristicPrefixReplay.lean) ·
   [Lean causal receive enabling and coverage of the complete hole trace, including receive-only suffixes](Mpst/Scoped/CharacteristicHoleReplay.lean) ·
   [Lean assembly of recursive rounds into an infinite FIFO execution preserving each role’s path and queued-message delivery](Mpst/Scoped/CharacteristicInfiniteReplay.lean) ·
+  [Lean equal send and receive prefixes and pair cancellation in infinite FIFO executions](Mpst/Theory/FifoQueueExecution.lean) ·
   [Lean common contact path and terminal drainage for a recursion-free branching tester](Mpst/Scoped/CharacteristicFiniteReplay.lean) ·
   [Lean SISO refinement recovered from a live characteristic execution](Mpst/Scoped/CharacteristicContactMatching.lean) ·
   [Lean distinguishing contexts for termination, FIFO head mismatches, and pending-output deadlock](Mpst/Process/AsyncCharacteristicFailure.lean) ·

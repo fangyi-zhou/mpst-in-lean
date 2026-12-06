@@ -109,23 +109,25 @@ theorem traceBefore_length_of_fired {run : Execution step} {time : Nat} {event :
     | some earlier =>
       simp [traceBefore_succ, preceding, ih preceding]
 
-/-- A finite prefix ending at the start of a fair execution can be followed
-by that execution while retaining fairness and recording its exact events. -/
-theorem exists_prepend_run (persistent : Persistent step)
+/-- Prepending a finite run keeps any execution property preserved by
+adding an initial step. The chosen suffix and prefix event sequence are exact. -/
+theorem exists_prepend_run_with {keeps : Execution step → Prop}
+    (preserves : ∀ {tail : Execution step} {event before} (move : step event before (tail.states 0)),
+      keeps tail → keeps (tail.prepend move))
     {before after : State} {trace : List (Event n M)} (prefixRun : Run step trace before after)
-    (rest : Execution step) (starts : rest.states 0 = after) (fair : rest.Fair) :
-    ∃ run : Execution step, run.states 0 = before ∧ run.Fair ∧
+    (rest : Execution step) (starts : rest.states 0 = after) (preserved : keeps rest) :
+    ∃ run : Execution step, run.states 0 = before ∧ keeps run ∧
       run.traceBefore trace.length = trace ∧
       (∀ index, index < trace.length → run.events index = trace[index]?) ∧
       run.suffix trace.length = rest := by
   induction prefixRun with
   | empty =>
-    refine ⟨rest, starts, fair, rfl, (fun _ impossible => nomatch impossible), ?_⟩
+    refine ⟨rest, starts, preserved, rfl, (fun _ impossible => nomatch impossible), ?_⟩
     exact suffix_zero rest
   | @cons event start middle tail finish move _ ih =>
     obtain ⟨later, begins, fairLater, emitted, slots, suffixEq⟩ := ih starts
     have stepToStart : step event start (later.states 0) := begins.symm ▸ move
-    refine ⟨later.prepend stepToStart, rfl, fairLater.prepend persistent stepToStart, ?_, ?_, ?_⟩
+    refine ⟨later.prepend stepToStart, rfl, preserves stepToStart fairLater, ?_, ?_, ?_⟩
     · unfold traceBefore at emitted ⊢
       rw [List.length_cons, List.range_succ_eq_map, List.filterMap_cons, List.filterMap_map]
       change event :: (List.range tail.length).filterMap later.events = event :: tail
@@ -139,5 +141,16 @@ theorem exists_prepend_run (persistent : Persistent step)
         -- The first slot was prepended, so every later slot is offset by one.
         simp [Execution.prepend, Execution.suffix, Nat.succ_add]
       exact aligned.trans suffixEq
+
+/-- A finite prefix ending at the start of a fair execution can be followed
+by that execution while retaining fairness and recording its exact events. -/
+theorem exists_prepend_run (persistent : Persistent step)
+    {before after : State} {trace : List (Event n M)} (prefixRun : Run step trace before after)
+    (rest : Execution step) (starts : rest.states 0 = after) (fair : rest.Fair) :
+    ∃ run : Execution step, run.states 0 = before ∧ run.Fair ∧
+      run.traceBefore trace.length = trace ∧
+      (∀ index, index < trace.length → run.events index = trace[index]?) ∧
+      run.suffix trace.length = rest :=
+  exists_prepend_run_with (fun move later => later.prepend persistent move) prefixRun rest starts fair
 
 end Mpst.Cfsm.Execution

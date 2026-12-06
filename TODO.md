@@ -217,6 +217,8 @@
 221. Show that the next receive is enabled when the receiver history agrees and the sender prefix has been replayed.
 218. Construct normalized rounds that cover every hole action, including receive-only suffixes.
 222. Assemble coherent round prefixes into a FIFO execution with the same complete per-role traces.
+223. Show that all messages in the normalized infinite execution have matching FIFO sends and receives.
+224. Cancel one FIFO pair in an infinite execution while preserving its suffix and message progress.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -226,6 +228,6 @@
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections. Task 207 covers recursion-free testers.
 216. Determine which recursive refutations admit bounded output policies and which require unbounded policies.
-223. Show that all messages in the normalized infinite execution have matching FIFO sends and receives.
+225. Project infinite FIFO executions to hole actions and peer contacts and prove exact prefix decomposition.
 217. Extend FIFO contact matching to infinite traces, using liveness to account for every peer contact.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

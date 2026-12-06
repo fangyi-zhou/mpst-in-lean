@@ -134,6 +134,19 @@ def Drains (run : Execution step) (queues : State → Queues n Message) : Prop :
   ∀ i channel message rest, queues (run.states i) channel = message :: rest →
     ∃ j, i ≤ j ∧ run.events j = some ⟨.receive, channel, message⟩
 
+theorem Drains.suffix {run : Execution step} {queues : State → Queues n Message}
+    (drains : run.Drains queues) (start : Nat) : (run.suffix start).Drains queues :=
+  (Live.suffix (waiting := fun _ _ => False) ⟨drains, fun _ _ no => no.elim⟩ start).1
+
+/-- Draining the queues on the suffix also delivers any queued heads
+present in the finite prefix. -/
+theorem Drains.of_suffix {run : Execution step} {queues : State → Queues n Message} {cut : Nat}
+    (drains : (run.suffix cut).Drains queues)
+    (tracks : ∀ {event before after}, step event before after → QueueStep event (queues before) (queues after)) :
+    run.Drains queues :=
+  (Live.of_suffix (waiting := fun _ _ => False) ⟨drains, fun _ _ no => no.elim⟩ tracks
+    (fun _ no => no.elim)).1
+
 /-- If every queue head is eventually consumed, any finite number of
 messages already sent (or initially queued) is eventually received. -/
 theorem Drains.eventually_receives_count {run : Execution step} {queues : State → Queues n Message}
