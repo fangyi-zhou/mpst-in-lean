@@ -213,6 +213,7 @@
 214. Prove fair-liveness preciseness for recursion-free branching expected endpoints.
 215. Extract coherent tester contact prefixes from live recursive characteristic executions without a terminal cut.
 219. Prove cofinal coverage of all non-hole actions along infinite normalized tester rounds.
+220. Cover every hole send along infinite normalized tester rounds and derive cofinal coverage when sends continue indefinitely.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 
@@ -222,6 +223,6 @@
 120. Connect terminal linear failures to errors in characteristic FIFO contexts.
 200. Relate the FIFO traces of characteristic peers of a finite branching tester to the same branch selections. Task 207 covers recursion-free testers.
 216. Determine which recursive refutations admit bounded output policies and which require unbounded policies.
-218. Show that an infinite chain of normalized rounds covers every action of the live hole execution.
+218. Show that an infinite chain of normalized rounds covers every action of the live hole execution. Task 220 covers actions up to the last send, or the whole path when there are infinitely many sends.
 217. Extend FIFO contact matching to infinite traces, using liveness to account for every peer contact.
 96. Resolve asynchronous operational completeness for fair-liveness replacement. Task 182 refutes completeness for finite-error safety.

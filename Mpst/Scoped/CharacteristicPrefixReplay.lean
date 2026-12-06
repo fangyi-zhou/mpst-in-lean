@@ -143,6 +143,83 @@ theorem CharacteristicPrefix.peer_trace_cofinal {hole : Fin n} {tester : L} {run
     Nat.le_trans (List.length_filterMap_le _ _) (run.traceBefore_length_le time)
   exact (prefixes time).reschedules.symm.role_prefix role (Nat.le_trans before (enough time))
 
+private theorem channelCount_le_of_endpoint_prefix {first last : Exec}
+    {channel : Cfsm.Channel n} {direction : Direction} {time cut : Nat}
+    (included : Async.endpointTrace (if direction = .send then channel.sender else channel.receiver)
+      (first.traceBefore time) <+:
+        Async.endpointTrace (if direction = .send then channel.sender else channel.receiver) (last.traceBefore cut)) :
+    first.channelCount direction channel time ≤ last.channelCount direction channel cut := by
+  have counts := (included.filterMap (fun action =>
+    if action.direction = direction ∧ action.peer = (if direction = .send then channel.receiver else channel.sender)
+    then some (action.label, action.sorts) else none)).length_le
+  change (Async.endpointMessages direction (if direction = .send then channel.receiver else channel.sender)
+    (Async.endpointTrace _ (first.traceBefore time))).length ≤
+    (Async.endpointMessages direction (if direction = .send then channel.receiver else channel.sender)
+      (Async.endpointTrace _ (last.traceBefore cut))).length at counts
+  rw [Async.endpointMessages_endpointTrace, Async.endpointMessages_endpointTrace] at counts
+  exact counts
+
+/-- In a live execution with infinitely many tester rounds, every hole
+send and all preceding hole actions occur in some normalized prefix. -/
+theorem CharacteristicPrefix.hole_send_covered {hole : Fin n} {tester : L} {run : Exec}
+    (prefixes : Nat → CharacteristicPrefix hole tester run)
+    (progress : ∀ i, ∃ action, (prefixes i).Extends (prefixes (i + 1)) action)
+    (live : run.Live Async.Configuration.queues Waits) {time : Nat} {channel : Cfsm.Channel n}
+    {message : Label × List SortName} (sender : channel.sender = hole)
+    (fired : run.events time = some ⟨.send, channel, message⟩) :
+    ∃ i, Async.endpointTrace hole (run.traceBefore (time + 1)) <+:
+      Async.endpointTrace hole ((prefixes i).ordered.traceBefore (prefixes i).cut) := by
+  let sent := run.channelCount .send channel (time + 1)
+  let initial := ((run.states 0).queues channel).length
+  obtain ⟨later, _, delivered⟩ :=
+    Cfsm.Execution.Drains.eventually_receives_count live.1 (fun move => move.2.2) channel
+      (initial + sent) (time + 1) (Nat.le_refl _)
+  let reached := prefixes later
+  have outside : channel.receiver ≠ hole := sender ▸ channel.distinct.symm
+  have receivedOriginal := CharacteristicPrefix.peer_trace_cofinal prefixes progress later channel.receiver outside
+  have receivedOrdered : run.channelCount .receive channel later ≤
+      reached.ordered.channelCount .receive channel reached.cut :=
+    channelCount_le_of_endpoint_prefix (direction := .receive) (channel := channel) receivedOriginal
+  have balances : initial + reached.ordered.channelCount .send channel reached.cut =
+      reached.ordered.channelCount .receive channel reached.cut + ((reached.ordered.states reached.cut).queues channel).length := by
+    simpa only [initial, reached.starts, Cfsm.Execution.channelCount, List.length_append] using
+      congrArg List.length (Async.Configuration.queue_balance (reached.ordered.traceBefore_runs reached.cut) channel)
+  have enoughSends : sent ≤ reached.ordered.channelCount .send channel reached.cut := by
+    change initial + sent ≤ run.channelCount .receive channel later at delivered
+    omega
+  have sendsNow : sent = run.channelCount .send channel time + 1 := by
+    simp [sent, Cfsm.Execution.channelCount, Cfsm.Execution.traceBefore_succ, fired, Cfsm.channelMessages]
+  have moreActions : (Async.endpointTrace hole (run.traceBefore (time + 1))).length =
+      (Async.endpointTrace hole (run.traceBefore time)).length + 1 := by
+    rw [Cfsm.Execution.traceBefore_succ, fired, Async.endpointTrace_append, List.length_append]
+    simp [Async.endpointTrace, Cfsm.Event.subject, sender]
+  refine ⟨later, reached.reschedules.symm.role_prefix hole ?_⟩
+  apply Nat.le_of_not_gt
+  intro shorter
+  change (Async.endpointTrace hole (reached.ordered.traceBefore reached.cut)).length <
+    (Async.endpointTrace hole (run.traceBefore (time + 1))).length at shorter
+  have earlier : Async.endpointTrace hole (reached.ordered.traceBefore reached.cut) <+:
+      Async.endpointTrace hole (run.traceBefore time) :=
+    reached.reschedules.role_prefix hole (by omega)
+  have noSend : reached.ordered.channelCount .send channel reached.cut ≤ run.channelCount .send channel time :=
+    channelCount_le_of_endpoint_prefix (direction := .send) (channel := channel) (by simpa [sender] using earlier)
+  omega
+
+/-- If the hole sends at arbitrarily late times, infinite characteristic
+rounds cover its whole executed path as well as the peer paths. -/
+theorem CharacteristicPrefix.hole_trace_cofinal_of_sends {hole : Fin n} {tester : L} {run : Exec}
+    (prefixes : Nat → CharacteristicPrefix hole tester run)
+    (progress : ∀ i, ∃ action, (prefixes i).Extends (prefixes (i + 1)) action)
+    (live : run.Live Async.Configuration.queues Waits)
+    (sends : ∀ time, ∃ later ≥ time, ∃ channel : Cfsm.Channel n, ∃ message : Label × List SortName,
+      channel.sender = hole ∧ run.events later = some ⟨.send, channel, message⟩)
+    (time : Nat) :
+    ∃ i, Async.endpointTrace hole (run.traceBefore time) <+:
+      Async.endpointTrace hole ((prefixes i).ordered.traceBefore (prefixes i).cut) := by
+  obtain ⟨later, order, channel, message, sender, fired⟩ := sends time
+  obtain ⟨i, covered⟩ := CharacteristicPrefix.hole_send_covered prefixes progress live sender fired
+  exact ⟨i, ((run.traceBefore_prefix (Nat.le_trans order (Nat.le_succ later))).filterMap _).trans covered⟩
+
 /-- A coherent chain of rounds identifies one maximal tester path. All
 recorded contact prefixes are prefixes of that same path. -/
 theorem CharacteristicPrefix.exists_contact_path {hole : Fin n} {tester : L} {run : Exec}
