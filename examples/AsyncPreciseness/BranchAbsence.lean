@@ -607,6 +607,78 @@ theorem finite_error_completeness_fails :
     Process.Async.exists_characteristic_fifo_context (fun _ => ()) (by decide) (by decide) expected_peers,
     not_subtype, safe_replacement⟩
 
+private def allA : Linear := ⟨fun _ => some aAction, fun _ ended => nomatch ended⟩
+
+private theorem allA_cons : Path.cons aAction allA = allA := by
+  apply Path.ext
+  funext index
+  cases index <;> rfl
+
+private theorem loop_path_unique {path : Linear}
+    (follows : Follows Scoped.Local.observes aLoop path) : path = allA := by
+  apply Path.ext
+  funext index
+  induction index generalizing path with
+  | zero | succ index ih =>
+    rcases (Follows.eq_1 _ _ _).mp follows with ⟨_, stopped⟩ |
+      ⟨action, after, here, moves, continues⟩
+    · cases Scoped.Local.observes_functional stopped observes_loop
+    · obtain ⟨rfl, rfl⟩ := observed_singleton_step (selected := aAction) observes_loop moves
+      first | exact here | exact ih continues
+
+private theorem expected_path_unique {path : Linear}
+    (follows : Follows Scoped.Local.observes expected path) : path = .cons oldAction allA := by
+  rcases (Follows.eq_1 _ _ _).mp follows with ⟨_, stopped⟩ |
+    ⟨action, after, here, moves, continues⟩
+  · cases Scoped.Local.observes_functional stopped observes_expected
+  · obtain ⟨rfl, rfl⟩ := observed_singleton_step (selected := oldAction) observes_expected moves
+    exact (Path.eq_cons here).trans (congrArg (Path.cons oldAction) (loop_path_unique continues))
+
+private theorem allA_follows : Follows Scoped.Local.observes candidate allA := by
+  apply Follows.coinduct Scoped.Local.observes
+    (fun state path => state = candidate ∧ path = allA) ?_ _ _ ⟨rfl, rfl⟩
+  rintro _ _ ⟨rfl, rfl⟩
+  exact .inr ⟨aAction, candidate, rfl, ⟨_, observes_candidate, .choose List.mem_cons_self⟩, rfl, rfl⟩
+
+private theorem terminal_loss : TerminalFailure allA (.cons oldAction allA) := by
+  have lost : ¬ SameActions allA (.cons oldAction allA) := by
+    intro same
+    obtain ⟨i, action, seen, _, peer⟩ := (same .receive 1).mpr ⟨0, oldAction, rfl, rfl, rfl⟩
+    have equal : aAction = action := Option.some.inj seen
+    exact (by decide : (2 : Fin 3) ≠ 1) ((congrArg Action.peer equal).trans peer)
+  have failed : TerminalFailure (.cons aAction allA) (.prepend [oldAction] (.cons aAction allA)) :=
+    .lostAction _ _ _ _ (by
+      intro prior member
+      obtain rfl := List.mem_singleton.mp member
+      exact ⟨rfl, by decide⟩) (by simp) (by simpa using lost)
+  simpa only [Path.prepend_cons, Path.prepend_nil, allA_cons] using failed
+
+/-- A pair of maximal paths in refuting prunings loses the pending input
+immediately, yet no accepting characteristic FIFO context detects a finite
+error after replacement. -/
+theorem lost_action_without_finite_fifo_error :
+    (∃ output, Prunes .send Scoped.Local.observes candidate output ∧
+      ∃ input, Prunes .receive Scoped.Local.observes expected input ∧
+        Follows Tree.observes output allA ∧ Follows Tree.observes input (.cons oldAction allA) ∧
+        TerminalFailure allA (.cons oldAction allA) ∧
+        ∀ first last, Follows Tree.observes output first → Follows Tree.observes input last →
+          ¬ Refines first last) ∧
+    (∃ context : Process.Sync.Context 3 String Value, context.hole = 0 ∧
+      Process.Async.Accepts context Cfsm.emptyQueues expected) ∧
+    ∀ (context : Process.Sync.Context 3 String Value), context.hole = 0 →
+      ∀ queues : Cfsm.Queues 3 Message, Process.Async.SafeReplacementAt context queues candidate expected := by
+  obtain ⟨output, out, input, inp, rejects⟩ := AsyncSub.not_iff.mp not_subtype
+  obtain ⟨path, follows⟩ := Tree.exists_path input
+  have equal := expected_path_unique (inp.source_path follows)
+  have stays := out.retained_path Scoped.Local.observes_functional allA_follows (by
+    rintro ⟨index, action, seen, direction⟩
+    have equal : aAction = action := Option.some.inj seen
+    subst action
+    cases direction)
+  exact ⟨⟨output, out, input, inp, stays, equal ▸ follows, terminal_loss, rejects⟩,
+    Process.Async.exists_characteristic_fifo_context (fun _ => ()) (by decide) (by decide) expected_peers,
+    safe_replacement⟩
+
 private theorem queued_old_witness :
     ∃ (original after : Types) (trace : List Event), original.endpoints 0 = expected ∧
       Process.Async.ValidEndpoints original.endpoints ∧ TypeLive original ∧
