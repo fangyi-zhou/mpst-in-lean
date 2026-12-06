@@ -41,7 +41,8 @@ structure CharacteristicPrefix.Extends {hole : Fin n} {tester : L} {run : Exec}
     (Async.endpointTrace role (prior.ordered.traceBefore prior.cut)).length <
       (Async.endpointTrace role (later.ordered.traceBefore later.cut)).length
 
-private theorem CharacteristicPrefix.extend {hole active : Fin n} {tester : L} {run : Exec}
+/-- Normalize the next observed tester choice while preserving the preceding rounds. -/
+theorem CharacteristicPrefix.extend {hole active : Fin n} {tester : L} {run : Exec}
     (prior : CharacteristicPrefix hole tester run)
     {direction : Direction} {first : Local.Alternative Label SortName L}
     {rest : List (Local.Alternative Label SortName L)}
@@ -86,6 +87,47 @@ private theorem CharacteristicPrefix.extend {hole active : Fin n} {tester : L} {
   rw [after, Async.endpointTrace_append, List.length_append]
   omega
 
+/-- Iterate a round extension that satisfies an additional invariant on
+successive prefixes. A terminating tester keeps its final prefix. -/
+theorem exists_characteristic_contact_prefixes_with [DecidableEq Label] {hole : Fin n} {tester : L} {run : Exec}
+    (guarded : tester.guarded) (labels : tester.distinctLabels) (distinct : peersDistinct hole tester)
+    (projected : CharacteristicPeers hole tester (run.states 0).endpoints)
+    (empty : ∀ channel : Cfsm.Channel n, channel.sender ≠ hole → channel.receiver ≠ hole →
+      (run.states 0).queues channel = [])
+    (fair : run.Fair)
+    {preserved : CharacteristicPrefix hole tester run → CharacteristicPrefix hole tester run → Prop}
+    (extend : ∀ (prior : CharacteristicPrefix hole tester run)
+      {direction : Direction} {peer : Fin n} {first : Local.Alternative Label SortName L}
+      {rest : List (Local.Alternative Label SortName L)},
+        Local.observes prior.residual (.choice direction peer first rest) →
+        ∃ next label sorts, prior.Extends next (direction, peer, label, sorts) ∧ preserved prior next) :
+    ∃ prefixes : Nat → CharacteristicPrefix hole tester run,
+      (prefixes 0).ordered = run ∧ (prefixes 0).cut = 0 ∧
+      (prefixes 0).tested = [] ∧ (prefixes 0).residual = tester ∧
+      ∀ i, (Local.observes (prefixes i).residual .end ∧ prefixes (i + 1) = prefixes i) ∨
+        ∃ action, (prefixes i).Extends (prefixes (i + 1)) action ∧ preserved (prefixes i) (prefixes (i + 1)) := by
+  classical
+  obtain ⟨invariant, initial, observes⟩ := Local.validated_observations guarded labels
+  let State := {cursor : CharacteristicPrefix hole tester run // invariant cursor.residual}
+  let ready (current next : State) :=
+    (Local.observes current.val.residual .end ∧ next.val = current.val) ∨
+      ∃ action, current.val.Extends next.val action ∧ preserved current.val next.val
+  have advances (current : State) : ∃ next : State, ready current next := by
+    obtain ⟨head, observed, _, closed⟩ := observes _ current.property
+    cases head with
+    | «end» => exact ⟨current, .inl ⟨observed, rfl⟩⟩
+    | choice direction peer first rest =>
+      obtain ⟨next, label, sorts, extension, holds⟩ := extend current.val observed
+      obtain ⟨_, recorded, took⟩ := Local.observes_step_iff.mpr extension.step
+      rw [Local.observes_functional recorded observed] at took
+      cases took with
+      | choose present =>
+        exact ⟨⟨next, closed _ present⟩, .inr ⟨(direction, peer, label, sorts), extension, holds⟩⟩
+  let seed : State :=
+    ⟨⟨run, 0, [], tester, rfl, fair, Async.Reschedules.refl run, rfl, rfl, .empty, distinct, projected, empty⟩, initial⟩
+  let prefixes (i : Nat) : State := Nat.rec seed (fun _ current => (advances current).choose) i
+  exact ⟨fun i => (prefixes i).val, rfl, rfl, rfl, rfl, fun i => (advances (prefixes i)).choose_spec⟩
+
 /-- All finite prefixes of one tester path can be normalized coherently in
 a live replacement run, including along recursive visits. A terminating
 tester keeps its final prefix at every later index. -/
@@ -101,27 +143,15 @@ theorem exists_characteristic_contact_prefixes [DecidableEq Label] {hole : Fin n
       (prefixes 0).tested = [] ∧ (prefixes 0).residual = tester ∧
       ∀ i, (Local.observes (prefixes i).residual .end ∧ prefixes (i + 1) = prefixes i) ∨
         ∃ action, (prefixes i).Extends (prefixes (i + 1)) action := by
-  classical
-  obtain ⟨invariant, initial, observes⟩ := Local.validated_observations guarded labels
-  let State := {cursor : CharacteristicPrefix hole tester run // invariant cursor.residual}
-  let ready (current next : State) :=
-    (Local.observes current.val.residual .end ∧ next.val = current.val) ∨
-      ∃ action, current.val.Extends next.val action
-  have advances (current : State) : ∃ next : State, ready current next := by
-    obtain ⟨head, observed, _, closed⟩ := observes _ current.property
-    cases head with
-    | «end» => exact ⟨current, .inl ⟨observed, rfl⟩⟩
-    | choice direction peer first rest =>
-      obtain ⟨next, label, sorts, extension⟩ := current.val.extend observed unique live
-      obtain ⟨_, recorded, took⟩ := Local.observes_step_iff.mpr extension.step
-      rw [Local.observes_functional recorded observed] at took
-      cases took with
-      | choose present =>
-        exact ⟨⟨next, closed _ present⟩, .inr ⟨(direction, peer, label, sorts), extension⟩⟩
-  let seed : State :=
-    ⟨⟨run, 0, [], tester, rfl, fair, Async.Reschedules.refl run, rfl, rfl, .empty, distinct, projected, empty⟩, initial⟩
-  let prefixes (i : Nat) : State := Nat.rec seed (fun _ current => (advances current).choose) i
-  exact ⟨fun i => (prefixes i).val, rfl, rfl, rfl, rfl, fun i => (advances (prefixes i)).choose_spec⟩
+  obtain ⟨prefixes, ordered, cut, tested, residual, rounds⟩ :=
+    exists_characteristic_contact_prefixes_with guarded labels distinct projected empty fair
+      (preserved := fun _ _ => True) (fun prior {_ _ _ _} observed => by
+        obtain ⟨next, label, sorts, extension⟩ := prior.extend observed unique live
+        exact ⟨next, label, sorts, extension, trivial⟩)
+  refine ⟨prefixes, ordered, cut, tested, residual, fun i => ?_⟩
+  rcases rounds i with ended | ⟨action, extension, _⟩
+  · exact .inl ended
+  · exact .inr ⟨action, extension⟩
 
 /-- In an unending chain of normalized rounds, the prefix at round
 index `time` already covers every non-hole action before `time` in the

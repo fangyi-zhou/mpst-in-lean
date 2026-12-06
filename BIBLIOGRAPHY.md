@@ -176,7 +176,7 @@
   [Lean fair relay normalization and common continuation after peer contact](Mpst/Scoped/CharacteristicRelayReplay.lean) ·
   [Lean characteristic round extraction from a live replacement execution](Mpst/Scoped/CharacteristicContactReplay.lean) ·
   [Lean coherent recursive tester rounds, their common maximal contact path, and coverage of peer actions and hole sends](Mpst/Scoped/CharacteristicPrefixReplay.lean) ·
-  [Lean receive enabling from the replayed sender and receiver prefixes](Mpst/Scoped/CharacteristicHoleReplay.lean) ·
+  [Lean causal receive enabling and coverage of the complete hole trace, including receive-only suffixes](Mpst/Scoped/CharacteristicHoleReplay.lean) ·
   [Lean common contact path and terminal drainage for a recursion-free branching tester](Mpst/Scoped/CharacteristicFiniteReplay.lean) ·
   [Lean SISO refinement recovered from a live characteristic execution](Mpst/Scoped/CharacteristicContactMatching.lean) ·
   [Lean distinguishing contexts for termination, FIFO head mismatches, and pending-output deadlock](Mpst/Process/AsyncCharacteristicFailure.lean) ·

@@ -43,6 +43,19 @@ theorem traceBefore_length_le (run : Execution step) (time : Nat) :
     (run.traceBefore time).length ≤ time := by
   simpa [traceBefore] using List.length_filterMap_le run.events (List.range time)
 
+/-- When all slots before the cut emit events, truncating its trace at
+an earlier slot gives the trace up to that slot. -/
+theorem traceBefore_take (run : Execution step) {time cut : Nat} (order : time ≤ cut)
+    (filled : (run.traceBefore cut).length = cut) :
+    (run.traceBefore cut).take time = run.traceBefore time := by
+  obtain ⟨gap, rfl⟩ := Nat.exists_eq_add_of_le order
+  have before := run.traceBefore_length_le time
+  have after := (run.suffix time).traceBefore_length_le gap
+  rw [traceBefore_add, List.length_append] at filled
+  have size : (run.traceBefore time).length = time := by omega
+  rw [traceBefore_add]
+  exact (congrArg (fun count => List.take count _) size.symm).trans List.take_left
+
 theorem traceBefore_runs (run : Execution step) (time : Nat) :
     Run step (run.traceBefore time) (run.states 0) (run.states time) := by
   induction time with
