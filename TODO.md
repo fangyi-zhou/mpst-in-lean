@@ -260,7 +260,19 @@
 216. Characterize bounded output refutations by finiteness of the reachable normalized output continuations, and verify that every refutation of the comparison in task 253 requires infinitely many continuations.
 254. Explain the nonregular output counterexample, the scope of Theorem C.13, and its relation to the Coq completeness theorem.
 255. Compare the journal version of Asynchronous Global Protocols, Precisely with the local subtyping relation and the regular-witness claim.
+256. Define the journal's global transitions on scoped runtime types and verify branch-pruning nondeterminism and the pending FIFO receive barrier.
 
 ## To do
 
-No pending tasks.
+257. Relate the existing global transitions to the journal semantics by erasing the unselected continuations of pending communications.
+258. Connect sender queues modulo independent recipients to the existing per-channel FIFO model and formalize queue and action subtyping.
+259. Define balanced global types, en-route message counts, and balanced+ runtime states. Prove their transition invariants.
+260. Define the journal's coinductive projection to endpoint and queue types with full merge. Relate existing validated projection proofs to it.
+261. Lift asynchronous SISO refinement and local subtyping to payload subsorting, reusing the equality-payload proofs.
+262. Define asynchronous association between a well-formed global runtime type and optimized local types and queues.
+263. Establish structural inversion under asynchronous subtyping and verify the global and local contexts used to track earlier actions and retained branches.
+264. Prove completeness of asynchronous association for local steps, including label comparison and association of residual states.
+265. Prove soundness of asynchronous association with the journal's existential matching global step.
+266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
+267. Transfer safety, deadlock-freedom, and fair liveness to associated contexts under asynchronous subtyping.
+268. Derive subject reduction, session fidelity, and liveness for enabled asynchronous top-down process typing. Verify representative journal examples.

@@ -276,6 +276,8 @@
   proves operational correspondence and liveness for associated contexts.
   [Publisher](https://doi.org/10.1016/j.ic.2026.105501) ·
   [Journal manuscript](https://mrg.cs.ox.ac.uk/publications/asynchronous-global-protocols-precisely-journal/main.pdf) ·
+  [Lean global transitions for their asynchronous association](Mpst/Scoped/AsyncAssociationStep.lean) ·
+  [Lean examples of anticipation and nondeterminism](examples/AsyncAssociation/GlobalStep.lean) ·
   [Relation to the regular-witness counterexample](examples/AsyncPreciseness/NonregularOutput.md#the-later-top-down-result)
 - Kai Pischke and Nobuko Yoshida. **Top-down = Bottom-up: Sound and Complete
   Characterisations of Liveness by Multiparty Global Protocols.** *Proceedings of the
