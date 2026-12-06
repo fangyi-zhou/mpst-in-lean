@@ -1,5 +1,4 @@
 import Mpst.Scoped.RecursiveProjection
-import Mpst.Theory.Correspondence
 
 namespace Mpst.Scoped.Global
 
@@ -28,19 +27,15 @@ theorem project_async {n : Nat} {role : Fin n} {global : Scoped.Global (Fin n) L
     Async.Projects role (Async.initial global) endpoint :=
   projectRecursive_async success
 
-/-- The acyclic synchronous correspondence applies to projected scoped endpoints. -/
+/-- On recursion-free global types, atomic global steps correspond
+exactly to rendezvous between their plain projections. -/
 theorem projection_step_iff {action : Communication Role Label SortName}
     {global : Scoped.Global Role Label SortName 0}
     {initial after : Role → Scoped.Local Role Label SortName 0}
     (finite : global.recursionFree)
     (projected : ∀ role, project role global = some (initial role)) :
-    Mpst.Local.ConfigStep action (fun role => Local.erase (initial role))
-        (fun role => Local.erase (after role)) ↔
-      ∃ next, Mpst.Global.Step action (erase global) next ∧
-        Mpst.Global.Projects next (fun role => Local.erase (after role)) := by
-  apply Mpst.Global.projection_step_iff
-  intro role
-  rw [← project_erase role global finite, projected role]
-  rfl
+    Local.ConfigStep action initial after ↔
+      ∃ next, Step action global next ∧ ∀ role, project role next = some (after role) :=
+  projectRecursive_step_iff finite projected
 
 end Mpst.Scoped.Global

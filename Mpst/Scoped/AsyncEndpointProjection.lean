@@ -11,27 +11,58 @@ local notation "GS" => Alternatives (Fin n) Label SortName 0
 local notation "L" => Endpoint n Label SortName
 local notation "LS" => Branches (Direction × Fin n) Label SortName 0
 
+section BranchProjection
+
+variable {SourceGuard TargetGuard : Type} {depth : Nat}
+
+local notation "Source" => Term SourceGuard Label SortName depth
+local notation "Target" => Term TargetGuard Label SortName depth
+local notation "Sources" => Branches SourceGuard Label SortName depth
+local notation "Targets" => Branches TargetGuard Label SortName depth
+
 /-- Position-wise correspondence of branch labels, payloads, and residual types. -/
-inductive BranchProjection (projects : G → L → Prop) : GS → LS → Prop where
+inductive BranchProjection (projects : Source → Target → Prop) : Sources → Targets → Prop where
   | nil : BranchProjection projects .nil .nil
   | cons :
       projects global localType → BranchProjection projects globalRest localRest →
       BranchProjection projects (.cons label sorts global globalRest) (.cons label sorts localType localRest)
 
-theorem BranchProjection.mono {left right : G → L → Prop}
+theorem BranchProjection.mono {left right : Source → Target → Prop}
     (included : ∀ {global localType}, left global localType → right global localType)
-    {global : GS} {localTypes : LS} (projected : BranchProjection left global localTypes) :
+    {global : Sources} {localTypes : Targets} (projected : BranchProjection left global localTypes) :
     BranchProjection right global localTypes := by
   induction projected with
   | nil => exact .nil
   | cons head _ ih => exact .cons (included head) ih
 
-theorem BranchProjection.labels {projects : G → L → Prop} {global : GS} {localTypes : LS}
+theorem BranchProjection.labels {projects : Source → Target → Prop} {global : Sources} {localTypes : Targets}
     (projected : BranchProjection projects global localTypes) :
     global.labels = localTypes.labels := by
   induction projected with
   | nil => rfl
   | cons _ _ ih => simp [Branches.labels, ih]
+
+theorem BranchProjection.symm {projects : Source → Target → Prop} {global : Sources} {localTypes : Targets}
+    (projected : BranchProjection projects global localTypes) :
+    BranchProjection (fun target source => projects source target) localTypes global := by
+  induction projected with
+  | nil => exact .nil
+  | cons head _ ih => exact .cons head ih
+
+theorem BranchProjection.selection {projects : Source → Target → Prop} {global : Sources} {localTypes : Targets}
+    {label : Label} {sorts : List SortName} {next : Source}
+    (projected : BranchProjection projects global localTypes) (selected : global.Selects label sorts next) :
+    ∃ localNext, localTypes.Selects label sorts localNext ∧ projects next localNext := by
+  induction projected with
+  | nil => cases selected
+  | cons head _ ih =>
+    cases selected with
+    | here => exact ⟨_, .here, head⟩
+    | there selected =>
+      obtain ⟨_, moved, remains⟩ := ih selected
+      exact ⟨_, .there moved, remains⟩
+
+end BranchProjection
 
 theorem BranchProjection.at {projects : G → L → Prop} {global : GS} {localTypes : LS}
     {label : Label} {sorts : List SortName} {next : G} {index : Nat}

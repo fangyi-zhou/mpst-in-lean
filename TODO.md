@@ -250,9 +250,10 @@
 
 251. Check plain-merge equality directly on intrinsically scoped endpoints.
 
+248. Port the retained synchronous projection correspondence to intrinsically scoped terms.
+
 ## To do
 
-248. Port the retained synchronous projection correspondence to intrinsically scoped terms.
 249. Remove erased global and local types after replacing their remaining projection and display uses.
 250. Audit the remaining proof modules for superseded implementations and verify the supported results.
 
