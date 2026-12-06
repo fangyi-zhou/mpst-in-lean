@@ -290,6 +290,152 @@ theorem matches_contacts_of_drained (hole : Fin n) (trace : List Fifo)
 termination_by trace.length
 decreasing_by simp [shape, List.length_append]; omega
 
+local notation "QueueRun" => Cfsm.QueueExecution n (Label × List SortName)
+
+private noncomputable def holePath (run : QueueRun) (hole : Fin n) : Path Act :=
+  run.projectedPath (fun event => event.subject = hole) Async.endpointAction 0
+
+private def dualEvent (event : Fifo) : Fifo :=
+  ⟨opposite event.direction, event.channel, event.message⟩
+
+private theorem dualEvent_views (event : Fifo) :
+    (dualEvent event).subject = Async.peer event ∧ Async.peer (dualEvent event) = event.subject ∧
+      contactAction (dualEvent event) = Async.endpointAction event ∧
+        Async.endpointAction (dualEvent event) = contactAction event := by
+  obtain ⟨direction, channel, message⟩ := event
+  cases direction <;> exact ⟨rfl, rfl, rfl, rfl⟩
+
+private theorem opposite_event_occurs {run : QueueRun}
+    (empty : run.states 0 = Cfsm.emptyQueues) (draining : run.Drains id)
+    {time : Nat} {event : Fifo} (fired : run.events time = some event) :
+    ∃ later, run.events later = some (dualEvent event) := by
+  have appears : event.message ∈ Cfsm.channelMessages event.direction event.channel (run.traceBefore (time + 1)) :=
+    List.mem_filterMap.mpr ⟨event, Cfsm.Execution.mem_traceBefore_iff.mpr ⟨time, Nat.lt_succ_self _, fired⟩, by simp⟩
+  have other : ∃ cut, event.message ∈ Cfsm.channelMessages (opposite event.direction)
+      event.channel (run.traceBefore cut) := by
+    cases side : event.direction
+    · have balanced := Cfsm.QueueExecution.channel_prefixes_equivalent
+        (channel := event.channel) (by rw [empty]; rfl) draining
+        (Cfsm.channelMessages .send event.channel (run.traceBefore (time + 1)))
+      obtain ⟨cut, prefixEq⟩ := balanced.mp ⟨time + 1, List.prefix_rfl⟩
+      exact ⟨cut, prefixEq.subset (by simpa only [side] using appears)⟩
+    · have balanced := Cfsm.QueueExecution.channel_prefixes_equivalent
+        (channel := event.channel) (by rw [empty]; rfl) draining
+        (Cfsm.channelMessages .receive event.channel (run.traceBefore (time + 1)))
+      obtain ⟨cut, prefixEq⟩ := balanced.mpr ⟨time + 1, List.prefix_rfl⟩
+      exact ⟨cut, prefixEq.subset (by simpa only [side] using appears)⟩
+  obtain ⟨cut, member⟩ := other
+  obtain ⟨actual, present, picked⟩ := List.mem_filterMap.mp member
+  obtain ⟨later, _, dispatched⟩ := Cfsm.Execution.mem_traceBefore_iff.mp present
+  have same : (actual.direction = opposite event.direction ∧ actual.channel = event.channel) ∧
+      actual.message = event.message := by simpa using picked
+  obtain ⟨⟨direction, channel⟩, message⟩ := same
+  have exactEvent : actual = dualEvent event := by
+    cases actual
+    subst_vars
+    rfl
+  exact ⟨later, exactEvent ▸ dispatched⟩
+
+private theorem same_contact_actions {run : QueueRun} (hole : Fin n)
+    (empty : run.states 0 = Cfsm.emptyQueues) (draining : run.Drains id) :
+    SameActions (holePath run hole) (contactPath run hole 0) := by
+  intro direction peer
+  constructor
+  · intro occurs
+    obtain ⟨_, event, fired, active, shape⟩ := Cfsm.Execution.projectedPath_occurs_iff.mp occurs
+    obtain ⟨time, received⟩ := opposite_event_occurs empty draining fired
+    obtain ⟨_, alsoActive, equal, _⟩ := dualEvent_views event
+    exact Cfsm.Execution.projectedPath_occurs_iff.mpr ⟨time, dualEvent event, received,
+      alsoActive.trans active, equal.symm ▸ shape⟩
+  · intro occurs
+    obtain ⟨_, event, fired, atHole, shape⟩ := Cfsm.Execution.projectedPath_occurs_iff.mp occurs
+    obtain ⟨time, received⟩ := opposite_event_occurs empty draining fired
+    obtain ⟨active, _, _, equal⟩ := dualEvent_views event
+    exact Cfsm.Execution.projectedPath_occurs_iff.mpr ⟨time, dualEvent event, received,
+      active.trans atHole, equal.symm ▸ shape⟩
+
+private theorem holePath_prepend (run : QueueRun) (hole : Fin n) (cut : Nat) :
+    holePath run hole = Path.prepend (Async.endpointTrace hole (run.traceBefore cut)) (holePath (run.suffix cut) hole) := by
+  rw [holePath, Cfsm.Execution.projectedPath_prepend_traceBefore run _ _ cut]
+  rw [holePath, Cfsm.Execution.projectedPath_suffix, Nat.add_zero]
+  simp only [Cfsm.Execution.projectedTrace_eq_filterMap, Async.endpointTrace]
+
+private theorem contacts_prepend (run : QueueRun) (hole : Fin n) (cut : Nat) :
+    contactPath run hole 0 = Path.prepend (contacts hole (run.traceBefore cut)) (contactPath (run.suffix cut) hole 0) := by
+  rw [contactPath_prepend_traceBefore, contacts_agree]
+
+/-- In a FIFO execution starting with empty queues, eventual delivery
+makes the hole path refine the peer contact path. The proof cancels the
+first matched FIFO pair at each layer and preserves the continuation
+action sets required by asynchronous anticipation. -/
+theorem refines_contactPath_of_draining (run : QueueRun) (hole : Fin n)
+    (empty : run.states 0 = Cfsm.emptyQueues) (draining : run.Drains id) :
+    Refines (run.projectedPath (fun event => event.subject = hole) Async.endpointAction 0)
+      (contactPath run hole 0) := by
+  change Refines (holePath run hole) (contactPath run hole 0)
+  let related (left right : Path Act) :=
+    ∃ run : QueueRun, run.states 0 = Cfsm.emptyQueues ∧ run.Drains id ∧
+      left = holePath run hole ∧ right = contactPath run hole 0
+  apply Refines.coinduct related ?_ _ _ ⟨run, empty, draining, rfl, rfl⟩
+  rintro _ _ ⟨stream, starts, drains, rfl, rfl⟩
+  cases selected : stream.nextSelected (fun event => event.subject = hole) 0 with
+  | none =>
+    have ends : holePath stream hole = .end :=
+      Path.eq_end (Cfsm.Execution.projectedPath_ended_iff.mpr selected)
+    have noContacts : (contactPath stream hole 0).atIndex 0 = none := by
+      cases atHead : (contactPath stream hole 0).atIndex 0 with
+      | none => rfl
+      | some action =>
+        obtain ⟨index, step, seen, _⟩ :=
+          (same_contact_actions hole starts drains action.direction action.peer).mpr ⟨0, action, atHead, rfl, rfl⟩
+        rw [ends] at seen
+        cases seen
+    rw [ends, Path.eq_end noContacts]
+    exact .end
+  | some pair =>
+    obtain ⟨time, event⟩ := pair
+    obtain ⟨_, fired, active, _⟩ := Cfsm.Execution.nextSelected_spec selected
+    obtain ⟨cut, front, middle, rest, message, reduced, shape, untouched, noReceive, begins, stillDrains, shorter, suffix⟩ :=
+      Cfsm.QueueExecution.cancel_first_pair starts drains ⟨time, event, fired, rfl⟩
+    have nonempty : Async.endpointTrace hole (stream.traceBefore cut) ≠ [] := by
+      intro erased
+      cases direction : event.direction
+      · let send : Fifo := ⟨.send, event.channel, message⟩
+        have sends : send ∈ stream.traceBefore cut := shape.symm ▸ List.mem_append_right _ List.mem_cons_self
+        have owns : send.subject = hole := by simpa only [Cfsm.Event.subject, direction] using active
+        exact List.not_mem_nil (erased ▸ hole_action_present sends owns)
+      · let receive : Fifo := ⟨.receive, event.channel, message⟩
+        have receives : receive ∈ stream.traceBefore cut := shape.symm ▸
+          List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_append_right _ List.mem_cons_self))
+        have owns : receive.subject = hole := by simpa only [Cfsm.Event.subject, direction] using active
+        exact List.not_mem_nil (erased ▸ hole_action_present receives owns)
+    obtain ⟨first, tail, view⟩ := List.exists_cons_of_ne_nil nonempty
+    have firstInTrace : (holePath stream hole).atIndex 0 = some first := by
+      rw [holePath_prepend stream hole cut, view]
+      rfl
+    have atFront : Async.endpointAction event = first :=
+      Option.some.inj ((Cfsm.Execution.projectedPath_head_of_selected (view := Async.endpointAction) selected).symm.trans firstInTrace)
+    have queueWalk := stream.traceBefore_runs cut
+    rw [starts] at queueWalk
+    obtain ⟨action, skipped, remaining, own, tested, residual, legal⟩ :=
+      split_projected_pair queueWalk view active atFront shape untouched noReceive
+    let after := Path.prepend remaining (contactPath (stream.suffix cut) hole 0)
+    have left : holePath stream hole = .cons action (holePath reduced hole) := by
+      rw [holePath_prepend stream hole cut, holePath_prepend reduced hole (front ++ middle ++ rest).length,
+        shorter, suffix, own]
+      rfl
+    have right : contactPath stream hole 0 = .prepend skipped (.cons action after) := by
+      rw [contacts_prepend stream hole cut, tested, Path.prepend_append]
+      rfl
+    have nextRight : contactPath reduced hole 0 = .prepend skipped after := by
+      rw [contacts_prepend reduced hole (front ++ middle ++ rest).length, shorter, suffix, residual, Path.prepend_append]
+    rw [left, right]
+    refine .matchAction action skipped (holePath reduced hole) after legal ?_ ?_
+    · intro _
+      rw [← nextRight]
+      exact same_contact_actions hole begins stillDrains
+    · exact ⟨reduced, begins, stillDrains, rfl, nextRight.symm⟩
+
 private theorem follows_of_closed_run {trace : List Act} {source target : L}
     (walk : Run (fun action => Local.Step action.direction action.peer action.label action.sorts) trace source target)
     (stops : Local.observes target .end) : Follows Local.observes source (Path.prepend trace .end) := by

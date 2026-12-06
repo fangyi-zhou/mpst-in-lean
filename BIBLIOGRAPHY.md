@@ -181,7 +181,7 @@
   [Lean equal send and receive prefixes and pair cancellation in infinite FIFO executions](Mpst/Theory/FifoQueueExecution.lean) ·
   [Lean path projections of FIFO executions and exact decomposition at finite cuts](Mpst/Scoped/FifoExecutionPath.lean) ·
   [Lean common contact path and terminal drainage for a recursion-free branching tester](Mpst/Scoped/CharacteristicFiniteReplay.lean) ·
-  [Lean SISO refinement recovered from a live characteristic execution](Mpst/Scoped/CharacteristicContactMatching.lean) ·
+  [Lean SISO refinement from finite drained traces and infinite FIFO executions with eventual delivery](Mpst/Scoped/CharacteristicContactMatching.lean) ·
   [Lean distinguishing contexts for termination, FIFO head mismatches, and pending-output deadlock](Mpst/Process/AsyncCharacteristicFailure.lean) ·
   [Lean peer replay to starvation or an orphan after replacement termination](Mpst/Process/AsyncTerminatedReplay.lean) ·
   [Lean channel-action absence in characteristic peers](Mpst/Scoped/CharacteristicAbsence.lean) ·
