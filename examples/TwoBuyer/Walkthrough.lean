@@ -2,15 +2,15 @@ import Mpst
 
 open Mpst Mpst.Scribble
 
-private def summarizeControl : Control → List String
+private def summarizeControl : ScopedControl depth → List String
   | .transfer action next =>
       s!"{action.sender} → {action.receiver}: {action.label}({String.intercalate ", " action.payloads})" ::
         summarizeControl next
-  | .choice sender receiver _ first rest =>
-      [s!"choice at {sender} toward {receiver}, labels {repr ((first :: rest).map Prod.fst)}"]
+  | .choice channel label _ _ rest =>
+      [s!"choice at {channel.sender} toward {channel.receiver}, labels {repr (label :: rest.encode.labels)}"]
   | .stop => ["end"]
   | .recursion _ => ["recursion"]
-  | .jump index => [s!"jump {index}"]
+  | .jump index => [s!"jump {index.val}"]
 
 def main : IO Unit := do
   let source ← IO.FS.readFile "examples/TwoBuyer/TwoBuyer.scr"
@@ -22,7 +22,7 @@ def main : IO Unit := do
   if let .transfer label payload sender receivers :: _ := decl.body then
     IO.println (repr (label, payload, sender, receivers))
   let .ok control := normalizeProtocol decl | throw (IO.userError "normalization failed")
-  IO.println (String.intercalate "\n" (summarizeControl control.erase))
+  IO.println (String.intercalate "\n" (summarizeControl control))
   let .ok [protocol] := lower doc | throw (IO.userError "lowering failed")
   IO.println (repr protocol.type)
   let projected ← IO.ofExcept (protocol.project .plain)

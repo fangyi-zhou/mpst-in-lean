@@ -2,11 +2,6 @@ import Mpst.Theory.Synchronous
 
 namespace Mpst
 
-inductive Direction where
-  | send
-  | receive
-  deriving DecidableEq, Repr
-
 /-- Local syntax of the erased projection model. The scoped interface returns
 `Mpst.Scoped.Local` after reifying the projection. -/
 inductive Local (Role Label SortName : Type) where
