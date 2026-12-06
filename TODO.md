@@ -247,12 +247,10 @@
 95. Prove asynchronous operational soundness.
 
 247. Remove the unscoped Scribble control and its duplicate desugaring proofs.
-
 251. Check plain-merge equality directly on intrinsically scoped endpoints.
-
 248. Port the retained synchronous projection correspondence to intrinsically scoped terms.
-
 249. Remove erased global and local types after replacing their remaining projection and display uses.
+252. Derive finite linear preciseness from the stronger recursion-free theorem and trim redundant imports.
 
 ## To do
 

@@ -190,7 +190,7 @@
   [Lean FIFO reordering, receive deferral, and first-message cancellation](Mpst/Theory/FifoQueueReplay.lean) ·
   [Lean matched prefixes, finite refinement, and receive-only obstructions](Mpst/Scoped/AsyncMatchedPrefix.lean) ·
   [Lean finite receive-only operational preciseness](Mpst/Process/AsyncFiniteReceive.lean) ·
-  [Lean finite linear operational preciseness](Mpst/Process/AsyncFiniteLinear.lean) ·
+  [Lean finite linear corollary of recursion-free preciseness](Mpst/Process/AsyncFiniteLinear.lean) ·
   [Lean fair-liveness preciseness for recursion-free branching expected endpoints](Mpst/Process/AsyncFiniteBranching.lean) ·
   [Lean fair-liveness preciseness for finite path families or singleton resolved menus](Mpst/Process/AsyncRecursiveRefutation.lean) ·
   [Lean FIFO replay of finite SISO prefixes](Mpst/Scoped/AsyncFiniteReplay.lean) ·
