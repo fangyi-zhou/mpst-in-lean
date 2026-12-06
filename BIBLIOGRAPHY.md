@@ -140,7 +140,9 @@
   The regularization lemma preserves any prescribed finite menu prefix together
   with action-absence constraints chosen separately at each branch cut. Lean
   also checks that every regularized path can keep its finite prefix and
-  use only suffix action keys that coexist on some original suffix. Each failed
+  use only suffix action keys that coexist on some original suffix. The
+  resulting characteristic tester can use a different covering suffix for
+  each path. Each failed
   linear refinement has finite prefix observations and suffix action-absence
   constraints sufficient to preserve the failure. When each pruning has finitely
   many maximal paths, common finite cuts give finite graph witnesses of

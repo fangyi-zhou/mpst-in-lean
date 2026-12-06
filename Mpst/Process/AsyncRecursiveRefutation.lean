@@ -1,6 +1,7 @@
 import Mpst.Process.AsyncCharacteristic
 import Mpst.Process.AsyncExecutionPath
 import Mpst.Process.OutputPruningCut
+import Mpst.Scoped.AsyncPruningSupport
 import Mpst.Scoped.CharacteristicTestRefinement
 import Mpst.Scoped.CompiledPruning
 
@@ -142,9 +143,10 @@ theorem exists_nonlive_replacement_of_covering_output_cuts [DecidableEq Label]
   exact rejects witness first last chosen restricted tested
 
 /-- A subtype refutation preserved by finite cut restrictions yields a
-concrete counterexample. The input tester is regularized in its control
-graph, and the program realizes the output cuts directly in the candidate. -/
-theorem exists_nonlive_replacement_of_covering_cuts [DecidableEq Label]
+concrete counterexample. The regular tester can use different witnesses
+for different suffix action sets. The program realizes the covering output
+cuts directly in the candidate. -/
+theorem exists_nonlive_replacement_of_output_cuts [DecidableEq Label]
     (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected : L}
     (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
     (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
@@ -153,7 +155,6 @@ theorem exists_nonlive_replacement_of_covering_cuts [DecidableEq Label]
     (prunesInput : Prunes .receive Local.observes expected input)
     (outputDepth inputDepth : Nat)
     (outputCuts : output.ForallAtCut Tree.HasCoveringPath outputDepth)
-    (inputCuts : input.ForallAtCut Tree.HasCoveringPath inputDepth)
     (rejects : ∀ first last, Follows Tree.observes output first → Follows Tree.observes input last →
       ∀ actual tested, Path.Restricts outputDepth first actual → Path.Restricts inputDepth last tested →
         ¬ Refines actual tested) :
@@ -163,8 +164,8 @@ theorem exists_nonlive_replacement_of_covering_cuts [DecidableEq Label]
   obtain ⟨control, compiled⟩ := Scoped.Control.compile_accepts expectedValid.1 expectedValid.2.1
   have represented := (Scoped.Control.compile_prunes_iff compiled).mp prunesInput
   obtain ⟨graph, root, wellFormed, prunesRegular, restricts⟩ :=
-    Local.Async.exists_regular_pruning_restricting_paths control.toLocal control.start .receive
-      control.toLocal_wellFormed inputDepth represented inputCuts
+    Local.Async.exists_regular_pruning_preserving_suffix_action_sets
+      control.toLocal control.start .receive control.toLocal_wellFormed inputDepth represented
   have regular := (Scoped.Control.compile_prunes_iff compiled).mpr prunesRegular
   let tester := graph.reify root
   have guarded : tester.guarded := graph.reify_guarded root
@@ -183,6 +184,27 @@ theorem exists_nonlive_replacement_of_covering_cuts [DecidableEq Label]
     restricts tested ((Local.Async.follows_reified_iff graph root tested).mp followsTester)
   exact rejects witness original outputPath inputPath actual tested outputRestricted inputRestricted
 
+/-- A subtype refutation preserved by finite covering cuts on both prunings
+yields a concrete replacement that violates fair FIFO liveness. -/
+theorem exists_nonlive_replacement_of_covering_cuts [DecidableEq Label]
+    (value : ∀ sort, Value sort) {hole : Fin n} {candidate expected : L}
+    (candidateValid : candidate.guarded ∧ candidate.distinctLabels ∧ Global.peersDistinct hole candidate)
+    (expectedValid : expected.guarded ∧ expected.distinctLabels ∧ Global.peersDistinct hole expected)
+    {output input : Tree (Fin n) Label SortName}
+    (prunesOutput : Prunes .send Local.observes candidate output)
+    (prunesInput : Prunes .receive Local.observes expected input)
+    (outputDepth inputDepth : Nat)
+    (outputCuts : output.ForallAtCut Tree.HasCoveringPath outputDepth)
+    (_inputCuts : input.ForallAtCut Tree.HasCoveringPath inputDepth)
+    (rejects : ∀ first last, Follows Tree.observes output first → Follows Tree.observes input last →
+      ∀ actual tested, Path.Restricts outputDepth first actual → Path.Restricts inputDepth last tested →
+        ¬ Refines actual tested) :
+    ∃ context : Sync.Context n Label Value,
+      context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
+        ¬ LiveReplacementAt context Cfsm.emptyQueues candidate expected :=
+  exists_nonlive_replacement_of_output_cuts value candidateValid expectedValid prunesOutput prunesInput
+    outputDepth inputDepth outputCuts rejects
+
 /-- Finite families of maximal paths in a refuting pair of prunings
 give an operational counterexample, even when those paths are infinite. -/
 theorem exists_nonlive_replacement_of_finite_path_refutations [DecidableEq Label]
@@ -200,10 +222,10 @@ theorem exists_nonlive_replacement_of_finite_path_refutations [DecidableEq Label
     ∃ context : Sync.Context n Label Value,
       context.hole = hole ∧ Accepts context Cfsm.emptyQueues expected ∧
         ¬ LiveReplacementAt context Cfsm.emptyQueues candidate expected := by
-  obtain ⟨outputDepth, inputDepth, outputCuts, inputCuts, preserves⟩ :=
+  obtain ⟨outputDepth, inputDepth, outputCuts, _, preserves⟩ :=
     Local.Async.exists_covering_cuts_of_finite_paths outputPaths inputPaths listsOutput listsInput rejects
-  exact exists_nonlive_replacement_of_covering_cuts value candidateValid expectedValid prunesOutput prunesInput
-    outputDepth inputDepth outputCuts inputCuts preserves
+  exact exists_nonlive_replacement_of_output_cuts value candidateValid expectedValid prunesOutput prunesInput
+    outputDepth inputDepth outputCuts preserves
 
 /-- Fair FIFO liveness characterizes asynchronous subtyping between
 validated endpoints with finitely many maximal paths. The endpoints may
