@@ -15,12 +15,6 @@ def project {depth : Nat} (role : Role) (global : Scoped.Global Role Label SortN
     Option (Scoped.Local Role Label SortName depth) :=
   projectRecursive role global
 
-/-- On recursion-free terms, scoped projection agrees with the original model. -/
-theorem project_erase {depth : Nat} (role : Role)
-    (global : Scoped.Global Role Label SortName depth) (finite : global.recursionFree) :
-    (project role global).map Local.erase = Mpst.Global.project role (erase global) :=
-  projectRecursive_finite_erase role global finite
-
 /-- The executable projector establishes the asynchronous runtime relation. -/
 theorem project_async {n : Nat} {role : Fin n} {global : Scoped.Global (Fin n) Label SortName 0}
     {endpoint : Scoped.Local (Fin n) Label SortName 0} (success : project role global = some endpoint) :

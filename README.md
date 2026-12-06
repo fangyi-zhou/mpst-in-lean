@@ -27,7 +27,8 @@ lake exe mpst cfsm examples/Quote.scr
 Both commands use full merge by default and accept `--plain` before the filename.
 They return an array of protocols in source order, with one endpoint or machine
 per declared role. The projection includes the local type tree. Its `var` nodes
-use zero-based de Bruijn indices. Each machine includes its state count, initial
+use zero-based de Bruijn indices. The `lower` command prints the scoped Lean
+constructors directly. Each machine includes its state count, initial
 state, and transitions with source, target, direction, peer, label, and payload
 sorts. State IDs are zero-based and local to each machine. Errors go to stderr
 with a nonzero exit status.
@@ -90,8 +91,8 @@ to serialize either result with `Lean.toJson`.
 | Endpoint processes | `Step.preservation` and `Configuration.step_preservation` cover endpoint and network steps. After erasing values to sorts, every finite process run is admitted by its global type and compiled CFSM network under the projection, typing, and compilation hypotheses. [Typing](Mpst/Process/Typing.lean) · [FIFO network](Mpst/Process/Network.lean) · [Conformance](Mpst/Process/Conformance.lean) |
 | Subtyping | Synchronous subtyping is operationally precise for validated endpoints that address distinct peers. Asynchronous subtyping preserves fair FIFO liveness. The converse fails for the syntax-directed process typing, which can require a program to repeat one send choice at a recursion binder. [Synchronous proof](Mpst/Process/SyncFailure.lean) · [Asynchronous soundness](Mpst/Process/AsyncSafety.lean) · [Completeness counterexample](examples/AsyncPreciseness/ControlAndData.lean) |
 
-The repository also contains the port of the recursion-free synchronous Agda
-fragment and its synchronous automaton correspondence. The ICALP 2013 development
+The repository also contains the standalone linear synchronous Agda
+fragment and its rendezvous automaton correspondence. The ICALP 2013 development
 formalizes basic machines and multiparty compatibility and verifies FIFO
 executions of internal alternations. Synthesis and the compatibility
 characterization remain open in this formalization.

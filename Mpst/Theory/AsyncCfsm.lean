@@ -1,4 +1,4 @@
-import Mpst.Theory.Projection
+import Mpst.Communication
 import Mpst.Trace
 
 namespace Mpst.Cfsm

@@ -1,5 +1,5 @@
 import Mpst.Communication
-import Mpst.Scoped.Global
+import Mpst.Scoped
 
 namespace Mpst.Scribble
 

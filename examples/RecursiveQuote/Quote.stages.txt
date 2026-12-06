@@ -2,30 +2,47 @@ TOKENS 70, EOF 16:1
 AST Quote: rec Again at 6:7, choice at Buyer
 RESOLVED CONTROL: the Request branch ends with jump 0 after Offer
 MPST CORE
-Mpst.Global.mu
-  (Mpst.Global.comm
-    "Buyer"
-    "Seller"
-    _
-    ("Request", ["Int"], Mpst.Global.comm "Seller" "Buyer" _ ("Offer", ["Int"], Mpst.Global.var 0) [])
-    [("Leave", [], Mpst.Global.end)])
+Mpst.Scoped.Term.mu
+  (Mpst.Scoped.Term.branch
+    { sender := "Buyer", receiver := "Seller", distinct := _ }
+    "Request"
+    ["Int"]
+    (Mpst.Scoped.Term.branch
+      { sender := "Seller", receiver := "Buyer", distinct := _ }
+      "Offer"
+      ["Int"]
+      (Mpst.Scoped.Term.var 0)
+      (Mpst.Scoped.Branches.nil))
+    (Mpst.Scoped.Branches.cons "Leave" [] (Mpst.Scoped.Term.end) (Mpst.Scoped.Branches.nil)))
 UNFOLD ONCE: Request then Offer leads back to the recursive global type
-PROJECT Buyer: Mpst.Local.mu
-  (Mpst.Local.branch
-    (Mpst.Direction.send)
-    "Seller"
-    ("Request", ["Int"], Mpst.Local.branch (Mpst.Direction.receive) "Seller" ("Offer", ["Int"], Mpst.Local.var 0) [])
-    [("Leave", [], Mpst.Local.end)])
+PROJECT Buyer: Mpst.Scoped.Term.mu
+  (Mpst.Scoped.Term.branch
+    (Mpst.Direction.send, "Seller")
+    "Request"
+    ["Int"]
+    (Mpst.Scoped.Term.branch
+      (Mpst.Direction.receive, "Seller")
+      "Offer"
+      ["Int"]
+      (Mpst.Scoped.Term.var 0)
+      (Mpst.Scoped.Branches.nil))
+    (Mpst.Scoped.Branches.cons "Leave" [] (Mpst.Scoped.Term.end) (Mpst.Scoped.Branches.nil)))
 CFSM Buyer states 3, start 0
 1 -- ?Seller Offer(Int) --> 0
 0 -- !Seller Request(Int) --> 1
 0 -- !Seller Leave() --> 2
-PROJECT Seller: Mpst.Local.mu
-  (Mpst.Local.branch
-    (Mpst.Direction.receive)
-    "Buyer"
-    ("Request", ["Int"], Mpst.Local.branch (Mpst.Direction.send) "Buyer" ("Offer", ["Int"], Mpst.Local.var 0) [])
-    [("Leave", [], Mpst.Local.end)])
+PROJECT Seller: Mpst.Scoped.Term.mu
+  (Mpst.Scoped.Term.branch
+    (Mpst.Direction.receive, "Buyer")
+    "Request"
+    ["Int"]
+    (Mpst.Scoped.Term.branch
+      (Mpst.Direction.send, "Buyer")
+      "Offer"
+      ["Int"]
+      (Mpst.Scoped.Term.var 0)
+      (Mpst.Scoped.Branches.nil))
+    (Mpst.Scoped.Branches.cons "Leave" [] (Mpst.Scoped.Term.end) (Mpst.Scoped.Branches.nil)))
 CFSM Seller states 3, start 0
 1 -- !Buyer Offer(Int) --> 0
 0 -- ?Buyer Request(Int) --> 1

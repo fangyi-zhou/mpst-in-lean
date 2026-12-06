@@ -1,5 +1,5 @@
 import Mpst.Scoped
-import Mpst.Theory.Projection
+import Mpst.Communication
 
 namespace Mpst.Process
 

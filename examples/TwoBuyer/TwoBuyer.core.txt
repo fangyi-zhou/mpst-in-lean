@@ -1,38 +1,33 @@
 [{ name := "TwoBuyer",
    roles := ["Buyer1", "Buyer2", "Seller"],
-   type := Mpst.Global.comm
-             "Buyer1"
-             "Seller"
-             _
-             ("Title",
-              ["String"],
-              Mpst.Global.comm
-                "Seller"
-                "Buyer1"
-                _
-                ("Quote",
-                 ["Int"],
-                 Mpst.Global.comm
-                   "Seller"
-                   "Buyer2"
-                   _
-                   ("Quote",
-                    ["Int"],
-                    Mpst.Global.comm
-                      "Buyer1"
-                      "Buyer2"
-                      _
-                      ("Share",
-                       ["Int"],
-                       Mpst.Global.comm
-                         "Buyer2"
-                         "Seller"
-                         _
-                         ("Accept",
-                          ["String"],
-                          Mpst.Global.comm "Seller" "Buyer2" _ ("Delivery", ["String"], Mpst.Global.end) [])
-                         [("Reject", [], Mpst.Global.end)])
-                      [])
-                   [])
-                [])
-             [] }]
+   type := Mpst.Scoped.Term.branch
+             { sender := "Buyer1", receiver := "Seller", distinct := _ }
+             "Title"
+             ["String"]
+             (Mpst.Scoped.Term.branch
+               { sender := "Seller", receiver := "Buyer1", distinct := _ }
+               "Quote"
+               ["Int"]
+               (Mpst.Scoped.Term.branch
+                 { sender := "Seller", receiver := "Buyer2", distinct := _ }
+                 "Quote"
+                 ["Int"]
+                 (Mpst.Scoped.Term.branch
+                   { sender := "Buyer1", receiver := "Buyer2", distinct := _ }
+                   "Share"
+                   ["Int"]
+                   (Mpst.Scoped.Term.branch
+                     { sender := "Buyer2", receiver := "Seller", distinct := _ }
+                     "Accept"
+                     ["String"]
+                     (Mpst.Scoped.Term.branch
+                       { sender := "Seller", receiver := "Buyer2", distinct := _ }
+                       "Delivery"
+                       ["String"]
+                       (Mpst.Scoped.Term.end)
+                       (Mpst.Scoped.Branches.nil))
+                     (Mpst.Scoped.Branches.cons "Reject" [] (Mpst.Scoped.Term.end) (Mpst.Scoped.Branches.nil)))
+                   (Mpst.Scoped.Branches.nil))
+                 (Mpst.Scoped.Branches.nil))
+               (Mpst.Scoped.Branches.nil))
+             (Mpst.Scoped.Branches.nil) }]

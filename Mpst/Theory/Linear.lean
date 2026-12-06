@@ -1,5 +1,3 @@
-import Mpst.Global
-
 namespace Mpst.Linear
 
 /-- A synchronous communication between distinct roles in the Agda development. -/
@@ -20,10 +18,6 @@ def Action.Disjoint (a b : Action n l) : Prop :=
 inductive Global (n l : Nat) where
   | end
   | msg (act : Action n l) (tail : Global n l)
-
-def Global.toCore : Global n l → Mpst.Global (Fin n) (Fin l) Unit
-  | .end => .end
-  | .msg a g => .comm a.sender a.receiver a.distinct (a.label, [], g.toCore) []
 
 inductive Global.Step (a : Action n l) : Global n l → Global n l → Prop where
   | consume : Step a (.msg a g) g

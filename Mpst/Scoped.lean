@@ -21,12 +21,13 @@ mutual
 end
 
 deriving instance DecidableEq for Term, Branches
+deriving instance Repr for Term, Branches
 
 structure Channel (Role : Type) where
   sender : Role
   receiver : Role
   distinct : sender ≠ receiver
-  deriving DecidableEq
+  deriving DecidableEq, Repr
 
 abbrev Global (Role Label SortName : Type) := Term (Channel Role) Label SortName
 

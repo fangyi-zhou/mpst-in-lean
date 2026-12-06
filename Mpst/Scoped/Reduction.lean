@@ -1,4 +1,4 @@
-import Mpst.Scoped.Global
+import Mpst.Communication
 import Mpst.Scoped.Substitution
 import Mpst.Trace
 
