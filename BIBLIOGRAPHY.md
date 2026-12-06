@@ -153,7 +153,10 @@
   reified expected endpoint as the characteristic tester. More generally,
   Lean proves fair-liveness preciseness when all reachable candidate output
   menus and expected input menus are singletons, with arbitrary branching
-  in the other directions.
+  in the other directions. The two-state alternating output example
+  also checks a limit of syntax-directed process typing. Every finite
+  prefix has a typed implementation, while every typed process at the
+  recursive endpoint eventually repeats one send.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·
@@ -171,6 +174,7 @@
   [Lean preservation of linear refutations](Mpst/Scoped/AsyncRefutationPrefix.lean) ·
   [Lean regular refutation witnesses for finite path families](Mpst/Scoped/AsyncRegularRefutation.lean) ·
   [Lean counterexamples for finite prefixes and common cuts](examples/AsyncPreciseness/Refinement.lean) ·
+  [Lean two-state alternating pruning and its typed implementation limit](examples/AsyncPreciseness/OutputPolicy.lean) ·
   [Lean finite anticipation, FIFO residuals, and their failure witnesses](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean fair rescheduling and preservation of FIFO liveness](Mpst/Scoped/AsyncFairReplay.lean) ·

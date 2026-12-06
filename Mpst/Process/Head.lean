@@ -176,6 +176,21 @@ theorem Typed.receive_ready {program : Proc Role Label Value depth} {peer : Role
       exact ⟨_, hot.step (.recv received), nextTyped⟩
     | cond => cases normal
 
+/-- A send fixes its peer, message, and continuation. -/
+theorem Step.send_deterministic {program firstAfter secondAfter : Proc Role Label Value depth}
+    {firstPeer secondPeer : Role} {firstMessage secondMessage : Message Label Value}
+    {direction otherDirection : Direction}
+    (first : Step firstPeer firstMessage direction program firstAfter) (sending : direction = .send)
+    (second : Step secondPeer secondMessage otherDirection program secondAfter) :
+    otherDirection = .send ∧ secondPeer = firstPeer ∧ secondMessage = firstMessage ∧ secondAfter = firstAfter := by
+  induction first generalizing secondPeer secondMessage otherDirection secondAfter with
+  | send => cases second; exact ⟨rfl, rfl, rfl, rfl⟩
+  | recv => cases sending
+  | condTrue _ ih => cases second with | condTrue moved => exact ih sending moved
+  | condFalse _ ih => cases second with | condFalse moved => exact ih sending moved
+  | roll _ ih => cases second with | roll moved => exact ih sending moved
+  | unfold _ ih => cases second with | unfold moved => exact ih sending moved
+
 /-- A process that takes a send step has committed to that peer and message. -/
 theorem Step.send_only {program firstAfter secondAfter : Proc Role Label Value depth}
     {firstPeer secondPeer : Role} {firstMessage secondMessage : Message Label Value}
@@ -183,13 +198,8 @@ theorem Step.send_only {program firstAfter secondAfter : Proc Role Label Value d
     (first : Step firstPeer firstMessage direction program firstAfter) (sending : direction = .send)
     (second : Step secondPeer secondMessage otherDirection program secondAfter) :
     otherDirection = .send ∧ secondPeer = firstPeer ∧ secondMessage = firstMessage := by
-  induction first generalizing secondPeer secondMessage otherDirection secondAfter with
-  | send => cases second; exact ⟨rfl, rfl, rfl⟩
-  | recv => cases sending
-  | condTrue _ ih => cases second with | condTrue moved => exact ih sending moved
-  | condFalse _ ih => cases second with | condFalse moved => exact ih sending moved
-  | roll _ ih => cases second with | roll moved => exact ih sending moved
-  | unfold _ ih => cases second with | unfold moved => exact ih sending moved
+  obtain ⟨kind, peer, message, _⟩ := first.send_deterministic sending second
+  exact ⟨kind, peer, message⟩
 
 theorem Exposes.typed_head {program head : Proc Role Label Value depth}
     {type : Scoped.Local Role Label SortName depth} (exposed : Exposes program head)

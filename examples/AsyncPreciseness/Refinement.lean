@@ -1,6 +1,5 @@
 import Mpst.Scoped.AsyncChannelOrder
 import Mpst.Scoped.AsyncRefutationPrefix
-import Mpst.Scoped.AsyncPruningSchedule
 import Mpst.Scoped.AsyncRegularDecomposition
 import Mpst.Process.AsyncRecursiveRefutation
 
@@ -306,40 +305,5 @@ example : ¬ Refines (Path.prepend [ping, stop] .end) (Path.prepend [stop, ping]
       (by simp) (by simp [Action.CanOvertake, ping, stop])
       (fun same => (by decide : ("Stop" : String) ≠ "Ping") (congrArg Action.label same))
   exact (Refutes.blocked failed.no_rule).not_refines
-
-private def loopingSender : Mpst.Scoped.Local (Fin 3) String Unit 0 :=
-  .mu (.branch (.send, 1) "Ping" [] (.var 0) (.cons "Stop" [] (.var 0) .nil))
-
--- A single-output pruning can select different labels on recursive visits.
-example : ∃ tree residual, Prunes .send Mpst.Scoped.Local.observes loopingSender tree ∧
-    FollowTrace Tree.observes [ping, stop] tree residual := by
-  have chosen : Mpst.Run (fun (event : Event) =>
-      Mpst.Scoped.Local.Step event.direction event.peer event.label event.sorts)
-      [ping, stop] loopingSender loopingSender :=
-    .cons (.unfold .selectHead) (.cons (.unfold (.selectTail .here)) .empty)
-  exact exists_pruning_of_local_run (by decide) (by decide) chosen
-
-private def alternating (index : Nat) : Option (Event × Nat) :=
-  some ((if index % 2 = 0 then ping else stop), index + 1)
-
--- A single pruning can retain the choices along the entire infinite run.
-example : ∃ tree path, Prunes .send Mpst.Scoped.Local.observes loopingSender tree ∧
-    Follows Tree.observes tree path ∧ path.Extends (Path.unfold alternating 0) := by
-  obtain ⟨invariant, active, validated⟩ := Mpst.Scoped.Local.validated_observations (type := loopingSender)
-    (by decide) (by decide)
-  apply Prunes.exists_following_schedule (invariant := invariant) Mpst.Scoped.Local.observes_functional
-    ?_ .send (fun _ => loopingSender) alternating ?_ 0 active
-  · intro state ready
-    obtain ⟨head, visible, _, continuations⟩ := validated state ready
-    exact ⟨head, visible, continuations⟩
-  · intro i event next fired
-    have same := (Prod.mk.inj (Option.some.inj fired)).1
-    by_cases parity : i % 2 = 0
-    · rw [ite_eq_left parity] at same
-      subst event
-      exact Mpst.Scoped.Local.observes_step_iff.mpr (.unfold .selectHead)
-    · rw [ite_eq_right parity] at same
-      subst event
-      exact Mpst.Scoped.Local.observes_step_iff.mpr (.unfold (.selectTail .here))
 
 end Mpst.Examples.AsyncPreciseness
