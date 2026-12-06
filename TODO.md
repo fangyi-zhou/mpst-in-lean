@@ -225,6 +225,7 @@
 227. Turn a separating recursive tester and a jointly typed output policy into a process liveness counterexample.
 228. Realize a finite unfolded output prefix followed by typed policies that preserve the required action absence at each cut.
 229. Relate executed process paths to the original pruning with the suffix restrictions at each cut.
+231. Transport input and output prunings in both directions between a scoped endpoint and its compiled control graph.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

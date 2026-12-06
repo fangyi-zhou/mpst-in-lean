@@ -151,6 +151,7 @@
   [Lean asynchronous subtyping](Mpst/Scoped/AsyncSubtyping.lean) ·
   [Lean decomposition existence](Mpst/Scoped/AsyncDecomposition.lean) ·
   [Lean reification of regular prunings](Mpst/Scoped/AsyncRegularDecomposition.lean) ·
+  [Lean preservation of ordered input and output prunings by control graph compilation](Mpst/Scoped/CompiledPruning.lean) ·
   [Lean regular prunings that preserve prefixes and action absence](Mpst/Scoped/AsyncAvoidingPruning.lean) ·
   [Lean pruning, structural variance, and maximal matching through a pruning](Mpst/Scoped/AsyncPruningProperties.lean) ·
   [Lean finite refinement refutations](Mpst/Scoped/AsyncRefutation.lean) ·
