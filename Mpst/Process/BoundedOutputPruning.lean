@@ -1,11 +1,11 @@
-import Mpst.Process.Characteristic
+import Mpst.Process.ExecutionPath
 import Mpst.Scoped.AsyncAvoidingPruning
 
 namespace Mpst.Process
 
 open Scoped (Branches)
 open Scoped.Local (ObservedStep)
-open Scoped.Local.Async (Action Follows Path Prunes Tree)
+open Scoped.Local.Async (Follows Path Prunes Tree)
 
 variable {Role Label SortName : Type} {Value : SortName → Type}
 
@@ -30,10 +30,6 @@ def FollowsPruningThrough (atCut : P → T → Prop) : Nat → P → T → Prop
 /-- Follow a pruning for a bounded number of actions. -/
 abbrev FollowsPruning : Nat → P → T → Prop :=
   FollowsPruningThrough (fun _ _ => True)
-
-/-- Forget concrete values while preserving an endpoint action's payload signature. -/
-def LocalAction.toAsyncAction (action : LocalAction Role Label Value) : Action Role Label SortName :=
-  ⟨action.1, action.2.1, action.2.2.label, action.2.2.sorts⟩
 
 /-- A complete process path within the bound is a maximal path of the
 prescribed pruning. -/

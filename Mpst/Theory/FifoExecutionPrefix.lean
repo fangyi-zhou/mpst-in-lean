@@ -72,6 +72,35 @@ theorem traceBefore_runs (run : Execution step) (time : Nat) :
     | some event =>
       exact ih.append (.cons (event_step emitted) .empty)
 
+/-- The component of a state stays unchanged over a segment in which
+none of the events affecting it are emitted. -/
+theorem component_eq_of_idle {Component : Type} {run : Execution step} {start stop : Nat}
+    (component : State → Component) (active : Event n M → Prop)
+    (inactiveStep : ∀ {event before after}, step event before after → ¬ active event →
+      component after = component before)
+    (bounded : start ≤ stop)
+    (inactive : ∀ index, start ≤ index → index < stop →
+      ∀ event, run.events index = some event → ¬ active event) :
+    component (run.states stop) = component (run.states start) := by
+  have stays : ∀ offset, start + offset ≤ stop →
+      component (run.states (start + offset)) = component (run.states start) := by
+    intro offset
+    induction offset with
+    | zero => intro _; rfl
+    | succ offset ih =>
+      intro bound
+      have earlier : start + offset < stop := by omega
+      have still := ih (Nat.le_of_lt earlier)
+      cases emitted : run.events (start + offset) with
+      | none =>
+        have follows := run.follows (start + offset)
+        simp only [ExecutionStep, emitted] at follows
+        exact follows.1 ▸ still
+      | some event =>
+        exact (inactiveStep (event_step emitted) (inactive _ (Nat.le_add_right _ _) earlier _ emitted)).trans still
+  simpa only [Nat.add_sub_of_le bounded] using
+    stays (stop - start) (by simpa only [Nat.add_sub_of_le bounded] using Nat.le_refl stop)
+
 /-- After a stopped slot the execution stays stopped at that same state. -/
 theorem stopped_after {run : Execution step} {start : Nat} (stopped : run.events start = none) (time : Nat)
     (later : start ≤ time) : run.events time = none ∧ run.states time = run.states start := by

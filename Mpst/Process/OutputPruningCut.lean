@@ -51,4 +51,33 @@ theorem exists_typed_following_pruning_with_covering_cuts (value : ∀ sort, Val
   exact ⟨characteristic value policy, pruning.characteristic_typed value, witness, follows,
     policy, characteristic_typed value policy, allowed⟩
 
+/-- An executed path of the constructed program preserves the selected
+prefix and uses only action keys of a matching witness suffix. -/
+theorem FollowsPruningThrough.restricts_of_executes {program : P} {tree : T} {budget : Nat}
+    {actual : Path (Action Role Label SortName)}
+    (follows : FollowsPruningThrough HasCoveringContinuation budget program tree)
+    (executed : ExecutesPath program actual) :
+    ∃ witness, Follows Tree.observes tree witness ∧ Path.Restricts budget witness actual := by
+  classical
+  induction budget generalizing program tree actual with
+  | zero =>
+    obtain ⟨witness, chosen, type, typed, keeps⟩ := follows.2
+    refine ⟨witness, chosen, ?_⟩
+    rintro direction peer ⟨index, action, present, sameDirection, samePeer⟩
+    have allowed := executed.allGuards typed keeps present
+    exact Classical.byContradiction (by simpa only [sameDirection, samePeer] using allowed)
+  | succ budget ih =>
+    rcases (ExecutesPath.eq_1 _ _).mp executed with ⟨ended, stops⟩ | ⟨concrete, after, head, moves, continues⟩
+    · have sameEnd : ∀ n : Nat, Path.Restricts n (.end : Path (Action Role Label SortName)) .end := by
+        intro n
+        induction n with
+        | zero => exact fun _ _ present => present
+        | succ n ih => exact ⟨rfl, ih⟩
+      exact ⟨.end, (Follows.eq_1 _ _ _).mpr (.inl ⟨rfl, follows.1 stops⟩), (Path.eq_end ended).symm ▸ sameEnd _⟩
+    · obtain ⟨next, step, still⟩ := follows.2 moves
+      obtain ⟨witness, walked, restricted⟩ := ih still continues
+      refine ⟨.cons concrete.toAsyncAction witness, ?_, head, ?_⟩
+      · exact (Follows.eq_1 _ _ _).mpr (.inr ⟨_, next, rfl, step, by simpa using walked⟩)
+      · simpa only [Path.cons_tail] using restricted
+
 end Mpst.Process

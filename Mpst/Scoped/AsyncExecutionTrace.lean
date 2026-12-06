@@ -35,26 +35,9 @@ theorem endpoint_idle {run : Exec} {role : Fin n} {start stop : Nat}
     (bounded : start ≤ stop)
     (inactive : ∀ index, start ≤ index → index < stop →
       ∀ (event : Fifo), run.events index = some event → event.subject ≠ role) :
-    (run.states stop).endpoints role = (run.states start).endpoints role := by
-  have stays : ∀ offset, start + offset ≤ stop →
-      (run.states (start + offset)).endpoints role = (run.states start).endpoints role := by
-    intro offset
-    induction offset with
-    | zero => intro _; rfl
-    | succ offset ih =>
-      intro before
-      have earlier : start + offset < stop := by omega
-      have idle := ih (Nat.le_of_lt earlier)
-      have dispatched := run.follows (start + offset)
-      cases seen : run.events (start + offset) with
-      | none =>
-        simp only [Cfsm.ExecutionStep, seen] at dispatched
-        exact dispatched.1 ▸ idle
-      | some event =>
-        simp only [Cfsm.ExecutionStep, seen] at dispatched
-        exact (dispatched.2.1 role (Ne.symm (inactive _ (Nat.le_add_right _ _) earlier _ seen))).trans idle
-  simpa only [Nat.add_sub_of_le bounded] using
-    stays (stop - start) (by simpa only [Nat.add_sub_of_le bounded] using Nat.le_refl stop)
+    (run.states stop).endpoints role = (run.states start).endpoints role :=
+  Cfsm.Execution.component_eq_of_idle (fun state => state.endpoints role) (fun event => event.subject = role)
+    (fun moved outside => moved.2.1 role (Ne.symm outside)) bounded inactive
 
 theorem endpointPath_step {run : Exec} {role : Fin n} {start index : Nat} {event : Fifo}
     (selected : run.nextSelected (fun event => event.subject = role) start = some (index, event)) :

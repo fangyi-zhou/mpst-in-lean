@@ -208,6 +208,7 @@
   [Lean typed implementations of selected output prunings](Mpst/Process/Characteristic.lean) ·
   [Lean typed realization of bounded unfolded output prunings](Mpst/Process/BoundedOutputPruning.lean) ·
   [Lean typed continuations that preserve action absence at the cuts of an unfolded output pruning](Mpst/Process/OutputPruningCut.lean) ·
+  [Lean recovery of maximal process paths from erased FIFO executions](Mpst/Process/AsyncExecutionPath.lean) ·
   [Lean extraction of typed output policies preserving action absence](Mpst/Process/AvoidingOutputPolicy.lean) ·
   [Lean finite-error counterexample and fair liveness witness](examples/AsyncPreciseness/BranchAbsence.lean) ·
   [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)
