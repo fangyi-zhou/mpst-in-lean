@@ -142,12 +142,13 @@
   also checks that every regularized path can keep its finite prefix and
   use only suffix action keys that coexist on some original suffix. The
   resulting characteristic tester can use a different covering suffix for
-  each path. Each failed
-  linear refinement has finite prefix observations and suffix action-absence
+  each path. Each failed linear refinement has finite prefix observations
+  and suffix action-absence
   constraints sufficient to preserve the failure. When each pruning has finitely
   many maximal paths, common finite cuts give finite graph witnesses of
-  non-subtyping. A checked infinite family has no common cut that preserves
-  all its refutations under these suffix restrictions.
+  non-subtyping. A checked three-state graph has two endpoints that fail
+  asynchronous subtyping. For every pair of their prunings, uniform finite
+  cuts fail to preserve all the path refutations under these suffix restrictions.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·

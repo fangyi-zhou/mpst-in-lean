@@ -1,6 +1,7 @@
 import Mpst.Scoped.AsyncChannelOrder
 import Mpst.Scoped.AsyncRefutationPrefix
 import Mpst.Scoped.AsyncPruningSchedule
+import Mpst.Scoped.AsyncRegularDecomposition
 
 namespace Mpst.Examples.AsyncPreciseness
 
@@ -94,32 +95,6 @@ private def wrongPong : Event := ⟨.receive, 1, "Wrong", []⟩
 private def delayedWrongPong (count : Nat) : Path Event :=
   Path.prepend (List.replicate count pong) (.cons wrongPong (.cons notice pongForever))
 
-private theorem delayedWrongPong_refutes (count : Nat) :
-    ¬ Refines (delayedWrongPong count) (.cons notice pongForever) := by
-  let key : Mpst.Direction × Fin 3 := (.receive, 1)
-  have onPong : pong.OnChannel key := ⟨rfl, rfl⟩
-  have onWrong : wrongPong.OnChannel key := ⟨rfl, rfl⟩
-  have offNotice : ¬ notice.OnChannel key := fun same => (by decide : (2 : Fin 3) ≠ 1) same.2
-  have leftPrefix (n : Nat) : ChannelPrefix key (delayedWrongPong n) (List.replicate n pong ++ [wrongPong]) := by
-    induction n with
-    | zero => exact .take onWrong .empty
-    | succ n ih =>
-      rw [delayedWrongPong, List.replicate_succ, Path.prepend_cons, List.cons_append]
-      exact .take onPong ih
-  have rightRefuses (n : Nat) : ¬ ChannelPrefix key pongForever (List.replicate n pong ++ [wrongPong]) := by
-    induction n with
-    | zero =>
-      intro recorded
-      rw [← pongForever_cons] at recorded
-      have equal : wrongPong = pong := ((ChannelPrefix.cons_on onPong).mp recorded).1
-      exact (by decide : ("Wrong" : String) ≠ "Pong") (congrArg Action.label equal)
-    | succ n ih =>
-      intro recorded
-      rw [List.replicate_succ, List.cons_append, ← pongForever_cons] at recorded
-      exact ih ((ChannelPrefix.cons_on onPong).mp recorded).2
-  intro related
-  exact rightRefuses count ((ChannelPrefix.cons_off offNotice).mp (related.channel_prefix_forward (leftPrefix count)))
-
 private theorem removesWrongPong (count : Nat) :
     Path.Restricts count (delayedWrongPong count) (delayedNotice count) := by
   induction count with
@@ -130,16 +105,170 @@ private theorem removesWrongPong (count : Nat) :
     rw [delayedWrongPong, delayedNotice, List.replicate_succ, Path.prepend_cons, Path.prepend_cons]
     exact ⟨rfl, by simpa only [Path.cons_tail, delayedWrongPong, delayedNotice] using ih⟩
 
--- Every path in the family fails against the same target. For each depth,
--- one of its failing paths admits a refining replacement even with the
--- suffix action-set bound. Thus common finite cuts need a separate argument.
-example :
-    (∀ count, ¬ Refines (delayedWrongPong count) (.cons notice pongForever)) ∧
-      (∀ depth, ∃ count replacement,
-        Path.Restricts depth (delayedWrongPong count) replacement ∧
-          Refines replacement (.cons notice pongForever)) :=
-  ⟨delayedWrongPong_refutes, fun depth =>
-    ⟨depth, delayedNotice depth, removesWrongPong depth, delayedNotice_refines depth⟩⟩
+private inductive DelayState where
+  | delay | notify | repeatPong
+  deriving DecidableEq
+
+private def delayGraph : Mpst.Scoped.Local.Graph (Fin 3) String Unit where
+  State := DelayState
+  states := [.delay, .notify, .repeatPong]
+  allStates := by
+    intro state
+    cases state <;> simp
+  stateEq := inferInstance
+  start := .delay
+  head
+    | .delay => .choice .receive 1 ⟨"Pong", [], .delay⟩ [⟨"Wrong", [], .notify⟩]
+    | .notify => .choice .receive 2 ⟨"Notice", [], .repeatPong⟩ []
+    | .repeatPong => .choice .receive 1 ⟨"Pong", [], .repeatPong⟩ []
+
+private abbrev delayTree := Tree.ofHeads delayGraph.head
+
+private theorem delayPrunes (state : DelayState) (resolve : Mpst.Direction)
+    (retained : resolve = .send ∨ state ≠ .delay) :
+    Prunes resolve delayGraph.observe state (delayTree state) := by
+  let related (state : DelayState) tree := tree = delayTree state ∧ (resolve = .send ∨ state ≠ .delay)
+  apply Prunes.coinduct resolve delayGraph.observe related ?_ state _ ⟨rfl, retained⟩
+  rintro state _ ⟨rfl, allowed⟩
+  refine ⟨delayGraph.head state, rfl, ?_⟩
+  rw [Tree.head_ofHeads]
+  cases state <;> rcases resolve with _ | _
+  · exact .retain (by decide) (.cons rfl rfl ⟨rfl, .inl rfl⟩ (.cons rfl rfl ⟨rfl, .inl rfl⟩ .nil))
+  · exact (allowed.elim (by decide) (fun impossible => impossible rfl)).elim
+  · exact .retain (by decide) (.cons rfl rfl ⟨rfl, .inl rfl⟩ .nil)
+  · apply Pruning.Rule.select
+    intro alt member
+    obtain rfl := List.mem_singleton.mp member
+    exact ⟨_, List.mem_cons_self, rfl, rfl, rfl, .inr (by decide)⟩
+  · exact .retain (by decide) (.cons rfl rfl ⟨rfl, .inl rfl⟩ .nil)
+  · apply Pruning.Rule.select
+    intro alt member
+    obtain rfl := List.mem_singleton.mp member
+    exact ⟨_, List.mem_cons_self, rfl, rfl, rfl, .inr (by decide)⟩
+
+private theorem delayCons {event : Event} {state next : DelayState} {path : Path Event}
+    (step : Mpst.Scoped.Local.ObservedStep delayGraph.observe event.direction event.peer event.label event.sorts state next)
+    (walked : Follows delayGraph.observe next path) :
+    Follows delayGraph.observe state (Path.cons event path) :=
+  (Follows.eq_1 _ _ _).mpr (.inr ⟨_, next, rfl, step, walked⟩)
+
+private theorem pongGraphPath : Follows delayGraph.observe DelayState.repeatPong pongForever := by
+  apply Follows.coinduct delayGraph.observe (fun state path => state = DelayState.repeatPong ∧ path = pongForever) ?_ _ _ ⟨rfl, rfl⟩
+  rintro _ _ ⟨rfl, rfl⟩
+  exact .inr ⟨pong, DelayState.repeatPong, rfl, ⟨_, rfl, .choose List.mem_cons_self⟩, rfl, rfl⟩
+
+private theorem noticeGraphPath : Follows delayGraph.observe DelayState.notify (Path.cons notice pongForever) :=
+  delayCons ⟨_, rfl, .choose List.mem_cons_self⟩ pongGraphPath
+
+private theorem delayedWrongGraphPath (count : Nat) : Follows delayGraph.observe DelayState.delay (delayedWrongPong count) := by
+  induction count with
+  | zero => exact delayCons ⟨_, rfl, .choose (List.mem_cons_of_mem _ List.mem_cons_self)⟩ noticeGraphPath
+  | succ count ih =>
+    rw [delayedWrongPong, List.replicate_succ, Path.prepend_cons]
+    exact delayCons ⟨_, rfl, .choose List.mem_cons_self⟩ ih
+
+private theorem delayHead {path : Path Event} (follows : Follows delayGraph.observe DelayState.delay path) :
+    (path.atIndex 0 = some pong ∧ Follows delayGraph.observe DelayState.delay path.tail) ∨
+      path.atIndex 0 = some wrongPong := by
+  rcases (Follows.eq_1 _ _ _).mp follows with ⟨_, ended⟩ | ⟨⟨dir, who, label, sorts⟩, next, seen, ⟨_, visible, moved⟩, continues⟩
+  · cases ended
+  · change delayGraph.head DelayState.delay = _ at visible
+    subst_vars
+    cases moved with
+    | choose member =>
+      rcases List.mem_cons.mp member with same | later
+      · cases same
+        exact .inl ⟨seen, continues⟩
+      · have same := List.mem_singleton.mp later
+        cases same
+        exact .inr seen
+
+private theorem delayOnlyPong {path : Path Event} (follows : Follows delayGraph.observe DelayState.delay path)
+    (neverWrong : ¬ path.Occurs (· = wrongPong)) : path = pongForever := by
+  apply Path.ext
+  funext index
+  induction index generalizing path with
+  | zero =>
+    exact (delayHead follows).elim And.left (fun wrong => (neverWrong ⟨0, wrongPong, wrong, rfl⟩).elim)
+  | succ index ih =>
+    rcases delayHead follows with ⟨_, tail⟩ | wrong
+    · exact ih tail (fun ⟨i, event, seen, isWrong⟩ => neverWrong ⟨i + 1, event, seen, isWrong⟩)
+    · exact (neverWrong ⟨0, wrongPong, wrong, rfl⟩).elim
+
+private theorem noWrongAfterNotice : ¬ (Path.cons notice pongForever).Occurs (· = wrongPong) := by
+  rw [Path.occurs_cons]
+  rintro (same | ⟨_, _, visible, rfl⟩)
+  · exact (by decide : ("Notice" : String) ≠ "Wrong") (congrArg Action.label same)
+  · exact (by decide : ("Pong" : String) ≠ "Wrong") (congrArg Action.label (Option.some.inj visible))
+
+private theorem onlyNoticePath {path : Path Event} (follows : Follows Tree.observes (delayTree .notify) path) :
+    Path.cons notice pongForever = path := by
+  apply (delayPrunes .notify .receive (.inr (by decide))).unique_path_of_resolved_actions
+    (noticeGraphPath.of_bisimilar delayGraph.observe_functional (graph_bisimilar_unfolding delayGraph _)) follows
+  intro index action seen
+  cases index <;> exact congrArg Action.direction (Option.some.inj seen).symm
+
+private theorem delayOnlyReceives {state : DelayState} {path : Path Event}
+    (follows : Follows delayGraph.observe state path) {index : Nat} {action : Event}
+    (seen : path.atIndex index = some action) : action.direction = .receive := by
+  induction index generalizing state path with
+  | zero =>
+    rcases (Follows.eq_1 _ _ _).mp follows with ⟨ended, _⟩ | ⟨first, _, head, ⟨_, visible, step⟩, _⟩
+    · rw [ended] at seen
+      cases seen
+    · obtain rfl := Option.some.inj (seen.symm.trans head)
+      change delayGraph.head state = _ at visible
+      obtain ⟨direction, peer, label, sorts⟩ := action
+      cases state <;> subst_vars <;> cases step <;> rfl
+  | succ index ih =>
+    rcases (Follows.eq_1 _ _ _).mp follows with ⟨ended, _⟩ | ⟨_, _, _, _, tail⟩
+    · rw [Path.eq_end ended] at seen
+      cases seen
+    · exact ih tail seen
+
+private theorem delayRejects {first last : Path Event}
+    (walks : Follows delayGraph.observe DelayState.delay first)
+    (tested : Follows delayGraph.observe DelayState.notify last) : ¬ Refines first last := by
+  intro related
+  rw [← onlyNoticePath (tested.of_bisimilar delayGraph.observe_functional
+    (graph_bisimilar_unfolding delayGraph _))] at related
+  have noWrong : ¬ first.Occurs (· = wrongPong) := fun occurs =>
+    noWrongAfterNotice (related.occurs_signature_forward occurs)
+  exact forgot_notice (delayOnlyPong walks noWrong ▸ related)
+
+/-- A finite graph comparison fails, yet every pair of its prunings
+has failing paths whose cut restrictions admit a refining pair, at any
+proposed uniform depths. -/
+theorem delayedWrongPong_has_no_uniform_cuts : delayGraph.WellFormed ∧
+    ¬ AsyncSub delayGraph.observe delayGraph.observe DelayState.delay DelayState.notify ∧
+    ∀ output input, Prunes .send delayGraph.observe DelayState.delay output →
+      Prunes .receive delayGraph.observe DelayState.notify input →
+      ∀ leftDepth rightDepth, ∃ first last candidate target,
+        Follows Tree.observes output first ∧ Follows Tree.observes input last ∧
+        Path.Restricts leftDepth first candidate ∧ Path.Restricts rightDepth last target ∧ Refines candidate target := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro state
+    cases state <;> decide
+  · apply AsyncSub.not_iff.mpr
+    let out := delayPrunes .delay .send (.inl rfl)
+    let inp := delayPrunes .notify .receive (.inr (by decide))
+    exact ⟨_, out, _, inp, fun _ _ walks tested => delayRejects (out.source_path walks) (inp.source_path tested)⟩
+  · intro output input out inp leftDepth rightDepth
+    have walks := delayedWrongGraphPath leftDepth
+    have kept := out.retained_path delayGraph.observe_functional walks (by
+      rintro ⟨index, action, seen, sending⟩
+      cases sending.symm.trans (delayOnlyReceives walks seen))
+    obtain ⟨tested, follows⟩ := Tree.exists_path input
+    have same := onlyNoticePath ((inp.source_path follows).of_bisimilar delayGraph.observe_functional
+      (graph_bisimilar_unfolding delayGraph _))
+    subst tested
+    have sameAtCut (depth : Nat) (path : Path Event) : Path.Restricts depth path path := by
+      induction depth generalizing path with
+      | zero => exact fun _ _ seen => seen
+      | succ depth ih => exact ⟨rfl, ih path.tail⟩
+    exact ⟨delayedWrongPong leftDepth, Path.cons notice pongForever, delayedNotice leftDepth,
+      Path.cons notice pongForever,
+      kept, follows, removesWrongPong leftDepth, sameAtCut rightDepth _, delayedNotice_refines leftDepth⟩
 
 private def stop : Event := ⟨.send, 1, "Stop", []⟩
 
