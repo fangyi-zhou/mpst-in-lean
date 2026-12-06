@@ -175,7 +175,7 @@
   [Lean regular refutation witnesses for finite path families](Mpst/Scoped/AsyncRegularRefutation.lean) ·
   [Lean counterexamples for finite prefixes and common cuts](examples/AsyncPreciseness/Refinement.lean) ·
   [Lean two-state alternating pruning and its typed implementation limit](examples/AsyncPreciseness/OutputPolicy.lean) ·
-  [Lean finite anticipation, FIFO residuals, and their failure witnesses](Mpst/Scoped/AsyncChannelOrder.lean) ·
+  [Lean finite anticipation and send-only refinement from FIFO channel projections](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean fair rescheduling and preservation of FIFO liveness](Mpst/Scoped/AsyncFairReplay.lean) ·
   [Lean fair rendezvous with unrelated buffered channels](Mpst/Scoped/AsyncFairRendezvous.lean) ·

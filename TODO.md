@@ -235,6 +235,7 @@
 237. Construct a concrete fair-liveness counterexample for the finite graph pair from task 236 without uniform cuts.
 238. Prove cut-free fair-liveness preciseness when the candidate has singleton send menus and the expected endpoint has singleton receive menus.
 239. Prove that a regular alternating output policy at a single recursive binder has no syntax-directed well-typed implementation, though every finite prefix does.
+241. Derive send-only SISO refinement directly from equality of finite FIFO channel projections.
 119. Replay fair executions across replacement with buffered, per-participant trace alignment.
 95. Prove asynchronous operational soundness.
 

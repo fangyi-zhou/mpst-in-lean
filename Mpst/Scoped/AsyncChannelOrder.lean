@@ -264,6 +264,68 @@ private theorem channel_prefixes_after_match {action : Act} {skipped : List Act}
   · have aligned := same key trace
     rwa [ChannelPrefix.cons_off on, ChannelPrefix.remove_off on skipped] at aligned
 
+private theorem ChannelPrefix.split_first {key : Direction × Role} {path : Linear} {action : Act}
+    (records : ChannelPrefix key path [action]) :
+    ∃ skipped suffix, path = Path.prepend skipped (.cons action suffix) ∧
+      ∀ prior ∈ skipped, ¬ prior.OnChannel key := by
+  generalize shape : [action] = trace at records
+  induction records with
+  | empty => cases shape
+  | take on rest =>
+    cases shape
+    exact ⟨[], _, rfl, by simp⟩
+  | @skip remainder trace prior off rest ih =>
+    obtain ⟨skipped, suffix, rfl, avoids⟩ := ih shape
+    refine ⟨prior :: skipped, suffix, rfl, ?_⟩
+    intro other present
+    rcases List.mem_cons.mp present with rfl | later
+    · exact off
+    · exact avoids other later
+
+/-- For a path consisting of sends, equality of finite channel prefixes
+suffices for asynchronous refinement. The first send can pass any
+action preceding its first projected occurrence on its own channel. -/
+theorem Refines.of_send_channel_prefixes {left right : Linear}
+    (sends : ∀ index action, left.atIndex index = some action → action.direction = .send)
+    (same : ∀ key trace, ChannelPrefix key left trace ↔ ChannelPrefix key right trace) :
+    Refines left right := by
+  let related (left right : Linear) :=
+    (∀ index action, left.atIndex index = some action → action.direction = .send) ∧
+      (∀ key trace, ChannelPrefix key left trace ↔ ChannelPrefix key right trace)
+  apply Refines.coinduct related ?_ left right ⟨sends, same⟩
+  rintro first last ⟨onlySends, channels⟩
+  cases seen : first.atIndex 0 with
+  | none =>
+    have ends := Path.eq_end seen
+    have lastEnds : last.atIndex 0 = none := by
+      cases head : last.atIndex 0 with
+      | none => rfl
+      | some action =>
+        obtain ⟨_, _, impossible, _⟩ := (sameActions_of_channel_prefixes channels action.direction action.peer).mpr
+          ⟨0, action, head, rfl, rfl⟩
+        rw [ends] at impossible
+        cases impossible
+    rw [ends, Path.eq_end lastEnds]
+    exact .end
+  | some action =>
+    have recorded : ChannelPrefix (action.direction, action.peer) first [action] := by
+      rw [Path.eq_cons seen]
+      exact .take ⟨rfl, rfl⟩ .empty
+    obtain ⟨skipped, suffix, shape, off⟩ := ((channels _ _).mp recorded).split_first
+    have legal : ∀ prior ∈ skipped, action.CanOvertake prior := by
+      intro prior present
+      have send := onlySends 0 action seen
+      have notOn := off prior present
+      rw [Action.CanOvertake, send]
+      cases dir : prior.direction with
+      | receive => exact .inl rfl
+      | send => exact .inr (fun peer => notOn ⟨dir.trans send.symm, peer.symm⟩)
+    have continues := channel_prefixes_after_match legal (Path.eq_cons seen ▸ shape ▸ channels)
+    rw [Path.eq_cons seen, shape]
+    exact .matchAction action skipped first.tail suffix legal
+      (fun _ => sameActions_of_channel_prefixes continues)
+      ⟨fun index step taken => onlySends (index + 1) step taken, continues⟩
+
 private theorem Refinement.MatchesPrefix.first_match {action : Act} {performed tested pending : List Act}
     (matched : Refinement.MatchesPrefix (action :: performed) tested pending) :
     ∃ skipped later, tested = skipped ++ action :: later ∧
