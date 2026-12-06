@@ -209,4 +209,24 @@ theorem exists_regular_pruning_preserving_suffix_action_sets [DecidableEq Role]
   exact ⟨regular, root, form, stillPruned,
     fun _ follows => matching.restricts_paths (unrestricted depth tree) (fun relation _ => relation) follows⟩
 
+/-- A uniform cut on the output pruning suffices for a finite-state
+output witness against a fixed input pruning. The input pruning can
+remain arbitrary. -/
+theorem exists_regular_output_refutation_of_cut_restrictions [DecidableEq Role]
+    (graph : Graph Role Label SortName) (state : graph.State) (wellFormed : graph.WellFormed)
+    (depth : Nat) {output input : T} (pruned : Prunes .send graph.observe state output)
+    (rejects : ∀ reference candidate tested,
+      Follows Tree.observes output reference → Path.Restricts depth reference candidate →
+      Follows Tree.observes input tested → ¬ Refines candidate tested) :
+    ∃ (regular : Graph Role Label SortName) (root : regular.State),
+      regular.WellFormed ∧ Prunes .send graph.observe state (Tree.ofHeads regular.head root) ∧
+      ∀ candidate tested, Follows Tree.observes (Tree.ofHeads regular.head root) candidate →
+        Follows Tree.observes input tested → ¬ Refines candidate tested := by
+  obtain ⟨regular, root, form, stillPruned, compares⟩ :=
+    exists_regular_pruning_preserving_suffix_action_sets graph state .send wellFormed depth pruned
+  refine ⟨regular, root, form, stillPruned, ?_⟩
+  intro candidate tested walks testedWalk
+  obtain ⟨reference, originalWalk, restricted⟩ := compares candidate walks
+  exact rejects reference candidate tested originalWalk restricted testedWalk
+
 end Mpst.Scoped.Local.Async

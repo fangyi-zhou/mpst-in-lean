@@ -164,13 +164,21 @@
   preserves fair FIFO liveness in every accepting context, including for
   arbitrary queues admitted by the context. This refutes general
   operational completeness for the repository’s syntax-directed typing.
+  In a separate send-only comparison, the expected endpoint uses one
+  control stream to check the even and odd positions of a second stream.
+  The producer duplicates its bits on both channels. Exactly the words
+  satisfying the Thue–Morse recurrence refute the comparison. Such words
+  are never eventually periodic, so all finite-graph output prunings
+  have matching paths, even with arbitrary input prunings. Lean proves
+  the result for scoped endpoints and rules out any fixed finite output
+  cut with suffix action-set restrictions for this pair.
   [Conference paper](https://doi.org/10.1145/3434297) ·
   [Journal article](https://doi.org/10.1145/3568422) ·
   [Preprint](https://arxiv.org/abs/2010.13925) ·
   [Lean SISO refinement](Mpst/Scoped/AsyncRefinement.lean) ·
   [Lean asynchronous subtyping](Mpst/Scoped/AsyncSubtyping.lean) ·
   [Lean decomposition existence](Mpst/Scoped/AsyncDecomposition.lean) ·
-  [Lean reification of regular prunings](Mpst/Scoped/AsyncRegularDecomposition.lean) ·
+  [Lean preservation of ordered prunings by graph reification](Mpst/Scoped/AsyncRegularDecomposition.lean) ·
   [Lean preservation of ordered input and output prunings by control graph compilation](Mpst/Scoped/CompiledPruning.lean) ·
   [Lean regular prunings that preserve prefixes and action absence](Mpst/Scoped/AsyncAvoidingPruning.lean) ·
   [Lean regular pruning under finite-state action-key safety constraints](Mpst/Scoped/AsyncPruningMonitor.lean) ·
@@ -181,6 +189,7 @@
   [Lean preservation of linear refutations](Mpst/Scoped/AsyncRefutationPrefix.lean) ·
   [Lean regular refutation witnesses for finite path families](Mpst/Scoped/AsyncRegularRefutation.lean) ·
   [Lean counterexamples for finite prefixes and common cuts](examples/AsyncPreciseness/Refinement.lean) ·
+  [Lean counterexample to regular output refutations](examples/AsyncPreciseness/NonregularOutput.lean) ·
   [Lean two-state alternating pruning and its typed implementation limit](examples/AsyncPreciseness/OutputPolicy.lean) ·
   [Lean counterexample to general operational completeness for fair FIFO liveness](examples/AsyncPreciseness/ControlAndData.lean) ·
   [Lean finite anticipation and send-only refinement from FIFO channel projections](Mpst/Scoped/AsyncChannelOrder.lean) ·

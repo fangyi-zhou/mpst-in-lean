@@ -1,5 +1,7 @@
 import Mpst.Scoped.AsyncPruningProperties
 import Mpst.Scoped.ReifyGraph
+import Mpst.Scoped.CompiledPruning
+import Mpst.Scoped.AsyncPrunedTrace
 
 namespace Mpst.Scoped.Local.Async
 
@@ -55,6 +57,30 @@ theorem follows_reified_iff (graph : Graph Role Label SortName) (state : graph.S
     Follows observes (graph.reify state) path ↔ Follows Tree.observes (Tree.ofHeads graph.head state) path :=
   ⟨fun follows => follows.of_bisimilar observes_functional (reify_bisimilar_unfolding graph state),
     fun follows => follows.of_bisimilar Tree.observes_functional (reify_bisimilar_unfolding graph state).symm⟩
+
+/-- Reification preserves input and output prunings, including the order
+of every retained menu. -/
+theorem reify_prunes_iff (graph : Graph Role Label SortName) (state : graph.State)
+    (resolve : Direction) (tree : BranchTree) :
+    Prunes resolve observes (graph.reify state) tree ↔ Prunes resolve graph.observe state tree := by
+  obtain ⟨linked, root, observesLinked⟩ := graph.reify_respects_heads state
+  have heads {type current} (related : linked type current) :
+      ∃ localHead graphHead, observes type localHead ∧ graph.observe current graphHead ∧
+        Pruning.HeadMatch linked localHead graphHead := by
+    obtain ⟨resume, exposed, next⟩ := observesLinked related
+    refine ⟨_, graph.head current, exposed, rfl, ?_⟩
+    cases graph.head current with
+    | «end» => exact .end
+    | choice direction peer alt rest =>
+      exact .choice (Pruning.Menu.map_children (fun alt => resume alt.next) (alt :: rest)
+        (fun alt _ => next alt.next)).symm
+  constructor
+  · exact fun pruned => pruned.of_matching_heads observes_functional heads root
+  · intro pruned
+    apply pruned.of_matching_heads graph.observe_functional (linked := fun current type => linked type current) ?_ root
+    intro current type related
+    obtain ⟨localHead, graphHead, exposed, visible, aligned⟩ := heads related
+    exact ⟨graphHead, localHead, visible, exposed, aligned.symm⟩
 
 theorem Prunes.send_reified_sync {source : L} {graph : Graph Role Label SortName} {state : graph.State}
     (regular : Prunes .send observes source (Tree.ofHeads graph.head state)) :

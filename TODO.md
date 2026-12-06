@@ -255,8 +255,9 @@
 
 200. Relate every characteristic peer’s FIFO trace, including relay messages, to the same complete branch sequence of a recursion-free branching tester.
 120. Connect supported terminal failures to concrete characteristic FIFO errors and exhibit a lost-action terminal failure with no reachable error in any accepting characteristic FIFO context.
+132. Preserve suffix action absence when regularizing at finite cuts, and exhibit guarded recursive endpoints for which no finite-graph output pruning refutes asynchronous subtyping.
+253. Classify the refuting streams of a recursive producer and scheduler, and show that every finite output cut with suffix action-set restrictions still admits a match.
 
 ## To do
 
-132. Construct regular single-input and single-output refutation witnesses while preserving absence of required channel actions.
-216. Determine which recursive refutations admit bounded output policies and which require unbounded policies.
+216. Characterize which recursive comparisons admit a bounded output policy, using the nonregular example in task 253 as a negative case.
