@@ -51,14 +51,17 @@ private theorem follows_cons {tree : BranchTree} {direction : Direction} {peer :
     exact .choose member
   · simpa only [Path.cons_tail] using follows
 
-private theorem follows_restricts {reference : BranchTree → Linear}
+/-- Matching menus preserve the path prefix. A comparison at the cut
+supplies the corresponding original suffix and its action keys. -/
+theorem Tree.MatchesThrough.restricts_paths {related : BranchTree → BranchTree → Prop} {condition : BranchTree → Prop}
     {depth : Nat} {left right : BranchTree} {path : Linear}
-    (matching : left.MatchesThrough (fun a b => a.Avoids (omittedBy (reference b))) depth right)
-    (atCut : right.ForallAtCut (fun tree => Follows Tree.observes tree (reference tree)) depth)
+    (matching : left.MatchesThrough related depth right) (atCut : right.ForallAtCut condition depth)
+    (restricts : ∀ {new original}, related new original → condition original →
+      ∀ path, Follows Tree.observes new path → ∃ witness, Follows Tree.observes original witness ∧ path.ActionSubset witness)
     (follows : Follows Tree.observes left path) :
     ∃ original, Follows Tree.observes right original ∧ Path.Restricts depth original path := by
   induction depth generalizing left right path with
-  | zero => exact ⟨reference right, atCut, (avoids_omittedBy_iff.mp matching) path follows⟩
+  | zero => exact restricts matching atCut path follows
   | succ depth ih =>
     have step := (Follows.eq_1 _ _ _).mp follows
     cases before : left.head <;> cases after : right.head <;>
@@ -117,7 +120,9 @@ theorem exists_regular_pruning_restricting_paths (graph : TypeGraph) (state : gr
   obtain ⟨regular, root, form, stillPruned, matching⟩ :=
     exists_regular_pruning_matching_cut graph state resolve (fun t => omittedBy (reference t))
       wellFormed depth pruned avoidsAtCut
-  exact ⟨regular, root, form, stillPruned, fun _ follows => follows_restricts matching followsAtCut follows⟩
+  refine ⟨regular, root, form, stillPruned, fun path follows => matching.restricts_paths followsAtCut ?_ follows⟩
+  intro new original avoids visible path walked
+  exact ⟨reference original, visible, (avoids_omittedBy_iff.mp avoids) path walked⟩
 
 /-- Separate finite cuts suffice to regularize a refuting pair if the path
 restrictions there preserve every refutation. -/

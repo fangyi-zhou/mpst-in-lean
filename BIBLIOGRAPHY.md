@@ -138,7 +138,9 @@
   Appendix C.2 motivates regular witnesses. The Lean example checks a
   missing-input refutation that agrees with valid refinements to arbitrary finite depth.
   The regularization lemma preserves any prescribed finite menu prefix together
-  with action-absence constraints chosen separately at each branch cut. Each failed
+  with action-absence constraints chosen separately at each branch cut. Lean
+  also checks that every regularized path can keep its finite prefix and
+  use only suffix action keys that coexist on some original suffix. Each failed
   linear refinement has finite prefix observations and suffix action-absence
   constraints sufficient to preserve the failure. When each pruning has finitely
   many maximal paths, common finite cuts give finite graph witnesses of
@@ -154,6 +156,7 @@
   [Lean preservation of ordered input and output prunings by control graph compilation](Mpst/Scoped/CompiledPruning.lean) ·
   [Lean regular prunings that preserve prefixes and action absence](Mpst/Scoped/AsyncAvoidingPruning.lean) ·
   [Lean regular pruning under finite-state action-key safety constraints](Mpst/Scoped/AsyncPruningMonitor.lean) ·
+  [Lean preservation of suffix action sets under regularization](Mpst/Scoped/AsyncPruningSupport.lean) ·
   [Lean pruning, structural variance, and maximal matching through a pruning](Mpst/Scoped/AsyncPruningProperties.lean) ·
   [Lean finite refinement refutations](Mpst/Scoped/AsyncRefutation.lean) ·
   [Lean classification of terminal failures](Mpst/Scoped/AsyncFailure.lean) ·

@@ -14,7 +14,7 @@ import Mpst.Process.AsyncFiniteLinear
 import Mpst.Scoped.CharacteristicContactMatching
 import Mpst.Scoped.CharacteristicPrefixReplay
 import Mpst.Process.AsyncRecursiveRefutation
-import Mpst.Scoped.AsyncPruningMonitor
+import Mpst.Scoped.AsyncPruningSupport
 import Mpst.Theory.FifoQueueExecution
 import Mpst.Process.AsyncFiniteBranching
 import Mpst.Scoped.AsyncRegularRefutation

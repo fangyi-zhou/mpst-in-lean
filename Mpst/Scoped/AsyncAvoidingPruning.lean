@@ -268,24 +268,24 @@ private theorem Pruning.Menu.replace {A B C : Type} {before : A → B → Prop}
     · exact allowedRest alt later
 
 private theorem regular_pruning_prefix (graph : Graph Role Label SortName) (resolve : Direction)
-    (forbiddenAtCut : BranchTree → Direction → Role → Prop) (form : graph.WellFormed) (depth : Nat)
+    (form : graph.WellFormed) (depth : Nat) {condition : BranchTree → Prop} {related : BranchTree → BranchTree → Prop}
+    (realizeCut : ∀ {state : graph.State} {tree : BranchTree}, Prunes resolve graph.observe state tree →
+      condition tree → ∃ after, Prunes resolve graph.observe state after ∧
+        after.HasRegularPresentation ∧ related after tree)
     {state : graph.State} {tree : BranchTree} (pruned : Prunes resolve graph.observe state tree)
-    (avoids : tree.ForallAtCut (fun t => t.Avoids (forbiddenAtCut t)) depth) :
+    (cuts : tree.ForallAtCut condition depth) :
     ∃ after, Prunes resolve graph.observe state after ∧ after.HasRegularPresentation ∧
-      after.MatchesThrough (fun a b => a.Avoids (forbiddenAtCut b)) depth tree := by
-  let agrees := Tree.MatchesThrough (fun a b => a.Avoids (forbiddenAtCut b))
+      after.MatchesThrough related depth tree := by
+  let agrees := Tree.MatchesThrough related
   induction depth generalizing state tree with
-  | zero =>
-    obtain ⟨regular, root, wellFormed, stillPruned, stillAvoids⟩ :=
-      exists_regular_avoiding_pruning graph state resolve (forbiddenAtCut tree) form ⟨tree, pruned, avoids⟩
-    exact ⟨_, stillPruned, ⟨regular, root, wellFormed, rfl⟩, stillAvoids⟩
+  | zero => exact realizeCut pruned cuts
   | succ depth ih =>
     obtain ⟨_, atSource, rule⟩ := pruned.heads
     change graph.head state = _ at atSource
     rw [← atSource] at rule
-    simp only [Tree.ForallAtCut] at avoids
+    simp only [Tree.ForallAtCut] at cuts
     generalize original : graph.head state = source at rule
-    generalize visible : tree.head = target at rule avoids
+    generalize visible : tree.head = target at rule cuts
     have finish {head : Local.Head Role Label SortName BranchTree}
         (valid : Pruning.Rule resolve (Prunes resolve graph.observe) source head)
         (children : ∀ alt ∈ head.alternatives, alt.next.HasRegularPresentation)
@@ -304,7 +304,7 @@ private theorem regular_pruning_prefix (graph : Graph Role Label SortName) (reso
     | select covered =>
       rename_i selected first rest peer
       obtain ⟨alt, found, labels, sorts, next⟩ := covered _ List.mem_cons_self
-      obtain ⟨after, valid, regular, same⟩ := ih next (avoids _ List.mem_cons_self)
+      obtain ⟨after, valid, regular, same⟩ := ih next (cuts _ List.mem_cons_self)
       let alt' := selected.map fun _ => after
       refine finish (head := .choice resolve peer alt' []) (.select ?_) ?_ ?_
       · intro branch member
@@ -320,7 +320,7 @@ private theorem regular_pruning_prefix (graph : Graph Role Label SortName) (reso
       have next (a : graph.State) (alt : Alternative Label SortName BranchTree)
           (belongs : alt ∈ selected :: more) (related : Prunes resolve graph.observe a alt.next) :
           ∃ c, Prunes resolve graph.observe a c ∧ agrees depth c alt.next ∧ c.HasRegularPresentation := by
-        obtain ⟨after, valid, regular, same⟩ := ih related (avoids alt belongs)
+        obtain ⟨after, valid, regular, same⟩ := ih related (cuts alt belongs)
         exact ⟨after, valid, same, regular⟩
       obtain ⟨new, valid, same, regular⟩ := menu.replace next
       cases new with
@@ -329,6 +329,22 @@ private theorem regular_pruning_prefix (graph : Graph Role Label SortName) (reso
         apply finish (.retain other valid) regular
         simp only [agrees, Tree.MatchesThrough, Tree.head_graft, visible]
         exact ⟨trivial, trivial, same⟩
+
+/-- Extend a finite pruning prefix using a regular completion at each
+cut, keeping the given relation between original and new continuations. -/
+theorem exists_regular_pruning_matching_cut_with (graph : Graph Role Label SortName)
+    (state : graph.State) (resolve : Direction) (form : graph.WellFormed) (depth : Nat)
+    {condition : BranchTree → Prop} {related : BranchTree → BranchTree → Prop}
+    (realizeCut : ∀ {state : graph.State} {tree : BranchTree}, Prunes resolve graph.observe state tree →
+      condition tree → ∃ after, Prunes resolve graph.observe state after ∧
+        after.HasRegularPresentation ∧ related after tree)
+    {tree : BranchTree} (pruned : Prunes resolve graph.observe state tree) (cuts : tree.ForallAtCut condition depth) :
+    ∃ (regular : Graph Role Label SortName) (root : regular.State),
+      regular.WellFormed ∧ Prunes resolve graph.observe state (Tree.ofHeads regular.head root) ∧
+        (Tree.ofHeads regular.head root).MatchesThrough related depth tree := by
+  obtain ⟨_, stillPruned, ⟨regular, root, form, rfl⟩, matching⟩ :=
+    regular_pruning_prefix graph resolve form depth realizeCut pruned cuts
+  exact ⟨regular, root, form, stillPruned, matching⟩
 
 /-- A finite pruning prefix has a regular extension with separate absence
 constraints at each continuation at the cut. -/
@@ -340,9 +356,11 @@ theorem exists_regular_pruning_matching_cut (graph : Graph Role Label SortName)
     ∃ (regular : Graph Role Label SortName) (root : regular.State),
       regular.WellFormed ∧ Prunes resolve graph.observe state (Tree.ofHeads regular.head root) ∧
         (Tree.ofHeads regular.head root).MatchesThrough (fun a b => a.Avoids (forbiddenAtCut b)) depth tree := by
-  obtain ⟨_, stillPruned, ⟨regular, root, form, rfl⟩, matching⟩ :=
-    regular_pruning_prefix graph resolve forbiddenAtCut wellFormed depth pruned avoids
-  exact ⟨regular, root, form, stillPruned, matching⟩
+  apply exists_regular_pruning_matching_cut_with graph state resolve wellFormed depth _ pruned avoids
+  intro state tree pruned avoids
+  obtain ⟨regular, root, form, stillPruned, stillAvoids⟩ :=
+    exists_regular_avoiding_pruning graph state resolve (forbiddenAtCut tree) wellFormed ⟨tree, pruned, avoids⟩
+  exact ⟨_, stillPruned, ⟨regular, root, form, rfl⟩, stillAvoids⟩
 
 /-- Any finite prefix of an avoiding pruning extends to a regular pruning
 that omits the same forbidden action keys on all of its paths. -/
