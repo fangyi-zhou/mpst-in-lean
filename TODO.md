@@ -253,7 +253,7 @@
 252. Derive finite linear preciseness from the stronger recursion-free theorem and trim redundant imports.
 250. Audit the remaining proof modules for superseded implementations and verify the supported results.
 
-200. Relate every characteristic peer’s FIFO trace, including relay messages, to the same complete branch sequence of a recursion-free branching tester.
+200. Relate every characteristic peer’s complete FIFO trace, including relay messages, to one maximal sequence of tester branch selections, covering terminating and infinite recursive testers.
 120. Connect supported terminal failures to concrete characteristic FIFO errors and exhibit a lost-action terminal failure with no reachable error in any accepting characteristic FIFO context.
 132. Preserve suffix action absence when regularizing at finite cuts, and exhibit guarded recursive endpoints for which no finite-graph output pruning refutes asynchronous subtyping.
 253. Classify the refuting streams of a recursive producer and scheduler, and show that every finite output cut with suffix action-set restrictions still admits a match.

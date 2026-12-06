@@ -124,9 +124,16 @@ private theorem CharacteristicPrefix.prioritizeHole {hole : Fin n} {tester : L} 
         · exact receiver (by simpa [Cfsm.Event.subject, kind] using does)
       rw [atEnd, step.2.2.2 channel other]
       exact prior.empty channel sender receiver
+    have newPeerTraces role (outside : role ≠ hole) :
+        Async.endpointTrace role (ordered.traceBefore (prior.cut + 1)) =
+          (traceAt role (linearRounds hole prior.tested)).map LocalAction.toAsyncAction := by
+      have idle : Async.endpointTrace role [event] = [] := by
+        have other : event.subject ≠ role := does ▸ Ne.symm outside
+        simp [Async.endpointTrace, other]
+      rw [longer, Async.endpointTrace_append, idle, List.append_nil, prior.peerTraces role outside]
     let next : CharacteristicPrefix hole tester run :=
       ⟨ordered, prior.cut + 1, prior.tested, prior.residual, begins.trans prior.starts, fair,
-        schedule.trans prior.reschedules, newSlots, newContacts, prior.path, prior.distinct, projected, empty⟩
+        schedule.trans prior.reschedules, newSlots, newContacts, newPeerTraces, prior.path, prior.distinct, projected, empty⟩
     refine ⟨next, Nat.le_succ _, keeps, rfl, rfl, fun _ => ?_⟩
     change prior.holeTrace.length < (Async.endpointTrace hole (ordered.traceBefore (prior.cut + 1))).length
     rw [longer, Async.endpointTrace_append, List.length_append]

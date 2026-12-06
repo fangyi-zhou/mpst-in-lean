@@ -221,6 +221,7 @@
   [Lean equal send and receive prefixes and pair cancellation in infinite FIFO executions](Mpst/Theory/FifoQueueExecution.lean) ·
   [Lean path projections of FIFO executions and exact decomposition at finite cuts](Mpst/Scoped/FifoExecutionPath.lean) ·
   [Lean common branch sequence, exact peer FIFO traces, and terminal drainage for a recursion-free branching tester](Mpst/Scoped/CharacteristicFiniteReplay.lean) ·
+  [Lean common maximal branch sequence for the complete FIFO traces of recursive tester peers](Mpst/Scoped/CharacteristicPrefixReplay.lean) ·
   [Lean SISO refinement from finite drained traces and infinite FIFO executions with eventual delivery](Mpst/Scoped/CharacteristicContactMatching.lean) ·
   [Lean SISO refinement for live recursive characteristic tests with finite or infinite paths](Mpst/Scoped/CharacteristicTestRefinement.lean) ·
   [Lean process liveness counterexamples from separating recursive testers, typed output policies, and finite cut restrictions](Mpst/Process/AsyncRecursiveRefutation.lean) ·

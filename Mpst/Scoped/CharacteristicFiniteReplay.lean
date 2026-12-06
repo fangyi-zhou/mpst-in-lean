@@ -81,9 +81,9 @@ private theorem peer_trace_of_contact {hole active role : Fin n} (different : ho
       characteristicChannel, traceAt, atRole, atPeer, Ne.symm atPeer, outside, opposite, Cfsm.Event.subject,
       Async.Event.toCfsm]
 
-/-- Normalize one completed tester round as an execution prefix. This
-also applies when the selected branch is exposed by unfolding recursion. -/
-private theorem characteristic_contact_prefix_with_traces {tester : L} {run : Exec} {hole active : Fin n}
+/-- Normalize one completed tester round and identify every peer’s exact
+trace, including relay messages and branches exposed by unfolding. -/
+theorem characteristic_contact_prefix_with_traces {tester : L} {run : Exec} {hole active : Fin n}
     {direction : Direction} {first : Local.Alternative Label SortName L}
     {rest : List (Local.Alternative Label SortName L)}
     (distinct : peersDistinct hole tester)

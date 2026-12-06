@@ -23,6 +23,8 @@ structure CharacteristicPrefix (hole : Fin n) (tester : L) (run : Exec) where
   reschedules : Async.Reschedules ordered run
   slots : (ordered.traceBefore cut).length = cut
   contacts : contactTrace hole (ordered.traceBefore cut) = tested
+  peerTraces : ∀ role, role ≠ hole → Async.endpointTrace role (ordered.traceBefore cut) =
+    (traceAt role (linearRounds hole tested)).map LocalAction.toAsyncAction
   path : Run localStep tested tester residual
   distinct : peersDistinct hole residual
   projected : CharacteristicPeers hole residual (ordered.states cut).endpoints
@@ -55,8 +57,8 @@ theorem CharacteristicPrefix.extend {hole active : Fin n} {tester : L} {run : Ex
     Async.Configuration.unambiguous_after_run (prior.ordered.traceBefore_runs prior.cut)
       role (prior.starts.symm ▸ unique role away)
   obtain ⟨front, stop, residual, label, sorts, starts, fairFront, replays, positive, slots,
-    step, contact, projected, empty, peersAdvance⟩ :=
-    characteristic_contact_prefix (run := prior.ordered.suffix prior.cut)
+    step, contact, projected, empty, peersAdvance, roundTraces⟩ :=
+    characteristic_contact_prefix_with_traces (run := prior.ordered.suffix prior.cut)
       prior.distinct observed prior.projected prior.empty tailUnique (prior.fair.suffix prior.cut)
       ((prior.reschedules.live live).suffix prior.cut)
   obtain ⟨ordered, begins, fair, before, suffix, reschedules⟩ :=
@@ -74,9 +76,15 @@ theorem CharacteristicPrefix.extend {hole active : Fin n} {tester : L} {run : Ex
     simp only [contactTrace, List.filterMap_append]
     change contactTrace hole (prior.ordered.traceBefore prior.cut) ++ contactTrace hole (front.traceBefore stop) = _
     rw [prior.contacts, contact]
+  have newPeerTraces role (outside : role ≠ hole) :
+      Async.endpointTrace role (ordered.traceBefore (prior.cut + stop)) =
+        (traceAt role (linearRounds hole (prior.tested ++ [action]))).map LocalAction.toAsyncAction := by
+    rw [after, Async.endpointTrace_append, prior.peerTraces role outside, roundTraces role outside]
+    simp only [linearRounds, List.flatMap_append, traceAt, List.filterMap_append, List.map_append]
+    rfl
   let next : CharacteristicPrefix hole tester run :=
     ⟨ordered, prior.cut + stop, prior.tested ++ [action], residual, begins.trans prior.starts, fair,
-      reschedules.trans prior.reschedules, newSlots, newContacts, prior.path.append (.cons step .empty),
+      reschedules.trans prior.reschedules, newSlots, newContacts, newPeerTraces, prior.path.append (.cons step .empty),
       (peersDistinct_step prior.distinct step).2, atEnd.symm ▸ projected, atEnd.symm ▸ empty⟩
   refine ⟨next, label, sorts, ?_⟩
   refine ⟨by change prior.cut < prior.cut + stop; omega, before, rfl, step, ?_⟩
@@ -124,7 +132,8 @@ theorem exists_characteristic_contact_prefixes_with [DecidableEq Label] {hole : 
       | choose present =>
         exact ⟨⟨next, closed _ present⟩, .inr ⟨(direction, peer, label, sorts), extension, holds⟩⟩
   let seed : State :=
-    ⟨⟨run, 0, [], tester, rfl, fair, Async.Reschedules.refl run, rfl, rfl, .empty, distinct, projected, empty⟩, initial⟩
+    ⟨⟨run, 0, [], tester, rfl, fair, Async.Reschedules.refl run, rfl, rfl, (fun _ _ => rfl),
+      .empty, distinct, projected, empty⟩, initial⟩
   let prefixes (i : Nat) : State := Nat.rec seed (fun _ current => (advances current).choose) i
   exact ⟨fun i => (prefixes i).val, rfl, rfl, rfl, rfl, fun i => (advances (prefixes i)).choose_spec⟩
 
@@ -301,5 +310,81 @@ theorem CharacteristicPrefix.exists_contact_path {hole : Fin n} {tester : L} {ru
           rw [newEnd, same]
           exact ih
     exact fun i => ⟨suffix i, cut i⟩
+
+private theorem CharacteristicPrefix.terminal_peer_trace {hole : Fin n} {tester : L} {run : Exec}
+    (cursor : CharacteristicPrefix hole tester run) (ended : Local.observes cursor.residual .end)
+    (role : Fin n) (outside : role ≠ hole) (offset : Nat) :
+    Async.endpointTrace role (cursor.ordered.traceBefore (cursor.cut + offset)) =
+      Async.endpointTrace role (cursor.ordered.traceBefore cursor.cut) := by
+  have peerEnded : Local.observes ((cursor.ordered.states cursor.cut).endpoints role) .end :=
+    characteristicPeer_end_head ended (by
+      simpa only [characteristicEndpoint, ite_eq_right outside] using cursor.projected role outside)
+  have noSteps {before after : L} {actions : List (Local.Async.Action (Fin n) Label SortName)}
+      (walks : Run (fun action => Local.Step action.direction action.peer action.label action.sorts) actions before after)
+      (atEnd : Local.observes before .end) : actions = [] := by
+    cases walks with
+    | empty => rfl
+    | cons step _ =>
+      obtain ⟨_, visible, moves⟩ := Local.observes_step_iff.mpr step
+      rw [Local.observes_functional visible atEnd] at moves
+      cases moves
+  have idle := noSteps (Async.Configuration.endpoint_run
+    ((cursor.ordered.suffix cursor.cut).traceBefore_runs offset) role) peerEnded
+  rw [Cfsm.Execution.traceBefore_add, Async.endpointTrace_append, idle, List.append_nil]
+
+/-- In a fair live execution of a characteristic context, one maximal
+tester path accounts for the complete FIFO traces of all peers. The
+finite normalized round prefixes and the actual trace prefixes cover
+each other, including when the tester unfolds forever. -/
+theorem characteristic_peer_traces_of_live [DecidableEq Label] {hole : Fin n} {tester : L} {run : Exec}
+    (guarded : tester.guarded) (labels : tester.distinctLabels) (distinct : peersDistinct hole tester)
+    (projected : CharacteristicPeers hole tester (run.states 0).endpoints)
+    (empty : ∀ channel : Cfsm.Channel n, channel.sender ≠ hole → channel.receiver ≠ hole →
+      (run.states 0).queues channel = [])
+    (unique : ∀ role, role ≠ hole → Local.Unambiguous ((run.states 0).endpoints role))
+    (fair : run.Fair) (live : run.Live Async.Configuration.queues Waits) :
+    ∃ (tested : Local.Async.Path (Local.Async.Action (Fin n) Label SortName)) (rounds : Nat → List LocalAct),
+      Local.Async.Follows Local.observes tester tested ∧
+      (∀ i, ∃ tail, tested = Local.Async.Path.prepend ((rounds i).map LocalAction.toAsyncAction) tail) ∧
+      ∀ role, role ≠ hole →
+        (∀ time, ∃ i, Async.endpointTrace role (run.traceBefore time) <+:
+          (traceAt role (linearRounds hole (rounds i))).map LocalAction.toAsyncAction) ∧
+        (∀ i, ∃ time, (traceAt role (linearRounds hole (rounds i))).map LocalAction.toAsyncAction <+:
+          Async.endpointTrace role (run.traceBefore time)) := by
+  classical
+  obtain ⟨prefixes, _, _, initial, residual, progress⟩ :=
+    exists_characteristic_contact_prefixes guarded labels distinct projected empty unique fair live
+  obtain ⟨tested, follows, chosen⟩ := CharacteristicPrefix.exists_contact_path prefixes initial progress
+  refine ⟨tested, fun i => (prefixes i).tested, residual ▸ follows, chosen, ?_⟩
+  intro role outside
+  constructor
+  · intro time
+    by_cases stops : ∃ i, Local.observes (prefixes i).residual .end
+    · obtain ⟨i, ended⟩ := stops
+      let cursor := prefixes i
+      obtain ⟨align, same, suffix⟩ := cursor.reschedules
+      let later := max align (max time cursor.cut)
+      have agrees := (Async.Reschedules.after same suffix (i := later) (by dsimp [later]; omega)).1 role
+      have cutLe : cursor.cut ≤ later := by dsimp [later]; omega
+      have final := cursor.terminal_peer_trace ended role outside (later - cursor.cut)
+      rw [Nat.add_sub_of_le cutLe] at final
+      refine ⟨i, ?_⟩
+      change _ <+: (traceAt role (linearRounds hole cursor.tested)).map LocalAction.toAsyncAction
+      rw [← cursor.peerTraces role outside, ← final, agrees]
+      exact (run.traceBefore_prefix (show time ≤ later by dsimp [later]; omega)).filterMap _
+    · have continues i := (progress i).resolve_left (fun ended => stops ⟨i, ended.1⟩)
+      refine ⟨time, ?_⟩
+      rw [← (prefixes time).peerTraces role outside]
+      exact CharacteristicPrefix.peer_trace_cofinal prefixes continues time role outside
+  · intro i
+    let cursor := prefixes i
+    obtain ⟨align, same, suffix⟩ := cursor.reschedules
+    let later := max align cursor.cut
+    have agrees := (Async.Reschedules.after same suffix (Nat.le_max_left align cursor.cut)).1 role
+    have recorded : Async.endpointTrace role (cursor.ordered.traceBefore cursor.cut) <+:
+        Async.endpointTrace role (cursor.ordered.traceBefore later) :=
+      (cursor.ordered.traceBefore_prefix (Nat.le_max_right align cursor.cut)).filterMap _
+    rw [cursor.peerTraces role outside, agrees] at recorded
+    exact ⟨later, recorded⟩
 
 end Mpst.Scoped.Global
