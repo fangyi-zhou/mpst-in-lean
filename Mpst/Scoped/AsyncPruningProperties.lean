@@ -3,23 +3,23 @@ import Mpst.Scoped.Guards
 
 namespace Mpst.Scoped.Local.Async
 
-variable {Role Label SortName A : Type}
+variable {Role Label SortName A B : Type}
 local notation "BranchTree" => Tree Role Label SortName
 local notation "Act" => Action Role Label SortName
 local notation "Linear" => Path (Action Role Label SortName)
 
 namespace Pruning.Rule
 
-private theorem back_step {resolve : Direction} {related : A → BranchTree → Prop}
-    {original : Head Role Label SortName A} {selected : Head Role Label SortName BranchTree}
-    {direction : Direction} {peer : Role} {label : Label} {sorts : List SortName} {after : BranchTree}
+theorem back_step {resolve : Direction} {related : A → B → Prop}
+    {original : Head Role Label SortName A} {selected : Head Role Label SortName B}
+    {direction : Direction} {peer : Role} {label : Label} {sorts : List SortName} {after : B}
     (pruning : Rule resolve related original selected)
     (move : Head.Step direction peer label sorts selected after) :
     ∃ residual, Head.Step direction peer label sorts original residual ∧ related residual after := by
   have mapBack {left : List (Alternative Label SortName A)}
-      {right : List (Alternative Label SortName BranchTree)}
+      {right : List (Alternative Label SortName B)}
       (includes : Includes (fun b a => related a b) right left)
-      (member : (⟨label, sorts, after⟩ : Alternative Label SortName BranchTree) ∈ right) :
+      (member : (⟨label, sorts, after⟩ : Alternative Label SortName B) ∈ right) :
       ∃ residual, (⟨label, sorts, residual⟩ : Alternative Label SortName A) ∈ left ∧ related residual after := by
     obtain ⟨⟨_, _, residual⟩, present, sameLabel, sameSorts, continues⟩ := includes _ member
     cases sameLabel
@@ -178,6 +178,24 @@ theorem Prunes.retained_step {source : Observe Role Label SortName A} (functiona
     ∃ after, ObservedStep Tree.observes direction peer label sorts tree after ∧
       Prunes resolve source next after :=
   pruned.preserves_step functional (fun same _ => (retains same).elim) step
+
+/-- At a head in the resolved direction the pruning selects exactly one
+of the available alternatives. -/
+theorem Prunes.selected_action {observe : Observe Role Label SortName A} {direction : Direction}
+    {state : A} {other : Role} {first : Alternative Label SortName A} {rest : List (Alternative Label SortName A)}
+    {tree : BranchTree} (functional : observe.Functional)
+    (sees : observe state (.choice direction other first rest)) (pruned : Prunes direction observe state tree) :
+    ∃ alt ∈ first :: rest, ∃ after,
+      ObservedStep Tree.observes direction other alt.label alt.sorts tree after ∧
+      Prunes direction observe alt.next after := by
+  obtain ⟨_, observed, shape⟩ := pruned.heads
+  obtain rfl := functional observed sees
+  generalize head : tree.head = shapeHead at shape
+  cases shape with
+  | select keeps =>
+    obtain ⟨alt, member, sameLabel, sameSorts, child⟩ := keeps _ List.mem_cons_self
+    exact ⟨alt, member, _, sameLabel ▸ sameSorts ▸ ⟨_, head, .choose List.mem_cons_self⟩, child⟩
+  | retain impossible _ => exact (impossible rfl).elim
 
 /-- Whenever an endpoint reaches a menu in the given direction, that
 menu has exactly one alternative. -/

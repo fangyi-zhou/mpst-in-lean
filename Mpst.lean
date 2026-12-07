@@ -8,6 +8,7 @@ import Mpst.Scoped.AsyncAssociationProjection
 import Mpst.Scoped.AsyncAssociationLocalSubtyping
 import Mpst.Scoped.AsyncAssociation
 import Mpst.Scoped.AsyncAssociationInversion
+import Mpst.Scoped.AsyncAssociationOutputContext
 import Mpst.Scribble.ScopedDesugaring
 import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility

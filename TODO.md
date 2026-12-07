@@ -275,12 +275,13 @@
 262. Define asynchronous association between global runtime types and optimized local types and queues. Check the extra-role counterexample to the printed completeness statement and define the idle-entry condition.
 
 274. Prove pathwise input and selected-output inversion with payload variance, including legal reference prefixes and residual paths. Check the counterexample to a common retained output context in Lemma 16(1).
+275. Construct a finite output context for a selected send under asynchronous subtyping and prove that it supplies a matching path in every single-input pruning.
 
 ## To do
 
 271. Define en-route message depth and establish the participant-depth and message-depth estimates of Lemma 4.
 260. Relate the existing validated endpoint projection to the journal's coinductive full-merge projection.
-263. Lift pathwise inversion to finite local and global contexts, with retained output branches depending on the selected label.
+263. Reconstruct residual subtyping from finite output contexts, construct input contexts, and lift those contexts to the global reduction rules.
 264. Prove completeness for contexts whose additional entries are idle, including action comparison and association of residual states.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.

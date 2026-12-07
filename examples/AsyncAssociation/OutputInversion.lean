@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationInversion
+import Mpst.Scoped.AsyncAssociationOutputContext
 import Mpst.Scoped.AsyncRegularDecomposition
 
 namespace Mpst.Examples.AsyncAssociation.OutputInversion
@@ -113,6 +113,15 @@ theorem no_common_retained_menu :
     ∀ state : Fin 4, ¬ ("a" ∈ (rightHead state).alternatives.map Alternative.label ∧
       "b" ∈ (rightHead state).alternatives.map Alternative.label) := by
   decide
+
+theorem selected_output_has_context {label : String} {next : Fin 4}
+    (moves : ObservedStep (observes leftHead) .send 0 label [] 0 next) :
+    OutputContext Eq (observes rightHead) 0 label [] 0 := by
+  obtain ⟨tree, pruning⟩ := Prunes.exists_of_progress (observe := observes leftHead) (invariant := fun _ => True)
+    (fun state _ => ⟨leftHead state, rfl, fun _ _ => trivial⟩) .send (state := next) trivial
+  exact OutputContext.of_selected_send Eq (observes rightHead) 0 label []
+    (valid := fun _ => True) (fun state _ => ⟨rightHead state, rfl, fun _ _ => trivial⟩)
+    (AsyncSubSubsort.of_existing Eq (fun _ => rfl) dependent_output_choices) moves pruning trivial
 
 private def asGraph (head : Fin 4 → Menu) : Scoped.Local.Graph (Fin 2) String Unit :=
   ⟨Fin 4, List.finRange 4, List.mem_finRange, inferInstance, 0, head⟩
