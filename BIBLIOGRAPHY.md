@@ -289,6 +289,8 @@
   [Lean typing contexts and transitions](Mpst/Scoped/AsyncAssociationContext.lean) ·
   [Lean association and idle extra entries](Mpst/Scoped/AsyncAssociation.lean) ·
   [Extra-role counterexample to printed completeness](examples/AsyncAssociation/ExtraContextRole.md) ·
+  [Lean pathwise subtyping inversion](Mpst/Scoped/AsyncAssociationInversion.lean) ·
+  [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
   [Lean queue and action subtyping](Mpst/Scoped/AsyncAssociationSubsort.lean) ·
   [Lean SISO refinement and local subtyping with payload variance](Mpst/Scoped/AsyncAssociationLocalSubtyping.lean) ·
   [Relation to the regular-witness counterexample](examples/AsyncPreciseness/NonregularOutput.md#the-later-top-down-result)

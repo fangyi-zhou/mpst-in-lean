@@ -49,6 +49,23 @@ theorem map_children {B : Type} {related : A → B → Prop}
 
 end Pruning.Menu
 
+/-- A selected action in the resolved direction is a singleton head,
+with the supplied pruning as its continuation. -/
+theorem Prunes.select_head {observe : Observe Role Label SortName A} {direction : Direction}
+    {state next : A} {peer : Role} {label : Label} {sorts : List SortName} {residual : BranchTree}
+    (moved : ObservedStep observe direction peer label sorts state next)
+    (continues : Prunes direction observe next residual) :
+    Prunes direction observe state (Tree.graft (.choice direction peer ⟨label, sorts, residual⟩ [])) := by
+  obtain ⟨_, observed, step⟩ := moved
+  cases step with
+  | choose present =>
+    refine (Prunes.eq_1 _ _ _ _).mpr ⟨_, observed, ?_⟩
+    rw [Tree.head_graft]
+    apply Pruning.Rule.select
+    intro alternative member
+    obtain rfl := List.mem_singleton.mp member
+    exact ⟨_, present, rfl, rfl, continues⟩
+
 private theorem Prunes.prepend_choice {observe : Observe Role Label SortName A} {resolve direction : Direction}
     {state : A} {peer : Role} {selected : Alternative Label SortName A}
     {first : Alternative Label SortName A} {rest : List (Alternative Label SortName A)} {residual : BranchTree}
@@ -62,14 +79,8 @@ private theorem Prunes.prepend_choice {observe : Observe Role Label SortName A} 
   · subst direction
     let only := selected.map (fun _ => residual)
     let tree := Tree.graft (.choice resolve peer only [])
-    refine ⟨tree, (Prunes.eq_1 _ _ _ _).mpr ⟨_, observed, ?_⟩,
-      ⟨.choice resolve peer only [], Tree.head_graft _, ?_⟩⟩
-    · change Pruning.Rule _ _ _ tree.head
-      rw [Tree.head_graft]
-      apply Pruning.Rule.select
-      intro alt member
-      obtain rfl := List.mem_singleton.mp member
-      exact ⟨selected, present, rfl, rfl, continues⟩
+    refine ⟨tree, ?_, ⟨.choice resolve peer only [], Tree.head_graft _, ?_⟩⟩
+    · exact Prunes.select_head ⟨_, observed, .choose (by cases selected; exact present)⟩ continues
     · cases selected
       exact .choose List.mem_cons_self
   · let child (alt : Alternative Label SortName A) : BranchTree :=

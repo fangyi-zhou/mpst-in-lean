@@ -274,11 +274,13 @@
 273. Define partial typing contexts and their labelled transitions. Show coincidence with existing FIFO configurations at equality payloads, and check a receive with proper subsorting.
 262. Define asynchronous association between global runtime types and optimized local types and queues. Check the extra-role counterexample to the printed completeness statement and define the idle-entry condition.
 
+274. Prove pathwise input and selected-output inversion with payload variance, including legal reference prefixes and residual paths. Check the counterexample to a common retained output context in Lemma 16(1).
+
 ## To do
 
 271. Define en-route message depth and establish the participant-depth and message-depth estimates of Lemma 4.
 260. Relate the existing validated endpoint projection to the journal's coinductive full-merge projection.
-263. Establish structural inversion under asynchronous subtyping and verify the global and local contexts used to track earlier actions and retained branches.
+263. Lift pathwise inversion to finite local and global contexts, with retained output branches depending on the selected label.
 264. Prove completeness for contexts whose additional entries are idle, including action comparison and association of residual states.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
