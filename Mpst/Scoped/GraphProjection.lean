@@ -148,6 +148,20 @@ theorem projectFull_of_menu_candidate {observe : O} {related : State → S → P
       HalfSub observe endpoint.observe state endpoint.start :=
   projectAt_of_menu_candidate candidate functional root
 
+/-- Every successor offered at the frontier of a projected control state
+also has an independently computed projection. -/
+theorem projectAt_frontier_child {source : S} {endpoint : Local.Graph Role Label SortName}
+    {frontier : List (Head Role Label SortName S)} {head : Head Role Label SortName S}
+    {alt : Alternative Label SortName S} (success : graph.projectAt role source = some endpoint)
+    (exposes : graph.ExposesFrontier role source frontier) (inFrontier : head ∈ frontier)
+    (offered : alt ∈ head.alternatives) :
+    (graph.projectAt role alt.next).isSome := by
+  obtain ⟨_, _, start, candidate⟩ := projectAt_menu_candidate success
+  obtain ⟨_, _, _, menus⟩ := candidate.exposes start
+  obtain ⟨_, _, _, _, linked⟩ := (menus exposes head inFrontier).covers_alternatives alt offered
+  obtain ⟨child, computed, _⟩ := projectAt_of_menu_candidate candidate endpoint.observe_functional linked
+  exact Option.isSome_iff_exists.mpr ⟨child, computed⟩
+
 /-- A candidate that also reflects each contributing menu is bisimilar to
 the full projection. Both directions use the same continuation relation. -/
 theorem projectFull_bisimilar_of_candidate {observe : O} {related : State → S → Prop}
@@ -223,6 +237,121 @@ private theorem belowCandidate_is_candidate {observe : O}
     intro frontier offered menu member
     exact below.trans (covers offered menu member) (fun bound relatedTarget =>
       ⟨projection, related, candidate, _, relatedTarget, bound⟩)
+
+omit [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName] in
+private theorem hiddenChild_ready {parent : S} {alt : Alternative Label SortName S}
+    (hidden : ¬ (graph.head parent).involves role) (offered : alt ∈ (graph.head parent).alternatives)
+    (ready : graph.HeadReady role parent) : graph.HeadReady role alt.next := by
+  cases ready with
+  | visible here => exact (hidden here).elim
+  | absent absent => exact .absent (fun later => absent (.later offered later))
+  | hidden _ children => exact children alt offered
+
+omit [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName] in
+private theorem ExposesFrontier.includes_hiddenChild {parent : S} {alt : Alternative Label SortName S}
+    {outer inner : List (Head Role Label SortName S)}
+    (hidden : ¬ (graph.head parent).involves role) (offered : alt ∈ (graph.head parent).alternatives)
+    (parentFrontier : graph.ExposesFrontier role parent outer)
+    (childFrontier : graph.ExposesFrontier role alt.next inner) : inner ⊆ outer := by
+  cases parentFrontier with
+  | absent absent =>
+    have ended := childFrontier.unique graph role (.absent (fun later => absent (.later offered later)))
+    subst inner
+    exact fun _ present => present
+  | sender node sends => exact (hidden (node ▸ Or.inl sends)).elim
+  | receiver node receives => exact (hidden (node ▸ Or.inr receives)).elim
+  | hidden _ _ resume children =>
+    let child : {entry // entry ∈ (graph.head parent).alternatives} := ⟨alt, offered⟩
+    have same := childFrontier.unique graph role (children child)
+    intro menu present
+    exact List.mem_flatMap.mpr ⟨child, List.mem_attach _ child, same ▸ present⟩
+
+omit [DecidableEq Label] [DecidableEq SortName] in
+private theorem MenuCandidate.include_hiddenChildren {observe : O} {related : State → S → Prop}
+    (candidate : graph.MenuCandidate role observe related) :
+    graph.MenuCandidate role observe (fun localState source => related localState source ∨
+      ∃ parent, related localState parent ∧ ¬ (graph.head parent).involves role ∧
+        ∃ alt ∈ (graph.head parent).alternatives, alt.next = source) := by
+  constructor
+  · intro localState source linked
+    rcases linked with here | ⟨parent, above, hidden, alt, offered, rfl⟩
+    · exact candidate.ready here
+    · exact hiddenChild_ready hidden offered (candidate.ready above)
+  · intro localState source linked
+    rcases linked with here | ⟨parent, above, hidden, alt, offered, rfl⟩
+    · obtain ⟨head, visible, unique, all⟩ := candidate.exposes here
+      exact ⟨head, visible, unique, fun exposed menu member => (all exposed menu member).mono (fun proof => .inl proof)⟩
+    · obtain ⟨head, visible, unique, all⟩ := candidate.exposes above
+      obtain ⟨frontier, found⟩ := Option.isSome_iff_exists.mp
+        ((graph.frontiers_isSome_iff role).mpr (candidate.ready above))
+      have outer := graph.frontiers_sound role found
+      refine ⟨head, visible, unique, ?_⟩
+      intro inner exposed menu member
+      exact (all outer menu (outer.includes_hiddenChild hidden offered exposed member)).mono (fun proof => .inl proof)
+
+/-- At an invisible branch, the computed endpoint is a common lower bound of
+the independently computed endpoints of all immediate successors. -/
+theorem projectAt_hidden_children {parent : S} {endpoint : Local.Graph Role Label SortName}
+    (success : graph.projectAt role parent = some endpoint)
+    (hidden : ¬ (graph.head parent).involves role)
+    {alt : Alternative Label SortName S} (offered : alt ∈ (graph.head parent).alternatives) :
+    ∃ child, graph.projectAt role alt.next = some child ∧
+      HalfSub endpoint.observe child.observe endpoint.start child.start := by
+  obtain ⟨_, related, root, candidate⟩ := projectAt_menu_candidate success
+  exact projectAt_of_menu_candidate candidate.include_hiddenChildren endpoint.observe_functional
+    (.inr ⟨parent, root, hidden, alt, offered, rfl⟩)
+
+/-- The projection of a hidden choice is the greatest common lower bound
+of the independently projected immediate successors. -/
+theorem projectAt_hidden_greatest {parent : S} {endpoint : Local.Graph Role Label SortName}
+    {observe : O} {state : State}
+    {components : {alt // alt ∈ (graph.head parent).alternatives} → Local.Graph Role Label SortName}
+    (projected : graph.projectAt role parent = some endpoint)
+    (hidden : ¬ (graph.head parent).involves role)
+    (nonempty : (graph.head parent).alternatives ≠ [])
+    (projects : ∀ alt, graph.projectAt role alt.val.next = some (components alt))
+    (functional : observe.Functional)
+    (unique : ∀ {state head}, observe state head → (head.alternatives.map Alternative.label).Nodup)
+    (common : ∀ alt, HalfSub observe (components alt).observe state (components alt).start) :
+    HalfSub observe endpoint.observe state endpoint.start := by
+  let extended (localState : State) (source : S) :=
+    graph.BelowCandidate (role := role) observe localState source ∨ (localState = state ∧ source = parent)
+  have base := belowCandidate_is_candidate (graph := graph) (role := role) (observe := observe) unique
+  have child (alt : {entry // entry ∈ (graph.head parent).alternatives}) :
+      graph.BelowCandidate (role := role) observe state alt.val.next := by
+    obtain ⟨_, related, initial, candidate⟩ := projectAt_menu_candidate (projects alt)
+    exact ⟨components alt, related, candidate, _, initial, common alt⟩
+  obtain ⟨_, _, initial, candidate⟩ := projectAt_menu_candidate projected
+  obtain ⟨alt, member⟩ := List.exists_mem_of_ne_nil _ nonempty
+  obtain ⟨head, visible, distinct, _⟩ := base.exposes (child ⟨alt, member⟩)
+  have covers (entry : {entry // entry ∈ (graph.head parent).alternatives})
+      {frontier} (exposed : graph.ExposesFrontier role entry.val.next frontier) {menu} (inFrontier : menu ∈ frontier) :
+      Head.Half extended head menu := by
+    obtain ⟨other, seesOther, _, all⟩ := base.exposes (child entry)
+    obtain rfl := functional seesOther visible
+    exact (all exposed menu inFrontier).mono (fun proof => .inl proof)
+  have expanded : graph.MenuCandidate role observe extended := by
+    constructor
+    · rintro localState source (here | ⟨rfl, rfl⟩)
+      · exact base.ready here
+      · exact candidate.ready initial
+    · rintro localState source (here | ⟨rfl, rfl⟩)
+      · obtain ⟨hereHead, hereVisible, hereDistinct, all⟩ := base.exposes here
+        exact ⟨hereHead, hereVisible, hereDistinct, fun exposed menu member =>
+          (all exposed menu member).mono (fun proof => .inl proof)⟩
+      · refine ⟨head, visible, distinct, ?_⟩
+        intro frontier exposed menu inFrontier
+        cases exposed with
+        | absent absent =>
+          exact covers ⟨alt, member⟩ (.absent (fun later => absent (.later member later))) inFrontier
+        | sender node sends => exact (hidden (node ▸ Or.inl sends)).elim
+        | receiver node receives => exact (hidden (node ▸ Or.inr receives)).elim
+        | hidden _ _ resume each =>
+          obtain ⟨entry, _, offered⟩ := List.mem_flatMap.mp inFrontier
+          exact covers entry (each entry) offered
+  obtain ⟨other, success, below⟩ := projectAt_of_menu_candidate expanded functional
+    (.inr ⟨rfl, rfl⟩ : extended state parent)
+  exact Option.some.inj (success.symm.trans projected) ▸ below
 
 /-- Every state of a full projection is a nonempty meet of independently
 projected singleton states. This holds at recursive continuations as well as

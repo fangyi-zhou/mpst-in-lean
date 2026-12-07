@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncAssociationCounting
+import Mpst.Scoped.AsyncParticipation
 
 namespace Mpst.Scoped.Async.Association
 
@@ -205,6 +206,67 @@ def hasActingParticipant {depth : Nat} (role : Role) (state : Runtime depth) : B
 /-- Membership in `sRoles`, the senders of en-route messages. -/
 def hasQueuedSender {depth : Nat} (role : Role) (state : Runtime depth) : Bool :=
   hasRole (fun _ => false) (fun channel => decide (role = channel.sender)) state
+
+omit [DecidableEq Role] in
+private theorem hasRoleAt_of_at (ready pending : Channel Role → Bool)
+    {depth index : Nat} {menu : Menu depth} {label : Label} {sorts : List SortName} {next : Runtime depth}
+    (selected : At label sorts next index menu) :
+    hasRoleAt ready pending index menu = hasRole ready pending next := by
+  induction selected with
+  | here => rfl
+  | there _ ih => exact ih
+
+/-- Participation along a finite unfolding path witnesses an acting role
+in the journal's structural test. -/
+theorem hasActingParticipant_of_participates {n : Nat} {role : Fin n}
+    {state : State (Fin n) Label SortName 0} (participates : Participates role state) :
+    hasActingParticipant role state = true := by
+  induction participates with
+  | ready involved => simp [hasActingParticipant, hasRole, involves, involved]
+  | pending receiver =>
+    rename_i channel selected label sorts first rest
+    cases selected <;> simp [hasActingParticipant, hasRole, receiver]
+  | underReady selected rest ih =>
+    apply Bool.eq_true_of_ne_false
+    intro absent
+    simp only [hasActingParticipant, hasRole, Bool.or_eq_false_iff] at absent
+    have noBranch := hasRoleIn_absent_at (involves role) (fun channel => decide (role = channel.receiver))
+      selected (Bool.or_eq_false_iff.mpr ⟨absent.1.2, absent.2⟩)
+    exact Bool.noConfusion (noBranch.symm.trans ih)
+  | underPending selected rest ih =>
+    cases selected with
+    | here => exact Bool.or_eq_true_iff.mpr (.inr ih)
+    | there selected =>
+      simp only [hasActingParticipant, hasRole, hasRoleAt_of_at (involves role) _ selected]
+      exact Bool.or_eq_true_iff.mpr (.inr ih)
+  | unfold _ ih =>
+    apply Bool.eq_true_of_ne_false
+    intro absent
+    exact Bool.noConfusion ((hasRole_unfold_absent (involves role) _ absent).symm.trans ih)
+
+omit [DecidableEq Role] in
+mutual
+  private theorem initial_roles_independent (ready pending other : Channel Role → Bool) :
+      ∀ {depth : Nat} (source : Scoped.Global Role Label SortName depth),
+        hasRole ready pending (initial source) = hasRole ready other (initial source)
+    | _, .end | _, .var _ => rfl
+    | _, .mu body => initial_roles_independent ready pending other body
+    | _, .branch _ _ _ first rest => by
+      simp only [initial, hasRole, initial_roles_independent ready pending other first,
+        initial_menu_roles_independent ready pending other rest]
+
+  private theorem initial_menu_roles_independent (ready pending other : Channel Role → Bool) :
+      ∀ {depth : Nat} (source : Branches (Channel Role) Label SortName depth),
+        hasRoleIn ready pending (initialAlternatives source) = hasRoleIn ready other (initialAlternatives source)
+    | _, .nil => rfl
+    | _, .cons _ _ first rest => by
+      simp only [initialAlternatives, hasRoleIn, initial_roles_independent ready pending other first,
+        initial_menu_roles_independent ready pending other rest]
+end
+
+theorem initial_roles_act {depth : Nat} (role : Role) (source : Scoped.Global Role Label SortName depth) :
+    hasParticipant role (initial source) = hasActingParticipant role (initial source) :=
+  initial_roles_independent _ _ _ source
 
 theorem hasQueuedSender_initial {depth : Nat} (role : Role) (state : Scoped.Global Role Label SortName depth) :
     hasQueuedSender role (initial state) = false := no_pending_roles_initial _ state

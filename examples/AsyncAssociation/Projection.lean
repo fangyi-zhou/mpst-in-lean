@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationProjection
+import Mpst.Scoped.AsyncAssociationInitial
 
 namespace Mpst.Examples.AsyncAssociation
 
@@ -37,5 +37,26 @@ example : Projects Local.observes 0
     (.pendingSender rfl (.swap (by decide)) ?_)
   exact Projects.of_head (fun _ => end_visible) (by decide) .branch
     (.pendingSender rfl .refl (.terminated end_visible))
+
+private def choosePeer : Channel (Fin 4) := ⟨0, 1, by decide⟩
+private def forwardPeer : Channel (Fin 4) := ⟨1, 2, by decide⟩
+private def closeRing : Channel (Fin 4) := ⟨2, 0, by decide⟩
+
+private def loopBranch (label : String) : Scoped.Global (Fin 4) String Unit 1 :=
+  .branch forwardPeer label [] (.branch closeRing "Done" [] (.var 0) .nil) .nil
+
+private def ring : Scoped.Global (Fin 4) String Unit 0 :=
+  .mu (.branch choosePeer "Left" [] (loopBranch "Left") (.cons "Right" [] (loopBranch "Right") .nil))
+
+/-- Role 2 merges the two branches of a hidden choice in each iteration.
+Role 3 gets an idle context entry. -/
+example : ∃ endpoints : Scoped.Async.Endpoints 4 String Unit,
+    (∀ role, Global.projectFull role ring = some (endpoints role)) ∧
+    AssociatedContext Eq Local.observes Local.Async.Tree.observes (Scoped.Async.initial ring)
+      (fun role => some ([], endpoints role)) := by
+  have succeeds : ∀ role, (Global.projectFull role ring).isSome := by native_decide
+  have computed (role : Fin 4) := Option.isSome_iff_exists.mp (succeeds role)
+  exact ⟨fun role => (computed role).choose, fun role => (computed role).choose_spec,
+    associated_initial_projections (fun _ => rfl) (fun role => (computed role).choose_spec)⟩
 
 end Mpst.Examples.AsyncAssociation

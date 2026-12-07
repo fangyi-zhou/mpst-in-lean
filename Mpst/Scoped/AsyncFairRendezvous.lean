@@ -26,13 +26,6 @@ private theorem initial_selection {label : Label} {sorts : List SortName}
       obtain ⟨next, matchesRuntime, inTail⟩ := initial_selection (rest := rest) chosen
       exact ⟨next, matchesRuntime, .there inTail⟩
 
-private theorem initial_exposes {before head : G} (exposed : Term.Exposes before head) :
-    Term.Exposes (initial before) (initial head) := by
-  induction exposed with
-  | «end» => exact .end
-  | branch => exact .branch
-  | unfold _ ih => exact .unfold (initial_unfold _ ▸ ih)
-
 private theorem compatible_end_of_exposes {before : Runtime}
     {role : Fin n} {related : Runtime → Endpoint n Label SortName → Prop}
     {head : Local.Head (Fin n) Label SortName (Endpoint n Label SortName)}

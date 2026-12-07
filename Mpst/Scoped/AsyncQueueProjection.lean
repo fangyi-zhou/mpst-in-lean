@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncLocal
+import Mpst.Scoped.Expose
 
 namespace Mpst.Scoped.Async
 
@@ -58,6 +59,13 @@ theorem initial_unfold (body : Scoped.Global (Fin n) Label SortName (depth + 1))
   congr 1
   funext index
   refine Fin.cases ?_ (fun _ => ?_) index <;> rfl
+
+theorem initial_exposes {source head : Scoped.Global (Fin n) Label SortName 0}
+    (visible : Term.Exposes source head) : Term.Exposes (initial source) (initial head) := by
+  induction visible with
+  | «end» => exact .end
+  | branch => exact .branch
+  | unfold _ ih => exact .unfold (initial_unfold _ ▸ ih)
 
 def fifoChannel (channel : Scoped.Channel (Fin n)) : Cfsm.Channel n :=
   ⟨channel.sender, channel.receiver, channel.distinct⟩

@@ -285,9 +285,11 @@
 
 280. Prove that executable graph merges and the subset states of full projection denote the journal's coinductive full merge.
 
+281. Prove that hidden choices merge the independent projections of their immediate branches and that visible menus keep the independently projected successor trees.
+260. Prove that a successful executable source projection gives a bisimilar journal projection with an empty queue. Assemble associated contexts and check a recursive hidden choice with an idle role.
+
 ## To do
 
-260. Lift validated source projections to the journal's projection relation using the graph merge correspondence.
 263. Reconstruct residual subtyping from finite output contexts, construct input contexts, and lift those contexts to the global reduction rules.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.

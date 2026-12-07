@@ -271,6 +271,34 @@ variable (graph : Graph (Channel Role) Label SortName) (role : Role)
 local notation "SourceHead" => Head Role Label SortName (Fin graph.size)
 local notation "SubsetHead" => Head Role Label SortName (BitVec graph.size)
 
+/-- A singleton with exactly one visible frontier menu keeps that menu and
+encodes each successor as a singleton. -/
+theorem fullHead_singleton_frontier {state : Fin graph.size} {head : SourceHead}
+    (frontier : graph.ExposesFrontier role state [head]) :
+    graph.fullHead role (BitVec.twoPow graph.size state.val) =
+      some (head.map fun next => BitVec.twoPow graph.size next.val) := by
+  change graph.fullHead role (singleton state) = some (head.map singleton)
+  have members : subsetMembers (singleton state) = [state] := by
+    have here : state ∈ subsetMembers (singleton state) := mem_subsetMembers.mpr (mem_singleton_subset.mpr rfl)
+    have unique : (subsetMembers (singleton state)).Nodup :=
+      (List.filter_sublist).nodup (List.nodup_finRange _)
+    cases shown : subsetMembers (singleton state) with
+    | nil => rw [shown] at here; cases here
+    | cons first rest =>
+      have firstIn : first ∈ subsetMembers (singleton state) := shown.symm ▸ List.mem_cons_self
+      obtain rfl : state = first := mem_singleton_subset.mp (mem_subsetMembers.mp firstIn)
+      cases more : rest with
+      | nil => rfl
+      | cons other later =>
+        have otherIn : other ∈ subsetMembers (singleton state) := by
+          rw [shown, more]
+          exact List.mem_cons_of_mem _ List.mem_cons_self
+        obtain rfl : state = other := mem_singleton_subset.mp (mem_subsetMembers.mp otherIn)
+        rw [shown, more] at unique
+        exact ((List.nodup_cons.mp unique).1 List.mem_cons_self).elim
+  have visible := (graph.frontiers_iff role).mpr frontier
+  simp [fullHead, combine, members, collectMenus, visible]
+
 /-- A menu contributed by a member of the subset, after traversing hidden prefixes. -/
 def FrontierMenu (key : BitVec graph.size) (menu : SourceHead) : Prop :=
   ∃ state, key.getLsb state = true ∧ ∃ exposed, graph.ExposesFrontier role state exposed ∧ menu ∈ exposed

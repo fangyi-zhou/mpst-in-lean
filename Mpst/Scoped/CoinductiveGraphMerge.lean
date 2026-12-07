@@ -42,18 +42,15 @@ theorem FullMerge.of_common_regular {Witness : Type} {observe : Observe Role Lab
     (fun tree valid => ⟨tree.head, rfl, regular_tree_head valid rfl⟩) unique
     Tree.ofHeads Tree.head_ofHeads nonempty regular bounds
 
-variable [DecidableEq Role] [DecidableEq SortName]
-
-/-- The executable merge denotes the coinductive full merge after unfolding
-the input and output graphs. -/
-theorem mergeFamily_fullMerge {first result : G} {rest : List G}
-    (valid : ∀ operand ∈ first :: rest, operand.WellFormed)
-    (computed : mergeFamily first rest = some result) :
+/-- A well-formed graph that meets the half-subtyping bounds denotes full merge
+on the unfoldings of the operands. -/
+theorem IsHalfMeetFamily.fullMerge {first result : G} {rest : List G}
+    (meet : IsHalfMeetFamily first rest result) (resultValid : result.WellFormed)
+    (valid : ∀ operand ∈ first :: rest, operand.WellFormed) :
     FullMerge Tree.observes ((first :: rest).map fun graph => Tree.ofHeads graph.head graph.start)
       (Tree.ofHeads result.head result.start) := by
   let unfold (graph : G) := Tree.ofHeads graph.head graph.start
   let operands := (first :: rest).map unfold
-  obtain ⟨resultValid, meet⟩ := mergeFamily_correct valid computed
   have allRegular : ∀ operand ∈ operands, operand.HasRegularPresentation := by
     intro operand present
     change operand ∈ (first :: rest).map unfold at present
@@ -88,6 +85,16 @@ theorem mergeFamily_fullMerge {first result : G} {rest : List G}
       result.observe_functional (graph_bisimilar_unfolding result result.start).half)
     ((graph_bisimilar_unfolding result result.start).symm.half.trans result.observe_functional right)
 
+/-- The executable merge denotes the coinductive full merge after unfolding
+the input and output graphs. -/
+theorem mergeFamily_fullMerge [DecidableEq Role] [DecidableEq SortName] {first result : G} {rest : List G}
+    (valid : ∀ operand ∈ first :: rest, operand.WellFormed)
+    (computed : mergeFamily first rest = some result) :
+    FullMerge Tree.observes ((first :: rest).map fun graph => Tree.ofHeads graph.head graph.start)
+      (Tree.ofHeads result.head result.start) := by
+  obtain ⟨resultValid, meet⟩ := mergeFamily_correct valid computed
+  exact meet.fullMerge resultValid valid
+
 end Mpst.Scoped.Local
 
 
@@ -121,5 +128,81 @@ theorem IsSubsetMeet.coinductive_merge {endpoint : Local.Graph Role Label SortNa
     ⟨endpoint, target, valid, rfl⟩
     ((mergeTree.symm.half.trans merged.observe_functional above).trans endpoint.observe_functional endpointTree.half)
     ((endpointTree.symm.half.trans endpoint.observe_functional below).trans merged.observe_functional mergeTree.half)
+
+private def subsetHead (graph : Control.Graph (Channel Role) Label SortName) (role : Role)
+    (key : BitVec graph.size) : Local.Head Role Label SortName (BitVec graph.size) :=
+  (graph.fullHead role key).getD .end
+
+/-- The control state denotes a tree obtained by following the projection
+solver's subset heads. A computed graph follows the same heads exactly. -/
+def projectionTree (graph : Control.Graph (Channel Role) Label SortName) (role : Role)
+    (state : Fin graph.size) : Tree Role Label SortName :=
+  Tree.ofHeads (graph.subsetHead role) (BitVec.twoPow graph.size state.val)
+
+theorem projectionTree_eq_unfolding {state : Fin graph.size} {endpoint : Local.Graph Role Label SortName}
+    (projected : graph.projectAt role state = some endpoint) :
+    graph.projectionTree role state = Tree.ofHeads endpoint.head endpoint.start := by
+  obtain ⟨encode, root, agrees⟩ := projectAt_respects_heads projected
+  rw [projectionTree, ← root]
+  exact Tree.ofHeads_embed endpoint.head (graph.subsetHead role) encode
+    (fun target => by simp [subsetHead, agrees target]) endpoint.start
+
+/-- A frontier with one menu contributes precisely that head. Each edge
+uses the independent projection tree of its successor. -/
+theorem projectionTree_singleton_frontier {state : Fin graph.size}
+    {head : Local.Head Role Label SortName (Fin graph.size)}
+    (frontier : graph.ExposesFrontier role state [head]) :
+    Tree.observes (graph.projectionTree role state) (head.map (graph.projectionTree role)) := by
+  change (Tree.ofHeads (graph.subsetHead role) (BitVec.twoPow graph.size state.val)).head = _
+  rw [Tree.head_ofHeads, subsetHead, fullHead_singleton_frontier graph role frontier]
+  cases head <;> simp [Local.Head.map, projectionTree, List.map_map, Function.comp_def, Local.Alternative.map]
+
+/-- For an invisible global choice, the computed endpoint is the coinductive
+full merge of the independently computed endpoints of its immediate branches. -/
+theorem projectAt_hidden_fullMerge {parent : Fin graph.size} {endpoint : Local.Graph Role Label SortName}
+    (projected : graph.projectAt role parent = some endpoint)
+    (hidden : ¬ (graph.head parent).involves role)
+    (nonempty : (graph.head parent).alternatives ≠ []) :
+    ∃ components : {alt // alt ∈ (graph.head parent).alternatives} → Local.Graph Role Label SortName,
+      (∀ alt, graph.projectAt role alt.val.next = some (components alt)) ∧
+      FullMerge Tree.observes ((graph.head parent).alternatives.attach.map fun alt =>
+        Tree.ofHeads (components alt).head (components alt).start) (Tree.ofHeads endpoint.head endpoint.start) := by
+  classical
+  let AlternativeAt := {alt // alt ∈ (graph.head parent).alternatives}
+  have existsChild (alt : AlternativeAt) :=
+    projectAt_hidden_children projected hidden alt.property
+  let components (alt : AlternativeAt) := (existsChild alt).choose
+  have projects (alt : AlternativeAt) : graph.projectAt role alt.val.next = some (components alt) :=
+    (existsChild alt).choose_spec.1
+  let operands := (graph.head parent).alternatives.attach.map components
+  have hasOperand : operands ≠ [] := by
+    obtain ⟨alt, present⟩ := List.exists_mem_of_ne_nil _ nonempty
+    exact List.ne_nil_of_mem (List.mem_map_of_mem (f := components) (List.mem_attach _ ⟨alt, present⟩))
+  refine ⟨components, projects, ?_⟩
+  cases entries : operands with
+  | nil => exact (hasOperand entries).elim
+  | cons first rest =>
+    have members (operand : Local.Graph Role Label SortName) :
+        operand ∈ first :: rest ↔ ∃ alt : AlternativeAt, components alt = operand := by
+      rw [← entries]
+      change operand ∈ (graph.head parent).alternatives.attach.map components ↔ _
+      rw [List.mem_map]
+      exact ⟨fun ⟨alt, _, same⟩ => ⟨alt, same⟩,
+        fun ⟨alt, same⟩ => ⟨alt, List.mem_attach _ alt, same⟩⟩
+    have allValid (operand : Local.Graph Role Label SortName) (present : operand ∈ first :: rest) :
+        operand.WellFormed := by
+      obtain ⟨alt, rfl⟩ := (members operand).mp present
+      exact (projectAt_menu_candidate (projects alt)).1
+    have meet : Local.IsHalfMeetFamily first rest endpoint := by
+      constructor
+      · intro operand present
+        obtain ⟨alt, rfl⟩ := (members operand).mp present
+        exact (existsChild alt).choose_spec.2
+      · intro _ _ functional unique _ common
+        exact projectAt_hidden_greatest projected hidden nonempty projects functional unique
+          (fun alt => common _ ((members _).mpr ⟨alt, rfl⟩))
+    have full := meet.fullMerge (projectAt_menu_candidate projected).1 allValid
+    rw [← entries] at full
+    simpa only [operands, List.map_map, Function.comp_def] using full
 
 end Mpst.Scoped.Control.Graph
