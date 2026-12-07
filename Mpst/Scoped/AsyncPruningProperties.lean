@@ -179,6 +179,29 @@ theorem Prunes.retained_step {source : Observe Role Label SortName A} (functiona
       Prunes resolve source next after :=
   pruned.preserves_step functional (fun same _ => (retains same).elim) step
 
+/-- An action in the resolved direction visits a singleton in the pruning,
+so each maximal path must take that exact branch. -/
+theorem Prunes.forced_choice {source : Observe Role Label SortName A} {resolve : Direction}
+    {state : A} {tree after : BranchTree} {peer : Role} {label : Label} {sorts : List SortName}
+    (pruned : Prunes resolve source state tree)
+    (moved : ObservedStep Tree.observes resolve peer label sorts tree after) :
+    Tree.observes tree (.choice resolve peer ⟨label, sorts, after⟩ []) := by
+  obtain ⟨_, _, rule⟩ := pruned.heads
+  obtain ⟨head, seen, step⟩ := moved
+  change tree.head = head at seen
+  rw [seen] at rule
+  cases rule with
+  | «end» => cases step
+  | retain keeps _ =>
+    cases step
+    exact (keeps rfl).elim
+  | select _ =>
+    cases step with
+    | choose offered =>
+      have same := (List.mem_singleton.mp offered).symm
+      rw [same] at seen
+      exact seen
+
 /-- At a head in the resolved direction the pruning selects exactly one
 of the available alternatives. -/
 theorem Prunes.selected_action {observe : Observe Role Label SortName A} {direction : Direction}

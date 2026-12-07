@@ -10,6 +10,7 @@ import Mpst.Scoped.AsyncAssociationLocalSubtyping
 import Mpst.Scoped.AsyncAssociation
 import Mpst.Scoped.AsyncAssociationInitial
 import Mpst.Scoped.AsyncAssociationInversion
+import Mpst.Scoped.AsyncAssociationReceiveContext
 import Mpst.Scoped.AsyncAssociationOutputContext
 import Mpst.Scribble.ScopedDesugaring
 import Mpst.Theory.Cfsm

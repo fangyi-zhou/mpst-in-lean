@@ -293,6 +293,7 @@
   [Lean association and idle extra entries](Mpst/Scoped/AsyncAssociation.lean) ·
   [Extra-role counterexample to printed completeness](examples/AsyncAssociation/ExtraContextRole.md) ·
   [Lean pathwise subtyping inversion](Mpst/Scoped/AsyncAssociationInversion.lean) ·
+  [Lean receive contexts and residual subtyping](Mpst/Scoped/AsyncAssociationReceiveContext.lean) ·
   [Lean finite contexts for selected outputs](Mpst/Scoped/AsyncAssociationOutputContext.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
   [Counterexample to completeness with branch-dependent payload sorts](examples/AsyncAssociation/PayloadBranching.md) ·

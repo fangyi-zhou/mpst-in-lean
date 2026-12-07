@@ -27,6 +27,19 @@ theorem RefinesSubsort.invert_head {action : Act} {left right : Linear}
     subst rest
     exact ⟨reference, skipped, tail, rfl, comparison, legal, continues⟩
 
+theorem Follows.choice_head {observe : Observe Role Label SortName A} (functional : observe.Functional)
+    {state : A} {direction : Direction} {peer : Role} {first : Alternative Label SortName A}
+    {rest : List (Alternative Label SortName A)} {path : Linear}
+    (head : observe state (.choice direction peer first rest)) (walk : Follows observe state path) :
+    ∃ alt ∈ first :: rest, ∃ tail,
+      path = .cons ⟨direction, peer, alt.label, alt.sorts⟩ tail ∧ Follows observe alt.next tail := by
+  rcases (Follows.eq_1 _ _ _).mp walk with ⟨_, ended⟩ | ⟨action, after, start, moved, suffix⟩
+  · cases functional head ended
+  · obtain ⟨_, observed, moved⟩ := moved
+    obtain rfl := functional observed head
+    cases moved with
+    | choose present => exact ⟨⟨_, _, _⟩, present, path.tail, Path.eq_cons start, suffix⟩
+
 /-- A path through a singleton observation begins with its only action. -/
 theorem Follows.singleton_head {observe : Observe Role Label SortName A} (functional : observe.Functional)
     {state child : A} {direction : Direction} {peer : Role} {label : Label}
@@ -34,15 +47,9 @@ theorem Follows.singleton_head {observe : Observe Role Label SortName A} (functi
     (head : observe state (.choice direction peer ⟨label, sorts, child⟩ []))
     (walk : Follows observe state path) :
     ∃ tail, path = .cons ⟨direction, peer, label, sorts⟩ tail ∧ Follows observe child tail := by
-  rcases (Follows.eq_1 _ _ _).mp walk with ⟨_, ended⟩ | ⟨action, after, first, moved, suffix⟩
-  · cases functional head ended
-  · obtain ⟨_, observed, moved⟩ := moved
-    obtain rfl := functional observed head
-    cases moved with
-    | choose present =>
-      have same := List.mem_singleton.mp present
-      cases same
-      exact ⟨path.tail, Path.eq_cons first, suffix⟩
+  obtain ⟨alt, present, tail, first, suffix⟩ := walk.choice_head functional head
+  obtain rfl := List.mem_singleton.mp present
+  exact ⟨tail, first, suffix⟩
 
 theorem Follows.end_head {observe : Observe Role Label SortName A} (functional : observe.Functional)
     {state : A} {path : Linear} (ended : observe state .end) :
@@ -55,6 +62,46 @@ theorem Follows.end_head {observe : Observe Role Label SortName A} (functional :
       cases moved
   · rintro rfl
     exact (Follows.eq_1 _ _ _).mpr (.inl ⟨rfl, ended⟩)
+
+/-- A finite run using only resolved actions is forced on every path
+through the pruning. Both the path suffix and the residual pruning survive. -/
+theorem Prunes.force_prefix {source : Observe Role Label SortName A} {resolve : Direction}
+    {state : A} {tree cut : BranchTree} {trace : List Act} {path : Linear}
+    (pruned : Prunes resolve source state tree)
+    (steps : FollowTrace Tree.observes trace tree cut)
+    (selected : ∀ action ∈ trace, action.direction = resolve)
+    (follows : Follows Tree.observes tree path) :
+    ∃ residual tail, Prunes resolve source residual cut ∧
+      path = Path.prepend trace tail ∧ Follows Tree.observes cut tail := by
+  induction steps generalizing state path with
+  | empty => exact ⟨state, path, pruned, rfl, follows⟩
+  | @cons action before after last rest moved _ ih =>
+    have same := selected action List.mem_cons_self
+    have singleton := pruned.forced_choice (same ▸ moved)
+    obtain ⟨tail, pathEq, following⟩ := Follows.singleton_head Tree.observes_functional singleton follows
+    obtain ⟨next, _, subtree⟩ := pruned.back_step moved
+    obtain ⟨residual, suffix, residualPrunes, tailEq, remaining⟩ :=
+      ih subtree (fun act present => selected act (List.mem_cons_of_mem _ present)) following
+    have actionEq : (⟨resolve, action.peer, action.label, action.sorts⟩ : Act) = action := by
+      cases action; cases same; rfl
+    rw [actionEq, tailEq] at pathEq
+    exact ⟨residual, suffix, residualPrunes, pathEq, remaining⟩
+
+/-- When the given prefix is legal and ends at an action that cannot be
+overtaken, the refinement must match at exactly that position. -/
+theorem RefinesSubsort.consume_at {action reference : Act} {skipped : List Act} {left tail : Linear}
+    (related : RefinesSubsort subsort (.cons action left) (.prepend skipped (.cons reference tail)))
+    (overtakes : ∀ prior ∈ skipped, action.CanOvertake prior)
+    (stops : ¬ action.CanOvertake reference) :
+    action.Subsort subsort reference ∧ RefinesSubsort subsort left (.prepend skipped tail) := by
+  obtain ⟨matched, prior, last, split, compared, legal, continues⟩ := related.invert_head subsort
+  have stopped : ¬ action.CanOvertake matched := by
+    obtain ⟨direction, peer, _, _⟩ := compared
+    cases side : action.direction <;> simp [Action.CanOvertake, side, ← direction, ← peer]
+  obtain ⟨rfl, same⟩ := Path.stopped_prefix_unique action overtakes legal
+    (Action.stops_at_cons stops) (Action.stops_at_cons stopped) split
+  obtain ⟨rfl, rfl⟩ := Path.cons_injective same
+  exact ⟨compared, continues⟩
 
 /-- The reference prefix in a refinement is an actual finite endpoint run.
 The remaining maximal path is still in the same SI pruning. -/

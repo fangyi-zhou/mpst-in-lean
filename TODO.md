@@ -288,9 +288,11 @@
 281. Prove that hidden choices merge the independent projections of their immediate branches and that visible menus keep the independently projected successor trees.
 260. Prove that a successful executable source projection gives a bisimilar journal projection with an empty queue. Assemble associated contexts and check a recursive hidden choice with an idle role.
 
+282. Prove that deleting a receive under earlier inputs preserves payload-variant asynchronous subtyping for every continuation pruning. Check a reordered input example.
+
 ## To do
 
-263. Reconstruct residual subtyping from finite output contexts, construct input contexts, and lift those contexts to the global reduction rules.
+263. Construct the input contexts for projected queued messages, reconstruct output residual subtyping, and lift the contexts to global reduction.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.

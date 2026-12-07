@@ -90,6 +90,24 @@ theorem Rule.mono {resolve : Direction} {related stronger : A → B → Prop}
 
 end Pruning
 
+theorem Pruning.Menu.labels {related : A → B → Prop}
+    {source : List (Alternative Label SortName A)} {target : List (Alternative Label SortName B)}
+    (same : Pruning.Menu related source target) :
+    source.map Alternative.label = target.map Alternative.label := by
+  induction same with
+  | nil => rfl
+  | cons label _ _ _ ih => simp [label, ih]
+
+theorem Pruning.Rule.unique {resolve : Direction} {related : A → B → Prop}
+    {source : Local.Head Role Label SortName A} {target : Local.Head Role Label SortName B}
+    (rule : Pruning.Rule resolve related source target)
+    (form : (source.alternatives.map Alternative.label).Nodup) : (target.alternatives.map Alternative.label).Nodup := by
+  cases rule with
+  | «end» => exact List.nodup_nil
+  | select _ => simp [Local.Head.alternatives]
+  | retain _ menu => exact menu.labels ▸ form
+
+
 /-- Resolve one direction throughout the unfolding, preserving every branch
 of the opposite direction. The choice at a node can vary on recursive visits. -/
 def Prunes (resolve : Direction) (source : Observe Role Label SortName A)
