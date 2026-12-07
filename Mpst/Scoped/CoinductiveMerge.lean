@@ -2,7 +2,7 @@ import Mpst.Scoped.HalfSubtyping
 
 namespace Mpst.Scoped.Local
 
-variable {Role Label SortName State : Type} [DecidableEq Label]
+variable {Role Label SortName State Result : Type} [DecidableEq Label]
 
 local notation "Menu" => Head Role Label SortName State
 local notation "Branch" => Alternative Label SortName State
@@ -18,7 +18,8 @@ private theorem mem_contributors_iff {heads : List Menu} {label : Label} {alt : 
 /-- The head rule for full merge. Send menus agree on labels. Receive menus
 take their union. Each resulting continuation merges the continuations of
 all operands that offer its label. -/
-def MergeHeads (mergeChildren : List State → State → Prop) (heads : List Menu) : Menu → Prop
+def MergeHeads (mergeChildren : List State → Result → Prop) (heads : List Menu) :
+    Head Role Label SortName Result → Prop
   | .end => ∀ head ∈ heads, head = .end
   | .choice direction peer first rest =>
     let offered := first :: rest
@@ -34,7 +35,8 @@ def MergeHeads (mergeChildren : List State → State → Prop) (heads : List Men
         (∀ alt ∈ shared, alt.sorts = merged.sorts) ∧
         mergeChildren (shared.map Alternative.next) merged.next
 
-theorem MergeHeads.mono {left right : List State → State → Prop} {heads : List Menu} {result : Menu}
+theorem MergeHeads.mono {left right : List State → Result → Prop} {heads : List Menu}
+    {result : Head Role Label SortName Result}
     (merged : MergeHeads left heads result) (included : ∀ {inputs output}, left inputs output → right inputs output) :
     MergeHeads right heads result := by
   cases result with
@@ -44,6 +46,169 @@ theorem MergeHeads.mono {left right : List State → State → Prop} {heads : Li
     exact ⟨unique, choices, covers, reflects, fun alt present =>
       let ⟨nonempty, sorts, next⟩ := branches alt present
       ⟨nonempty, sorts, included next⟩⟩
+
+theorem MergeHeads.distinct_labels {merged : List State → Result → Prop} {heads : List Menu}
+    {result : Head Role Label SortName Result} (merge : MergeHeads merged heads result) :
+    (result.alternatives.map Alternative.label).Nodup := by
+  cases result with
+  | «end» => simp [Head.alternatives]
+  | choice => exact merge.1
+
+/-- A deterministic common lower bound supplies a merge head whose children
+are the lists of all contributors to each retained alternative. -/
+theorem MergeHeads.of_common {Witness : Type} {related : Witness → State → Prop}
+    {first : Menu} {rest : List Menu} {witness : Head Role Label SortName Witness}
+    (uniqueWitness : (witness.alternatives.map Alternative.label).Nodup)
+    (unique : ∀ head ∈ first :: rest, (head.alternatives.map Alternative.label).Nodup)
+    (bounds : ∀ head ∈ first :: rest, Head.Half related witness head) :
+    ∃ result, MergeHeads (fun inputs group =>
+      inputs = group ∧ ∃ child, ∀ input ∈ inputs, related child input) (first :: rest) result := by
+  cases witness with
+  | «end» =>
+    refine ⟨.end, ?_⟩
+    intro head present
+    cases bounds head present
+    rfl
+  | choice direction peer chosen others =>
+    let all := first :: rest
+    let choices := chosen :: others
+    have sameShape (head : Menu) (present : head ∈ all) :
+        ∃ alt more, head = .choice direction peer alt more ∧
+          ((alt :: more).map Alternative.label).Nodup := by
+      have half := bounds head present
+      cases half with
+      | send => exact ⟨_, _, rfl, unique _ present⟩
+      | receive => exact ⟨_, _, rfl, unique _ present⟩
+    let group (alt : Alternative Label SortName Witness) : List State :=
+      (contributors all alt.label).map Alternative.next
+    let branch (alt : Alternative Label SortName Witness) : Alternative Label SortName (List State) :=
+      alt.map (fun _ => group alt)
+    let retained := choices.filter (fun alt => !(contributors all alt.label).isEmpty)
+    have kept (alt : Alternative Label SortName Witness) :
+        alt ∈ retained ↔ alt ∈ choices ∧ contributors all alt.label ≠ [] := by
+      simp [retained]
+    have covers (head : Menu) (present : head ∈ all) (alt : Branch) (offered : alt ∈ head.alternatives) :
+        ∃ other ∈ retained, alt.label = other.label := by
+      obtain ⟨other, found, label, _, _⟩ := (bounds head present).covers_alternatives alt offered
+      have contributes := mem_contributors_iff.mpr ⟨head, present, offered, label⟩
+      exact ⟨other, (kept other).mpr ⟨found, List.ne_nil_of_mem contributes⟩, label⟩
+    obtain ⟨firstAlt, firstRest, firstShape, _⟩ := sameShape first List.mem_cons_self
+    obtain ⟨included, present, _⟩ := covers first List.mem_cons_self firstAlt
+      (by rw [firstShape]; exact List.mem_cons_self)
+    cases found : retained with
+    | nil => rw [found] at present; cases present
+    | cons pick picks =>
+      refine ⟨.choice direction peer (branch pick) (picks.map branch), ?_, sameShape, ?_, ?_, ?_⟩
+      · have labels : (retained.map branch).map Alternative.label = retained.map Alternative.label := by
+          simp [branch, Alternative.map, List.map_map, Function.comp_def]
+        have filtered : retained.Sublist choices := List.filter_sublist
+        have nodup := (filtered.map Alternative.label).nodup uniqueWitness
+        rw [found] at labels nodup
+        exact labels ▸ nodup
+      · intro head inGroup alt offered
+        obtain ⟨other, member, sameLabel⟩ := covers head inGroup alt offered
+        refine ⟨branch other, ?_, sameLabel⟩
+        rw [found] at member
+        exact List.mem_map_of_mem (f := branch) member
+      · intro send head present alt offered
+        have mapped : alt ∈ retained.map branch := by simpa [found] using offered
+        obtain ⟨original, member, rfl⟩ := List.mem_map.mp mapped
+        have half := bounds head present
+        rw [send] at half
+        cases half with
+        | send picks _ =>
+          obtain ⟨matched, available, label, _, _⟩ := picks original ((kept _).mp member).1
+          exact ⟨matched, available, label.symm⟩
+      · intro alt present
+        have mapped : alt ∈ retained.map branch := by simpa [found] using present
+        obtain ⟨original, member, rfl⟩ := List.mem_map.mp mapped
+        have ⟨inWitness, nonempty⟩ := (kept _).mp member
+        have agrees (contributor : Branch) (contributes : contributor ∈ contributors all original.label) :
+            contributor.sorts = original.sorts ∧ related original.next contributor.next := by
+          obtain ⟨head, inGroup, offered, label⟩ := mem_contributors_iff.mp contributes
+          obtain ⟨matching, inChoice, sameLabel, sorts, follows⟩ :=
+            (bounds head inGroup).covers_alternatives contributor offered
+          have same := Alternative.eq_of_label uniqueWitness inChoice inWitness (sameLabel.symm.trans label)
+          exact same ▸ ⟨sorts, follows⟩
+        refine ⟨nonempty, fun alt member => (agrees alt member).1, rfl, original.next, ?_⟩
+        intro input belongs
+        obtain ⟨contributor, contributes, rfl⟩ := List.mem_map.mp belongs
+        exact (agrees contributor contributes).2
+
+theorem MergeHeads.map_result {Target : Type} {merge : List State → Result → Prop}
+    {lifted : List State → Target → Prop} {heads : List Menu} {result : Head Role Label SortName Result}
+    (merged : MergeHeads merge heads result) (f : Result → Target)
+    (lift : ∀ {inputs output}, merge inputs output → lifted inputs (f output)) :
+    MergeHeads lifted heads (result.map f) := by
+  cases result with
+  | «end» => exact merged
+  | choice direction peer first rest =>
+    obtain ⟨unique, shapes, covers, reflects, branches⟩ := merged
+    refine ⟨by
+      change (((Head.choice direction peer first rest).map f).alternatives.map Alternative.label).Nodup
+      rw [Head.map_labels]
+      exact unique, shapes, ?_, ?_, ?_⟩
+    · intro head present alt available
+      obtain ⟨branch, offered, label⟩ := covers head present alt available
+      exact ⟨branch.map f, List.mem_map_of_mem offered, label⟩
+    · intro send head present alt available
+      change alt ∈ (first :: rest).map (Alternative.map f) at available
+      obtain ⟨branch, offered, rfl⟩ := List.mem_map.mp available
+      exact reflects send head present branch offered
+    · intro alt available
+      change alt ∈ (first :: rest).map (Alternative.map f) at available
+      obtain ⟨branch, offered, rfl⟩ := List.mem_map.mp available
+      obtain ⟨nonempty, sorts, children⟩ := branches branch offered
+      exact ⟨nonempty, sorts, lift children⟩
+
+private theorem MergeHeads.replace_choice {Next : Type}
+    {merged : List State → Result → Prop} {replacement : List State → Next → Prop}
+    {rel : Result → Next → Prop} {heads : List Menu} {direction : Direction} {peer : Role}
+    {first : Alternative Label SortName Result} {rest : List (Alternative Label SortName Result)}
+    {other : Alternative Label SortName Next} {more : List (Alternative Label SortName Next)}
+    (merge : MergeHeads merged heads (.choice direction peer first rest))
+    (unique : ((other :: more).map Alternative.label).Nodup)
+    (forward : Includes rel (first :: rest) (other :: more))
+    (back : Includes (fun b a => rel a b) (other :: more) (first :: rest))
+    (lift : ∀ {inputs a b}, merged inputs a → rel a b → replacement inputs b) :
+    MergeHeads replacement heads (.choice direction peer other more) := by
+  obtain ⟨_, shapes, covers, reflects, branches⟩ := merge
+  refine ⟨unique, shapes, ?_, ?_, ?_⟩
+  · intro head present source offered
+    obtain ⟨old, seen, same⟩ := covers head present source offered
+    obtain ⟨new, available, label, _, _⟩ := forward old seen
+    exact ⟨new, available, same.trans label⟩
+  · intro send head present new available
+    obtain ⟨old, seen, label, _, _⟩ := back new available
+    obtain ⟨alt, offered, same⟩ := reflects send head present old seen
+    exact ⟨alt, offered, same.trans label.symm⟩
+  · intro new available
+    obtain ⟨old, seen, label, payload, next⟩ := back new available
+    obtain ⟨nonempty, sorts, children⟩ := branches old seen
+    rw [label]
+    exact ⟨nonempty, fun alt present => (sorts alt present).trans payload.symm, lift children next⟩
+
+private theorem MergeHeads.replace_result {Next : Type}
+    {merged : List State → Result → Prop} {replacement : List State → Next → Prop}
+    {rel : Result → Next → Prop} {heads : List Menu}
+    {old : Head Role Label SortName Result} {new : Head Role Label SortName Next}
+    (merge : MergeHeads merged heads old) (unique : (new.alternatives.map Alternative.label).Nodup)
+    (forward : Head.Half rel old new) (back : Head.Half (fun b a => rel a b) new old)
+    (lift : ∀ {inputs a b}, merged inputs a → rel a b → replacement inputs b) :
+    MergeHeads replacement heads new := by
+  cases forward with
+  | «end» => exact merge
+  | send forth backOffers => exact merge.replace_choice unique forth backOffers lift
+  | receive toOld =>
+    cases back with
+    | receive toNew => exact merge.replace_choice unique toNew toOld lift
+
+private theorem contributor_next_valid {valid : State → Prop} {heads : List Menu} {label : Label}
+    (children : ∀ head ∈ heads, ∀ alt ∈ head.alternatives, valid alt.next)
+    {next : State} (member : next ∈ (contributors heads label).map Alternative.next) : valid next := by
+  obtain ⟨alt, belongs, rfl⟩ := List.mem_map.mp member
+  obtain ⟨head, present, offered, _⟩ := mem_contributors_iff.mp belongs
+  exact children head present alt offered
 
 /-- Coinductive full merge of a nonempty family of observed local types.
 The observer can expose either recursive syntax or an arbitrary session tree. -/
@@ -62,6 +227,140 @@ theorem FullMerge.heads {observe : Observe Role Label SortName State}
       (∀ operand ∈ operands, observe operand (headOf operand)) ∧ observe result head ∧
       MergeHeads (FullMerge observe) (operands.map headOf) head :=
   FullMerge.eq_1 observe operands result ▸ merged
+
+/-- Close a family with a deterministic common lower bound under full merge.
+The observer must support unfolding a coalgebra on lists of operands, as an
+observer on session trees does. The lower bound can use a different observer. -/
+theorem FullMerge.of_common {Witness : Type}
+    {observe : Observe Role Label SortName State} {compare : Observe Role Label SortName Witness}
+    {valid : State → Prop}
+    (operandFunctional : observe.Functional) (witnessFunctional : compare.Functional)
+    (exposes : ∀ state, valid state → ∃ head, observe state head ∧
+      (head.alternatives.map Alternative.label).Nodup ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    (witnessLabels : ∀ {state head}, compare state head → (head.alternatives.map Alternative.label).Nodup)
+    (unfolding : (List State → Head Role Label SortName (List State)) → List State → State)
+    (unfolds : ∀ heads inputs, observe (unfolding heads inputs) ((heads inputs).map (unfolding heads)))
+    {operands : List State} {witness : Witness}
+    (nonempty : operands ≠ []) (allValid : ∀ operand ∈ operands, valid operand)
+    (bounds : ∀ operand ∈ operands, HalfSub compare observe witness operand) :
+    ∃ heads : List State → Head Role Label SortName (List State),
+      (∀ inputs, ((heads inputs).alternatives.map Alternative.label).Nodup) ∧
+      FullMerge observe operands (unfolding heads operands) := by
+  classical
+  let good (inputs : List State) : Prop :=
+    inputs ≠ [] ∧ (∀ operand ∈ inputs, valid operand) ∧
+      ∃ bound, ∀ operand ∈ inputs, HalfSub compare observe bound operand
+  let headOf (input : State) : Menu :=
+    if h : valid input then (exposes input h).choose else .end
+  have headSpec (input : State) (h : valid input) : observe input (headOf input) ∧
+      ((headOf input).alternatives.map Alternative.label).Nodup ∧
+      ∀ alt ∈ (headOf input).alternatives, valid alt.next := by
+    simpa [headOf, h] using (exposes input h).choose_spec
+  have nextHead (inputs : List State) (h : good inputs) :
+      ∃ result, MergeHeads (fun group output => group = output ∧ good output)
+        (inputs.map headOf) result := by
+    obtain ⟨nonempty, allValid, witness, bounds⟩ := h
+    cases inputs with
+    | nil => exact (nonempty rfl).elim
+    | cons first rest =>
+      obtain ⟨witnessHead, _, visible, _, _⟩ := (bounds first List.mem_cons_self).heads
+      have unique : ∀ head ∈ (first :: rest).map headOf, (head.alternatives.map Alternative.label).Nodup := by
+        intro head present
+        obtain ⟨operand, available, rfl⟩ := List.mem_map.mp present
+        exact (headSpec operand (allValid operand available)).2.1
+      have lower : ∀ head ∈ (first :: rest).map headOf,
+          Head.Half (HalfSub compare observe) witnessHead head := by
+        intro head present
+        obtain ⟨operand, available, rfl⟩ := List.mem_map.mp present
+        obtain ⟨left, right, seesLeft, seesRight, le⟩ := (bounds operand available).heads
+        rw [witnessFunctional seesLeft visible, operandFunctional seesRight
+          (headSpec operand (allValid operand available)).1] at le
+        exact le
+      obtain ⟨result, merged⟩ := MergeHeads.of_common (witnessLabels visible) unique lower
+      refine ⟨result, ?_⟩
+      cases result with
+      | «end» => exact merged
+      | choice direction peer firstOut restOut =>
+        obtain ⟨unique, shapes, covers, reflects, branches⟩ := merged
+        refine ⟨unique, shapes, covers, reflects, ?_⟩
+        intro alt present
+        obtain ⟨nonempty, sorts, same, witness, lower⟩ := branches alt present
+        refine ⟨nonempty, sorts, same, ?_, ?_, witness, same ▸ lower⟩
+        · rw [← same]
+          exact fun empty => nonempty (List.map_eq_nil_iff.mp empty)
+        · rw [← same]
+          intro child belongs
+          apply contributor_next_valid (label := alt.label) ?_ belongs
+          intro head present alt offered
+          change head ∈ (first :: rest).map headOf at present
+          obtain ⟨operand, available, rfl⟩ := List.mem_map.mp present
+          exact (headSpec operand (allValid operand available)).2.2 alt offered
+  let heads (inputs : List State) : Head Role Label SortName (List State) :=
+    if h : good inputs then (nextHead inputs h).choose else .end
+  let related (inputs : List State) (result : State) := good inputs ∧ result = unfolding heads inputs
+  have uniqueHeads (inputs : List State) : ((heads inputs).alternatives.map Alternative.label).Nodup := by
+    by_cases h : good inputs
+    · simpa only [heads, dite_eq_left h] using (nextHead inputs h).choose_spec.distinct_labels
+    · simp [heads, h, Head.alternatives]
+  refine ⟨heads, uniqueHeads,
+    FullMerge.coinduct observe related ?_ operands _ ⟨⟨nonempty, allValid, witness, bounds⟩, rfl⟩⟩
+  rintro inputs _ ⟨h, rfl⟩
+  have step : MergeHeads (fun group output => group = output ∧ good output) (inputs.map headOf) (heads inputs) := by
+    simpa [heads, h] using (nextHead inputs h).choose_spec
+  refine ⟨h.1, headOf, _, fun input present => (headSpec input (h.2.1 input present)).1, unfolds heads inputs,
+    step.map_result (unfolding heads) ?_⟩
+  rintro group output ⟨rfl, valid⟩
+  exact ⟨valid, rfl⟩
+
+omit [DecidableEq Label] in
+private theorem Includes.and_of_labels {A B : Type} {p q : A → B → Prop}
+    {left : List (Alternative Label SortName A)} {right : List (Alternative Label SortName B)}
+    (first : Includes p left right) (second : Includes q left right)
+    (unique : (right.map Alternative.label).Nodup) :
+    Includes (fun a b => p a b ∧ q a b) left right := by
+  intro branch present
+  obtain ⟨target, found, label, sorts, next⟩ := first branch present
+  obtain ⟨other, offered, sameLabel, _, follows⟩ := second branch present
+  have same := Alternative.eq_of_label unique offered found (sameLabel.symm.trans label)
+  exact ⟨target, found, label, sorts, next, same ▸ follows⟩
+
+/-- A deterministic, well-formed replacement that is mutually below a
+full merge has the same full-merge derivation. -/
+theorem FullMerge.of_equivalent {observe : Observe Role Label SortName State} {valid : State → Prop}
+    (functional : observe.Functional)
+    (wellFormed : ∀ {state head}, valid state → observe state head →
+      (head.alternatives.map Alternative.label).Nodup ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    {operands : List State} {old new : State} (merged : FullMerge observe operands old)
+    (validNew : valid new) (forward : HalfSub observe observe old new) (back : HalfSub observe observe new old) :
+    FullMerge observe operands new := by
+  let related (inputs : List State) (output : State) := valid output ∧ ∃ original,
+    FullMerge observe inputs original ∧ HalfSub observe observe original output ∧ HalfSub observe observe output original
+  apply FullMerge.coinduct observe related ?_ operands new ⟨validNew, old, merged, forward, back⟩
+  rintro inputs output ⟨validOut, original, merge, le, ge⟩
+  obtain ⟨nonempty, headOf, oldHead, observesInputs, seesOld, grouped⟩ := merge.heads
+  obtain ⟨left, right, seesLeft, seesRight, forward⟩ := le.heads
+  obtain ⟨otherRight, otherLeft, seesOtherRight, seesOtherLeft, back⟩ := ge.heads
+  rw [functional seesLeft seesOld] at forward
+  rw [functional seesOtherLeft seesOld, functional seesOtherRight seesRight] at back
+  have uniqueOld := grouped.distinct_labels
+  obtain ⟨unique, children⟩ := wellFormed validOut seesRight
+  let both (a b : State) := HalfSub observe observe a b ∧ HalfSub observe observe b a
+  have forth : Head.Half both oldHead right := by
+    have opposite := back.reverse_with forward unique
+    cases forward with
+    | «end» => exact .end
+    | send offers receives =>
+      cases opposite with
+      | send alsoOffers alsoReceives =>
+        exact .send (offers.and_of_labels alsoOffers unique) (receives.and_of_labels alsoReceives uniqueOld)
+    | receive receives =>
+      cases opposite with
+      | receive alsoReceives => exact .receive (receives.and_of_labels alsoReceives uniqueOld)
+  have strengthened := forth.with_target_invariant children
+  refine ⟨nonempty, headOf, right, observesInputs, seesRight,
+    grouped.replace_result unique strengthened (strengthened.reverse_with back uniqueOld) ?_⟩
+  intro group a b mergedChild half
+  exact ⟨half.1, a, mergedChild, half.2.1, half.2.2⟩
 
 /-- A full merge is a lower bound of every operand under half subtyping. -/
 theorem FullMerge.lower {observe : Observe Role Label SortName State}

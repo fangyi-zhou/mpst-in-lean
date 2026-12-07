@@ -35,19 +35,22 @@ theorem Follows.of_bisimilar {left : Observe Role Label SortName A} {right : Obs
     obtain ⟨after, moved, keeps⟩ := covers.cover_step moves
     exact .inr ⟨action, after, step, ⟨_, atLast, moved⟩, next, keeps, remaining⟩
 
-/-- The syntax-independent finite graph has the same observations as
-its history-indexed tree. -/
-theorem graph_bisimilar_unfolding (graph : Graph Role Label SortName) (state : graph.State) :
-    Bisimilar graph.observe Tree.observes state (Tree.ofHeads graph.head state) := by
-  let related (source : graph.State) (target : BranchTree) := target = Tree.ofHeads graph.head source
+/-- A total head coalgebra has the same observations as its unfolded tree. -/
+theorem Tree.ofHeads_bisimilar (heads : A → Head Role Label SortName A) (state : A) :
+    Bisimilar (fun source visible => heads source = visible) Tree.observes state (Tree.ofHeads heads state) := by
+  let related (source : A) (target : BranchTree) := target = Tree.ofHeads heads source
   refine ⟨related, rfl, ?_⟩
   rintro state tree agrees
-  change tree = Tree.ofHeads graph.head state at agrees
+  change tree = Tree.ofHeads heads state at agrees
   subst tree
-  refine ⟨graph.head state, (graph.head state).map (Tree.ofHeads graph.head),
-    rfl, Tree.head_ofHeads graph.head state, ?_, ?_⟩
-  · exact (graph.head state).half_map (Tree.ofHeads graph.head) (fun _ => rfl)
-  · exact (graph.head state).map_half (Tree.ofHeads graph.head) (fun _ => rfl)
+  refine ⟨heads state, (heads state).map (Tree.ofHeads heads),
+    rfl, Tree.head_ofHeads heads state, ?_, ?_⟩
+  · exact (heads state).half_map (Tree.ofHeads heads) (fun _ => rfl)
+  · exact (heads state).map_half (Tree.ofHeads heads) (fun _ => rfl)
+
+theorem graph_bisimilar_unfolding (graph : Graph Role Label SortName) (state : graph.State) :
+    Bisimilar graph.observe Tree.observes state (Tree.ofHeads graph.head state) :=
+  Tree.ofHeads_bisimilar graph.head state
 
 theorem reify_bisimilar_unfolding (graph : Graph Role Label SortName) (state : graph.State) :
     Bisimilar observes Tree.observes (graph.reify state) (Tree.ofHeads graph.head state) :=

@@ -283,9 +283,11 @@
 
 271. Prove the participant-depth bound of Lemma 4 for global steps and runs by other roles. Prove that absent and inactive participants cannot reappear.
 
+280. Prove that executable graph merges and the subset states of full projection denote the journal's coinductive full merge.
+
 ## To do
 
-260. Relate the existing validated endpoint projection to the journal's coinductive full-merge projection.
+260. Lift validated source projections to the journal's projection relation using the graph merge correspondence.
 263. Reconstruct residual subtyping from finite output contexts, construct input contexts, and lift those contexts to the global reduction rules.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.

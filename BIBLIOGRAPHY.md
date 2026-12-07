@@ -285,6 +285,7 @@
   [Lean en-route message depth and its transition bound](Mpst/Scoped/AsyncAssociationMessageDepth.lean) ·
   [Lean participant depths, transition bounds, and balancedness](Mpst/Scoped/AsyncAssociationBalanced.lean) ·
   [Lean coinductive full merge](Mpst/Scoped/CoinductiveMerge.lean) ·
+  [Lean correspondence with executable graph merge](Mpst/Scoped/CoinductiveGraphMerge.lean) ·
   [Lean journal endpoint and queue projection](Mpst/Scoped/AsyncAssociationProjection.lean) ·
   [Lean projection examples](examples/AsyncAssociation/Projection.lean) ·
   [Lean typing contexts and transitions](Mpst/Scoped/AsyncAssociationContext.lean) ·

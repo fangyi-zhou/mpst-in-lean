@@ -5,6 +5,7 @@ import Mpst.Scoped.AsyncAssociationQueues
 import Mpst.Scoped.AsyncAssociationCounting
 import Mpst.Scoped.AsyncAssociationBalanced
 import Mpst.Scoped.AsyncAssociationProjection
+import Mpst.Scoped.CoinductiveGraphMerge
 import Mpst.Scoped.AsyncAssociationLocalSubtyping
 import Mpst.Scoped.AsyncAssociation
 import Mpst.Scoped.AsyncAssociationInversion
