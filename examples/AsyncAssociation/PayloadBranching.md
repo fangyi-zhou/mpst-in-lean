@@ -1,0 +1,42 @@
+# Payload subsorting across global branches
+
+Theorem 11 can fail even when the typing context contains exactly the roles
+of the global type. Take a ground subsorting preorder with distinct sorts
+`int <: real` and the following finite protocol.
+
+```text
+A → P {
+  L(int). A → B: L(int). P → B: Result(int). end,
+  R(int). A → B: R(int). P → B: Result(real). end
+}
+```
+
+Role (B) learns the branch from (A) before receiving `Result`, so its
+two projections merge on the distinct receive labels `L` and `R).
+Role (P)'s projection and its optimized local type are as follows.
+
+```text
+Projected   A?{ L(int). B!Result(int). end, R(int). B!Result(real). end }
+Optimized   B!Result(int). A?{ L(int). end, R(int). end }
+```
+
+The optimized endpoint is an asynchronous subtype. Each single-input
+pruning of the projection selects either `L` or `R`. The optimized
+output can cross that input, and `int` subsorts both declared output
+payloads. The other endpoints are unchanged and all queues start empty.
+The context can therefore send `Result(int)` immediately.
+[Journal manuscript, Definitions 4–6 and 9](https://arxiv.org/html/2505.17676v4)
+
+The only global rule that could advance (P)'s send under the first
+unresolved choice is GR-Ctx-I. It requires one identical transition label
+in every branch. The left branch can send `Result(int)` and the right
+branch can send `Result(real)`. Because (P) is the receiver of the
+outer choice, the sender's branch-discarding rule does not apply.
+Definition 6 can compare the local label with either global label, but
+Definition 7 derives neither label from the whole global type.
+[Journal manuscript, Definition 7 and Theorem 11](https://arxiv.org/html/2505.17676v4)
+
+Lean proves well-formedness, all three projections, the worker's subtyping
+judgment, association with the idle-entry condition, and the local step.
+It then rules out every matching global step, before any residual
+association obligation arises. [Checked counterexample](PayloadBranching.lean)

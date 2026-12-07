@@ -292,6 +292,7 @@
   [Lean pathwise subtyping inversion](Mpst/Scoped/AsyncAssociationInversion.lean) ·
   [Lean finite contexts for selected outputs](Mpst/Scoped/AsyncAssociationOutputContext.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
+  [Counterexample to completeness with branch-dependent payload sorts](examples/AsyncAssociation/PayloadBranching.md) ·
   [Lean queue and action subtyping](Mpst/Scoped/AsyncAssociationSubsort.lean) ·
   [Lean SISO refinement and local subtyping with payload variance](Mpst/Scoped/AsyncAssociationLocalSubtyping.lean) ·
   [Relation to the regular-witness counterexample](examples/AsyncPreciseness/NonregularOutput.md#the-later-top-down-result)

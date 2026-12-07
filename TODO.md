@@ -276,13 +276,15 @@
 
 274. Prove pathwise input and selected-output inversion with payload variance, including legal reference prefixes and residual paths. Check the counterexample to a common retained output context in Lemma 16(1).
 275. Construct a finite output context for a selected send under asynchronous subtyping and prove that it supplies a matching path in every single-input pruning.
+276. Check that the journal's completeness claim still fails with exactly the protocol's roles when an anticipated send has different payload types across retained branches. Show recursion-free journal terms are balanced.
 
 ## To do
 
 271. Define en-route message depth and establish the participant-depth and message-depth estimates of Lemma 4.
 260. Relate the existing validated endpoint projection to the journal's coinductive full-merge projection.
 263. Reconstruct residual subtyping from finite output contexts, construct input contexts, and lift those contexts to the global reduction rules.
-264. Prove completeness for contexts whose additional entries are idle, including action comparison and association of residual states.
+277. Specify variance-aware global transitions that admit a common subsort across branches. Verify equality conservativity, the FIFO invariants, and the payload-branching example.
+264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
 267. Transfer safety, deadlock-freedom, and fair liveness to associated contexts under asynchronous subtyping.

@@ -26,5 +26,7 @@ The Lean development keeps Definition 21 as `Associated` and expresses an
 additional condition as `IdleOutside`. It allows an extra role to remain in
 the context with an empty queue and a terminated endpoint. Under that
 condition, every context step acts on a role of the current global type. This
-is the scope condition for the correspondence proof.
-[Lean association definitions](../../Mpst/Scoped/AsyncAssociation.lean)
+addresses the domain condition. The printed completeness statement also
+fails with exactly the protocol's roles when branch payloads differ.
+[Lean association definitions](../../Mpst/Scoped/AsyncAssociation.lean) ·
+[Payload subsorting counterexample](PayloadBranching.md)

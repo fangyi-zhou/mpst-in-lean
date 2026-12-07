@@ -128,4 +128,99 @@ theorem balancedPlus_initial_iff {global : Scoped.Global Role Label SortName 0} 
     BalancedPlus (initial global) ↔ Balanced (initial global) :=
   ⟨And.left, fun balanced => ⟨balanced, fun channel => ⟨0, count_initial channel global⟩⟩⟩
 
+section RecursionFree
+
+omit [DecidableEq Role]
+
+mutual
+  /-- Closed recursion-free journal terms, including their singleton pending choices. -/
+  inductive FiniteRuntime : Runtime 0 → Prop where
+    | end : FiniteRuntime .end
+    | ready : FiniteRuntime first → FiniteRuntimeMenu rest →
+        FiniteRuntime (.branch (.ready channel) label sorts first rest)
+    | pending : FiniteRuntime next →
+        FiniteRuntime (.branch (.pending channel 0) label sorts next .nil)
+
+  inductive FiniteRuntimeMenu : Menu 0 → Prop where
+    | nil : FiniteRuntimeMenu .nil
+    | cons : FiniteRuntime next → FiniteRuntimeMenu rest → FiniteRuntimeMenu (.cons label sorts next rest)
+end
+
+theorem FiniteRuntimeMenu.at {menu : Menu 0} {label : Label} {sorts : List SortName}
+    {next : Runtime 0} {index : Nat} (finite : FiniteRuntimeMenu menu) (picked : At label sorts next index menu) :
+    FiniteRuntime next := by
+  induction picked with
+  | here => cases finite; assumption
+  | there _ ih =>
+    cases finite with
+    | cons _ rest => exact ih rest
+
+theorem FiniteRuntime.step {event : Event Role Label SortName} {before after : Runtime 0}
+    (finite : FiniteRuntime before) (moved : Step event before after) : FiniteRuntime after := by
+  refine Step.rec
+    (motive_1 := fun _ before after _ => FiniteRuntime before → FiniteRuntime after)
+    (motive_2 := fun _ _ before after _ => FiniteRuntimeMenu before → FiniteRuntimeMenu after)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ moved finite
+  · intro _ _ _ _ _ _ _ chosen current
+    cases current with
+    | ready first rest => exact .pending ((FiniteRuntimeMenu.cons first rest).at chosen)
+  · intro _ _ current
+    cases current with
+    | pending next => exact next
+  · intro _ _ _ _ _ current
+    cases current
+  · intro _ _ _ _ _ _ _ _ _ _ ih current
+    cases current with
+    | ready first rest =>
+      cases ih (.cons first rest) with
+      | cons first rest => exact .ready first rest
+  · intro _ _ _ _ _ _ _ _ _ _ _ _ _ ih current
+    cases current with
+    | ready first rest =>
+      cases ih (.cons first rest) with
+      | cons first rest => exact .ready first rest
+  · intro _ _ _ _ _ _ _ _ ih current
+    cases current with
+    | pending next => exact .pending (ih next)
+  · intro _ _ _
+    exact .nil
+  · intro _ _ _ _ _ _ _ _ _ _ first rest current
+    cases current with
+    | cons next tail => exact .cons (first next) (rest tail)
+  · intro _ _ _ _ _ _ _ ih current
+    cases current with
+    | cons _ tail => exact ih tail
+
+theorem FiniteRuntime.run {trace : List (Event Role Label SortName)} {before after : Runtime 0}
+    (finite : FiniteRuntime before) (walk : Run Step trace before after) : FiniteRuntime after := by
+  induction walk with
+  | empty => exact finite
+  | cons first _ ih => exact ih (finite.step first)
+
+end RecursionFree
+
+theorem FiniteRuntime.depth_exists {state : Runtime 0} (finite : FiniteRuntime state) (role : Role) :
+    ∃ amount, participantDepth role state = some amount := by
+  refine FiniteRuntime.rec
+    (motive_1 := fun state _ => ∃ amount, participantDepth role state = some amount)
+    (motive_2 := fun branches _ => ∃ amount, maxParticipantDepth role branches = some amount)
+    ?_ ?_ ?_ ?_ ?_ finite
+  · exact ⟨1, rfl⟩
+  · rintro _ _ _ _ _ _ _ ⟨first, head⟩ ⟨rest, tail⟩
+    unfold participantDepth
+    split
+    · exact ⟨1, rfl⟩
+    · exact ⟨max first rest + 1, by simp [head, tail]⟩
+  · rintro _ _ _ _ _ ⟨amount, counted⟩
+    unfold participantDepth
+    split
+    · exact ⟨1, rfl⟩
+    · exact ⟨amount + 1, by simp [counted]⟩
+  · exact ⟨0, rfl⟩
+  · rintro _ _ _ _ _ _ ⟨first, head⟩ ⟨rest, tail⟩
+    exact ⟨max first rest, by simp [maxParticipantDepth, head, tail]⟩
+
+theorem FiniteRuntime.balanced {state : Runtime 0} (finite : FiniteRuntime state) : Balanced state :=
+  fun walk role _ => (finite.run walk).depth_exists role
+
 end Mpst.Scoped.Async.Association
