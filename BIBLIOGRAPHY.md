@@ -283,7 +283,7 @@
   [Lean FIFO projection along journal runs](Mpst/Scoped/AsyncAssociationQueueProjection.lean) ·
   [Lean en-route counts](Mpst/Scoped/AsyncAssociationCounting.lean) ·
   [Lean en-route message depth and its transition bound](Mpst/Scoped/AsyncAssociationMessageDepth.lean) ·
-  [Lean participant depths and balancedness](Mpst/Scoped/AsyncAssociationBalanced.lean) ·
+  [Lean participant depths, transition bounds, and balancedness](Mpst/Scoped/AsyncAssociationBalanced.lean) ·
   [Lean coinductive full merge](Mpst/Scoped/CoinductiveMerge.lean) ·
   [Lean journal endpoint and queue projection](Mpst/Scoped/AsyncAssociationProjection.lean) ·
   [Lean projection examples](examples/AsyncAssociation/Projection.lean) ·

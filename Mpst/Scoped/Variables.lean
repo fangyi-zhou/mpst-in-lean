@@ -65,7 +65,7 @@ private theorem usesVar_liftSubstitution {source target : Nat}
   | succ index => simp [liftSubstitution, usesVar_rename_succ_zero, Fin.succ_ne_zero]
 
 mutual
-  private theorem Term.usesVar_substitute_iff :
+  theorem Term.usesVar_substitute_iff :
       ∀ {source target : Nat} (term : Term Guard Label SortName source)
       (sigma : Fin source → Term Guard Label SortName target) (wanted : Fin target),
       (term.substitute sigma).usesVar wanted = true ↔

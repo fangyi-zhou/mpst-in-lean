@@ -281,9 +281,10 @@
 278. Invert context receives to identify the actual FIFO payload and a corresponding message in the sender's projection. Prove idle extra roles cannot supply received messages.
 279. Define en-route message depth, prove it exists when the channel count is positive, and prove the en-route message bound of Lemma 4 for both global transition systems.
 
+271. Prove the participant-depth bound of Lemma 4 for global steps and runs by other roles. Prove that absent and inactive participants cannot reappear.
+
 ## To do
 
-271. Prove the participant-depth estimate of Lemma 4 and use it with message depth to guide fair progress.
 260. Relate the existing validated endpoint projection to the journal's coinductive full-merge projection.
 263. Reconstruct residual subtyping from finite output contexts, construct input contexts, and lift those contexts to the global reduction rules.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.

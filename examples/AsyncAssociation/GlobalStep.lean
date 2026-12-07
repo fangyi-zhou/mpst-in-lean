@@ -114,4 +114,11 @@ example : ∃ depth, messageDepth (Global.channel data) (pending data (.end : Ru
   · exact .inr (by decide)
   · decide
 
+example : participantDepth 2 twoPending = some 2 := by decide
+
+example : ∃ depth, participantDepth 2 (pending data (.end : Runtime)) = some depth ∧ depth ≤ 2 := by
+  apply participantDepth_step (accepts := Eq) (event := ⟨.receive, control "Left"⟩) (before := twoPending) .receive
+  · decide
+  · decide
+
 end Mpst.Examples.AsyncAssociation
