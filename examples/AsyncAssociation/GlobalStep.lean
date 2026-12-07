@@ -104,4 +104,14 @@ example : (∀ role : Fin 3, participantDepth role (ready setup unbalancedLoop) 
   rw [unbounded] at finite
   cases finite
 
+private def twoPending : Runtime :=
+  pending (control "Left") (pending data .end)
+
+example : messageDepth (Global.channel data) twoPending = some 2 := by decide
+
+example : ∃ depth, messageDepth (Global.channel data) (pending data (.end : Runtime)) = some depth ∧ depth ≤ 2 := by
+  apply messageDepth_step (accepts := Eq) (event := ⟨.receive, control "Left"⟩) (before := twoPending) .receive
+  · exact .inr (by decide)
+  · decide
+
 end Mpst.Examples.AsyncAssociation

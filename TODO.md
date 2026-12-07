@@ -279,10 +279,11 @@
 276. Check that the journal's completeness claim still fails with exactly the protocol's roles when an anticipated send has different payload types across retained branches. Show recursion-free journal terms are balanced.
 277. Add variance-aware global sends, prove conservativity at equality payloads, generalize the FIFO and count invariants, and check that the payload-branching example matches the local send and preserves association.
 278. Invert context receives to identify the actual FIFO payload and a corresponding message in the sender's projection. Prove idle extra roles cannot supply received messages.
+279. Define en-route message depth, prove it exists when the channel count is positive, and prove the en-route message bound of Lemma 4 for both global transition systems.
 
 ## To do
 
-271. Define en-route message depth and establish the participant-depth and message-depth estimates of Lemma 4.
+271. Prove the participant-depth estimate of Lemma 4 and use it with message depth to guide fair progress.
 260. Relate the existing validated endpoint projection to the journal's coinductive full-merge projection.
 263. Reconstruct residual subtyping from finite output contexts, construct input contexts, and lift those contexts to the global reduction rules.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.

@@ -1,7 +1,10 @@
 import Mpst.Scoped.AsyncAssociationQueueProjection
+import Mpst.Scoped.AsyncAssociationMessageDepth
 import Mpst.Scoped.Variables
 
 namespace Mpst.Scoped.Async.Association
+
+open OptionalDepth (maxDepth)
 
 variable {Role Label SortName : Type}
 variable {accepts : List SortName → List SortName → Prop}
@@ -131,16 +134,20 @@ mutual
       simp only [Branches.substitute, countAt, onRest]
 end
 
+private theorem count_mu_body {depth : Nat} {tracked : Channel Role} {body : Runtime (depth + 1)}
+    {amount : Nat} (defined : count tracked (.mu body) = some amount) :
+    count tracked body = some amount := by
+  cases counted : count tracked body with
+  | none => simp [count, counted] at defined
+  | some inside =>
+    simp only [count, counted] at defined
+    change (if body.usesVar 0 && inside != 0 then none else some inside) = _ at defined
+    split at defined <;> simp_all
+
 private theorem count_unfold {depth : Nat} {tracked : Channel Role} {body : Runtime (depth + 1)} {amount : Nat}
     (defined : count tracked (.mu body) = some amount) :
     count tracked body.unfold = some amount := by
-  have countedBody : count tracked body = some amount := by
-    cases counted : count tracked body with
-    | none => simp [count, counted] at defined
-    | some inside =>
-      simp only [count, counted] at defined
-      change (if body.usesVar 0 && inside != 0 then none else some inside) = _ at defined
-      split at defined <;> simp_all
+  have countedBody := count_mu_body defined
   unfold Term.unfold
   rw [count_substitute tracked, countedBody]
   intro index used
@@ -220,6 +227,65 @@ private theorem count_ready_iff {depth amount : Nat} {tracked channel : Channel 
         cases impossible
       · rintro ⟨empty, rfl, agrees⟩
         exact (mismatch ⟨empty, agrees⟩).elim
+
+private theorem count_map_add_zero {amount : Nat} {value : Option Nat} :
+    value.map (fun n => n + 0) = some amount → value = some amount := by
+  simp
+
+mutual
+  /-- A positive, defined en-route count guarantees a finite bound to the
+  first pending message on every branch. -/
+  theorem messageDepth_of_positive_count (tracked : Channel Role) :
+      ∀ {depth : Nat} (term : Runtime depth) {amount : Nat},
+        0 < amount → count tracked term = some amount → ∃ bound, messageDepth tracked term = some bound
+    | _, .end, _, positive, counted => by
+      have empty : 0 = _ := Option.some.inj counted
+      omega
+    | _, .var _, _, positive, counted => by
+      have empty : 0 = _ := Option.some.inj counted
+      omega
+    | _, .mu body, _, positive, counted =>
+      messageDepth_of_positive_count tracked body positive (count_mu_body counted)
+    | _, .branch (.ready _) _ _ first rest, _, positive, counted => by
+      obtain ⟨_, agrees⟩ := count_ready_iff.mp counted
+      obtain ⟨head, tail⟩ := countAgrees_cons.mp agrees
+      obtain ⟨firstDepth, firstBound⟩ := messageDepth_of_positive_count tracked first positive head
+      obtain ⟨restDepth, restBound⟩ := maxMessageDepth_of_positive_count tracked rest positive tail
+      exact ⟨max firstDepth restDepth + 1, by simp [messageDepth, maxDepth, firstBound, restBound]⟩
+    | _, .branch (.pending channel 0) _ _ first _, _, positive, counted => by
+      by_cases same : tracked = channel
+      · exact ⟨1, by simp [messageDepth, same]⟩
+      · have deeper : count tracked first = some _ := count_map_add_zero (by simpa only [count, ite_eq_right same] using counted)
+        obtain ⟨bound, defined⟩ := messageDepth_of_positive_count tracked first positive deeper
+        exact ⟨bound + 1, by simp [messageDepth, same, defined]⟩
+    | _, .branch (.pending channel (index + 1)) _ _ _ rest, _, positive, counted => by
+      by_cases same : tracked = channel
+      · exact ⟨1, by simp [messageDepth, same]⟩
+      · have deeper : countAt tracked index rest = some _ := count_map_add_zero (by
+          simpa only [count, ite_eq_right same] using counted)
+        obtain ⟨bound, defined⟩ := messageDepthAt_of_positive_count tracked index rest positive deeper
+        exact ⟨bound + 1, by simp [messageDepth, same, defined]⟩
+
+  private theorem maxMessageDepth_of_positive_count (tracked : Channel Role) :
+      ∀ {depth : Nat} (rest : Menu depth) {amount : Nat},
+        0 < amount → countAgrees tracked amount rest = true →
+        ∃ bound, maxMessageDepth tracked rest = some bound
+    | _, .nil, _, _, _ => ⟨0, rfl⟩
+    | _, .cons _ _ first rest, _, positive, agrees => by
+      obtain ⟨firstCount, restCount⟩ := countAgrees_cons.mp agrees
+      obtain ⟨firstDepth, firstBound⟩ := messageDepth_of_positive_count tracked first positive firstCount
+      obtain ⟨restDepth, restBound⟩ := maxMessageDepth_of_positive_count tracked rest positive restCount
+      exact ⟨max firstDepth restDepth, by simp [maxMessageDepth, maxDepth, firstBound, restBound]⟩
+
+  private theorem messageDepthAt_of_positive_count (tracked : Channel Role) :
+      ∀ {depth : Nat} (index : Nat) (rest : Menu depth) {amount : Nat},
+        0 < amount → countAt tracked index rest = some amount → ∃ bound, messageDepthAt tracked index rest = some bound
+    | _, _, .nil, _, _, counted => by cases counted
+    | _, 0, .cons _ _ first _, _, positive, counted =>
+      messageDepth_of_positive_count tracked first positive counted
+    | _, index + 1, .cons _ _ _ rest, _, positive, counted =>
+      messageDepthAt_of_positive_count tracked index rest positive counted
+end
 
 /-- Update the count on the channel named by an event. A receive requires
 a positive source count, which is proved by `count_step`. -/
