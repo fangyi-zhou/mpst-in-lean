@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociation
+import Mpst.Scoped.AsyncAssociationReceive
 import Mpst.Scoped.AsyncAssociationOutputContext
 
 namespace Mpst.Examples.AsyncAssociation.PayloadBranching
@@ -502,5 +502,34 @@ theorem variance_aware_example :
       ContextStep Subsort Local.observes early sourceContext residualContext ∧
       AssociatedContext Subsort Local.observes Local.observes afterEarlySend residualContext :=
   ⟨variance_step, early_step, associated_after_repair⟩
+
+/-- The projected Result is consumable while both control branches remain
+unresolved. At the receiver the Result lies under an input from the controller. -/
+theorem repaired_protocol_can_receive_early :
+    ∃ residual, SubsortedStep Subsort ⟨.receive, message [.int]⟩ afterEarlySend residual := by
+  have reaches : Local.Async.InputContext Local.observes worker
+      (fun label sorts => label = "Result" ∧ sorts = [.int]) consumerNarrow := by
+    have resultContext : Local.Async.InputContext Local.observes worker
+        (fun label sorts => label = "Result" ∧ sorts = [.int]) (consumerResult .int) := by
+      apply Local.Async.InputContext.target
+        (show Local.observes (consumerResult .int) (.choice .receive worker ⟨"Result", [.int], .end⟩ []) from
+          ⟨_, .branch, rfl⟩)
+      intro alt present
+      obtain rfl := List.mem_singleton.mp present
+      exact ⟨rfl, rfl⟩
+    apply Local.Async.InputContext.earlier (other := controller) (by decide)
+      (show Local.observes consumerNarrow (.choice .receive controller
+        ⟨"L", [.int], consumerResult .int⟩ [⟨"R", [.int], consumerResult .int⟩]) from ⟨_, .branch, rfl⟩)
+    intro alt present
+    rcases List.mem_cons.mp present with rfl | later
+    · exact resultContext
+    · obtain rfl := List.mem_singleton.mp later
+      exact resultContext
+  have fifo : Scoped.Async.ChannelProjection early.channel afterEarlySend [("Result", [.int])] := by
+    simpa [after, early, Scoped.Async.Event.toCfsm, message] using variance_aware_send_projects_fifo.2 early.channel
+  obtain ⟨residual, moved, _⟩ :=
+    consumer_projects_after.receive_of_fifo_head (sendPayload := PayloadSubsort Subsort)
+      Local.observes_functional fifo reaches
+  exact ⟨_, moved⟩
 
 end Mpst.Examples.AsyncAssociation.PayloadBranching

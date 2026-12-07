@@ -7,6 +7,44 @@ variable {Role Label SortName A B C : Type}
 local notation "Act" => Action Role Label SortName
 local notation "Linear" => Path (Action Role Label SortName)
 
+theorem _root_.Mpst.Scoped.Local.Head.Step.in_choice {State : Type} {event : Act} {after : State}
+    {direction : Direction} {other : Role} {first : Alternative Label SortName State}
+    {rest : List (Alternative Label SortName State)}
+    (step : Head.Step event.direction event.peer event.label event.sorts (.choice direction other first rest) after) :
+    event.direction = direction ∧ event.peer = other ∧
+      (⟨event.label, event.sorts, after⟩ : Alternative Label SortName State) ∈ first :: rest := by
+  cases event
+  cases step with
+  | choose member => exact ⟨rfl, rfl, member⟩
+
+theorem _root_.Mpst.Scoped.Local.Head.Step.of_mapped_head {Source Target : Type} (map : Source → Target)
+    {head : Head Role Label SortName Source} {action : Act} {after : Target}
+    (moved : Head.Step action.direction action.peer action.label action.sorts (head.map map) after) :
+    ∃ original, Head.Step action.direction action.peer action.label action.sorts head original ∧ map original = after := by
+  cases head with
+  | «end» =>
+    change Head.Step _ _ _ _ .end _ at moved
+    cases moved
+  | choice direction other first rest =>
+    obtain ⟨sameDirection, samePeer, member⟩ := moved.in_choice
+    change _ ∈ (first :: rest).map (Alternative.map map) at member
+    obtain ⟨⟨originalLabel, originalSorts, originalNext⟩, present, same⟩ := List.mem_map.mp member
+    obtain ⟨sameLabel, sameSorts, sameNext⟩ := Alternative.mk.inj same
+    rw [sameDirection, samePeer, ← sameLabel, ← sameSorts]
+    exact ⟨originalNext, .choose present, sameNext⟩
+
+theorem Tree.step_from_unfolding {Seed : Type} {heads : Seed → Head Role Label SortName Seed}
+    {start : Seed} {action : Act} {after : Tree Role Label SortName}
+    (step : ObservedStep Tree.observes action.direction action.peer action.label action.sorts
+      (Tree.ofHeads heads start) after) :
+    ∃ next, Head.Step action.direction action.peer action.label action.sorts (heads start) next ∧
+      Tree.ofHeads heads next = after := by
+  obtain ⟨head, seen, move⟩ := step
+  change (Tree.ofHeads heads start).head = head at seen
+  rw [Tree.head_ofHeads] at seen
+  subst head
+  exact move.of_mapped_head (Tree.ofHeads heads)
+
 theorem Pruning.Menu.map_right {related : A → B → Prop} {after : A → C → Prop}
     {source : List (Alternative Label SortName A)} {target : List (Alternative Label SortName B)}
     (menu : Pruning.Menu related source target) (lift : B → C)

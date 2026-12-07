@@ -47,16 +47,6 @@ private theorem OutputContext.of_match {action : Act} {state after : A}
   cases step with
   | choose member => exact .output seen member hl sortsCompared
 
-private theorem step_in_choice {State : Type} {event : Act} {after : State}
-    {direction : Direction} {other : Role} {first : Alternative Label SortName State}
-    {rest : List (Alternative Label SortName State)}
-    (step : Head.Step event.direction event.peer event.label event.sorts (.choice direction other first rest) after) :
-    event.direction = direction ∧ event.peer = other ∧
-      (⟨event.label, event.sorts, after⟩ : Alternative Label SortName State) ∈ first :: rest := by
-  cases event
-  cases step with
-  | choose member => exact ⟨rfl, rfl, member⟩
-
 /-- Every single-input pruning retains a finite path to the output
 requested by a finite output context. -/
 theorem OutputContext.matches_pruning {state : A} {tree : Tree Role Label SortName}
@@ -134,7 +124,7 @@ private theorem search_head {valid : A → Prop}
         obtain rfl := List.mem_singleton.mp member
         exact ⟨alt, present, rfl, rfl, rfl⟩
       · intro action after moved active _
-        have member := (step_in_choice moved).2.2
+        have member := (moved.in_choice).2.2
         have same : after = next := congrArg Alternative.next (List.mem_singleton.mp member)
         rw [same]
         exact active
@@ -151,7 +141,7 @@ private theorem search_head {valid : A → Prop}
       refine ⟨.choice .send other first rest, .choice .send other (map first) (rest.map map), seen,
         .retain (by decide) (Pruning.Menu.map_children child _ child_source), ?_⟩
       intro action after moved active legal
-      obtain ⟨direction, recipient, member⟩ := step_in_choice moved
+      obtain ⟨direction, recipient, member⟩ := moved.in_choice
       change _ ∈ (first :: rest).map map at member
       obtain ⟨original, present, matching⟩ := List.mem_map.mp member
       have same : child original = after := congrArg Alternative.next matching
@@ -160,34 +150,6 @@ private theorem search_head {valid : A → Prop}
       have away : peer ≠ other := legal.resolve_left (by decide)
       simp only [← same, child, dite_eq_left present]
       exact Bool.and_eq_true_iff.mpr ⟨active, decide_eq_true away⟩
-
-private theorem step_of_mapped_head {Source Target : Type} (map : Source → Target)
-    {head : Head Role Label SortName Source} {action : Act} {after : Target}
-    (moved : Head.Step action.direction action.peer action.label action.sorts (head.map map) after) :
-    ∃ original, Head.Step action.direction action.peer action.label action.sorts head original ∧ map original = after := by
-  cases head with
-  | «end» =>
-    change Head.Step _ _ _ _ .end _ at moved
-    cases moved
-  | choice direction other first rest =>
-    obtain ⟨sameDirection, samePeer, member⟩ := step_in_choice moved
-    change _ ∈ (first :: rest).map (Alternative.map map) at member
-    obtain ⟨⟨originalLabel, originalSorts, originalNext⟩, present, same⟩ := List.mem_map.mp member
-    obtain ⟨sameLabel, sameSorts, sameNext⟩ := Alternative.mk.inj same
-    rw [sameDirection, samePeer, ← sameLabel, ← sameSorts]
-    exact ⟨originalNext, .choose present, sameNext⟩
-
-private theorem step_from_unfolding {Seed : Type} {heads : Seed → Head Role Label SortName Seed}
-    {start : Seed} {action : Act} {after : Tree Role Label SortName}
-    (step : ObservedStep Tree.observes action.direction action.peer action.label action.sorts
-      (Tree.ofHeads heads start) after) :
-    ∃ next, Head.Step action.direction action.peer action.label action.sorts (heads start) next ∧
-      Tree.ofHeads heads next = after := by
-  obtain ⟨head, seen, move⟩ := step
-  change (Tree.ofHeads heads start).head = head at seen
-  rw [Tree.head_ofHeads] at seen
-  subst head
-  exact step_of_mapped_head (Tree.ofHeads heads) move
 
 /-- A selected output of an asynchronous subtype has a finite matching
 reference context. A search with no such context produces a single-input
@@ -234,14 +196,14 @@ theorem OutputContext.of_selected_send {Left : Type}
     | nil =>
       cases steps with
       | cons moved _ =>
-        obtain ⟨_, selected, _⟩ := step_from_unfolding moved
+        obtain ⟨_, selected, _⟩ := Tree.step_from_unfolding moved
         obtain ⟨_, exposed, policy, _⟩ := specification seed
         obtain ⟨_, original, _⟩ := policy.back_step selected
         exact seed.failure active (OutputContext.of_match subsort observe peer label sorts compared ⟨_, exposed, original⟩)
     | cons action rest ih =>
       cases steps with
       | cons moved suffix =>
-        obtain ⟨next, selected, rfl⟩ := step_from_unfolding moved
+        obtain ⟨next, selected, rfl⟩ := Tree.step_from_unfolding moved
         obtain ⟨_, _, _, continues⟩ := specification seed
         exact ih suffix (continues action next selected active (overtakes _ List.mem_cons_self))
           (fun prior member => overtakes prior (List.mem_cons_of_mem _ member))

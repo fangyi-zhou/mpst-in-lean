@@ -113,7 +113,8 @@ theorem RefinesSubsort.reference_steps {observe : Observe Role Label SortName B}
       action.Subsort subsort matched ∧ (∀ prior ∈ skipped, action.CanOvertake prior) ∧
       FollowTrace observe (skipped ++ [matched]) source residual ∧
       Prunes .receive observe residual rightResidual ∧ Follows Tree.observes rightResidual rightTail ∧
-      RefinesSubsort subsort leftTail (.prepend skipped rightTail) := by
+      RefinesSubsort subsort leftTail (.prepend skipped rightTail) ∧
+      FollowTrace Tree.observes (skipped ++ [matched]) tree rightResidual := by
   obtain ⟨matched, skipped, rightTail, rfl, compared, legal, continues⟩ := related.invert_head subsort
   have split := Path.prepend_append skipped [matched] rightTail
   have followsPrefix : Follows Tree.observes tree (Path.prepend (skipped ++ [matched]) rightTail) :=
@@ -121,7 +122,7 @@ theorem RefinesSubsort.reference_steps {observe : Observe Role Label SortName B}
   obtain ⟨cut, steps, followsRight⟩ := Follows.split_prefix followsPrefix
   obtain ⟨residual, sourceSteps, prunedResidual⟩ := pruned.back_followTrace steps
   exact ⟨matched, skipped, rightTail, residual, cut, compared, legal,
-    sourceSteps, prunedResidual, followsRight, continues⟩
+    sourceSteps, prunedResidual, followsRight, continues, steps⟩
 
 /-- Invert one selected output against an arbitrary SI pruning of its
 supertype. Matching yields a finite prefix of legal overtaken actions and
@@ -143,7 +144,7 @@ theorem AsyncSubSubsort.invert_send {left : Observe Role Label SortName A} {righ
     typed _ (Prunes.select_head sends prunedNext) rightTree prunedReference
   obtain ⟨leftTail, rfl, followsLeft⟩ := Follows.singleton_head Tree.observes_functional (Tree.head_graft _) followsSelected
   obtain ⟨matched, skipped, rightTail, residual, cut, compared, legal, sourceSteps,
-    prunedResidual, followsRight, continues⟩ := related.reference_steps subsort prunedReference followsReference
+    prunedResidual, followsRight, continues, _⟩ := related.reference_steps subsort prunedReference followsReference
   exact ⟨matched, skipped, leftTail, rightTail, residual, cut, compared, legal,
     sourceSteps, prunedResidual, followsRight, followsLeft, continues⟩
 
@@ -165,7 +166,8 @@ theorem AsyncSubSubsort.invert_receive {left : Observe Role Label SortName A}
       FollowTrace right (skipped ++ [matched]) reference residual ∧
       Prunes .send left chosen.next leftResidual ∧ Prunes .receive right residual rightResidual ∧
       Follows Tree.observes leftResidual leftTail ∧ Follows Tree.observes rightResidual rightTail ∧
-      RefinesSubsort subsort leftTail (.prepend skipped rightTail) := by
+      RefinesSubsort subsort leftTail (.prepend skipped rightTail) ∧
+      FollowTrace Tree.observes (skipped ++ [matched]) rightTree rightResidual := by
   obtain ⟨p, q, followsLeft, followsRight, refines⟩ := typed _ prunedLeft _ prunedReference
   rcases (Follows.eq_1 _ _ _).mp followsLeft with ⟨empty, _⟩ | ⟨action, after, head, moved, followsTail⟩
   · have followsSource := prunedLeft.source_path followsLeft
@@ -181,8 +183,8 @@ theorem AsyncSubSubsort.invert_receive {left : Observe Role Label SortName A}
     | choose member =>
       rw [Path.eq_cons head] at refines
       obtain ⟨matched, skipped, rightTail, residual, cut, compared, legal, walked,
-        rightPruning, rightContinues, continues⟩ := refines.reference_steps subsort prunedReference followsRight
+        rightPruning, rightContinues, continues, prunedSteps⟩ := refines.reference_steps subsort prunedReference followsRight
       exact ⟨⟨label, sorts, chosen⟩, matched, skipped, p.tail, rightTail, residual, after, cut,
-        member, compared, legal, walked, prunedResidual, rightPruning, followsTail, rightContinues, continues⟩
+        member, compared, legal, walked, prunedResidual, rightPruning, followsTail, rightContinues, continues, prunedSteps⟩
 
 end Mpst.Scoped.Local.Async
