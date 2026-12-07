@@ -15,10 +15,13 @@ local notation "Context" => TypingContext n Label SortName Endpoint
 
 /-- The scoped runtime conditions used by association: guarded recursion,
 distinct branch labels, and the journal's balancedness and queue counts. -/
-structure RuntimeWellFormed (global : Runtime) : Prop where
+structure RuntimeWellFormedWith (accepts : List SortName → List SortName → Prop)
+    (global : Runtime) : Prop where
   guarded : global.guarded = true
   distinct : global.distinctLabels = true
-  balanced : BalancedPlus global
+  balanced : BalancedPlusWith accepts global
+
+abbrev RuntimeWellFormed : Runtime → Prop := RuntimeWellFormedWith Eq
 
 variable (subsort : SortName → SortName → Prop)
 variable (observe : Observe (Fin n) Label SortName Endpoint)

@@ -40,3 +40,20 @@ Lean proves well-formedness, all three projections, the worker's subtyping
 judgment, association with the idle-entry condition, and the local step.
 It then rules out every matching global step, before any residual
 association obligation arises. [Checked counterexample](PayloadBranching.lean)
+
+## Variance-aware global sends
+
+The Lean variant `SubsortedStep` lets a global send carry an actual
+payload that subsorts the declared payload at the selected branch.
+The surrounding rules still require one event across all retained
+branches. Every pending continuation records that same actual payload,
+so the existing FIFO projection and count proofs apply. With equality
+payloads the variant gives exactly the journal's original transitions.
+
+For this example, both branches now admit `Result(int)`. The repaired
+global step enqueues that payload once, and the resulting global type is
+associated with the residual context. In the right branch, (B)'s
+endpoint still accepts `real`, a valid contravariant refinement of the
+projected receive of `int`.
+[Variance-aware step](../../Mpst/Scoped/AsyncAssociationStep.lean) ·
+[Checked matching step and residual](PayloadBranching.lean)

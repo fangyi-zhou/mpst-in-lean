@@ -4,6 +4,7 @@ import Mpst.Scoped.Variables
 namespace Mpst.Scoped.Async.Association
 
 variable {Role Label SortName : Type}
+variable {accepts : List SortName → List SortName → Prop}
 
 variable [DecidableEq Role]
 
@@ -260,19 +261,19 @@ private theorem advanceCount_pending {tracked channel : Channel Role} {event : E
 exact change specified in Theorem 3. This includes runtime terms containing
 en-route messages under a vacuous recursion binder. -/
 theorem count_step {depth amount : Nat} {tracked : Channel Role} {event : Event Role Label SortName}
-    {before after : Runtime depth} (moved : Step event before after)
+    {before after : Runtime depth} (moved : StepWith accepts event before after)
     (defined : count tracked before = some amount) :
     count tracked after = some (advanceCount tracked event amount) ∧
     (tracked = Global.channel event.communication → event.direction = .receive → 0 < amount) := by
   revert amount
-  refine Step.rec
+  refine StepWith.rec
     (motive_1 := fun event before after _ => ∀ {amount}, count tracked before = some amount →
       count tracked after = some (advanceCount tracked event amount) ∧ ReceivePositive tracked event amount)
     (motive_2 := fun event _ before after _ => ∀ {amount}, countAgrees tracked amount before = true →
       countAgrees tracked (advanceCount tracked event amount) after = true ∧
       (∀ {label sorts first rest}, after = .cons label sorts first rest → ReceivePositive tracked event amount))
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ moved
-  · intro _ _ _ _ _ _ message selected amount counted
+  · intro _ _ _ _ _ _ _ message selected _ amount counted
     obtain ⟨_, agrees⟩ := count_ready_iff.mp counted
     have continuation := countAgrees_at selected agrees
     constructor
@@ -355,7 +356,7 @@ source syntax, the reachability corollary of Theorem 3. The same witness
 records the exact FIFO run. -/
 theorem initial_run_counts {n : Nat} {global : Scoped.Global (Fin n) Label SortName 0}
     {trace : List (Event (Fin n) Label SortName)} {after : State (Fin n) Label SortName 0}
-    (run : Run Step trace (initial global) after) :
+    (run : Run (StepWith accepts) trace (initial global) after) :
     ∃ queues : Cfsm.Queues n (Label × List SortName),
       Run Cfsm.QueueStep (trace.map Event.toCfsm) Cfsm.emptyQueues queues ∧
       ∀ channel, count channel after = some (queues (fifoChannel channel)).length := by

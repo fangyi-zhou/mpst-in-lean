@@ -178,7 +178,7 @@ obtained by executing that run from the empty queues. -/
 theorem Projects.fifos_after_run {observe : Observe (Fin n) Label SortName Endpoint}
     {global : Scoped.Global (Fin n) Label SortName 0} {after : Runtime} {trace : List (Event (Fin n) Label SortName)}
     {endpoints : Fin n → Endpoint} {queues : SenderQueues n (Label × List SortName)}
-    (run : Run Step trace (initial global) after)
+    (run : Run (StepWith accepts) trace (initial global) after)
     (projected : ∀ role, Projects observe role after (queues role) (endpoints role)) :
     Run Cfsm.QueueStep (trace.map Event.toCfsm) Cfsm.emptyQueues queues.fifos := by
   obtain ⟨_, walked, fifoProjection⟩ := initial_run_projects_queues run

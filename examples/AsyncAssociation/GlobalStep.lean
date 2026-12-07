@@ -29,13 +29,13 @@ private def pending (message : Communication (Fin 3) String Unit)
 example : Step (depth := 0) ⟨.send, acknowledgement⟩
     (ready (control "Left") (ready acknowledgement .end))
     (ready (control "Left") (pending acknowledgement .end)) :=
-  .underReady (by decide) (.keep (.send .here) .nil)
+  .underReady (by decide) (.keep (.send .here rfl) .nil)
 
 /-- The receiver of a pending control may send before consuming that control. -/
 example : Step (depth := 0) ⟨.send, acknowledgement⟩
     (pending (control "Left") (ready acknowledgement .end))
     (pending (control "Left") (pending acknowledgement .end)) :=
-  .underPending (.inl rfl) (.send .here)
+  .underPending (.inl rfl) (.send .here rfl)
 
 /-- An early send may keep either branch when it is available in both. -/
 theorem distinct_residuals_for_one_send :
@@ -44,8 +44,8 @@ theorem distinct_residuals_for_one_send :
         (.cons "Right" [] (ready data .end) .nil)
     ∃ first last, Step ⟨.send, data⟩ source first ∧ Step ⟨.send, data⟩ source last ∧ first ≠ last := by
   refine ⟨ready (control "Left") (pending data .end), ready (control "Right") (pending data .end), ?_, ?_, ?_⟩
-  · exact .anticipateSend rfl (by decide) (.keep (.send .here) (.discard .nil))
-  · exact .anticipateSend rfl (by decide) (.discard (.keep (.send .here) .nil))
+  · exact .anticipateSend rfl (by decide) (.keep (.send .here rfl) (.discard .nil))
+  · exact .anticipateSend rfl (by decide) (.discard (.keep (.send .here rfl) .nil))
   · intro same
     have labels := congrArg (fun term : Runtime => match term with
       | .branch _ label _ _ _ => label
@@ -71,7 +71,7 @@ private def vacuousPending : Runtime :=
 example : count (Global.channel (control "Left")) vacuousPending = some 1 := by decide
 
 example : count (Global.channel (control "Left")) (.end : Runtime) = some 0 :=
-  (count_step (tracked := Global.channel (control "Left")) (event := ⟨.receive, control "Left"⟩)
+  (count_step (accepts := Eq) (tracked := Global.channel (control "Left")) (event := ⟨.receive, control "Left"⟩)
     (before := vacuousPending) (amount := 1) (.unfold .receive) (by decide)).1
 
 example :
@@ -98,7 +98,7 @@ example : (∀ role : Fin 3, participantDepth role (ready setup unbalancedLoop) 
   refine ⟨by decide, ?_⟩
   intro balanced
   have walked : Run Step [⟨.send, setup⟩] (ready setup unbalancedLoop) (pending setup unbalancedLoop) :=
-    .cons (.send .here) .empty
+    .cons (.send .here rfl) .empty
   obtain ⟨amount, finite⟩ := balanced walked 2 (by decide)
   have unbounded : participantDepth 2 (pending setup unbalancedLoop) = none := by decide
   rw [unbounded] at finite

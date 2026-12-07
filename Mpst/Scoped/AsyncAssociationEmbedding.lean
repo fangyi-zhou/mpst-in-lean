@@ -165,10 +165,10 @@ theorem step_of_existing {event : Action} {before after : Runtime depth}
       Step event (pendingAt channel index (erasePendingMenu first)) (pendingAt channel index (erasePendingMenu last)))
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ moved
   · intro _ _ _
-    exact .send .here
+    exact .send .here rfl
   · intro _ _ _ _ _ _ _ chosen
     simp only [erasePending, pendingAt, pendingAt_erasePendingMenu chosen]
-    exact .send (.there (at_erasePendingMenu chosen))
+    exact .send (.there (at_erasePendingMenu chosen)) rfl
   · intro _ _ _
     exact .receive
   · intro _ _ _ _ _ _ _ chosen

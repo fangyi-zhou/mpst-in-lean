@@ -4,6 +4,7 @@ import Mpst.Scoped.AsyncQueueProjection
 namespace Mpst.Scoped.Async.Association
 
 variable {n depth : Nat} {Label SortName : Type}
+variable {accepts : List SortName → List SortName → Prop}
 
 local notation "Runtime" => State (Fin n) Label SortName depth
 local notation "Action" => Event (Fin n) Label SortName
@@ -31,13 +32,13 @@ private theorem ready_after {event : Action} {tracked : Cfsm.Channel n}
   · simp [advance, active]
 
 private theorem step_projects_channel {event : Action} {before after : Runtime}
-    (moved : Step event before after) (tracked : Cfsm.Channel n)
+    (moved : StepWith accepts event before after) (tracked : Cfsm.Channel n)
     {messages : List (Label × List SortName)}
     (projected : ChannelProjection tracked before messages) :
     ChannelProjection tracked after (advance event.toCfsm tracked messages) ∧
     ReadyToReceive event.toCfsm tracked messages := by
   revert messages
-  refine Step.rec
+  refine StepWith.rec
     (motive_1 := fun event before after _ => ∀ {messages},
       ChannelProjection tracked before messages →
       ChannelProjection tracked after (advance event.toCfsm tracked messages) ∧
@@ -48,7 +49,7 @@ private theorem step_projects_channel {event : Action} {before after : Runtime}
       (∀ {label sorts first rest}, after = .cons label sorts first rest →
         ReadyToReceive event.toCfsm tracked messages))
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ moved
-  · intro _ _ _ _ _ _ _ selected _ projected
+  · intro _ _ _ _ _ _ _ _ selected _ _ projected
     cases projected with
     | ready empty first rest =>
       have picked := (AlternativesProjection.cons first rest).at selected
@@ -104,13 +105,13 @@ private theorem step_projects_channel {event : Action} {before after : Runtime}
 /-- A journal global step updates its projected buffers by the FIFO action
 of that step, including when anticipation discards alternatives. -/
 theorem step_projects_queues {event : Action} {before after : Runtime}
-    (moved : Step event before after) {queues : Cfsm.Queues n (Label × List SortName)}
+    (moved : StepWith accepts event before after) {queues : Cfsm.Queues n (Label × List SortName)}
     (projected : QueueProjection before queues) :
     ∃ next, Cfsm.QueueStep event.toCfsm queues next ∧ QueueProjection after next :=
   QueueProjection.step_of_channels (fun channel => step_projects_channel moved channel (projected channel))
 
 theorem run_projects_queues {trace : List Action} {before after : Runtime}
-    (run : Run Step trace before after) {queues : Cfsm.Queues n (Label × List SortName)}
+    (run : Run (StepWith accepts) trace before after) {queues : Cfsm.Queues n (Label × List SortName)}
     (projected : QueueProjection before queues) :
     ∃ next, Run Cfsm.QueueStep (trace.map Event.toCfsm) queues next ∧ QueueProjection after next :=
   QueueProjection.run_of_steps step_projects_queues run projected
@@ -119,7 +120,7 @@ theorem run_projects_queues {trace : List Action} {before after : Runtime}
 at its residual. -/
 theorem initial_run_projects_queues {global : Scoped.Global (Fin n) Label SortName 0}
     {trace : List Action} {after : State (Fin n) Label SortName 0}
-    (run : Run Step trace (initial global) after) :
+    (run : Run (StepWith accepts) trace (initial global) after) :
     ∃ next, Run Cfsm.QueueStep (trace.map Event.toCfsm) Cfsm.emptyQueues next ∧ QueueProjection after next :=
   run_projects_queues run (initial_projects_queues global)
 

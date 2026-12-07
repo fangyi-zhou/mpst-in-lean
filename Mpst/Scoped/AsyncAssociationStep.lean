@@ -1,4 +1,4 @@
-import Mpst.Scoped.Async
+import Mpst.Scoped.AsyncAssociationSubsort
 
 namespace Mpst.Scoped.Async.Association
 
@@ -14,51 +14,100 @@ def PermitsUnderPending (event : Action) (channel : Channel Role) : Prop :=
   event.direction = .send ∨ Global.channel event.communication ≠ channel
 
 mutual
-  /-- The global transitions of Pischke, Masters, and Yoshida, Definition 7.
-  A send retains its selected continuation as a singleton pending branch.
-  An anticipated send by the original sender may retain any nonempty
-  selection of the branches that can perform it. -/
-  inductive Step : Action → Runtime → Runtime → Prop where
+  /-- Global reduction parameterized by the relation between the sent and
+  declared payloads. A send records the actual payload and retains one
+  continuation. An earlier send by the original sender may retain any
+  nonempty subset of the branches that can take the same step. -/
+  inductive StepWith (accepts : List SortName → List SortName → Prop) : Action → Runtime → Runtime → Prop where
     | send {message : Communication Role Label SortName} :
-        At message.label message.payloads next index (.cons label sorts first rest) →
-        Step ⟨.send, message⟩
+        At message.label declared next index (.cons label sorts first rest) →
+        accepts message.payloads declared →
+        StepWith accepts ⟨.send, message⟩
           (.branch (.ready (Global.channel message)) label sorts first rest)
           (.branch (.pending (Global.channel message) 0) message.label message.payloads next .nil)
     | receive {message : Communication Role Label SortName} :
-        Step ⟨.receive, message⟩
+        StepWith accepts ⟨.receive, message⟩
           (.branch (.pending (Global.channel message) 0) message.label message.payloads next .nil) next
-    | unfold : Step event body.unfold after → Step event (.mu body) after
+    | unfold : StepWith accepts event body.unfold after → StepWith accepts event (.mu body) after
     | underReady {event : Action} {channel : Channel Role} :
         event.subject ≠ channel.sender →
-        StepMenu event false (.cons label sorts first rest) (.cons label sorts nextFirst nextRest) →
-        Step event (.branch (.ready channel) label sorts first rest)
+        StepMenuWith accepts event false (.cons label sorts first rest) (.cons label sorts nextFirst nextRest) →
+        StepWith accepts event (.branch (.ready channel) label sorts first rest)
           (.branch (.ready channel) label sorts nextFirst nextRest)
     | anticipateSend {message : Communication Role Label SortName} {channel : Channel Role} :
         message.sender = channel.sender → message.receiver ≠ channel.receiver →
-        StepMenu ⟨.send, message⟩ true (.cons label sorts first rest) (.cons kept payload nextFirst nextRest) →
-        Step ⟨.send, message⟩ (.branch (.ready channel) label sorts first rest)
+        StepMenuWith accepts ⟨.send, message⟩ true (.cons label sorts first rest) (.cons kept payload nextFirst nextRest) →
+        StepWith accepts ⟨.send, message⟩ (.branch (.ready channel) label sorts first rest)
           (.branch (.ready channel) kept payload nextFirst nextRest)
     | underPending {event : Action} {channel : Channel Role} :
-        PermitsUnderPending event channel → Step event first nextFirst →
-        Step event (.branch (.pending channel 0) label sorts first .nil)
+        PermitsUnderPending event channel → StepWith accepts event first nextFirst →
+        StepWith accepts event (.branch (.pending channel 0) label sorts first .nil)
           (.branch (.pending channel 0) label sorts nextFirst .nil)
 
   /-- Advance the retained alternatives and preserve their labels, payloads
   and order. The flag permits dropping alternatives only for send anticipation. -/
-  inductive StepMenu : Action → Bool → Menu → Menu → Prop where
-    | nil : StepMenu event canDiscard .nil .nil
-    | keep : Step event before after → StepMenu event canDiscard rest nextRest →
-        StepMenu event canDiscard (.cons label sorts before rest) (.cons label sorts after nextRest)
-    | discard : StepMenu event true rest nextRest →
-        StepMenu event true (.cons label sorts before rest) nextRest
+  inductive StepMenuWith (accepts : List SortName → List SortName → Prop) : Action → Bool → Menu → Menu → Prop where
+    | nil : StepMenuWith accepts event canDiscard .nil .nil
+    | keep : StepWith accepts event before after → StepMenuWith accepts event canDiscard rest nextRest →
+        StepMenuWith accepts event canDiscard (.cons label sorts before rest) (.cons label sorts after nextRest)
+    | discard : StepMenuWith accepts event true rest nextRest →
+        StepMenuWith accepts event true (.cons label sorts before rest) nextRest
 end
+
+/-- The journal's global transitions, with the declared payload in each event. -/
+abbrev Step : Action → Runtime → Runtime → Prop := StepWith Eq
+
+abbrev StepMenu : Action → Bool → Menu → Menu → Prop := StepMenuWith Eq
+
+/-- Variance-aware reduction. Every retained branch must accept the one
+actual payload carried by the send, which is recorded in its pending entry. -/
+abbrev SubsortedStep (subsort : SortName → SortName → Prop) :
+    Action → Runtime → Runtime → Prop := StepWith (PayloadSubsort subsort)
+
+variable {accepts : List SortName → List SortName → Prop}
+
+theorem StepWith.mono {checks : List SortName → List SortName → Prop} {event : Action} {before after : Runtime}
+    (moved : StepWith accepts event before after) (included : ∀ {actual declared}, accepts actual declared → checks actual declared) :
+    StepWith checks event before after := by
+  refine StepWith.rec
+    (motive_1 := fun event before after _ => StepWith checks event before after)
+    (motive_2 := fun event discards before after _ => StepMenuWith checks event discards before after)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ moved
+  · intro _ _ _ _ _ _ _ _ selected payload
+    exact .send selected (included payload)
+  · intros
+    exact .receive
+  · intro _ _ _ _ moved
+    exact .unfold moved
+  · intro _ _ _ _ _ _ _ _ different _ moved
+    exact .underReady different moved
+  · intro _ _ _ _ _ _ _ _ _ _ same different _ moved
+    exact .anticipateSend same different moved
+  · intro _ _ _ _ _ _ permits _ moved
+    exact .underPending permits moved
+  · intros
+    exact .nil
+  · intro _ _ _ _ _ _ _ _ _ _ first rest
+    exact .keep first rest
+  · intro _ _ _ _ _ _ _ tail
+    exact .discard tail
+
+theorem SubsortedStep.of_exact (subsort : SortName → SortName → Prop)
+    (reflexive : ∀ sort, subsort sort sort) {event : Action} {before after : Runtime}
+    (moved : Step event before after) :
+    SubsortedStep subsort event before after :=
+  moved.mono (fun equal => equal ▸ ListRelated.refl reflexive _)
+
+theorem subsortedStep_eq_iff {event : Action} {before after : Runtime} :
+    SubsortedStep Eq event before after ↔ Step event before after :=
+  ⟨fun step => step.mono ListRelated.eq_iff.mp, SubsortedStep.of_exact Eq (fun _ => rfl)⟩
 
 /-- Receiving on the head pending channel consumes its recorded message
 and exposes its continuation. -/
 theorem pending_receive_eq {event : Action} {channel : Channel Role}
     {label : Label} {sorts : List SortName} {next after : Runtime}
     (receiving : event.direction = .receive) (same : Global.channel event.communication = channel)
-    (moved : Step event (.branch (.pending channel 0) label sorts next .nil) after) :
+    (moved : StepWith accepts event (.branch (.pending channel 0) label sorts next .nil) after) :
     event.communication.label = label ∧ event.communication.payloads = sorts ∧ after = next := by
   cases moved with
   | receive => exact ⟨rfl, rfl, rfl⟩

@@ -3,6 +3,7 @@ import Mpst.Scoped.AsyncAssociationCounting
 namespace Mpst.Scoped.Async.Association
 
 variable {Role Label SortName : Type}
+variable {accepts : List SortName → List SortName → Prop}
 
 local notation "Runtime" => State Role Label SortName
 local notation "Menu" => Alternatives Role Label SortName
@@ -105,28 +106,45 @@ end
 /-- Balancedness as described in Definition 14 and Example 11. Depth is
 checked in each reachable residual, including the source via the empty run.
 The displayed condition in Definition 14 writes the source in that position. -/
-def Balanced (source : Runtime 0) : Prop :=
-  ∀ {trace after}, Run Step trace source after →
+def BalancedWith (accepts : List SortName → List SortName → Prop) (source : Runtime 0) : Prop :=
+  ∀ {trace after}, Run (StepWith accepts) trace source after →
     ∀ role, hasParticipant role after = true → ∃ amount, participantDepth role after = some amount
 
 /-- Balancedness with consistently defined en-route counts, as in Definition 17. -/
-def BalancedPlus (source : Runtime 0) : Prop :=
-  Balanced source ∧ ∀ channel, ∃ amount, count channel source = some amount
+def BalancedPlusWith (accepts : List SortName → List SortName → Prop) (source : Runtime 0) : Prop :=
+  BalancedWith accepts source ∧ ∀ channel, ∃ amount, count channel source = some amount
 
-theorem Balanced.step {event : Event Role Label SortName} {before after : Runtime 0}
-    (balanced : Balanced before) (moved : Step event before after) : Balanced after :=
+abbrev Balanced : Runtime 0 → Prop := BalancedWith Eq
+abbrev BalancedPlus : Runtime 0 → Prop := BalancedPlusWith Eq
+
+theorem BalancedWith.step {event : Event Role Label SortName} {before after : Runtime 0}
+    (balanced : BalancedWith accepts before) (moved : StepWith accepts event before after) :
+    BalancedWith accepts after :=
   fun run role present => balanced (.cons moved run) role present
 
-theorem BalancedPlus.step {event : Event Role Label SortName} {before after : Runtime 0}
-    (balanced : BalancedPlus before) (moved : Step event before after) : BalancedPlus after := by
-  refine ⟨Balanced.step balanced.1 moved, ?_⟩
+theorem BalancedPlusWith.step {event : Event Role Label SortName} {before after : Runtime 0}
+    (balanced : BalancedPlusWith accepts before) (moved : StepWith accepts event before after) :
+    BalancedPlusWith accepts after := by
+  refine ⟨BalancedWith.step balanced.1 moved, ?_⟩
   intro channel
   obtain ⟨amount, defined⟩ := balanced.2 channel
   exact ⟨advanceCount channel event amount, (count_step moved defined).1⟩
 
+theorem Balanced.step {event : Event Role Label SortName} {before after : Runtime 0}
+    (balanced : Balanced before) (moved : Step event before after) : Balanced after :=
+  BalancedWith.step balanced moved
+
+theorem BalancedPlus.step {event : Event Role Label SortName} {before after : Runtime 0}
+    (balanced : BalancedPlus before) (moved : Step event before after) : BalancedPlus after :=
+  BalancedPlusWith.step balanced moved
+
+theorem balancedPlusWith_initial_iff {global : Scoped.Global Role Label SortName 0} :
+    BalancedPlusWith accepts (initial global) ↔ BalancedWith accepts (initial global) :=
+  ⟨And.left, fun balanced => ⟨balanced, fun channel => ⟨0, count_initial channel global⟩⟩⟩
+
 theorem balancedPlus_initial_iff {global : Scoped.Global Role Label SortName 0} :
     BalancedPlus (initial global) ↔ Balanced (initial global) :=
-  ⟨And.left, fun balanced => ⟨balanced, fun channel => ⟨0, count_initial channel global⟩⟩⟩
+  balancedPlusWith_initial_iff
 
 section RecursionFree
 
@@ -156,12 +174,12 @@ theorem FiniteRuntimeMenu.at {menu : Menu 0} {label : Label} {sorts : List SortN
     | cons _ rest => exact ih rest
 
 theorem FiniteRuntime.step {event : Event Role Label SortName} {before after : Runtime 0}
-    (finite : FiniteRuntime before) (moved : Step event before after) : FiniteRuntime after := by
-  refine Step.rec
+    (finite : FiniteRuntime before) (moved : StepWith accepts event before after) : FiniteRuntime after := by
+  refine StepWith.rec
     (motive_1 := fun _ before after _ => FiniteRuntime before → FiniteRuntime after)
     (motive_2 := fun _ _ before after _ => FiniteRuntimeMenu before → FiniteRuntimeMenu after)
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ moved finite
-  · intro _ _ _ _ _ _ _ chosen current
+  · intro _ _ _ _ _ _ _ _ chosen _ current
     cases current with
     | ready first rest => exact .pending ((FiniteRuntimeMenu.cons first rest).at chosen)
   · intro _ _ current
@@ -192,7 +210,7 @@ theorem FiniteRuntime.step {event : Event Role Label SortName} {before after : R
     | cons _ tail => exact ih tail
 
 theorem FiniteRuntime.run {trace : List (Event Role Label SortName)} {before after : Runtime 0}
-    (finite : FiniteRuntime before) (walk : Run Step trace before after) : FiniteRuntime after := by
+    (finite : FiniteRuntime before) (walk : Run (StepWith accepts) trace before after) : FiniteRuntime after := by
   induction walk with
   | empty => exact finite
   | cons first _ ih => exact ih (finite.step first)
@@ -220,7 +238,11 @@ theorem FiniteRuntime.depth_exists {state : Runtime 0} (finite : FiniteRuntime s
   · rintro _ _ _ _ _ _ ⟨first, head⟩ ⟨rest, tail⟩
     exact ⟨max first rest, by simp [maxParticipantDepth, head, tail]⟩
 
-theorem FiniteRuntime.balanced {state : Runtime 0} (finite : FiniteRuntime state) : Balanced state :=
+theorem FiniteRuntime.balancedWith {state : Runtime 0} (finite : FiniteRuntime state) :
+    BalancedWith accepts state :=
   fun walk role _ => (finite.run walk).depth_exists role
+
+theorem FiniteRuntime.balanced {state : Runtime 0} (finite : FiniteRuntime state) : Balanced state :=
+  finite.balancedWith
 
 end Mpst.Scoped.Async.Association

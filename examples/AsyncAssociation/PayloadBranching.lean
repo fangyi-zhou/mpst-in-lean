@@ -73,7 +73,7 @@ private theorem send_in_singleton_ready {event : GlobalEvent} {channel : Channel
     ∃ residual, Step event next residual := by
   unfold ready at moved
   cases moved with
-  | send _ => exact (different rfl).elim
+  | send _ _ => exact (different rfl).elim
   | underReady _ choices =>
     cases choices with
     | keep first _ => exact ⟨_, first⟩
@@ -87,9 +87,9 @@ private theorem send_payload {payloads : List GroundSort} {tag : String} {sort :
   change Step ⟨.send, message payloads⟩
     (.branch (.ready (Global.channel (message payloads))) "Result" [sort] .end .nil) _ at performed
   cases performed with
-  | send entry =>
+  | send entry compared =>
     cases entry with
-    | here => rfl
+    | here => exact compared
     | there impossible => cases impossible
   | underReady different _ => exact (different rfl).elim
   | anticipateSend _ different _ => exact (different rfl).elim
@@ -160,19 +160,21 @@ private theorem single_active {role peer : Role} {direction : Direction} {channe
 
 private theorem single_hidden {role : Role} {channel : Channel Role}
     {label : String} {sorts : List GroundSort} {next : Runtime} {localType : Endpoint}
+    {queue : List (Role × (String × List GroundSort))}
     (sender : role ≠ channel.sender) (receiver : role ≠ channel.receiver)
     (inactive : hasActingParticipant role (ready channel label sorts next) = false → Local.observes localType .end)
-    (child : Projects Local.observes role next [] localType)
+    (empty : hasQueuedSender role (ready channel label sorts next) = false → queue = [])
+    (child : Projects Local.observes role next queue localType)
     (singleton : Local.FullMerge Local.observes [localType] localType) :
-    Projects Local.observes role (ready channel label sorts next) [] localType :=
-  Projects.of_head inactive (fun _ => rfl) .branch
+    Projects Local.observes role (ready channel label sorts next) queue localType :=
+  Projects.of_head inactive empty .branch
     (.readyHidden sender receiver (.cons child .nil) singleton)
 
 private theorem controller_projects : Projects Local.observes controller protocol [] controllerSpec := by
   have subbranch (tag : String) (sort : GroundSort) :
       Projects Local.observes controller (branch tag sort) [] (controllerBranch tag) :=
     single_active (.readySend rfl) rfl
-      (single_hidden (by decide) (by decide) (fun _ => end_observed)
+      (single_hidden (by decide) (by decide) (fun _ => end_observed) (fun _ => rfl)
         (.terminated end_observed) (merge_singleton _ rfl rfl))
   exact Projects.of_head (fun impossible => nomatch impossible) (fun _ => rfl) .branch
     (.readyActive (.readySend rfl) ⟨_, .branch, rfl⟩ (.refl _)
@@ -181,7 +183,7 @@ private theorem controller_projects : Projects Local.observes controller protoco
 private theorem worker_projects : Projects Local.observes worker protocol [] workerSpec := by
   have subbranch (tag : String) (sort : GroundSort) :
       Projects Local.observes worker (branch tag sort) [] (workerBranch sort) :=
-    single_hidden (by decide) (by decide) (fun impossible => nomatch impossible)
+    single_hidden (by decide) (by decide) (fun impossible => nomatch impossible) (fun _ => rfl)
       (single_active (.readySend rfl) rfl (.terminated end_observed)) (merge_singleton _ rfl rfl)
   exact Projects.of_head (fun impossible => nomatch impossible) (fun _ => rfl) .branch
     (.readyActive (.readyReceive rfl) ⟨_, .branch, rfl⟩ (.refl _)
@@ -190,10 +192,11 @@ private theorem worker_projects : Projects Local.observes worker protocol [] wor
 private def consumerOffer (tag : String) (sort : GroundSort) : Alternative String GroundSort Endpoint :=
   ⟨tag, [.int], consumerResult sort⟩
 
-private theorem consumer_merged :
-    Local.FullMerge Local.observes [consumerBranch "L" .int, consumerBranch "R" .real] consumerSpec := by
+private theorem consumer_merged (rightSort : GroundSort) :
+    Local.FullMerge Local.observes [consumerBranch "L" .int, consumerBranch "R" rightSort]
+      (pair .receive controller (consumerResult .int) (consumerResult rightSort)) := by
   let lhs := consumerOffer "L" .int
-  let rhs := consumerOffer "R" .real
+  let rhs := consumerOffer "R" rightSort
   let seen (endpoint : Endpoint) : LocalHead :=
     if endpoint = consumerBranch "L" .int then .choice .receive controller lhs []
     else .choice .receive controller rhs []
@@ -204,17 +207,17 @@ private theorem consumer_merged :
     · simp only [seen, ite_true, eq_self]
       exact ⟨_, .branch, rfl⟩
     · obtain rfl := List.mem_singleton.mp other
-      have unequal : consumerBranch "R" .real ≠ consumerBranch "L" .int := by decide
+      have unequal : consumerBranch "R" rightSort ≠ consumerBranch "L" .int := by cases rightSort <;> decide
       simp only [seen, unequal, ite_false]
       exact ⟨_, .branch, rfl⟩
   · change Local.MergeHeads _ [.choice .receive controller lhs [], .choice .receive controller rhs []]
       (.choice .receive controller lhs [rhs])
-    refine ⟨by decide, ?_, ?_, ?_, ?_⟩
+    refine ⟨by cases rightSort <;> decide, ?_, ?_, ?_, ?_⟩
     · intro head listed
       rcases List.mem_cons.mp listed with rfl | other
-      · exact ⟨lhs, [], rfl, by decide⟩
+      · exact ⟨lhs, [], rfl, by cases rightSort <;> decide⟩
       · obtain rfl := List.mem_singleton.mp other
-        exact ⟨rhs, [], rfl, by decide⟩
+        exact ⟨rhs, [], rfl, by cases rightSort <;> decide⟩
     · intro head listed alt present
       rcases List.mem_cons.mp listed with rfl | other
       · obtain rfl := List.mem_singleton.mp present
@@ -226,12 +229,12 @@ private theorem consumer_merged :
       cases impossible
     · intro alt present
       rcases List.mem_cons.mp present with rfl | other
-      · refine ⟨by decide, ?_, merge_singleton (consumerResult .int) rfl rfl⟩
+      · refine ⟨by cases rightSort <;> decide, ?_, merge_singleton (consumerResult .int) rfl rfl⟩
         intro source shared
         have same : source = lhs := List.mem_singleton.mp shared
         exact congrArg Alternative.sorts same
       · obtain rfl := List.mem_singleton.mp other
-        refine ⟨by decide, ?_, merge_singleton (consumerResult .real) rfl rfl⟩
+        refine ⟨by cases rightSort <;> decide, ?_, merge_singleton (consumerResult rightSort) rfl rfl⟩
         intro source shared
         have same : source = rhs := List.mem_singleton.mp shared
         exact congrArg Alternative.sorts same
@@ -243,7 +246,7 @@ private theorem consumer_projects : Projects Local.observes consumer protocol []
       (single_active (.readyReceive rfl) rfl (.terminated end_observed))
   exact Projects.of_head (fun impossible => nomatch impossible) (fun _ => rfl) .branch
     (.readyHidden (by decide) (by decide)
-      (.cons (subbranch "L" .int) (.cons (subbranch "R" .real) .nil)) consumer_merged)
+      (.cons (subbranch "L" .int) (.cons (subbranch "R" .real) .nil)) (consumer_merged .real))
 
 private abbrev Act := Action Role String GroundSort
 private abbrev BranchTree := Tree Role String GroundSort
@@ -375,5 +378,129 @@ theorem completeness_with_payload_subsorting_counterexample :
   refine ⟨protocol, sourceContext, residualContext, early, wellFormed, associated, early_step, ?_⟩
   rintro ⟨action, residual, compared, moved⟩
   exact cannot_send (event_shape compared ▸ moved)
+
+private def sentResult : Runtime :=
+  .branch (.pending result 0) "Result" [.int] .end .nil
+
+private def announcedAfterSend (tag : String) : Runtime := ready announce tag [.int] sentResult
+
+private def afterEarlySend : Runtime :=
+  .branch (.ready control) "L" [.int] (announcedAfterSend "L")
+    (.cons "R" [.int] (announcedAfterSend "R") .nil)
+
+private theorem variance_step :
+    SubsortedStep Subsort ⟨.send, message [.int]⟩ protocol afterEarlySend := by
+  exact .underReady (by decide)
+    (.keep (.underReady (by decide) (.keep (.send .here (.cons (reflexive _) .nil)) .nil))
+      (.keep (.underReady (by decide) (.keep (.send .here (.cons (.inr ⟨rfl, rfl⟩) .nil)) .nil)) .nil))
+
+/-- In the variance-aware semantics the actual payload is queued once
+and is recorded identically across the two global continuations. -/
+theorem variance_aware_send_projects_fifo :
+    SubsortedStep Subsort ⟨.send, message [.int]⟩ protocol afterEarlySend ∧
+      Scoped.Async.QueueProjection afterEarlySend after.queues := by
+  obtain ⟨queues, queued, projected⟩ :=
+    step_projects_queues variance_step (Scoped.Async.initial_projects_queues source)
+  have expected : Cfsm.QueueStep early Cfsm.emptyQueues after.queues := by
+    constructor
+    · simp [after, Cfsm.emptyQueues, early, Scoped.Async.Event.toCfsm]
+    · intro channel different
+      simp [after, different, Cfsm.emptyQueues]
+  exact ⟨variance_step, Cfsm.QueueStep.unique queued expected ▸ projected⟩
+
+private def workerQueue : List (Role × (String × List GroundSort)) :=
+  [(consumer, ("Result", [.int]))]
+
+private def consumerNarrow : Endpoint :=
+  pair .receive controller (consumerResult .int) (consumerResult .int)
+
+private theorem controller_projects_after : Projects Local.observes controller afterEarlySend [] controllerSpec := by
+  have subbranch (tag : String) : Projects Local.observes controller (announcedAfterSend tag) [] (controllerBranch tag) :=
+    single_active (.readySend rfl) rfl (Projects.of_head (fun _ => end_observed) (fun _ => rfl) .branch
+      (.pendingHidden (by decide) (by decide) (.terminated end_observed)))
+  exact Projects.of_head (fun impossible => nomatch impossible) (fun _ => rfl) .branch
+    (.readyActive (.readySend rfl) ⟨_, .branch, rfl⟩ (.refl _)
+      (.cons (subbranch "L") (.cons (subbranch "R") .nil)))
+
+private theorem worker_projects_after : Projects Local.observes worker afterEarlySend workerQueue workerAfter := by
+  have subbranch (tag : String) : Projects Local.observes worker (announcedAfterSend tag) workerQueue (.end : Endpoint) :=
+    single_hidden (by decide) (by decide) (fun _ => end_observed) (fun impossible => nomatch impossible)
+      (Projects.of_head (fun _ => end_observed) (fun impossible => nomatch impossible) .branch
+        (.pendingSender rfl .refl (.terminated end_observed))) (merge_singleton _ rfl rfl)
+  exact Projects.of_head (fun impossible => nomatch impossible) (fun impossible => nomatch impossible) .branch
+    (.readyActive (.readyReceive rfl) ⟨_, .branch, rfl⟩ (.refl _) (.cons (subbranch "L") (.cons (subbranch "R") .nil)))
+
+private theorem consumer_projects_after : Projects Local.observes consumer afterEarlySend [] consumerNarrow := by
+  have subbranch (tag : String) :
+      Projects Local.observes consumer (announcedAfterSend tag) [] (consumerBranch tag .int) :=
+    single_active (.readyReceive rfl) rfl (Projects.of_head (fun impossible => nomatch impossible) (fun _ => rfl) .branch
+      (.pendingReceiver rfl ⟨_, .branch, rfl⟩ (.terminated end_observed)))
+  exact Projects.of_head (fun impossible => nomatch impossible) (fun _ => rfl) .branch
+    (.readyHidden (by decide) (by decide) (.cons (subbranch "L") (.cons (subbranch "R") .nil)) (consumer_merged .int))
+
+private def receivingResult (sort : GroundSort) : Act := ⟨.receive, worker, "Result", [sort]⟩
+
+private theorem consumer_impl_path {tree : BranchTree} {tag : String} {sort : GroundSort}
+    (pruned : Prunes .send Local.observes consumerSpec tree)
+    (first : Local.Step .receive controller tag [.int] consumerSpec (consumerResult sort)) :
+    Follows Tree.observes tree (.cons (receivingTag tag) (.cons (receivingResult sort) .end)) := by
+  obtain ⟨child, firstStep, prunedChild⟩ := pruned.retained_step Local.observes_functional (by decide)
+    (Local.observes_step_iff.mpr first)
+  have ready : Local.Step .receive worker "Result" [sort] (consumerResult sort) .end := .selectHead
+  obtain ⟨last, received, terminated⟩ := prunedChild.retained_step Local.observes_functional (by decide)
+    (Local.observes_step_iff.mpr ready)
+  exact FollowTrace.prepend_path (trace := [receivingTag tag, receivingResult sort])
+    (.cons firstStep (.cons received .empty)) (pruned_end terminated)
+
+private theorem consumer_ref_path {tree child : BranchTree} {tag : String}
+    (first : ObservedStep Tree.observes .receive controller tag [.int] tree child)
+    (pruned : Prunes .receive Local.observes (consumerResult .int) child) :
+    Follows Tree.observes tree (.cons (receivingTag tag) (.cons (receivingResult .int) .end)) := by
+  have head : Local.observes (consumerResult .int) (.choice .receive worker ⟨"Result", [.int], .end⟩ []) :=
+    ⟨_, .branch, rfl⟩
+  obtain ⟨alt, present, last, moved, terminated⟩ := pruned.selected_action Local.observes_functional head
+  obtain rfl := List.mem_singleton.mp present
+  exact FollowTrace.prepend_path (trace := [receivingTag tag, receivingResult .int])
+    (.cons first (.cons moved .empty)) (pruned_end terminated)
+
+private theorem consumer_refines_narrow :
+    AsyncSubSubsort Subsort Local.observes Local.observes consumerSpec consumerNarrow := by
+  intro impl implPrunes spec specPrunes
+  have head : Local.observes consumerNarrow
+      (.choice .receive controller ⟨"L", [.int], consumerResult .int⟩ [⟨"R", [.int], consumerResult .int⟩]) :=
+    ⟨_, .branch, rfl⟩
+  obtain ⟨alt, present, child, moved, tail⟩ := specPrunes.selected_action Local.observes_functional head
+  have related (tag : String) (sort : GroundSort) (accepts : Subsort .int sort) :
+      RefinesSubsort Subsort (.cons (receivingTag tag) (.cons (receivingResult sort) .end))
+        (.cons (receivingTag tag) (.cons (receivingResult .int) .end)) :=
+    .cons _ (Action.Subsort.refl Subsort reflexive _)
+      (.cons _ ⟨rfl, rfl, rfl, .cons accepts .nil⟩ (.of_step _ .end))
+  rcases List.mem_cons.mp present with rfl | other
+  · exact ⟨_, _, consumer_impl_path implPrunes .selectHead, consumer_ref_path moved tail,
+      related "L" .int (reflexive _)⟩
+  · obtain rfl := List.mem_singleton.mp other
+    exact ⟨_, _, consumer_impl_path implPrunes (.selectTail .here), consumer_ref_path moved tail,
+      related "R" .real (.inr ⟨rfl, rfl⟩)⟩
+
+private theorem associated_after_repair :
+    AssociatedContext Subsort Local.observes Local.observes afterEarlySend residualContext := by
+  have covers : ∀ role : Role, hasParticipant role afterEarlySend = true := by decide
+  have participants : ∀ role : Role, role = controller ∨ role = worker ∨ role = consumer := by decide
+  refine ⟨?_, fun role absent => by cases absent.symm.trans (covers role)⟩
+  intro role _
+  have empty := SenderQueueSubtype.refl Subsort (n := 3) (Label := String) reflexive []
+  rcases participants role with rfl | rfl | rfl
+  · exact ⟨⟨[], controllerSpec⟩, [], controllerSpec, rfl, controller_projects_after, empty, exact_subtype _ rfl rfl⟩
+  · exact ⟨⟨workerQueue, workerAfter⟩, workerQueue, workerAfter, rfl, worker_projects_after,
+      SenderQueueSubtype.refl Subsort reflexive workerQueue, exact_subtype _ rfl rfl⟩
+  · exact ⟨⟨[], consumerSpec⟩, [], consumerNarrow, rfl, consumer_projects_after, empty, consumer_refines_narrow⟩
+
+/-- Variance-aware reduction matches the formerly unmatched local step
+and preserves association for this example. -/
+theorem variance_aware_example :
+    SubsortedStep Subsort ⟨.send, message [.int]⟩ protocol afterEarlySend ∧
+      ContextStep Subsort Local.observes early sourceContext residualContext ∧
+      AssociatedContext Subsort Local.observes Local.observes afterEarlySend residualContext :=
+  ⟨variance_step, early_step, associated_after_repair⟩
 
 end Mpst.Examples.AsyncAssociation.PayloadBranching
