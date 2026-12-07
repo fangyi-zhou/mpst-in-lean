@@ -204,40 +204,51 @@ def SenderQueues.step (event : Cfsm.Event n Message) (before after : SenderQueue
   | .send => ∀ sender, QueueCongruent (after sender) (insertMessage true event before sender)
   | .receive => ∀ sender, QueueCongruent (before sender) (insertMessage false event after sender)
 
+theorem SenderQueues.step_to_fifos {event : Cfsm.Event n Message} {before after : SenderQueues n Message}
+    (moved : SenderQueues.step event before after) : Cfsm.QueueStep event before.fifos after.fifos := by
+  cases direction : event.direction with
+  | send =>
+    simp only [SenderQueues.step, direction] at moved
+    have agrees (channel : Cfsm.Channel n) :
+        after.fifos channel = (insertMessage true event before).fifos channel :=
+      (moved channel.sender).messagesFor_eq channel.receiver
+    constructor
+    · simpa [direction, insertMessage_fifos] using agrees event.channel
+    · intro channel different
+      simpa [insertMessage_fifos, different] using agrees channel
+  | receive =>
+    simp only [SenderQueues.step, direction] at moved
+    have agrees (channel : Cfsm.Channel n) :
+        before.fifos channel = (insertMessage false event after).fifos channel :=
+      (moved channel.sender).messagesFor_eq channel.receiver
+    constructor
+    · simpa [direction, insertMessage_fifos] using agrees event.channel
+    · intro channel different
+      simpa [insertMessage_fifos, different] using (agrees channel).symm
+
 /-- The sender-queue transitions modulo commutation are exactly the
 existing channel FIFO transitions. -/
 theorem SenderQueues.step_iff_fifo_step (event : Cfsm.Event n Message) {before after : SenderQueues n Message}
     (beforeValid : before.Valid) (afterValid : after.Valid) :
     SenderQueues.step event before after ↔ Cfsm.QueueStep event before.fifos after.fifos := by
+  refine ⟨step_to_fifos, ?_⟩
   cases direction : event.direction with
   | send =>
     simp only [SenderQueues.step, direction, Cfsm.QueueStep]
     rw [← fifos_eq_iff afterValid (insertMessage_valid true event beforeValid), funext_iff]
-    constructor
-    · intro equal
-      refine ⟨?_, ?_⟩
-      · simpa [insertMessage_fifos] using equal event.channel
-      · intro channel away
-        simpa [insertMessage_fifos, away] using equal channel
-    · rintro ⟨on, off⟩ channel
-      by_cases same : channel = event.channel
-      · subst channel
-        simpa [insertMessage_fifos] using on
-      · simpa [insertMessage_fifos, same] using off channel same
+    rintro ⟨on, off⟩ channel
+    by_cases same : channel = event.channel
+    · subst channel
+      simpa [insertMessage_fifos] using on
+    · simpa [insertMessage_fifos, same] using off channel same
   | receive =>
     simp only [SenderQueues.step, direction, Cfsm.QueueStep]
     rw [← fifos_eq_iff beforeValid (insertMessage_valid false event afterValid), funext_iff]
-    constructor
-    · intro equal
-      refine ⟨?_, ?_⟩
-      · simpa [insertMessage_fifos] using equal event.channel
-      · intro channel away
-        simpa [insertMessage_fifos, away] using (equal channel).symm
-    · rintro ⟨on, off⟩ channel
-      by_cases same : channel = event.channel
-      · subst channel
-        simpa [insertMessage_fifos] using on
-      · simpa [insertMessage_fifos, same] using (off channel same).symm
+    rintro ⟨on, off⟩ channel
+    by_cases same : channel = event.channel
+    · subst channel
+      simpa [insertMessage_fifos] using on
+    · simpa [insertMessage_fifos, same] using (off channel same).symm
 
 section PayloadSubsorting
 

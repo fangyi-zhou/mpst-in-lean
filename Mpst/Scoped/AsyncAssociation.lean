@@ -75,6 +75,52 @@ theorem IdleOutside.subject_participates {global : Runtime} {before after : Cont
       rw [functional exposed (same ▸ ended)] at chosen
       cases chosen
 
+omit [DecidableEq Label] in
+theorem IdleOutside.receive_sender_participates {global : Runtime} {before after : Context}
+    {event : FifoEvent n Label SortName}
+    (idle : IdleOutside observe global before) (moved : ContextStep subsort observe event before after)
+    (receiving : event.direction = .receive) :
+    hasParticipant event.channel.sender global = true := by
+  obtain ⟨_, present, _, contents⟩ := moved.receive_fifo subsort observe receiving
+  cases entry : before event.channel.sender with
+  | none => simp [entry] at present
+  | some current =>
+    by_cases participates : hasParticipant event.channel.sender global = true
+    · exact participates
+    · have absent := Bool.eq_false_iff.mpr participates
+      have empty := (idle event.channel.sender absent current entry).1
+      change messagesFor event.channel.receiver (before.queues event.channel.sender) = _ at contents
+      simp [TypingContext.queues, entry, empty, messagesFor] at contents
+
+/-- A context receive removes an actual message that has a corresponding
+head message in the sender's projection. The actual payload subsorts both
+the receive's advertised payload and the projected queue payload. -/
+theorem AssociatedContext.receive_projected_queue {global : Runtime} {before after : Context}
+    {event : FifoEvent n Label SortName}
+    (associated : AssociatedContext subsort observe projectionObserve global before)
+    (moved : ContextStep subsort observe event before after) (receiving : event.direction = .receive) :
+    ∃ (projected : Projected) (queue : List (Fin n × (Label × List SortName)))
+      (actual expected : List SortName) (rest : List (Label × List SortName)),
+      Projects projectionObserve event.channel.sender global queue projected ∧
+      (before.queues.fifos event.channel = (event.message.1, actual) :: after.queues.fifos event.channel) ∧
+      messagesFor event.channel.receiver queue = (event.message.1, expected) :: rest ∧
+      PayloadSubsort subsort actual event.message.2 ∧ PayloadSubsort subsort actual expected := by
+  have role := IdleOutside.receive_sender_participates subsort observe associated.idleOutside moved receiving
+  obtain ⟨current, queue, projected, entry, projection, queueSubtype, _⟩ :=
+    associated.associated event.channel.sender role
+  obtain ⟨actual, _, accepts, contents⟩ := moved.receive_fifo subsort observe receiving
+  have relation := queueSubtype.messagesFor subsort event.channel.receiver
+  have actualQueue : before.queues.fifos event.channel = messagesFor event.channel.receiver current.1 := by
+    simp [SenderQueues.fifos, TypingContext.queues, entry]
+  rw [← actualQueue, contents] at relation
+  generalize observed : messagesFor event.channel.receiver queue = messages at relation
+  cases relation with
+  | @cons _ queued _ rest head _ =>
+    obtain ⟨sameLabel, payload⟩ := head
+    have message : queued = (event.message.1, queued.2) := Prod.ext sameLabel.symm rfl
+    exact ⟨projected, queue, actual, queued.2, rest, projection, contents,
+      observed.trans (congrArg (· :: rest) message), accepts, payload⟩
+
 /-- The printed association is vacuous at a terminated global type. -/
 theorem associated_end (context : Context) : Associated subsort observe projectionObserve .end context := by
   intro role present

@@ -65,6 +65,17 @@ theorem ContextStep.same_domain {event : FifoEvent n Label SortName}
   · have present := congrArg Option.isSome (moved.unchanged role active).symm
     simpa [TypingContext.endpoint] using present
 
+theorem ContextStep.receive_fifo {event : FifoEvent n Label SortName}
+    {before after : TypingContext n Label SortName Endpoint}
+    (moved : ContextStep subsort observe event before after) (receiving : event.direction = .receive) :
+    ∃ payloads, (before event.channel.sender).isSome ∧ PayloadSubsort subsort payloads event.message.2 ∧
+      before.queues.fifos event.channel = (event.message.1, payloads) :: after.queues.fifos event.channel := by
+  obtain ⟨payloads, compared, movedQueues⟩ := moved.queued
+  rw [receiving] at compared
+  refine ⟨payloads, compared.1, compared.2, ?_⟩
+  have on := (SenderQueues.step_to_fifos (event := { event with message := (event.message.1, payloads) }) movedQueues).1
+  simpa [receiving] using on
+
 /-- On total scoped contexts and equality payloads, the journal transitions
 coincide with the existing asynchronous configuration transitions. -/
 theorem contextStep_ofConfiguration_iff {event : FifoEvent n Label SortName}

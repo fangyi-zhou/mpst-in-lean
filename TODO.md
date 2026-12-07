@@ -278,6 +278,7 @@
 275. Construct a finite output context for a selected send under asynchronous subtyping and prove that it supplies a matching path in every single-input pruning.
 276. Check that the journal's completeness claim still fails with exactly the protocol's roles when an anticipated send has different payload types across retained branches. Show recursion-free journal terms are balanced.
 277. Add variance-aware global sends, prove conservativity at equality payloads, generalize the FIFO and count invariants, and check that the payload-branching example matches the local send and preserves association.
+278. Invert context receives to identify the actual FIFO payload and a corresponding message in the sender's projection. Prove idle extra roles cannot supply received messages.
 
 ## To do
 
