@@ -340,6 +340,13 @@ theorem senderQueueSubtype_eq_iff {first last : List (Fin n × Msg)} :
     exact ⟨last, last, congruent, .refl, ListRelated.refl (fun _ =>
       ⟨rfl, rfl, ListRelated.refl (fun _ => rfl) _⟩) last⟩
 
+theorem SenderQueueSubtype.eq_nil {first : List (Fin n × Msg)}
+    (compared : SenderQueueSubtype subsort first []) : first = [] := by
+  obtain ⟨left, right, leftCong, rightCong, aligned⟩ := compared
+  obtain rfl := rightCong.symm.eq_nil rfl
+  cases aligned
+  exact leftCong.eq_nil rfl
+
 theorem SenderQueueSubtype.congr {first last first' last' : List (Fin n × Msg)}
     (compared : SenderQueueSubtype subsort first last)
     (firstSame : QueueCongruent first' first) (lastSame : QueueCongruent last' last) :

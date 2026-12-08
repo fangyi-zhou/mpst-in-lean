@@ -63,6 +63,35 @@ theorem Follows.end_head {observe : Observe Role Label SortName A} (functional :
   · rintro rfl
     exact (Follows.eq_1 _ _ _).mpr (.inl ⟨rfl, ended⟩)
 
+private theorem RefinesSubsort.end_right {path : Linear}
+    (related : RefinesSubsort subsort path .end) : path = .end := by
+  generalize same : Path.end = last at related
+  cases related.step subsort with
+  | «end» => rfl
+  | matchAction _ _ skipped _ _ _ _ _ _ =>
+    have first := congrArg (fun path => Path.atIndex path 0) same
+    cases skipped <;> cases first
+
+/-- A type with a single-output pruning can refine termination only if
+the type itself observes termination. -/
+theorem AsyncSubSubsort.observes_end {left : Observe Role Label SortName A}
+    {right : Observe Role Label SortName B}
+    {source : A} {reference : B} {tree : BranchTree}
+    (typed : AsyncSubSubsort subsort left right source reference)
+    (pruned : Prunes .send left source tree) (ended : right reference .end) :
+    left source .end := by
+  let endTree : BranchTree := Tree.graft .end
+  have head : Tree.observes endTree .end := Tree.head_graft _
+  have rightPruning : Prunes .receive right reference endTree := by
+    apply (Prunes.eq_1 _ _ _ _).mpr
+    exact ⟨.end, ended, head.symm ▸ Pruning.Rule.end⟩
+  obtain ⟨first, last, leftPath, rightPath, refined⟩ := typed _ pruned _ rightPruning
+  obtain rfl := (Follows.end_head Tree.observes_functional head).mp rightPath
+  obtain rfl := refined.end_right subsort
+  rcases (Follows.eq_1 _ _ _).mp (pruned.source_path leftPath) with ⟨_, ends⟩ | ⟨_, _, impossible, _⟩
+  · exact ends
+  · cases impossible
+
 /-- A finite run using only resolved actions is forced on every path
 through the pruning. Both the path suffix and the residual pruning survive. -/
 theorem Prunes.force_prefix {source : Observe Role Label SortName A} {resolve : Direction}

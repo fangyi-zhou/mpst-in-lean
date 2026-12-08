@@ -1,9 +1,11 @@
 import Mpst.Scoped.AsyncAssociation
+import Mpst.Scoped.AsyncAssociationInversion
 
 namespace Mpst.Scoped.Async.Association
 
 open Control (MenuMatches)
 open Local (Alternative Observe)
+open Local.Async (Prunes)
 
 variable {n : Nat} {Label SortName Endpoint : Type} [DecidableEq Label]
 variable {accepts : List SortName → List SortName → Prop}
@@ -161,26 +163,19 @@ theorem ContextStep.receive_queues_congr {subsort : SortName → SortName → Pr
   rw [sameChannel] at same
   exact same
 
-/-- After matched receives, every remaining role other than the receiver
-still has an associated endpoint and queue. This includes the sender,
-whose projected and actual queues each remove their head on the channel. -/
-theorem AssociatedContext.receive_preserves_other_roles
+/-- Matched receives preserve an entry associated at a nonreceiving role. -/
+theorem RoleAssociated.receive_other
     {subsort : SortName → SortName → Prop} {Projected : Type}
     {projectionObserve : Observe (Fin n) Label SortName Projected}
     {before after : TypingContext n Label SortName Endpoint} {global residual : R}
     {localEvent : FifoEvent n Label SortName} {globalEvent : Action}
-    (associated : AssociatedContext subsort observe projectionObserve global before)
+    {role : Fin n} (associated : RoleAssociated subsort observe projectionObserve global before role)
     (localStep : ContextStep subsort observe localEvent before after)
     (globalStep : StepWith accepts globalEvent global residual)
     (receives : localEvent.direction = .receive) (compared : EventSubtype subsort localEvent globalEvent.toCfsm)
-    {role : Fin n} (other : role ≠ globalEvent.communication.receiver)
-    (remaining : hasParticipant role residual = true) :
+    (other : role ≠ globalEvent.communication.receiver) :
     RoleAssociated subsort observe projectionObserve residual after role := by
-  have present : hasParticipant role global = true := by
-    apply Bool.eq_true_of_ne_false
-    intro absent
-    cases (globalStep.preserves_absent role absent).symm.trans remaining
-  obtain ⟨entry, queue, endpoint, found, projected, subtypeQueue, subtypeEndpoint⟩ := associated.associated role present
+  obtain ⟨entry, queue, endpoint, found, projected, subtypeQueue, subtypeEndpoint⟩ := associated
   have globalReceives : globalEvent.direction = .receive := compared.1.symm.trans receives
   have subject : localEvent.subject = globalEvent.communication.receiver := by
     rw [compared.subject_eq subsort, Event.toCfsm_subject, Event.subject, globalReceives]
@@ -202,5 +197,78 @@ theorem AssociatedContext.receive_preserves_other_roles
       · simpa only [queueAfterReceive, ite_eq_right sender] using subtypeQueue
     exact ⟨next, _, endpoint, final, projected.receive_other globalStep globalReceives other,
       related.congr subsort actual .refl, equalType.symm ▸ subtypeEndpoint⟩
+
+/-- After matched receives, every remaining role other than the receiver
+still has an associated endpoint and queue. -/
+theorem AssociatedContext.receive_preserves_other_roles
+    {subsort : SortName → SortName → Prop} {Projected : Type}
+    {projectionObserve : Observe (Fin n) Label SortName Projected}
+    {before after : TypingContext n Label SortName Endpoint} {global residual : R}
+    {localEvent : FifoEvent n Label SortName} {globalEvent : Action}
+    (associated : AssociatedContext subsort observe projectionObserve global before)
+    (localStep : ContextStep subsort observe localEvent before after)
+    (globalStep : StepWith accepts globalEvent global residual)
+    (receives : localEvent.direction = .receive) (compared : EventSubtype subsort localEvent globalEvent.toCfsm)
+    {role : Fin n} (other : role ≠ globalEvent.communication.receiver)
+    (remaining : hasParticipant role residual = true) :
+    RoleAssociated subsort observe projectionObserve residual after role := by
+  have present : hasParticipant role global = true := by
+    apply Bool.eq_true_of_ne_false
+    intro absent
+    cases (globalStep.preserves_absent role absent).symm.trans remaining
+  exact (associated.associated role present).receive_other localStep globalStep receives compared other
+
+theorem RoleAssociated.idle_of_absent
+    {subsort : SortName → SortName → Prop} {Projected : Type}
+    {projectionObserve : Observe (Fin n) Label SortName Projected}
+    {global : R} {context : TypingContext n Label SortName Endpoint} {role : Fin n}
+    {entry : ContextEntry n Label SortName Endpoint}
+    (associated : RoleAssociated subsort observe projectionObserve global context role)
+    (off : hasParticipant role global = false) (found : context role = some entry)
+    (prunable : ∃ tree, Prunes .send observe entry.2 tree) : entry.1 = [] ∧ observe entry.2 .end := by
+  obtain ⟨original, queue, endpoint, visible, projected, queueSubtype, typed⟩ := associated
+  obtain rfl := Option.some.inj (found.symm.trans visible)
+  obtain ⟨tree, pruning⟩ := prunable
+  have ⟨inactive, empty⟩ := Bool.or_eq_false_iff.mp (hasParticipant_split role global ▸ off)
+  obtain ⟨finished, noMessages, _⟩ := projected.heads
+  exact ⟨(noMessages empty ▸ queueSubtype : SenderQueueSubtype subsort entry.1 []).eq_nil subsort,
+    typed.observes_end subsort pruning (finished inactive)⟩
+
+/-- Nonreceivers outside the residual protocol have idle context entries,
+including a sender whose final queued message was just consumed. -/
+theorem AssociatedContext.receive_idle_others
+    {subsort : SortName → SortName → Prop} {Projected : Type}
+    {projectionObserve : Observe (Fin n) Label SortName Projected}
+    {before after : TypingContext n Label SortName Endpoint} {global residual : R}
+    {localEvent : FifoEvent n Label SortName} {globalEvent : Action}
+    (associated : AssociatedContext subsort observe projectionObserve global before)
+    (localStep : ContextStep subsort observe localEvent before after)
+    (globalStep : StepWith accepts globalEvent global residual)
+    (receives : localEvent.direction = .receive) (compared : EventSubtype subsort localEvent globalEvent.toCfsm)
+    {role : Fin n} (other : role ≠ globalEvent.communication.receiver)
+    (off : hasParticipant role residual = false) {entry : ContextEntry n Label SortName Endpoint}
+    (found : after role = some entry) (prunable : ∃ tree, Prunes .send observe entry.2 tree) :
+    entry.1 = [] ∧ observe entry.2 .end := by
+  by_cases present : hasParticipant role global = true
+  · exact ((associated.associated role present).receive_other localStep globalStep receives compared other).idle_of_absent
+      off found prunable
+  · have absent := Bool.eq_false_iff.mpr present
+    have globalReceives : globalEvent.direction = .receive := compared.1.symm.trans receives
+    have subject : localEvent.subject = globalEvent.communication.receiver := by
+      rw [compared.subject_eq subsort, Event.toCfsm_subject, Event.subject, globalReceives]
+    have sameType := localStep.unchanged role (fun same => other (same.trans subject))
+    cases original : before role with
+    | none =>
+      have sameDomain := localStep.same_domain subsort observe role
+      simp [original, found] at sameDomain
+    | some initial =>
+      have ⟨empty, ended⟩ := associated.idleOutside role absent initial original
+      have equalType : entry.2 = initial.2 := by simpa [TypingContext.endpoint, found, original] using sameType
+      have queues := localStep.receive_queues_congr receives compared.2.1 role
+      have remainsEmpty : queueAfterReceive globalEvent role [] = ([] : Q) := by
+        simp only [queueAfterReceive]
+        split <;> rfl
+      refine ⟨QueueCongruent.eq_nil ?_ rfl, equalType.symm ▸ ended⟩
+      simpa [TypingContext.queues, original, found, empty, remainsEmpty] using queues
 
 end Mpst.Scoped.Async.Association

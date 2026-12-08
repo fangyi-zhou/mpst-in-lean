@@ -251,6 +251,54 @@ def hasActingParticipant {depth : Nat} (role : Role) (state : Runtime depth) : B
 def hasQueuedSender {depth : Nat} (role : Role) (state : Runtime depth) : Bool :=
   hasRole (fun _ => false) (fun channel => decide (role = channel.sender)) state
 
+private theorem involves_split (role : Role) (channel : Channel Role) :
+    involves role channel = (decide (role = channel.receiver) || decide (role = channel.sender)) := by
+  simp [involves, Bool.or_comm]
+
+mutual
+  /-- A participant either has a remaining local action or owns an en-route
+  message. The scopes include exactly the retained alternatives of a pending head. -/
+  theorem hasParticipant_split (role : Role) :
+      ∀ {depth : Nat} (term : Runtime depth),
+        hasParticipant role term = (hasActingParticipant role term || hasQueuedSender role term)
+    | _, .end | _, .var _ => rfl
+    | _, .mu body => hasParticipant_split role body
+    | _, .branch (.ready _) _ _ first rest => by
+      simp only [hasParticipant, hasActingParticipant, hasQueuedSender, hasRole, Bool.false_or]
+      rw [show hasRole (involves role) (involves role) first = _ from hasParticipant_split role first,
+        hasParticipant_menu_split role rest]
+      ac_rfl
+    | _, .branch (.pending _ 0) _ _ first _ => by
+      simp only [hasParticipant, hasActingParticipant, hasQueuedSender, hasRole, involves_split]
+      rw [show hasRole (involves role) (involves role) first = _ from hasParticipant_split role first]
+      ac_rfl
+    | _, .branch (.pending _ (index + 1)) _ _ _ rest => by
+      simp only [hasParticipant, hasActingParticipant, hasQueuedSender, hasRole, involves_split]
+      rw [hasParticipant_menu_at_split role index rest]
+      ac_rfl
+
+  private theorem hasParticipant_menu_split (role : Role) :
+      ∀ {depth : Nat} (menu : Menu depth),
+        hasRoleIn (involves role) (involves role) menu =
+          (hasRoleIn (involves role) (fun channel => decide (role = channel.receiver)) menu ||
+            hasRoleIn (fun _ => false) (fun channel => decide (role = channel.sender)) menu)
+    | _, .nil => rfl
+    | _, .cons _ _ first rest => by
+      simp only [hasRoleIn]
+      rw [show hasRole (involves role) (involves role) first = _ from hasParticipant_split role first,
+        hasParticipant_menu_split role rest]
+      ac_rfl
+
+  private theorem hasParticipant_menu_at_split (role : Role) :
+      ∀ {depth : Nat} (index : Nat) (menu : Menu depth),
+        hasRoleAt (involves role) (involves role) index menu =
+          (hasRoleAt (involves role) (fun channel => decide (role = channel.receiver)) index menu ||
+            hasRoleAt (fun _ => false) (fun channel => decide (role = channel.sender)) index menu)
+    | _, _, .nil => rfl
+    | _, 0, .cons _ _ first _ => hasParticipant_split role first
+    | _, index + 1, .cons _ _ _ rest => hasParticipant_menu_at_split role index rest
+end
+
 omit [DecidableEq Role] in
 private theorem hasRoleAt_of_at (ready pending : Channel Role → Bool)
     {depth index : Nat} {menu : Menu depth} {label : Label} {sorts : List SortName} {next : Runtime depth}
