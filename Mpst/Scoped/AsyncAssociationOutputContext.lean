@@ -151,21 +151,19 @@ private theorem search_head {valid : A → Prop}
       simp only [← same, child, dite_eq_left present]
       exact Bool.and_eq_true_iff.mpr ⟨active, decide_eq_true away⟩
 
-/-- A selected output of an asynchronous subtype has a finite matching
-reference context. A search with no such context produces a single-input
-pruning that defeats every possible legal match for that output. -/
-theorem OutputContext.of_selected_send {Left : Type}
-    {left : Observe Role Label SortName Left} {valid : A → Prop}
+/-- When no finite context can perform the selected output, there is an
+SI pruning on which every attempted match fails. -/
+theorem OutputContext.blocking_pruning {valid : A → Prop}
     (progress : ∀ state, valid state →
       ∃ head, observe state head ∧ ∀ alt ∈ head.alternatives, valid alt.next)
-    {source next : Left} {reference : A} {afterTree : Tree Role Label SortName}
-    (typed : AsyncSubSubsort subsort left observe source reference)
-    (sends : ObservedStep left .send peer label sorts source next)
-    (afterPruning : Prunes .send left next afterTree) (referenceValid : valid reference) :
-    OutputContext subsort observe peer label sorts reference := by
+    {reference : A} (referenceValid : valid reference)
+    (noContext : ¬ OutputContext subsort observe peer label sorts reference) :
+    ∃ tree, Prunes .receive observe reference tree ∧
+      ∀ {matched : Act} {skipped : List Act} {last : Tree Role Label SortName},
+        (Wanted).Subsort subsort matched →
+        (∀ action ∈ skipped, (Wanted).CanOvertake action) →
+        FollowTrace Tree.observes (skipped ++ [matched]) tree last → False := by
   classical
-  apply Classical.byContradiction
-  intro noContext
   let Seed := SearchState subsort observe peer label sorts valid
   let chosen (seed : Seed) := (search_head subsort observe peer label sorts progress seed).choose_spec.choose
   have specification (seed : Seed) :
@@ -182,13 +180,8 @@ theorem OutputContext.of_selected_send {Left : Type}
     rintro _ seed rfl
     obtain ⟨_, exposed, prunes, _⟩ := specification seed
     exact ⟨_, exposed, prunes⟩
-  obtain ⟨p, q, leftPath, rightPath, refines⟩ :=
-    typed _ (Prunes.select_head sends afterPruning) _ prunes
-  obtain ⟨_, rfl, _⟩ := Follows.singleton_head Tree.observes_functional (Tree.head_graft _) leftPath
-  obtain ⟨matched, skipped, tail, rfl, compared, legal, _⟩ := refines.invert_head subsort
-  have rightWalk : Follows Tree.observes (Tree.ofHeads chosen start) (Path.prepend (skipped ++ [matched]) tail) :=
-    (Path.prepend_append skipped [matched] tail).symm ▸ rightPath
-  obtain ⟨_, steps, _⟩ := Follows.split_prefix rightWalk
+  refine ⟨Tree.ofHeads chosen start, prunes, ?_⟩
+  intro matched skipped last compared legal steps
   have impossible {skipped : List Act} {seed : Seed} {last : Tree Role Label SortName}
       (steps : FollowTrace Tree.observes (skipped ++ [matched]) (Tree.ofHeads chosen seed) last)
       (active : seed.searching = true) (overtakes : ∀ action ∈ skipped, (Wanted).CanOvertake action) : False := by
@@ -208,5 +201,59 @@ theorem OutputContext.of_selected_send {Left : Type}
         exact ih suffix (continues action next selected active (overtakes _ List.mem_cons_self))
           (fun prior member => overtakes prior (List.mem_cons_of_mem _ member))
   exact impossible steps rfl legal
+
+/-- A selected output of an asynchronous subtype has a finite matching
+reference context. A search with no such context produces a single-input
+pruning that defeats every possible legal match for that output. -/
+theorem OutputContext.of_selected_send {Left : Type}
+    {left : Observe Role Label SortName Left} {valid : A → Prop}
+    (progress : ∀ state, valid state →
+      ∃ head, observe state head ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    {source next : Left} {reference : A} {afterTree : Tree Role Label SortName}
+    (typed : AsyncSubSubsort subsort left observe source reference)
+    (sends : ObservedStep left .send peer label sorts source next)
+    (afterPruning : Prunes .send left next afterTree) (referenceValid : valid reference) :
+    OutputContext subsort observe peer label sorts reference := by
+  classical
+  apply Classical.byContradiction
+  intro noContext
+  obtain ⟨tree, pruned, rejects⟩ :=
+    OutputContext.blocking_pruning subsort observe peer label sorts progress referenceValid noContext
+  obtain ⟨p, q, leftPath, rightPath, refines⟩ :=
+    typed _ (Prunes.select_head sends afterPruning) _ pruned
+  obtain ⟨_, rfl, _⟩ := Follows.singleton_head Tree.observes_functional (Tree.head_graft _) leftPath
+  obtain ⟨matched, skipped, tail, rfl, compared, legal, _⟩ := refines.invert_head subsort
+  have rightWalk : Follows Tree.observes tree (Path.prepend (skipped ++ [matched]) tail) :=
+    (Path.prepend_append skipped [matched] tail).symm ▸ rightPath
+  obtain ⟨_, steps, _⟩ := Follows.split_prefix rightWalk
+  exact rejects compared legal steps
+
+/-- A half supertype preserves each available output match. It may
+remove input alternatives, whose matching continuations are unnecessary. -/
+theorem OutputContext.of_halfSupertype {compare : Observe Role Label SortName B}
+    (functional : observe.Functional) {source : A} {target : B}
+    (context : OutputContext subsort observe peer label sorts source)
+    (below : HalfSub observe compare source target) :
+    OutputContext subsort compare peer label sorts target := by
+  induction context generalizing target with
+  | output visible offered sameLabel payload =>
+    obtain ⟨_, ⟨_, seen, move⟩, _⟩ := below.reflect_send functional
+      ⟨_, visible, .choose (by exact offered)⟩
+    cases move with
+    | choose present => exact .output seen present sameLabel payload
+  | input visible _ ih =>
+    obtain ⟨_, _, old, seen, aligned⟩ := below.heads
+    rw [functional old visible] at aligned
+    cases aligned with
+    | receive keeps =>
+      apply OutputContext.input seen
+      intro alt present
+      obtain ⟨source, old, _, _, continues⟩ := keeps alt present
+      exact ih source old continues
+  | otherOutput different visible offered _ ih =>
+    obtain ⟨_, ⟨_, seen, move⟩, next⟩ := below.reflect_send functional
+      ⟨_, visible, .choose (by exact offered)⟩
+    cases move with
+    | choose present => exact .otherOutput different seen present (ih next)
 
 end Mpst.Scoped.Local.Async

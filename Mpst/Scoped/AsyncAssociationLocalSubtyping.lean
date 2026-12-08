@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncAssociationSubsort
+import Mpst.Scoped.AsyncChannelOrder
 import Mpst.Scoped.AsyncSubtyping
 
 namespace Mpst.Scoped.Local.Async
@@ -189,6 +190,14 @@ theorem RefinesSubsort.erasePayloads {left right : Linear} (related : RefinesSub
 theorem RefinesSubsort.sameActions {left right : Linear} (related : RefinesSubsort subsort left right) :
     SameActions left right :=
   sameActions_erasePayloads_iff.mp (related.erasePayloads subsort).sameActions
+
+/-- Payload variance preserves the ordered labels on each directional
+channel. Finite prefixes of the payload-erased streams are identical. -/
+theorem RefinesSubsort.channel_prefix_iff {left right : Linear} {channel : Direction × Role}
+    {trace : List (Action Role Label Unit)} (related : RefinesSubsort subsort left right) :
+    ChannelPrefix channel (left.map Action.erasePayloads) trace ↔
+      ChannelPrefix channel (right.map Action.erasePayloads) trace :=
+  (related.erasePayloads subsort).channel_prefix_iff
 
 /-- The journal's SO/SI subtyping with payload subsorting, over the same
 observations and path decomposition as equality-payload subtyping. -/

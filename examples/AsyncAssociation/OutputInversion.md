@@ -29,3 +29,27 @@ single-input pruning of the reference, including the legal finite
 prefix and the SISO continuation comparison.
 [Checked example](OutputInversion.lean) ·
 [Inversion theorem](../../Mpst/Scoped/AsyncAssociationInversion.lean)
+
+## Recursive branches and finite removal
+
+A finite output context may exist even when keeping every branch that can
+supply the selected output would require unfolding the context indefinitely.
+
+```text
+S = r!Result . q!Exit . end
+T = μt. q!{ Again . t, Exit . r!Result . end }
+```
+
+Lean checks that (S leq_a T). A reference path can take (Exit) immediately,
+so it can match the anticipated (Result) and the remaining (Exit).
+The (Again) branch can also reach (Result), by taking (Exit) on a subsequent
+iteration. Keeping all branches that can supply (Result) would retain
+(Again) at every unfolding, so Lean proves that no finite cut with that
+retention condition exists.
+
+A finite cut that keeps only (Exit) is sufficient here. Any path that first
+takes (Again) has a different first output to (q) from the continuation of
+(S). A general retention proof therefore needs to account for the subtype's
+continuation as well as the availability of the selected output.
+[Checked example](SendContext.lean) ·
+[Send cancellation theorem](../../Mpst/Scoped/AsyncAssociationSendContext.lean)
