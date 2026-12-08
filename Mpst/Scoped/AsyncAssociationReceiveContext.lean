@@ -25,6 +25,39 @@ inductive ReceiveContext : B → B → Prop where
       (∀ alt ∈ first :: rest, ReceiveContext alt.next (next alt)) →
       ReceiveContext before after
 
+theorem ReceiveContext.target_step (functional : right.Functional)
+    {before after : B} {first : Alt} {rest : List Alt}
+    (context : ReceiveContext right peer label sorts before after)
+    (head : right before (.choice .receive peer first rest)) :
+    (⟨label, sorts, after⟩ : Alt) ∈ first :: rest := by
+  cases context with
+  | consume step =>
+    obtain ⟨_, observed, chosen⟩ := step
+    rw [functional observed head] at chosen
+    cases chosen with
+    | choose offered => exact offered
+  | earlier _ different observed _ _ =>
+    cases functional observed head
+    exact (different rfl).elim
+
+theorem ReceiveContext.earlier_head (functional : right.Functional)
+    {before after : B} {other : Role} {first : Alt} {rest : List Alt}
+    (context : ReceiveContext right peer label sorts before after)
+    (different : peer ≠ other) (head : right before (.choice .receive other first rest)) :
+    ∃ next : Alt → B,
+      right after (.choice .receive other (first.map (fun _ => next first))
+        (rest.map fun alt => alt.map (fun _ => next alt))) ∧
+      ∀ alt ∈ first :: rest, ReceiveContext right peer label sorts alt.next (next alt) := by
+  cases context with
+  | consume step =>
+    obtain ⟨_, observed, chosen⟩ := step
+    rw [functional observed head] at chosen
+    cases chosen
+    exact (different rfl).elim
+  | earlier next _ observed output children =>
+    cases functional observed head
+    exact ⟨next, output, children⟩
+
 local notation "Matched" => (Action.mk Direction.receive peer label sorts : Act)
 
 /-- An SI pruning of the residual is obtained by deleting one selected

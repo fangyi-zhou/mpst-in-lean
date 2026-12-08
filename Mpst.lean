@@ -11,6 +11,7 @@ import Mpst.Scoped.AsyncAssociation
 import Mpst.Scoped.AsyncAssociationInitial
 import Mpst.Scoped.AsyncAssociationInversion
 import Mpst.Scoped.AsyncAssociationReceiveContext
+import Mpst.Scoped.AsyncAssociationReceiveMerge
 import Mpst.Scoped.AsyncAssociationReceive
 import Mpst.Scoped.AsyncAssociationReceiveProjection
 import Mpst.Scoped.AsyncAssociationOutputContext

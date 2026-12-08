@@ -294,6 +294,7 @@
   [Extra-role counterexample to printed completeness](examples/AsyncAssociation/ExtraContextRole.md) ·
   [Lean pathwise subtyping inversion](Mpst/Scoped/AsyncAssociationInversion.lean) ·
   [Lean receive contexts and residual subtyping](Mpst/Scoped/AsyncAssociationReceiveContext.lean) ·
+  [Lean receive removal through coinductive full merge](Mpst/Scoped/AsyncAssociationReceiveMerge.lean) ·
   [Lean finite input contexts from subtyping](Mpst/Scoped/AsyncAssociationInputContext.lean) ·
   [Lean matching global receives](Mpst/Scoped/AsyncAssociationReceive.lean) ·
   [Lean projection and queue preservation for other roles during a receive](Mpst/Scoped/AsyncAssociationReceiveProjection.lean) ·

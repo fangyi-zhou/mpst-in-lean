@@ -7,13 +7,18 @@ variable {Role Label SortName State Result : Type} [DecidableEq Label]
 local notation "Menu" => Head Role Label SortName State
 local notation "Branch" => Alternative Label SortName State
 
-private def contributors (heads : List Menu) (label : Label) : List Branch :=
+/-- The alternatives at a label across all operand heads, in operand order. -/
+def MergeHeads.contributors (heads : List Menu) (label : Label) : List Branch :=
   heads.flatMap (fun head => head.alternatives.filter (fun alt => decide (alt.label = label)))
 
-private theorem mem_contributors_iff {heads : List Menu} {label : Label} {alt : Branch} :
+open MergeHeads (contributors)
+
+theorem MergeHeads.mem_contributors_iff {heads : List Menu} {label : Label} {alt : Branch} :
     alt ∈ contributors heads label ↔
       ∃ head ∈ heads, alt ∈ head.alternatives ∧ alt.label = label := by
   simp [contributors]
+
+open MergeHeads (mem_contributors_iff)
 
 /-- The head rule for full merge. Send menus agree on labels. Receive menus
 take their union. Each resulting continuation merges the continuations of
@@ -227,6 +232,14 @@ theorem FullMerge.heads {observe : Observe Role Label SortName State}
       (∀ operand ∈ operands, observe operand (headOf operand)) ∧ observe result head ∧
       MergeHeads (FullMerge observe) (operands.map headOf) head :=
   FullMerge.eq_1 observe operands result ▸ merged
+
+theorem FullMerge.of_head {observe : Observe Role Label SortName State}
+    {operands : List State} {result : State} (nonempty : operands ≠ [])
+    (headOf : State → Menu) {head : Menu}
+    (observed : ∀ operand ∈ operands, observe operand (headOf operand)) (output : observe result head)
+    (merged : MergeHeads (FullMerge observe) (operands.map headOf) head) :
+    FullMerge observe operands result :=
+  (FullMerge.eq_1 observe operands result).mpr ⟨nonempty, headOf, head, observed, output, merged⟩
 
 /-- Close a family with a deterministic common lower bound under full merge.
 The observer must support unfolding a coalgebra on lists of operands, as an
@@ -480,7 +493,7 @@ theorem FullMerge.greatest {Witness : Type} {observe : Observe Role Label SortNa
         exact ⟨alt, present, labeled, sorts.trans ((branches alt present).2.1 source shared),
           nextBound candidate seen alt present labeled⟩
 
-private theorem filter_label_eq_singleton {alts : List Branch} {alt : Branch}
+theorem Alternative.filter_label_eq_singleton {alts : List Branch} {alt : Branch}
     (unique : (alts.map Alternative.label).Nodup) (selected : alt ∈ alts) :
     alts.filter (fun entry => decide (entry.label = alt.label)) = [alt] := by
   induction alts with
@@ -527,7 +540,7 @@ theorem FullMerge.singleton {observe : Observe Role Label SortName State} {valid
       exact fun alt present => ⟨alt, present, rfl⟩
     · intro alt present
       have same : contributors [.choice direction peer first rest] alt.label = [alt] := by
-        simpa [contributors, Head.alternatives] using filter_label_eq_singleton unique present
+        simpa [contributors, Head.alternatives] using Alternative.filter_label_eq_singleton unique present
       rw [same]
       exact ⟨by simp, by simp, ⟨rfl, children alt present⟩⟩
 
