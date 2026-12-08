@@ -297,6 +297,7 @@
   [Lean receive removal through coinductive full merge](Mpst/Scoped/AsyncAssociationReceiveMerge.lean) ·
   [Lean finite input contexts from subtyping](Mpst/Scoped/AsyncAssociationInputContext.lean) ·
   [Lean matching global receives](Mpst/Scoped/AsyncAssociationReceive.lean) ·
+  [Lean association completeness for receives](Mpst/Scoped/AsyncAssociationReceivePreservation.lean) ·
   [Lean projection and queue preservation for other roles during a receive](Mpst/Scoped/AsyncAssociationReceiveProjection.lean) ·
   [Lean finite contexts for selected outputs](Mpst/Scoped/AsyncAssociationOutputContext.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·

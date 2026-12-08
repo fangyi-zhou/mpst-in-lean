@@ -363,6 +363,17 @@ theorem initial_roles_act {depth : Nat} (role : Role) (source : Scoped.Global Ro
 theorem hasQueuedSender_initial {depth : Nat} (role : Role) (state : Scoped.Global Role Label SortName depth) :
     hasQueuedSender role (initial state) = false := no_pending_roles_initial _ state
 
+theorem hasActingParticipant_ready_first {depth : Nat} {role : Role} {channel : Channel Role}
+    {label : Label} {sorts : List SortName} {first : Runtime depth} {rest : Menu depth}
+    (inactive : hasActingParticipant role (.branch (.ready channel) label sorts first rest) = false) :
+    hasActingParticipant role first = false :=
+  (Bool.or_eq_false_iff.mp (Bool.or_eq_false_iff.mp inactive).1).2
+
+theorem hasActingParticipant_pending {depth : Nat} (role : Role) (channel : Channel Role)
+    (label : Label) (sorts : List SortName) (next : Runtime depth) :
+    hasActingParticipant role (.branch (.pending channel 0) label sorts next .nil) =
+      (decide (role = channel.receiver) || hasActingParticipant role next) := rfl
+
 theorem hasQueuedSender_ready_first {depth : Nat} {role : Role} {channel : Channel Role}
     {label : Label} {sorts : List SortName} {first : Runtime depth} {rest : Menu depth}
     (empty : hasQueuedSender role (.branch (.ready channel) label sorts first rest) = false) :

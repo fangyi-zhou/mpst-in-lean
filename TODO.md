@@ -298,9 +298,11 @@
 
 286. Prove that removing a receive from each endpoint of a hidden choice commutes with coinductive full merge, preserving each label’s continuation group.
 
+287. Rebuild the receiver projection after a matched global receive, restore association and idle entries across the whole context, and check termination after a final receive.
+
 ## To do
 
-263. Lift receive removal through global projections and recover the receiver’s residual subtyping and idle condition. Reconstruct output residual subtyping and lift output contexts to global reduction.
+263. Reconstruct output residual subtyping and lift output contexts to global reduction.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.

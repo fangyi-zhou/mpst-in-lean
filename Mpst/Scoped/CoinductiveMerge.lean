@@ -241,6 +241,18 @@ theorem FullMerge.of_head {observe : Observe Role Label SortName State}
     FullMerge observe operands result :=
   (FullMerge.eq_1 observe operands result).mpr ⟨nonempty, headOf, head, observed, output, merged⟩
 
+theorem FullMerge.observes_end_of_member {observe : Observe Role Label SortName State}
+    (functional : observe.Functional) {operands : List State} {result operand : State}
+    (merged : FullMerge observe operands result) (member : operand ∈ operands)
+    (ended : observe operand .end) : observe result .end := by
+  obtain ⟨_, headOf, head, observed, visible, grouped⟩ := merged.heads
+  cases head with
+  | «end» => exact visible
+  | choice =>
+    obtain ⟨_, _, shape, _⟩ := grouped.2.1 _ (List.mem_map_of_mem member)
+    rw [functional (observed operand member) ended] at shape
+    cases shape
+
 /-- Close a family with a deterministic common lower bound under full merge.
 The observer must support unfolding a coalgebra on lists of operands, as an
 observer on session trees does. The lower bound can use a different observer. -/

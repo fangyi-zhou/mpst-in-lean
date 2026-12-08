@@ -54,7 +54,7 @@ private theorem queueAfterReceive_keeps_pending {event : Action} {role : Fin n}
   · simp only [queueAfterReceive, ite_eq_right sender]
     exact .refl
 
-private theorem ready_empty_of_menu {role : Fin n} {channel : Channel (Fin n)}
+theorem Projects.ready_empty_of_menu {role : Fin n} {channel : Channel (Fin n)}
     {label : Label} {sorts : List SortName} {first : R} {rest : Alternatives (Fin n) Label SortName 0}
     {queue : Q} {menu : List Alt}
     (matched : MenuMatches (fun global endpoint => Projects observe role global queue endpoint)
@@ -107,10 +107,10 @@ theorem Projects.receive_other {role : Fin n} {event : Action} {before after : R
     cases viewed with
     | readyActive participates visible order paired =>
       have pairedAfter := ih receives other rfl paired
-      exact .of_head noAction (ready_empty_of_menu pairedAfter) .branch (.readyActive participates visible order pairedAfter)
+      exact .of_head noAction (Projects.ready_empty_of_menu pairedAfter) .branch (.readyActive participates visible order pairedAfter)
     | readyHidden sender receiver paired merged =>
       have pairedAfter := ih receives other rfl paired
-      exact .of_head noAction (ready_empty_of_menu pairedAfter) .branch (.readyHidden sender receiver pairedAfter merged)
+      exact .of_head noAction (Projects.ready_empty_of_menu pairedAfter) .branch (.readyHidden sender receiver pairedAfter merged)
   · intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ impossible
     cases impossible
   · intro first nextFirst label sorts event channel permitted steps ih receives other queue localType projected
