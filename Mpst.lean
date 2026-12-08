@@ -12,6 +12,7 @@ import Mpst.Scoped.AsyncAssociationInitial
 import Mpst.Scoped.AsyncAssociationInversion
 import Mpst.Scoped.AsyncAssociationReceiveContext
 import Mpst.Scoped.AsyncAssociationReceive
+import Mpst.Scoped.AsyncAssociationReceiveProjection
 import Mpst.Scoped.AsyncAssociationOutputContext
 import Mpst.Scribble.ScopedDesugaring
 import Mpst.Theory.Cfsm

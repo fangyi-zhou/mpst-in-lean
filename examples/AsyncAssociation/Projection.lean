@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncAssociationInitial
+import Mpst.Scoped.AsyncAssociationReceiveProjection
 
 namespace Mpst.Examples.AsyncAssociation
 
@@ -29,7 +30,7 @@ example : Projects Local.observes 0 source [] sending := by
 
 /-- A sender of two en-route messages has finished its local actions.
 Its queue may list the messages in either order because they have distinct recipients. -/
-example : Projects Local.observes 0
+private theorem two_pending_projection : Projects Local.observes 0
     (.branch (.pending control 0) "Control" []
       (.branch (.pending data 0) "Data" [] .end .nil) .nil)
     [(2, ("Data", [])), (1, ("Control", []))] (.end : Endpoint) := by
@@ -37,6 +38,18 @@ example : Projects Local.observes 0
     (.pendingSender rfl (.swap (by decide)) ?_)
   exact Projects.of_head (fun _ => end_visible) (by decide) .branch
     (.pendingSender rfl .refl (.terminated end_visible))
+
+/-- Receiving on the second channel keeps the sender's first FIFO and
+its terminated endpoint, even when the sender queue lists data first. -/
+example : Projects Local.observes 0
+    (.branch (.pending control 0) "Control" [] .end .nil)
+    [(1, ("Control", []))] (.end : Endpoint) := by
+  let message : Communication (Fin 3) String Unit := ⟨0, 2, by decide, "Data", []⟩
+  have step : Step (depth := 0) ⟨.receive, message⟩
+      (.branch (.pending control 0) "Control" [] (.branch (.pending data 0) "Data" [] .end .nil) .nil)
+      (.branch (.pending control 0) "Control" [] .end .nil) :=
+    .underPending (.inr (by decide)) .receive
+  exact two_pending_projection.receive_other step rfl (by decide)
 
 private def choosePeer : Channel (Fin 4) := ⟨0, 1, by decide⟩
 private def forwardPeer : Channel (Fin 4) := ⟨1, 2, by decide⟩

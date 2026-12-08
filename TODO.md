@@ -292,9 +292,11 @@
 
 283. Obtain finite input contexts from asynchronous subtyping, lift them through the journal projection and FIFO head, and prove the global receive exists with the required payload comparison.
 
+284. Preserve other roles’ projections and associated entries across a matched receive. Preserve queue subsorting when the sender removes its FIFO head.
+
 ## To do
 
-263. Rebuild endpoint and queue projections after the matching global receive and recover residual association. Reconstruct output residual subtyping and lift output contexts to global reduction.
+263. Rebuild the receiver’s endpoint projection after the matching global receive and recover residual association, including idle entries. Reconstruct output residual subtyping and lift output contexts to global reduction.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.

@@ -117,6 +117,42 @@ mutual
       hasRoleAt_substitute ready pending index rest sigma (fun index occurs => avoids index (by simp [Branches.usesVar, occurs]))
 end
 
+mutual
+  private theorem hasRole_before_substitute (ready pending : Channel Role → Bool) :
+      ∀ {source target : Nat} (term : Runtime source) (sigma : Fin source → Runtime target),
+        hasRole ready pending (term.substitute sigma) = false → hasRole ready pending term = false
+    | _, _, .end, _, _ => rfl
+    | _, _, .var _, _, _ => rfl
+    | _, _, .mu body, sigma, absent =>
+      hasRole_before_substitute ready pending body (liftSubstitution sigma) absent
+    | _, _, .branch (.ready _) _ _ first rest, sigma, absent => by
+      simp only [Term.substitute, hasRole, Bool.or_eq_false_iff] at absent ⊢
+      exact ⟨⟨absent.1.1, hasRole_before_substitute ready pending first sigma absent.1.2⟩,
+        hasRoleIn_before_substitute ready pending rest sigma absent.2⟩
+    | _, _, .branch (.pending _ 0) _ _ first _, sigma, absent => by
+      simp only [Term.substitute, hasRole, Bool.or_eq_false_iff] at absent ⊢
+      exact ⟨absent.1, hasRole_before_substitute ready pending first sigma absent.2⟩
+    | _, _, .branch (.pending _ (index + 1)) _ _ _ rest, sigma, absent => by
+      simp only [Term.substitute, hasRole, Bool.or_eq_false_iff] at absent ⊢
+      exact ⟨absent.1, hasRoleAt_before_substitute ready pending index rest sigma absent.2⟩
+
+  private theorem hasRoleIn_before_substitute (ready pending : Channel Role → Bool) :
+      ∀ {source target : Nat} (menu : Menu source) (sigma : Fin source → Runtime target),
+        hasRoleIn ready pending (menu.substitute sigma) = false → hasRoleIn ready pending menu = false
+    | _, _, .nil, _, _ => rfl
+    | _, _, .cons _ _ first rest, sigma, absent => by
+      simp only [Branches.substitute, hasRoleIn, Bool.or_eq_false_iff] at absent ⊢
+      exact ⟨hasRole_before_substitute ready pending first sigma absent.1,
+        hasRoleIn_before_substitute ready pending rest sigma absent.2⟩
+
+  private theorem hasRoleAt_before_substitute (ready pending : Channel Role → Bool) :
+      ∀ {source target : Nat} (index : Nat) (menu : Menu source) (sigma : Fin source → Runtime target),
+        hasRoleAt ready pending index (menu.substitute sigma) = false → hasRoleAt ready pending index menu = false
+    | _, _, _, .nil, _, _ => rfl
+    | _, _, 0, .cons _ _ first _, sigma, absent => hasRole_before_substitute ready pending first sigma absent
+    | _, _, index + 1, .cons _ _ _ rest, sigma, absent => hasRoleAt_before_substitute ready pending index rest sigma absent
+end
+
 private theorem hasRole_unfold_absent (ready pending : Channel Role → Bool) {depth : Nat} {body : Runtime (depth + 1)}
     (absent : hasRole ready pending body = false) : hasRole ready pending body.unfold = false := by
   unfold Term.unfold
@@ -125,6 +161,14 @@ private theorem hasRole_unfold_absent (ready pending : Channel Role → Bool) {d
   cases index using Fin.cases
   · exact absent
   · rfl
+
+private theorem hasRole_unfold (ready pending : Channel Role → Bool) {depth : Nat} (body : Runtime (depth + 1)) :
+    hasRole ready pending body.unfold = hasRole ready pending body := by
+  by_cases absent : hasRole ready pending body = false
+  · exact (hasRole_unfold_absent ready pending absent).trans absent.symm
+  · have after : hasRole ready pending body.unfold ≠ false :=
+      fun impossible => absent (hasRole_before_substitute ready pending body _ impossible)
+    exact (Bool.eq_true_of_ne_false after).trans (Bool.eq_true_of_ne_false absent).symm
 
 private theorem hasRoleIn_absent_at (ready pending : Channel Role → Bool)
     {depth index : Nat} {menu : Menu depth} {label : Label} {sorts : List SortName} {next : Runtime depth}
@@ -271,6 +315,17 @@ theorem initial_roles_act {depth : Nat} (role : Role) (source : Scoped.Global Ro
 theorem hasQueuedSender_initial {depth : Nat} (role : Role) (state : Scoped.Global Role Label SortName depth) :
     hasQueuedSender role (initial state) = false := no_pending_roles_initial _ state
 
+theorem hasQueuedSender_ready_first {depth : Nat} {role : Role} {channel : Channel Role}
+    {label : Label} {sorts : List SortName} {first : Runtime depth} {rest : Menu depth}
+    (empty : hasQueuedSender role (.branch (.ready channel) label sorts first rest) = false) :
+    hasQueuedSender role first = false := by
+  exact (Bool.or_eq_false_iff.mp empty).1
+
+theorem hasQueuedSender_pending {depth : Nat} (role : Role) (channel : Channel Role)
+    (label : Label) (sorts : List SortName) (next : Runtime depth) :
+    hasQueuedSender role (.branch (.pending channel 0) label sorts next .nil) =
+      (decide (role = channel.sender) || hasQueuedSender role next) := rfl
+
 theorem StepWith.preserves_absent {depth : Nat} {event : Event Role Label SortName}
     {before after : Runtime depth} (moved : StepWith accepts event before after) (role : Role)
     (absent : hasParticipant role before = false) : hasParticipant role after = false :=
@@ -285,6 +340,60 @@ theorem StepWith.preserves_inactive {depth : Nat} {event : Event Role Label Sort
   intro receiver
   have involved : involves role channel = true := decide_eq_true (.inr receiver)
   cases off.symm.trans involved
+
+/-- Unfolding a recursive runtime type preserves its acting participants. -/
+theorem hasActingParticipant_unfold {depth : Nat} (role : Role) (body : Runtime (depth + 1)) :
+    hasActingParticipant role body.unfold = hasActingParticipant role (.mu body) :=
+  hasRole_unfold _ _ body
+
+/-- Unfolding a recursive runtime type preserves its en-route senders. -/
+theorem hasQueuedSender_unfold {depth : Nat} (role : Role) (body : Runtime (depth + 1)) :
+    hasQueuedSender role body.unfold = hasQueuedSender role (.mu body) :=
+  hasRole_unfold _ _ body
+
+omit [DecidableEq Role] in
+private theorem hasRole_receive (ready pending : Channel Role → Bool)
+    {depth : Nat} {event : Event Role Label SortName} {before after : Runtime depth}
+    (moved : StepWith accepts event before after) (receives : event.direction = .receive)
+    (ignored : pending (Global.channel event.communication) = false) :
+    hasRole ready pending after = hasRole ready pending before := by
+  refine StepWith.rec
+    (motive_1 := fun event before after _ => event.direction = .receive →
+      pending (Global.channel event.communication) = false → hasRole ready pending after = hasRole ready pending before)
+    (motive_2 := fun event discard before after _ => event.direction = .receive → discard = false →
+      pending (Global.channel event.communication) = false → hasRoleIn ready pending after = hasRoleIn ready pending before)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ moved receives ignored
+  · intro _ _ _ _ _ _ _ _ _ _ impossible
+    cases impossible
+  · intro _ _ _ ignored
+    simp only [hasRole, ignored, Bool.false_or]
+  · intro _ _ body _ ih receives ignored
+    exact (ih receives ignored).trans (hasRole_unfold ready pending body)
+  · intro _ _ _ _ _ _ _ _ _ _ ih receives ignored
+    have same := ih receives rfl ignored
+    simpa only [hasRole, hasRoleIn, Bool.or_assoc] using congrArg (fun branches => ready _ || branches) same
+  · intro _ _ _ _ _ _ _ _ _ _ _ _ _ _ impossible
+    cases impossible
+  · intro _ _ _ _ _ _ _ _ ih receives ignored
+    simp only [hasRole, ih receives ignored]
+  · intro _ _ _ _ _
+    rfl
+  · intro _ _ _ _ _ _ _ _ _ _ ihFirst ihRest receives keeps ignored
+    simp only [hasRoleIn, ihFirst receives ignored, ihRest receives keeps ignored]
+  · intro _ _ _ _ _ _ _ _ _ impossible
+    cases impossible
+
+theorem StepWith.receive_preserves_acting_others {depth : Nat} {event : Event Role Label SortName}
+    {before after : Runtime depth} (moved : StepWith accepts event before after)
+    (receives : event.direction = .receive) {role : Role} (other : role ≠ event.communication.receiver) :
+    hasActingParticipant role after = hasActingParticipant role before :=
+  hasRole_receive _ _ moved receives (decide_eq_false other)
+
+theorem StepWith.receive_preserves_other_senders {depth : Nat} {event : Event Role Label SortName}
+    {before after : Runtime depth} (moved : StepWith accepts event before after)
+    (receives : event.direction = .receive) {role : Role} (other : role ≠ event.communication.sender) :
+    hasQueuedSender role after = hasQueuedSender role before :=
+  hasRole_receive _ _ moved receives (decide_eq_false other)
 
 private def absentAndClosed {depth : Nat} (role : Role) (state : Runtime depth) : Bool :=
   !hasParticipant role state && decide (∀ index, state.usesVar index = false)

@@ -27,15 +27,19 @@ variable (subsort : SortName → SortName → Prop)
 variable (observe : Observe (Fin n) Label SortName Endpoint)
 variable (projectionObserve : Observe (Fin n) Label SortName Projected)
 
+/-- A context entry refines the projected queue and endpoint for one role. -/
+def RoleAssociated (global : Runtime) (context : Context) (role : Fin n) : Prop :=
+  ∃ current : ContextEntry n Label SortName Endpoint, ∃ queue projected,
+    context role = some current ∧
+    Projects projectionObserve role global queue projected ∧
+    SenderQueueSubtype subsort current.1 queue ∧
+    AsyncSubSubsort subsort observe projectionObserve current.2 projected
+
 /-- The association printed in Definition 21. Each role of the global type
 has an entry that refines a projection of that role. -/
 def Associated (global : Runtime) (context : Context) : Prop :=
   ∀ role, hasParticipant role global = true →
-    ∃ current : ContextEntry n Label SortName Endpoint, ∃ queue projected,
-      context role = some current ∧
-      Projects projectionObserve role global queue projected ∧
-      SenderQueueSubtype subsort current.1 queue ∧
-      AsyncSubSubsort subsort observe projectionObserve current.2 projected
+    RoleAssociated subsort observe projectionObserve global context role
 
 theorem Associated.covers {global : Runtime} {context : Context}
     (associated : Associated subsort observe projectionObserve global context)

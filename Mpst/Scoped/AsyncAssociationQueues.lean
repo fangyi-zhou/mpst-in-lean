@@ -20,6 +20,17 @@ theorem QueueCongruent.symm {first last : List (Role × Message)}
   | swap different => exact .swap (Ne.symm different)
   | trans _ _ ihLeft ihRight => exact ihRight.trans ihLeft
 
+theorem QueueCongruent.length_eq {first last : List (Role × Message)}
+    (same : QueueCongruent first last) : first.length = last.length := by
+  induction same with
+  | refl | swap => rfl
+  | cons _ ih => simp [ih]
+  | trans _ _ first last => exact first.trans last
+
+theorem QueueCongruent.eq_nil {first last : List (Role × Message)}
+    (same : QueueCongruent first last) (empty : last = []) : first = [] :=
+  List.length_eq_zero_iff.mp (same.length_eq.trans (by simp [empty]))
+
 /-- Read the FIFO addressed to one recipient in a sender queue. -/
 def messagesFor [DecidableEq Role] (recipient : Role) (queue : List (Role × Message)) : List Message :=
   queue.filterMap fun entry => if entry.1 = recipient then some entry.2 else none
@@ -79,6 +90,49 @@ theorem queueCongruent_iff_messagesFor_eq [DecidableEq Role] (first last : List 
     by_cases on : first.1 = recipient
     · simpa [messagesFor, on] using remaining
     · simpa [messagesFor, on] using remaining
+
+/-- Remove the oldest message addressed to a recipient. -/
+def dequeueFor [DecidableEq Role] (recipient : Role) (queue : List (Role × Message)) : List (Role × Message) :=
+  queue.eraseP (fun entry => decide (entry.1 = recipient))
+
+@[simp] theorem dequeueFor_here [DecidableEq Role] (recipient : Role) (message : Message)
+    (queue : List (Role × Message)) :
+    dequeueFor recipient ((recipient, message) :: queue) = queue := by
+  simp [dequeueFor]
+
+theorem dequeueFor_other [DecidableEq Role] {recipient : Role} {first : Role × Message}
+    (other : first.1 ≠ recipient) (queue : List (Role × Message)) :
+    dequeueFor recipient (first :: queue) = first :: dequeueFor recipient queue := by
+  simp [dequeueFor, other]
+
+theorem messagesFor_dequeueFor [DecidableEq Role] (recipient peer : Role) (queue : List (Role × Message)) :
+    messagesFor peer (dequeueFor recipient queue) =
+      if peer = recipient then (messagesFor peer queue).tail else messagesFor peer queue := by
+  induction queue with
+  | nil => simp [dequeueFor, messagesFor]
+  | cons first rest ih =>
+    by_cases selected : first.1 = recipient
+    · have removes : dequeueFor recipient (first :: rest) = rest := by
+        rw [dequeueFor]
+        exact List.eraseP_cons_of_pos (p := fun entry : Role × Message => decide (entry.1 = recipient))
+          (decide_eq_true selected)
+      rw [removes]
+      by_cases same : peer = recipient
+      · subst peer; simp [messagesFor, selected]
+      · have different : first.1 ≠ peer := fun h => same (h.symm.trans selected)
+        simp [messagesFor, different, same]
+    · rw [dequeueFor_other selected]
+      by_cases same : peer = recipient
+      · subst peer
+        simpa only [messagesFor, List.filterMap_cons, selected, ite_false, List.append_nil] using ih
+      · by_cases visible : first.1 = peer <;> simp [messagesFor, visible, same] at ih ⊢ <;> exact ih
+
+theorem QueueCongruent.dequeueFor [DecidableEq Role] {first last : List (Role × Message)}
+    (same : QueueCongruent first last) (recipient : Role) :
+    QueueCongruent (Association.dequeueFor recipient first) (Association.dequeueFor recipient last) := by
+  apply (queueCongruent_iff_messagesFor_eq _ _).mpr
+  intro peer
+  simp only [messagesFor_dequeueFor, same.messagesFor_eq peer]
 
 /-- The paper's context has one queue of tagged messages per sender. -/
 abbrev SenderQueues (n : Nat) (Message : Type) := Fin n → List (Fin n × Message)
@@ -226,6 +280,15 @@ theorem SenderQueues.step_to_fifos {event : Cfsm.Event n Message} {before after 
     · intro channel different
       simpa [insertMessage_fifos, different] using (agrees channel).symm
 
+theorem SenderQueues.receive_dequeueFor {event : Cfsm.Event n Message} {before after : SenderQueues n Message}
+    (moved : SenderQueues.step event before after) (receives : event.direction = .receive) (role : Fin n) :
+    QueueCongruent (after role)
+      (if role = event.channel.sender then dequeueFor event.channel.receiver (before role) else before role) := by
+  simp only [SenderQueues.step, receives] at moved
+  by_cases sender : role = event.channel.sender
+  · simpa [insertMessage, sender] using ((moved role).dequeueFor event.channel.receiver).symm
+  · simpa [insertMessage, sender] using (moved role).symm
+
 /-- The sender-queue transitions modulo commutation are exactly the
 existing channel FIFO transitions. -/
 theorem SenderQueues.step_iff_fifo_step (event : Cfsm.Event n Message) {before after : SenderQueues n Message}
@@ -276,6 +339,32 @@ theorem senderQueueSubtype_eq_iff {first last : List (Fin n × Msg)} :
   · intro congruent
     exact ⟨last, last, congruent, .refl, ListRelated.refl (fun _ =>
       ⟨rfl, rfl, ListRelated.refl (fun _ => rfl) _⟩) last⟩
+
+theorem SenderQueueSubtype.congr {first last first' last' : List (Fin n × Msg)}
+    (compared : SenderQueueSubtype subsort first last)
+    (firstSame : QueueCongruent first' first) (lastSame : QueueCongruent last' last) :
+    SenderQueueSubtype subsort first' last' := by
+  obtain ⟨left, right, leftCong, rightCong, aligned⟩ := compared
+  exact ⟨left, right, firstSame.trans leftCong, lastSame.trans rightCong, aligned⟩
+
+/-- Both queues retain their covariance relation after consuming the head
+on the same recipient FIFO. -/
+theorem SenderQueueSubtype.dequeueFor {first last : List (Fin n × Msg)}
+    (compared : SenderQueueSubtype subsort first last) (recipient : Fin n) :
+    SenderQueueSubtype subsort (Association.dequeueFor recipient first) (Association.dequeueFor recipient last) := by
+  obtain ⟨left, right, leftCong, rightCong, aligned⟩ := compared
+  refine ⟨_, _, leftCong.dequeueFor recipient, rightCong.dequeueFor recipient, ?_⟩
+  clear leftCong rightCong
+  induction aligned with
+  | nil => exact .nil
+  | @cons a b left right related rest ih =>
+    have same := related.1
+    by_cases selected : a.1 = recipient
+    · have selected' : b.1 = recipient := same.symm.trans selected
+      simpa [Association.dequeueFor, selected, selected'] using rest
+    · have selected' : b.1 ≠ recipient := fun present => selected (same.trans present)
+      rw [Association.dequeueFor_other selected, Association.dequeueFor_other selected']
+      exact .cons related ih
 
 /-- The sender queues of a context compare pointwise. -/
 def SenderQueues.Subtype (first last : SenderQueues n Msg) : Prop :=

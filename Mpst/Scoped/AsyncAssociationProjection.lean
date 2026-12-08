@@ -47,11 +47,11 @@ inductive ProjectionHead (observe : Observe (Fin n) Label SortName Endpoint) (ro
       ProjectionHead observe role related (.branch (.pending channel 0) label sorts next .nil) queue localType
 
 omit [DecidableEq Label] in
-private theorem menu_mono {left right : Runtime → Queue → Endpoint → Prop} {queue : Queue}
+private theorem menu_mono {left right : Runtime → Queue → Endpoint → Prop} {queue target : Queue}
     {menu : List LocalBranch} {branches : Alternatives (Fin n) Label SortName 0}
     (matched : MenuMatches (fun next endpoint => left next queue endpoint) menu branches)
-    (lift : ∀ {global queue endpoint}, left global queue endpoint → right global queue endpoint) :
-    MenuMatches (fun next endpoint => right next queue endpoint) menu branches := by
+    (lift : ∀ {global endpoint}, left global queue endpoint → right global target endpoint) :
+    MenuMatches (fun next endpoint => right next target endpoint) menu branches := by
   induction matched with
   | nil => exact .nil
   | cons head _ ih => exact .cons (lift head) ih
@@ -101,6 +101,43 @@ theorem Projects.of_head {observe : Observe (Fin n) Label SortName Endpoint} {ro
 theorem Projects.terminated {observe : Observe (Fin n) Label SortName Endpoint} {role : Fin n} {localType : Endpoint}
     (visible : observe localType .end) : Projects observe role .end [] localType :=
   .of_head (fun _ => visible) (fun _ => rfl) .end (.end visible)
+
+/-- A projected sender queue can be replaced by any queue with the same
+per-recipient FIFO contents. -/
+theorem Projects.queue_congr {observe : Observe (Fin n) Label SortName Endpoint} {role : Fin n}
+    {global : Runtime} {before after : Queue} {localType : Endpoint}
+    (projected : Projects observe role global before localType) (same : QueueCongruent after before) :
+    Projects observe role global after localType := by
+  let related (global : Runtime) (queue : Queue) (type : Endpoint) :=
+    ∃ original, Projects observe role global original type ∧ QueueCongruent queue original
+  apply Projects.coinduct observe role related ?_ global after localType ⟨before, projected, same⟩
+  rintro global queue type ⟨original, projection, equivalent⟩
+  obtain ⟨inactive, empty, head, exposed, originalHead⟩ := projection.heads
+  refine ⟨inactive, fun off => equivalent.eq_nil (empty off), head, exposed, ?_⟩
+  cases originalHead with
+  | «end» seen =>
+    obtain rfl := equivalent.eq_nil rfl
+    exact .end seen
+  | readyActive participant seen order branches =>
+    exact .readyActive participant seen order (menu_mono branches (fun child => ⟨_, child, equivalent⟩))
+  | readyHidden sender receiver branches merged =>
+    exact .readyHidden sender receiver (menu_mono branches (fun child => ⟨_, child, equivalent⟩)) merged
+  | pendingSender sender queued next =>
+    exact .pendingSender sender (equivalent.trans queued) ⟨_, next, .refl⟩
+  | pendingReceiver receiver seen next =>
+    exact .pendingReceiver receiver seen ⟨_, next, equivalent⟩
+  | pendingHidden sender receiver next =>
+    exact .pendingHidden sender receiver ⟨_, next, equivalent⟩
+
+theorem Projects.unfold {observe : Observe (Fin n) Label SortName Endpoint} {role : Fin n}
+    {body : State (Fin n) Label SortName 1} {queue : Queue} {localType : Endpoint}
+    (projected : Projects observe role (.mu body) queue localType) :
+    Projects observe role body.unfold queue localType := by
+  obtain ⟨inactive, empty, head, visible, next⟩ := projected.heads
+  cases visible with
+  | unfold visible =>
+    exact .of_head (fun off => inactive (hasActingParticipant_unfold role body ▸ off))
+      (fun off => empty (hasQueuedSender_unfold role body ▸ off)) visible next
 
 omit [DecidableEq Label] in
 private theorem eq_channel_iff_receiver {tracked : Cfsm.Channel n} {channel : Channel (Fin n)}

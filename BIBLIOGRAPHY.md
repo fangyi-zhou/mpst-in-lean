@@ -296,6 +296,7 @@
   [Lean receive contexts and residual subtyping](Mpst/Scoped/AsyncAssociationReceiveContext.lean) ·
   [Lean finite input contexts from subtyping](Mpst/Scoped/AsyncAssociationInputContext.lean) ·
   [Lean matching global receives](Mpst/Scoped/AsyncAssociationReceive.lean) ·
+  [Lean projection and queue preservation for other roles during a receive](Mpst/Scoped/AsyncAssociationReceiveProjection.lean) ·
   [Lean finite contexts for selected outputs](Mpst/Scoped/AsyncAssociationOutputContext.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
   [Counterexample to completeness with branch-dependent payload sorts](examples/AsyncAssociation/PayloadBranching.md) ·
