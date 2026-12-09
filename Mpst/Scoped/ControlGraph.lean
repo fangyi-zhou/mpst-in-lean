@@ -108,6 +108,13 @@ inductive MenuMatches {State : Type} (related : C → State → Prop) :
   | cons : related next target → MenuMatches related offered rest →
       MenuMatches related (⟨label, sorts, target⟩ :: offered) (.cons label sorts next rest)
 
+theorem MenuMatches.labels {State : Type} {related : C → State → Prop}
+    {menu : List (Alternative Label SortName State)} {branches : Branches Guard Label SortName 0}
+    (paired : MenuMatches related menu branches) : menu.map Alternative.label = branches.labels := by
+  induction paired with
+  | nil => rfl
+  | cons _ _ ih => simp only [List.map_cons, Branches.labels, ih]
+
 /-- A graph node and an exposed scoped head have identical menus and
 corresponding continuations in every branch. -/
 inductive Node.Matches {State : Type} (related : C → State → Prop) :

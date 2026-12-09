@@ -29,19 +29,12 @@ private def ReceivedMenu (event : Action) (queue : Q) (before : List Alt) (after
       (pairs.map updated) after ∧
     ∀ pair ∈ pairs, ReceiverCut event pair.1.next pair.2
 
-omit [DecidableEq Label] in
-private theorem menu_labels {related : R → T → Prop} {menu : List Alt} {branches : Menu}
-    (paired : MenuMatches related menu branches) : menu.map Alternative.label = branches.labels := by
-  induction paired with
-  | nil => rfl
-  | cons _ _ ih => simp only [List.map_cons, Branches.labels, ih]
-
 private theorem distinct_menu {related : R → T → Prop} {menu : List Alt}
     {label : Label} {sorts : List SortName} {first : R} {rest : Menu} {channel : Channel (Fin n)}
     (paired : MenuMatches related menu (.cons label sorts first rest))
     (distinct : (.branch (.ready channel) label sorts first rest : R).distinctLabels) :
     (menu.map Alternative.label).Nodup := by
-  rw [menu_labels paired]
+  rw [paired.labels]
   exact of_decide_eq_true (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp distinct).1).1
 
 omit [DecidableEq Label] in

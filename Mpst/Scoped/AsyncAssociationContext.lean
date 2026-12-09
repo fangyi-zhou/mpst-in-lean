@@ -76,6 +76,44 @@ theorem ContextStep.receive_fifo {event : FifoEvent n Label SortName}
   have on := (SenderQueues.step_to_fifos (event := { event with message := (event.message.1, payloads) }) movedQueues).1
   simpa [receiving] using on
 
+section
+
+variable {subsort observe}
+
+theorem ContextStep.valid_endpoints
+    (functional : observe.Functional) {valid : Endpoint → Prop}
+    (progress : ∀ source, valid source → ∃ head, observe source head ∧
+      ∀ alt ∈ head.alternatives, valid alt.next)
+    {event : FifoEvent n Label SortName} {before after : TypingContext n Label SortName Endpoint}
+    (moved : ContextStep subsort observe event before after)
+    (initial : ∀ {role source}, before.endpoint role = some source → valid source) :
+    ∀ {role next}, after.endpoint role = some next → valid next := by
+  intro role next present
+  by_cases receives : role = event.subject
+  · subst role
+    obtain ⟨source, final, first, last, head, observed, step⟩ := moved.endpoints
+    have same := Option.some.inj (last.symm.trans present)
+    subst next
+    obtain ⟨oldHead, visible, children⟩ := progress source (initial first)
+    obtain rfl := functional visible observed
+    cases step with
+    | choose member => exact children _ member
+  · exact initial ((moved.unchanged role receives).symm.trans present)
+
+theorem ContextStep.send_queues_congr {event : FifoEvent n Label SortName}
+    {before after : TypingContext n Label SortName Endpoint}
+    (moved : ContextStep subsort observe event before after) (sending : event.direction = .send) (role : Fin n) :
+    QueueCongruent (after.queues role)
+      (if role = event.channel.sender then before.queues role ++ [(event.channel.receiver, event.message)]
+        else before.queues role) := by
+  obtain ⟨actual, equals, sends⟩ := moved.queued
+  rw [sending] at equals
+  subst actual
+  cases event
+  exact SenderQueues.send_append sends sending role
+
+end
+
 /-- On total scoped contexts and equality payloads, the journal transitions
 coincide with the existing asynchronous configuration transitions. -/
 theorem contextStep_ofConfiguration_iff {event : FifoEvent n Label SortName}

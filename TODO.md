@@ -308,6 +308,8 @@
 
 291. Preserve asynchronous subtyping under a synchronous widening with payload variance. Reestablish association for nonsenders when a global send selects its head branch.
 
+292. Preserve the sender projection, payload subtyping, and FIFO order at a head send. Combine the role proofs into head-send completeness and check a send followed by a final receive.
+
 ## To do
 
 263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.

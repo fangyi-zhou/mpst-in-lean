@@ -302,7 +302,8 @@
   [Lean finite contexts for selected outputs](Mpst/Scoped/AsyncAssociationOutputContext.lean) ·
   [Lean matching global sends with the actual payload](Mpst/Scoped/AsyncAssociationSend.lean) ·
   [Lean structural widening of asynchronous subtyping](Mpst/Scoped/AsyncAssociationSubtypingTransport.lean) ·
-  [Lean projection preservation for nonsenders at a head send](Mpst/Scoped/AsyncAssociationSendProjection.lean) ·
+  [Lean association completeness for head sends](Mpst/Scoped/AsyncAssociationSendProjection.lean) ·
+  [Lean example of a matched send and final receive](examples/AsyncAssociation/ReceivePreservation.lean) ·
   [Lean send cancellation with continuation-sensitive branch exclusions](Mpst/Scoped/AsyncAssociationSendContext.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
   [Counterexample to completeness with branch-dependent payload sorts](examples/AsyncAssociation/PayloadBranching.md) ·

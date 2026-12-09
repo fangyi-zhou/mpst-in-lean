@@ -57,6 +57,26 @@ private theorem commute_to_front {earlier suffix : List (Role × Message)} {entr
     apply QueueCongruent.trans (.cons (ih (fun other member => different other (List.mem_cons_of_mem _ member))))
     exact .swap (different first List.mem_cons_self)
 
+theorem QueueCongruent.snoc {first last : List (Role × Message)}
+    (same : QueueCongruent first last) (entry : Role × Message) :
+    QueueCongruent (first ++ [entry]) (last ++ [entry]) := by
+  induction same with
+  | refl => exact .refl
+  | cons _ ih => exact .cons ih
+  | swap different => exact .swap different
+  | trans _ _ left right => exact .trans left right
+
+/-- Appending on an empty recipient FIFO commutes the message past every
+entry already held in the sender queue. -/
+theorem append_eq_cons_of_empty_fifo [DecidableEq Role] {queue : List (Role × Message)}
+    {entry : Role × Message} (empty : messagesFor entry.1 queue = []) :
+    QueueCongruent (queue ++ [entry]) (entry :: queue) := by
+  simpa using commute_to_front (earlier := queue) (entry := entry) (suffix := []) (by
+    intro other present equal
+    have found : other.2 ∈ messagesFor entry.1 queue :=
+      List.mem_filterMap.mpr ⟨other, present, by simp [equal]⟩
+    simp [empty] at found)
+
 /-- The family of recipient FIFOs characterizes sender queues modulo
 commutation. This lets association use the existing CFSM queues. -/
 theorem queueCongruent_iff_messagesFor_eq [DecidableEq Role] (first last : List (Role × Message)) :
@@ -361,6 +381,14 @@ theorem SenderQueueSubtype.congr {first last first' last' : List (Fin n × Msg)}
     SenderQueueSubtype subsort first' last' := by
   obtain ⟨left, right, leftCong, rightCong, aligned⟩ := compared
   exact ⟨left, right, firstSame.trans leftCong, lastSame.trans rightCong, aligned⟩
+
+theorem SenderQueueSubtype.snoc {first last : List (Fin n × Msg)}
+    (compared : SenderQueueSubtype subsort first last) (entry : Fin n × Msg)
+    (reflexive : ∀ sort, subsort sort sort) :
+    SenderQueueSubtype subsort (first ++ [entry]) (last ++ [entry]) := by
+  obtain ⟨left, right, leftCong, rightCong, aligned⟩ := compared
+  exact ⟨_, _, leftCong.snoc entry, rightCong.snoc entry,
+    aligned.append (.cons ⟨rfl, rfl, ListRelated.refl reflexive _⟩ .nil)⟩
 
 /-- Both queues retain their covariance relation after consuming the head
 on the same recipient FIFO. -/

@@ -16,27 +16,6 @@ local notation "T" => Tree (Fin n) Label SortName
 local notation "Context" => TypingContext n Label SortName Endpoint
 local notation "Action" => Event (Fin n) Label SortName
 
-omit [DecidableEq Label] in
-private theorem ContextStep.valid_endpoints
-    (functional : observe.Functional) {valid : Endpoint → Prop}
-    (progress : ∀ source, valid source → ∃ head, observe source head ∧
-      ∀ alt ∈ head.alternatives, valid alt.next)
-    {event : FifoEvent n Label SortName} {before after : Context}
-    (moved : ContextStep subsort observe event before after)
-    (initial : ∀ {role source}, before.endpoint role = some source → valid source) :
-    ∀ {role next}, after.endpoint role = some next → valid next := by
-  intro role next present
-  by_cases receives : role = event.subject
-  · subst role
-    obtain ⟨source, final, first, last, head, observed, step⟩ := moved.endpoints
-    have same := Option.some.inj (last.symm.trans present)
-    subst next
-    obtain ⟨oldHead, visible, children⟩ := progress source (initial first)
-    obtain rfl := functional visible observed
-    cases step with
-    | choose member => exact children _ member
-  · exact initial ((moved.unchanged role receives).symm.trans present)
-
 private theorem RoleAssociated.receive_receiver (functional : observe.Functional) {valid : Endpoint → Prop}
     (progress : ∀ source, valid source → ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next)
     (distinct : ∀ {source head}, valid source → observe source head → (head.alternatives.map Alternative.label).Nodup)

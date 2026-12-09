@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncAssociationReceivePreservation
+import Mpst.Scoped.AsyncAssociationSendProjection
 
 namespace Mpst.Examples.AsyncAssociation
 
@@ -35,21 +36,58 @@ private theorem exact_subtype (endpoint : Endpoint) :
   exact AsyncSubSubsort.of_existing Eq (fun _ => rfl)
     (same.async Tree.observes_functional Tree.observes_functional)
 
-private theorem before_associated : AssociatedContext Eq Tree.observes Tree.observes pending before := by
+private def message : Communication (Fin 2) String Unit := ⟨0, 1, by decide, "Go", []⟩
+private def ready : Runtime := .branch (.ready channel) "Go" [] .end .nil
+private def sendHead : Head (Fin 2) String Unit Endpoint :=
+  .choice .send 1 ⟨"Go", [], ended⟩ []
+private def sending : Endpoint := Tree.graft sendHead
+private def start : Context :=
+  fun role => if role = 0 then some ([], sending) else some ([], listening)
+
+private theorem start_associated : AssociatedContext Eq Tree.observes Tree.observes ready start := by
   have roles : ∀ role : Fin 2, role = 0 ∨ role = 1 := by decide
   constructor
   · intro role _
     rcases roles role with rfl | rfl
-    · refine ⟨(_, ended), [(1, ("Go", []))], ended, rfl, ?_, SenderQueueSubtype.refl Eq (fun _ => rfl) _,
-        exact_subtype ended⟩
-      exact Projects.of_head (fun _ => Tree.head_graft _) (fun off => nomatch off) .branch
-        (.pendingSender rfl .refl (.terminated (Tree.head_graft _)))
-    · refine ⟨([], listening), [], listening, rfl, ?_, SenderQueueSubtype.refl Eq (fun _ => rfl) _,
+    · refine ⟨([], sending), [], sending, rfl, ?_, SenderQueueSubtype.refl Eq (fun _ => rfl) [],
+        exact_subtype sending⟩
+      exact .of_head (fun off => nomatch off) (fun _ => rfl) .branch
+        (.readyActive (.readySend rfl) (Tree.head_graft _) (.refl _) (.cons (.terminated (Tree.head_graft _)) .nil))
+    · refine ⟨([], listening), [], listening, rfl, ?_, SenderQueueSubtype.refl Eq (fun _ => rfl) [],
         exact_subtype listening⟩
-      exact Projects.of_head (fun off => nomatch off) (fun _ => rfl) .branch
-        (.pendingReceiver rfl (Tree.head_graft _) (.terminated (Tree.head_graft _)))
+      exact .of_head (fun off => nomatch off) (fun _ => rfl) .branch
+        (.readyActive (.readyReceive rfl) (Tree.head_graft _) (.refl _) (.cons (.terminated (Tree.head_graft _)) .nil))
   · intro role absent
     rcases roles role with rfl | rfl <;> cases absent
+
+private theorem local_send : ContextStep Eq Tree.observes (Event.mk .send message).toCfsm start before := by
+  refine ⟨⟨sending, ended, rfl, rfl, ⟨sendHead, Tree.head_graft _, .choose List.mem_cons_self⟩⟩, ?_, ?_⟩
+  · intro role other
+    have away : role ≠ 0 := other
+    simp [TypingContext.endpoint, start, before, away]
+  · refine ⟨[], rfl, ?_⟩
+    intro role
+    have roles : role = 0 ∨ role = 1 := (show ∀ role : Fin 2, role = 0 ∨ role = 1 by decide) role
+    rcases roles with rfl | rfl <;> exact .refl
+
+/-- The head send commits the branch, enqueues its payload, and establishes
+the associated pending state used by the final receive below. -/
+theorem head_send_preserves_association :
+    SubsortedStep Eq ⟨.send, message⟩ ready pending ∧
+      AssociatedContext Eq Tree.observes Tree.observes pending before := by
+  have finite : FiniteRuntime ready := .ready .end .nil
+  have empty : Scoped.Async.ChannelProjection fifo ready [] := .ready (fun _ => rfl) .end .nil
+  obtain ⟨_, step, associated⟩ := AssociatedContext.send_head_complete (fun _ => rfl) (fun a b => a.trans b)
+    Tree.observes_functional (valid := fun _ => True) (fun tree _ => ⟨tree.head, rfl, fun _ _ => trivial⟩)
+    (fun _ => trivial) start_associated local_send finite.balancedWith (by decide) empty
+  change SubsortedStep Eq ⟨.send, message⟩ (.branch (.ready (Global.channel message)) "Go" [] .end .nil) _ at step
+  cases step with
+  | send selected _ =>
+    cases selected with
+    | here => exact ⟨.send .here .nil, associated⟩
+    | there impossible => cases impossible
+  | underReady different _ => exact (different rfl).elim
+  | anticipateSend _ different _ => exact (different rfl).elim
 
 private theorem local_receive : ContextStep Eq Tree.observes localEvent before after := by
   refine ⟨⟨listening, ended, rfl, rfl, ⟨receiveHead, Tree.head_graft _, .choose List.mem_cons_self⟩⟩, ?_, ?_⟩
@@ -97,7 +135,7 @@ example : ∃ matched, SubsortedStep Eq matched pending .end ∧
       exact .inr same.symm
   obtain ⟨matched, residual, step, compared, associated⟩ :=
     AssociatedContext.receive_complete Tree.observes_functional progress initial
-      before_associated local_receive rfl projectedFifos (by decide)
+      head_send_preserves_association.2 local_receive rfl projectedFifos (by decide)
   have sameChannel : Global.channel matched.communication = channel :=
     Scoped.Async.fifoChannel_eq_iff.mp compared.2.1.symm
   have consumed := (pending_receive_eq compared.1.symm sameChannel step).2.2
