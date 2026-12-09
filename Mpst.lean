@@ -17,6 +17,7 @@ import Mpst.Scoped.AsyncAssociationReceiveProjection
 import Mpst.Scoped.AsyncAssociationReceivePreservation
 import Mpst.Scoped.AsyncAssociationOutputContext
 import Mpst.Scoped.AsyncAssociationSendContext
+import Mpst.Scoped.AsyncAssociationSend
 import Mpst.Scribble.ScopedDesugaring
 import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility

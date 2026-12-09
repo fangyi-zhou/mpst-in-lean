@@ -304,6 +304,8 @@
 
 289. Prove send cancellation for continuation-sensitive branch exclusions. Use FIFO label prefixes to check a finite cut of the recursive example.
 
+290. Lift finite selected-output contexts through global projection using visible action bounds and hidden participant depths. Match associated sends with the actual payload.
+
 ## To do
 
 263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.

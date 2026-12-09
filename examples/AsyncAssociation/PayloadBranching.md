@@ -12,7 +12,7 @@ A → P {
 ```
 
 Role (B) learns the branch from (A) before receiving `Result`, so its
-two projections merge on the distinct receive labels `L` and `R).
+two projections merge on the distinct receive labels `L` and `R`.
 Role (P)'s projection and its optimized local type are as follows.
 
 ```text
@@ -57,3 +57,11 @@ endpoint still accepts `real`, a valid contravariant refinement of the
 projected receive of `int`.
 [Variance-aware step](../../Mpst/Scoped/AsyncAssociationStep.lean) ·
 [Checked matching step and residual](PayloadBranching.lean)
+
+The general send-matching theorem also derives a global transition for
+this example directly from the optimized endpoint's subtype proof and
+the sender's projection. It establishes existence of a matching global
+step. The residual association above is checked separately for this
+protocol.
+[Lean send matching](../../Mpst/Scoped/AsyncAssociationSend.lean) ·
+[Instantiation with both payload sorts](PayloadBranching.lean)

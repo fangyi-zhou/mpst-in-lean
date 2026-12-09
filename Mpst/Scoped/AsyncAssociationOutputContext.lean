@@ -228,13 +228,86 @@ theorem OutputContext.of_selected_send {Left : Type}
   obtain ⟨_, steps, _⟩ := Follows.split_prefix rightWalk
   exact rejects compared legal steps
 
+/-- A finite output context with an upper bound on the number of visible
+actions visited before and including the selected send. -/
+inductive OutputContextWithin : Nat → A → Prop where
+  | output {first selected : Alt} {rest : List Alt} :
+      observe state (.choice .send peer first rest) →
+      selected ∈ first :: rest → label = selected.label →
+      PayloadSubsort subsort sorts selected.sorts → OutputContextWithin (bound + 1) state
+  | input {first : Alt} {rest : List Alt} :
+      observe state (.choice .receive sender first rest) →
+      (∀ alt ∈ first :: rest, OutputContextWithin bound alt.next) →
+      OutputContextWithin (bound + 1) state
+  | otherOutput {first selected : Alt} {rest : List Alt} :
+      peer ≠ recipient → observe state (.choice .send recipient first rest) →
+      selected ∈ first :: rest → OutputContextWithin bound selected.next →
+      OutputContextWithin (bound + 1) state
+
+theorem OutputContextWithin.excludes_end {state : A} {bound : Nat}
+    (context : OutputContextWithin subsort observe peer label sorts bound state)
+    (functional : observe.Functional) (ended : observe state .end) : False := by
+  cases context with
+  | output visible _ _ _ | input visible _ | otherOutput _ visible _ _ =>
+    cases functional visible ended
+
+theorem OutputContextWithin.raise {state : A} {bound upper : Nat}
+    (context : OutputContextWithin subsort observe peer label sorts bound state) (le : bound ≤ upper) :
+    OutputContextWithin subsort observe peer label sorts upper state := by
+  induction context generalizing upper with
+  | output seen offered sameLabel payload =>
+    cases upper with
+    | zero => exact (Nat.not_succ_le_zero _ le).elim
+    | succ => exact .output seen offered sameLabel payload
+  | input seen _ ih =>
+    cases upper with
+    | zero => exact (Nat.not_succ_le_zero _ le).elim
+    | succ => exact .input seen (fun alt member => ih alt member (Nat.le_of_succ_le_succ le))
+  | otherOutput different seen offered _ ih =>
+    cases upper with
+    | zero => exact (Nat.not_succ_le_zero _ le).elim
+    | succ => exact .otherOutput different seen offered (ih (Nat.le_of_succ_le_succ le))
+
+theorem OutputContextWithin.unbounded {state : A} {bound : Nat}
+    (context : OutputContextWithin subsort observe peer label sorts bound state) :
+    OutputContext subsort observe peer label sorts state := by
+  induction context with
+  | output seen offered sameLabel payload => exact .output seen offered sameLabel payload
+  | input seen _ ih => exact .input seen ih
+  | otherOutput different seen offered _ ih => exact .otherOutput different seen offered ih
+
+theorem OutputContext.exists_bound {state : A}
+    (context : OutputContext subsort observe peer label sorts state) :
+    ∃ bound, OutputContextWithin subsort observe peer label sorts bound state := by
+  induction context with
+  | output seen offered sameLabel payload => exact ⟨1, .output seen offered sameLabel payload⟩
+  | input seen _ ih =>
+    have bounded (alts : List Alt)
+        (each : ∀ alt ∈ alts, ∃ bound, OutputContextWithin subsort observe peer label sorts bound alt.next) :
+        ∃ bound, ∀ alt ∈ alts, OutputContextWithin subsort observe peer label sorts bound alt.next := by
+      induction alts with
+      | nil => exact ⟨0, by simp⟩
+      | cons alt tail collect =>
+        obtain ⟨bound, witness⟩ := each alt List.mem_cons_self
+        obtain ⟨tailBound, tailWitness⟩ := collect (fun child member => each child (List.mem_cons_of_mem _ member))
+        refine ⟨max bound tailBound, ?_⟩
+        intro child member
+        rcases List.mem_cons.mp member with rfl | inTail
+        · exact witness.raise subsort observe peer label sorts (Nat.le_max_left _ _)
+        · exact (tailWitness child inTail).raise subsort observe peer label sorts (Nat.le_max_right _ _)
+    obtain ⟨bound, children⟩ := bounded _ ih
+    exact ⟨bound + 1, .input seen children⟩
+  | otherOutput different seen offered _ ih =>
+    obtain ⟨bound, witness⟩ := ih
+    exact ⟨bound + 1, .otherOutput different seen offered witness⟩
+
 /-- A half supertype preserves each available output match. It may
 remove input alternatives, whose matching continuations are unnecessary. -/
-theorem OutputContext.of_halfSupertype {compare : Observe Role Label SortName B}
-    (functional : observe.Functional) {source : A} {target : B}
-    (context : OutputContext subsort observe peer label sorts source)
+theorem OutputContextWithin.of_halfSupertype {compare : Observe Role Label SortName B}
+    (functional : observe.Functional) {source : A} {target : B} {bound : Nat}
+    (context : OutputContextWithin subsort observe peer label sorts bound source)
     (below : HalfSub observe compare source target) :
-    OutputContext subsort compare peer label sorts target := by
+    OutputContextWithin subsort compare peer label sorts bound target := by
   induction context generalizing target with
   | output visible offered sameLabel payload =>
     obtain ⟨_, ⟨_, seen, move⟩, _⟩ := below.reflect_send functional
@@ -246,7 +319,7 @@ theorem OutputContext.of_halfSupertype {compare : Observe Role Label SortName B}
     rw [functional old visible] at aligned
     cases aligned with
     | receive keeps =>
-      apply OutputContext.input seen
+      apply OutputContextWithin.input seen
       intro alt present
       obtain ⟨source, old, _, _, continues⟩ := keeps alt present
       exact ih source old continues
@@ -255,5 +328,14 @@ theorem OutputContext.of_halfSupertype {compare : Observe Role Label SortName B}
       ⟨_, visible, .choose (by exact offered)⟩
     cases move with
     | choose present => exact .otherOutput different seen present (ih next)
+
+theorem OutputContext.of_halfSupertype {compare : Observe Role Label SortName B}
+    (functional : observe.Functional) {source : A} {target : B}
+    (context : OutputContext subsort observe peer label sorts source)
+    (below : HalfSub observe compare source target) :
+    OutputContext subsort compare peer label sorts target := by
+  obtain ⟨_, bounded⟩ := context.exists_bound subsort observe peer label sorts
+  exact (bounded.of_halfSupertype subsort observe peer label sorts functional below).unbounded
+    subsort compare peer label sorts
 
 end Mpst.Scoped.Local.Async

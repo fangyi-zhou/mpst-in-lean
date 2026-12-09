@@ -31,10 +31,10 @@ theorem MenuMatches.from_initial {size : Nat} {view : Fin size → G}
   | nil => exact .nil
   | cons related _ ih => exact .cons ⟨_, related, rfl⟩ ih
 
-theorem MenuMatches.at_alternative {size : Nat} {related : R → Fin size → Prop}
-    {offered : List (Alternative Label SortName (Fin size))} {source : B}
+theorem MenuMatches.at_alternative {Endpoint : Type} {related : R → Endpoint → Prop}
+    {offered : List (Alternative Label SortName (Endpoint))} {source : B}
     (matched : MenuMatches related offered source)
-    {alt : Alternative Label SortName (Fin size)} (present : alt ∈ offered) :
+    {alt : Alternative Label SortName (Endpoint)} (present : alt ∈ offered) :
     ∃ after index, At alt.label alt.sorts after index source ∧ related after alt.next := by
   induction matched with
   | nil => cases present

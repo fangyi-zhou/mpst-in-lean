@@ -1,5 +1,5 @@
 import Mpst.Scoped.AsyncAssociationReceive
-import Mpst.Scoped.AsyncAssociationOutputContext
+import Mpst.Scoped.AsyncAssociationSend
 
 namespace Mpst.Examples.AsyncAssociation.PayloadBranching
 
@@ -378,6 +378,32 @@ theorem completeness_with_payload_subsorting_counterexample :
   refine ⟨protocol, sourceContext, residualContext, early, wellFormed, associated, early_step, ?_⟩
   rintro ⟨action, residual, compared, moved⟩
   exact cannot_send (event_shape compared ▸ moved)
+
+/-- The general send-matching proof finds a transition with the actual
+payload across both retained branches. -/
+theorem variance_aware_send_from_projection :
+    ∃ residual, SubsortedStep Subsort ⟨.send, message [.int]⟩ protocol residual := by
+  obtain ⟨valid, start, progress⟩ := Local.validated_observations
+    (show workerSpec.guarded from by decide) (show workerSpec.distinctLabels from by decide)
+  obtain ⟨validAfter, startsAfter, progressAfter⟩ := Local.validated_observations
+    (show workerAfter.guarded from by decide) (show workerAfter.distinctLabels from by decide)
+  have observeChildren (state : Endpoint) (holds : valid state) :
+      ∃ head, Local.observes state head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
+    obtain ⟨head, seen, _, children⟩ := progress state holds
+    exact ⟨head, seen, children⟩
+  obtain ⟨tree, pruning⟩ := Prunes.exists_of_progress (invariant := validAfter)
+    (fun state holds => by
+      obtain ⟨head, seen, _, children⟩ := progressAfter state holds
+      exact ⟨head, seen, children⟩) .send startsAfter
+  have sends : ObservedStep Local.observes .send consumer "Result" [.int] workerImpl workerAfter :=
+    Local.observes_step_iff.mpr .selectHead
+  have context := Local.Async.OutputContext.of_selected_send Subsort Local.observes consumer "Result" [.int]
+    observeChildren worker_refines sends pruning start
+  obtain ⟨_, bounded⟩ := context.exists_bound Subsort Local.observes consumer "Result" [.int]
+  have finite : FiniteRuntime protocol :=
+    .ready (.ready (.ready .end .nil) .nil) (.cons (.ready (.ready .end .nil) .nil) .nil)
+  exact worker_projects.send_of_output_context Local.observes_functional reflexive
+    (message := message [.int]) finite.balancedWith bounded
 
 private def sentResult : Runtime :=
   .branch (.pending result 0) "Result" [.int] .end .nil

@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncAssociationSubsort
+import Mpst.Scoped.Expose
 
 namespace Mpst.Scoped.Async.Association
 
@@ -65,6 +66,13 @@ abbrev SubsortedStep (subsort : SortName → SortName → Prop) :
     Action → Runtime → Runtime → Prop := StepWith (PayloadSubsort subsort)
 
 variable {accepts : List SortName → List SortName → Prop}
+
+theorem StepWith.of_exposes {event : Action} {before head after : Runtime}
+    (exposed : Term.Exposes before head) (moved : StepWith accepts event head after) :
+    StepWith accepts event before after := by
+  induction exposed with
+  | «end» | branch => exact moved
+  | unfold _ ih => exact .unfold (ih moved)
 
 theorem StepWith.mono {checks : List SortName → List SortName → Prop} {event : Action} {before after : Runtime}
     (moved : StepWith accepts event before after) (included : ∀ {actual declared}, accepts actual declared → checks actual declared) :

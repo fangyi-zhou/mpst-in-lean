@@ -1,5 +1,6 @@
 import Mpst.Scoped.AsyncAssociationCounting
 import Mpst.Scoped.AsyncParticipation
+import Mpst.Scoped.Expose
 
 namespace Mpst.Scoped.Async.Association
 
@@ -618,6 +619,66 @@ private theorem participantDepth_menu_at (role : Role) {depth index : Nat}
   induction selected with
   | here => exact DepthLe.left _ _
   | there _ ih => exact ih.trans (DepthLe.right _ _)
+
+/-- Exposing the head of a recursive type does not increase the depth of
+a participant whose depth was defined. -/
+theorem participantDepth_exposes (role : Role) {before head : Runtime 0}
+    (exposed : Term.Exposes before head) : DepthLe (participantDepth role head) (participantDepth role before) := by
+  induction exposed with
+  | «end» | branch => exact DepthLe.refl _
+  | @unfold _ body _ ih =>
+    refine ih.trans ?_
+    by_cases absent : absentAndClosed role (.mu body) = true
+    · have unfolded : hasParticipant role body.unfold = false := by
+        simpa only [hasParticipant, hasRole_unfold, hasRole] using (absentAndClosed_data absent).1
+      rw [participantDepth_of_absent absent, participantDepth_of_absent (absentAndClosed_closed unfolded)]
+      exact DepthLe.refl _
+    · simpa [participantDepth, absent, Term.unfold] using
+        participantDepth_substitute role body (Fin.cases (.mu body) Term.var)
+
+/-- A hidden choice places every branch with an active participant at
+strictly smaller depth. -/
+theorem participantDepth_ready_child {depth index bound : Nat} {role : Role}
+    {channel : Channel Role} {firstLabel label : Label} {firstSorts sorts : List SortName}
+    {first next : Runtime depth} {rest : Menu depth}
+    (otherSender : role ≠ channel.sender) (otherReceiver : role ≠ channel.receiver)
+    (active : hasParticipant role next = true)
+    (chosen : At label sorts next index (.cons firstLabel firstSorts first rest))
+    (defined : participantDepth role (.branch (.ready channel) firstLabel firstSorts first rest) = some bound) :
+    ∃ amount, participantDepth role next = some amount ∧ amount < bound := by
+  have present : hasParticipant role (.branch (.ready channel) firstLabel firstSorts first rest) = true := by
+    apply Bool.eq_true_of_ne_false
+    intro absent
+    have absentBranches : hasRoleIn (involves role) (involves role) (.cons firstLabel firstSorts first rest) = false :=
+      (Bool.or_eq_false_iff.mp (show
+        (involves role channel || hasRoleIn (involves role) (involves role) (.cons firstLabel firstSorts first rest)) = false
+        from by simpa only [hasParticipant, hasRole, hasRoleIn, Bool.or_assoc] using absent)).2
+    exact Bool.noConfusion ((hasRoleIn_absent_at _ _ chosen absentBranches).symm.trans active)
+  have notAbsent : absentAndClosed role (.branch (.ready channel) firstLabel firstSorts first rest) = false := by
+    apply Bool.eq_false_iff.mpr
+    intro absent
+    exact Bool.noConfusion ((absentAndClosed_data absent).1.symm.trans present)
+  simp [participantDepth, notAbsent, involves, otherSender, otherReceiver] at defined
+  obtain ⟨prior, atDepth, rfl⟩ := defined
+  obtain ⟨amount, actual, upper⟩ := participantDepth_menu_at role chosen prior atDepth
+  exact ⟨amount, actual, Nat.lt_succ_of_le upper⟩
+
+/-- A pending message adds one level to the depth of an active role whose
+next local action is in its continuation. -/
+theorem participantDepth_pending_child {depth bound : Nat} {role : Role} {channel : Channel Role}
+    {label : Label} {sorts : List SortName} {next : Runtime depth}
+    (otherReceiver : role ≠ channel.receiver) (active : hasParticipant role next = true)
+    (defined : participantDepth role (.branch (.pending channel 0) label sorts next .nil) = some bound) :
+    ∃ amount, participantDepth role next = some amount ∧ amount < bound := by
+  have present : hasParticipant role (.branch (.pending channel 0) label sorts next .nil) = true := by
+    exact Bool.or_eq_true_iff.mpr (.inr active)
+  have notAbsent : absentAndClosed role (.branch (.pending channel 0) label sorts next .nil) = false := by
+    apply Bool.eq_false_iff.mpr
+    intro absent
+    exact Bool.noConfusion ((absentAndClosed_data absent).1.symm.trans present)
+  simp [participantDepth, notAbsent, otherReceiver] at defined
+  obtain ⟨amount, actual, rfl⟩ := defined
+  exact ⟨amount, actual, Nat.lt_succ_self _⟩
 
 private theorem absentAndClosed_step {role : Role} {event : Event Role Label SortName}
     {before after : Runtime 0} (moved : StepWith accepts event before after)
