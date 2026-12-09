@@ -122,8 +122,8 @@ theorem SourceOf.participates {graph : CG} {view : Fin graph.size → G} (compil
         MenuMatches.at_alternative (MenuMatches.from_initial (.cons enters alternatives)) available
       exact .underReady selected (ih below)
 
-theorem MenuMatches.chosen_at {size : Nat} {related : R → Fin size → Prop}
-    {offered : List (Alternative Label SortName (Fin size))} {source : B}
+theorem MenuMatches.chosen_at {Endpoint : Type} {related : R → Endpoint → Prop}
+    {offered : List (Alternative Label SortName (Endpoint))} {source : B}
     (matched : MenuMatches related offered source)
     {label : Label} {sorts : List SortName} {next : R} {index : Nat}
     (selected : At label sorts next index source) :

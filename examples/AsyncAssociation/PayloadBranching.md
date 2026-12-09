@@ -54,7 +54,9 @@ For this example, both branches now admit `Result(int)`. The repaired
 global step enqueues that payload once, and the resulting global type is
 associated with the residual context. In the right branch, (B)'s
 endpoint still accepts `real`, a valid contravariant refinement of the
-projected receive of `int`.
+projected receive of `int`. The example uses the general Lean theorem
+that asynchronous subtyping is preserved when the reference endpoint is
+widened structurally with payload variance.
 [Variance-aware step](../../Mpst/Scoped/AsyncAssociationStep.lean) ·
 [Checked matching step and residual](PayloadBranching.lean)
 

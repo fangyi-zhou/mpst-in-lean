@@ -1,5 +1,6 @@
 import Mpst.Scoped.AsyncAssociationReceive
 import Mpst.Scoped.AsyncAssociationSend
+import Mpst.Scoped.AsyncAssociationSubtypingTransport
 
 namespace Mpst.Examples.AsyncAssociation.PayloadBranching
 
@@ -464,49 +465,36 @@ private theorem consumer_projects_after : Projects Local.observes consumer after
   exact Projects.of_head (fun impossible => nomatch impossible) (fun _ => rfl) .branch
     (.readyHidden (by decide) (by decide) (.cons (subbranch "L") (.cons (subbranch "R") .nil)) (consumer_merged .int))
 
-private def receivingResult (sort : GroundSort) : Act := ⟨.receive, worker, "Result", [sort]⟩
-
-private theorem consumer_impl_path {tree : BranchTree} {tag : String} {sort : GroundSort}
-    (pruned : Prunes .send Local.observes consumerSpec tree)
-    (first : Local.Step .receive controller tag [.int] consumerSpec (consumerResult sort)) :
-    Follows Tree.observes tree (.cons (receivingTag tag) (.cons (receivingResult sort) .end)) := by
-  obtain ⟨child, firstStep, prunedChild⟩ := pruned.retained_step Local.observes_functional (by decide)
-    (Local.observes_step_iff.mpr first)
-  have ready : Local.Step .receive worker "Result" [sort] (consumerResult sort) .end := .selectHead
-  obtain ⟨last, received, terminated⟩ := prunedChild.retained_step Local.observes_functional (by decide)
-    (Local.observes_step_iff.mpr ready)
-  exact FollowTrace.prepend_path (trace := [receivingTag tag, receivingResult sort])
-    (.cons firstStep (.cons received .empty)) (pruned_end terminated)
-
-private theorem consumer_ref_path {tree child : BranchTree} {tag : String}
-    (first : ObservedStep Tree.observes .receive controller tag [.int] tree child)
-    (pruned : Prunes .receive Local.observes (consumerResult .int) child) :
-    Follows Tree.observes tree (.cons (receivingTag tag) (.cons (receivingResult .int) .end)) := by
-  have head : Local.observes (consumerResult .int) (.choice .receive worker ⟨"Result", [.int], .end⟩ []) :=
-    ⟨_, .branch, rfl⟩
-  obtain ⟨alt, present, last, moved, terminated⟩ := pruned.selected_action Local.observes_functional head
-  obtain rfl := List.mem_singleton.mp present
-  exact FollowTrace.prepend_path (trace := [receivingTag tag, receivingResult .int])
-    (.cons first (.cons moved .empty)) (pruned_end terminated)
-
 private theorem consumer_refines_narrow :
     AsyncSubSubsort Subsort Local.observes Local.observes consumerSpec consumerNarrow := by
-  intro impl implPrunes spec specPrunes
-  have head : Local.observes consumerNarrow
-      (.choice .receive controller ⟨"L", [.int], consumerResult .int⟩ [⟨"R", [.int], consumerResult .int⟩]) :=
-    ⟨_, .branch, rfl⟩
-  obtain ⟨alt, present, child, moved, tail⟩ := specPrunes.selected_action Local.observes_functional head
-  have related (tag : String) (sort : GroundSort) (accepts : Subsort .int sort) :
-      RefinesSubsort Subsort (.cons (receivingTag tag) (.cons (receivingResult sort) .end))
-        (.cons (receivingTag tag) (.cons (receivingResult .int) .end)) :=
-    .cons _ (Action.Subsort.refl Subsort reflexive _)
-      (.cons _ ⟨rfl, rfl, rfl, .cons accepts .nil⟩ (.of_step _ .end))
+  apply (exact_subtype consumerSpec (by decide) (by decide)).transport_right Subsort
+    Local.observes_functional Subsort.trans
+  have results (sort : GroundSort) (covers : Subsort .int sort) :
+      Local.Async.SyncSubSubsort Subsort Local.observes Local.observes (consumerResult sort) (consumerResult .int) := by
+    apply Local.Async.SyncSubSubsort.of_heads Subsort
+      (show Local.observes (consumerResult sort) (.choice .receive worker ⟨"Result", [sort], .end⟩ []) from
+        ⟨_, .branch, rfl⟩)
+      (show Local.observes (consumerResult .int) (.choice .receive worker ⟨"Result", [.int], .end⟩ []) from
+        ⟨_, .branch, rfl⟩)
+    apply Local.Async.SyncSubsortHead.receive
+    intro alt present
+    obtain rfl := List.mem_singleton.mp present
+    exact ⟨_, List.mem_cons_self, rfl, .cons covers .nil,
+      Local.Async.SyncSubSubsort.of_heads Subsort end_observed end_observed .end⟩
+  apply Local.Async.SyncSubSubsort.of_heads Subsort
+    (show Local.observes consumerSpec
+      (.choice .receive controller ⟨"L", [.int], consumerResult .int⟩ [⟨"R", [.int], consumerResult .real⟩]) from
+        ⟨_, .branch, rfl⟩)
+    (show Local.observes consumerNarrow
+      (.choice .receive controller ⟨"L", [.int], consumerResult .int⟩ [⟨"R", [.int], consumerResult .int⟩]) from
+        ⟨_, .branch, rfl⟩)
+  apply Local.Async.SyncSubsortHead.receive
+  intro alt present
   rcases List.mem_cons.mp present with rfl | other
-  · exact ⟨_, _, consumer_impl_path implPrunes .selectHead, consumer_ref_path moved tail,
-      related "L" .int (reflexive _)⟩
+  · exact ⟨_, List.mem_cons_self, rfl, .cons (reflexive _) .nil, results .int (reflexive _)⟩
   · obtain rfl := List.mem_singleton.mp other
-    exact ⟨_, _, consumer_impl_path implPrunes (.selectTail .here), consumer_ref_path moved tail,
-      related "R" .real (.inr ⟨rfl, rfl⟩)⟩
+    exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, rfl, .cons (reflexive _) .nil,
+      results .real (.inr ⟨rfl, rfl⟩)⟩
 
 private theorem associated_after_repair :
     AssociatedContext Subsort Local.observes Local.observes afterEarlySend residualContext := by

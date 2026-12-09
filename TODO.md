@@ -306,6 +306,8 @@
 
 290. Lift finite selected-output contexts through global projection using visible action bounds and hidden participant depths. Match associated sends with the actual payload.
 
+291. Preserve asynchronous subtyping under a synchronous widening with payload variance. Reestablish association for nonsenders when a global send selects its head branch.
+
 ## To do
 
 263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.

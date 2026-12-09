@@ -289,6 +289,14 @@ theorem SenderQueues.receive_dequeueFor {event : Cfsm.Event n Message} {before a
   · simpa [insertMessage, sender] using ((moved role).dequeueFor event.channel.receiver).symm
   · simpa [insertMessage, sender] using (moved role).symm
 
+theorem SenderQueues.send_append {event : Cfsm.Event n Message} {before after : SenderQueues n Message}
+    (moved : SenderQueues.step event before after) (sends : event.direction = .send) (role : Fin n) :
+    QueueCongruent (after role)
+      (if role = event.channel.sender then before role ++ [(event.channel.receiver, event.message)]
+        else before role) := by
+  simp [SenderQueues.step, sends, insertMessage] at moved
+  exact moved role
+
 /-- The sender-queue transitions modulo commutation are exactly the
 existing channel FIFO transitions. -/
 theorem SenderQueues.step_iff_fifo_step (event : Cfsm.Event n Message) {before after : SenderQueues n Message}
