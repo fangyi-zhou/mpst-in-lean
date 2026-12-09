@@ -77,7 +77,8 @@ example : AsyncSubSubsort Eq Tree.observes Tree.observes (send exit done) (send 
       exact List.mem_cons_of_mem _ List.mem_cons_self
     · intro alt present
       obtain rfl := List.mem_singleton.mp present
-      change SendContext Eq Tree.observes 1 "Result" [] (send result done) done
+      change SendContextWith Eq Tree.observes 1 "Result" []
+        (fun _ state => ¬ OutputContext Eq Tree.observes 1 "Result" [] state) _ (send result done) done
       have seen : Tree.observes (send result done) (.choice .send 1 ⟨"Result", [], done⟩ []) := Tree.head_graft _
       exact .send seen (by simp) List.mem_cons_self rfl .nil
     · intro alt old missing context
@@ -112,6 +113,15 @@ private theorem available_in_loop : OutputContext Eq Tree.observes 1 "Result" []
   exact .otherOutput (by decide) visible_loop (List.mem_cons_of_mem _ List.mem_cons_self)
     (.output atExit List.mem_cons_self rfl .nil)
 
+private theorem loop_done_eq : loopDone = done := Tree.ofHeads_eq_graft loopHeads 2
+
+private theorem loop_exit_eq : loopExit = send result done := by
+  have wired : loopExit = send result loopDone := Tree.ofHeads_eq_graft loopHeads 1
+  exact wired.trans (congrArg (send result) loop_done_eq)
+
+private theorem looping_refined : AsyncSubSubsort Eq Tree.observes Tree.observes (send result (send exit done)) looping :=
+  anticipation (loop_exit_eq ▸ ⟨_, visible_loop, .choose (List.mem_cons_of_mem _ List.mem_cons_self)⟩)
+
 /-- The existential output context can use Exit immediately. A finite cut
 that retains every branch supplying Result would also have to retain
 Again, and repeat the same cut inside it. -/
@@ -119,16 +129,11 @@ theorem finite_maximal_cut_can_fail :
     OutputContext Eq Tree.observes 1 "Result" [] looping ∧
       AsyncSubSubsort Eq Tree.observes Tree.observes (send result (send exit done)) looping ∧
       ¬ ∃ residual, SendContext Eq Tree.observes 1 "Result" [] looping residual := by
-  have finalTree : loopDone = done := Tree.ofHeads_eq_graft loopHeads 2
-  have exitTree : loopExit = send result done := by
-    have wired : loopExit = send result loopDone := Tree.ofHeads_eq_graft loopHeads 1
-    exact wired.trans (congrArg (send result) finalTree)
-  have exits : ObservedStep Tree.observes .send 0 "Exit" [] looping loopExit :=
-    ⟨_, visible_loop, .choose (List.mem_cons_of_mem _ List.mem_cons_self)⟩
-  refine ⟨available_in_loop, anticipation (exitTree ▸ exits), ?_⟩
+  refine ⟨available_in_loop, looping_refined, ?_⟩
   rintro ⟨residual, cut⟩
-  have disagree {before after : Endpoint}
-      (cut : SendContext Eq Tree.observes 1 "Result" [] before after) :
+  have disagree {history : List Act} {before after : Endpoint}
+      (cut : SendContextWith Eq Tree.observes 1 "Result" []
+        (fun _ state => ¬ OutputContext Eq Tree.observes 1 "Result" [] state) history before after) :
       before = looping → False := by
     induction cut with
     | send visible _ _ _ _ =>
@@ -139,7 +144,7 @@ theorem finite_maximal_cut_can_fail :
       intro same
       rw [same] at visible
       cases Tree.observes_functional visible visible_loop
-    | @earlierOutput _ _ _ _ firstKept _ keptRest next _ visible _ _ _ dropped ih =>
+    | @earlierOutput _ _ _ _ _ firstKept _ keptRest next _ visible _ _ _ dropped ih =>
       intro same
       rw [same] at visible
       cases Tree.observes_functional visible visible_loop
@@ -148,5 +153,51 @@ theorem finite_maximal_cut_can_fail :
       · exact ih again kept rfl
       · exact dropped again List.mem_cons_self kept available_in_loop
   exact disagree cut rfl
+
+/-- The finite cut after Result keeps Exit. Every match that first takes
+Again conflicts with the subtype continuation's first FIFO output. -/
+theorem finite_cut_with_fifo_rejection :
+    AsyncSubSubsort Eq Tree.observes Tree.observes (send exit done) (send exit done) := by
+  let again : Act := ⟨.send, 0, "Again", []⟩
+  let discard (history : List Act) (_ : Endpoint) : Prop := history = [again]
+  let exitBranch : Alternative String Unit Endpoint := ⟨"Exit", [], loopExit⟩
+  let progress (tree : Endpoint) (_ : True) :
+      ∃ head, Tree.observes tree head ∧ ∀ alt ∈ head.alternatives, True :=
+    ⟨tree.head, rfl, fun _ _ => trivial⟩
+  have cut : SendContextWith Eq Tree.observes 1 "Result" [] discard [] looping (send exit done) := by
+    refine .earlierOutput (kept := exitBranch) (remaining := []) (fun _ => done) (by decide)
+      visible_loop (Tree.head_graft _) ?_ ?_ ?_
+    · intro alt present
+      obtain rfl := List.mem_singleton.mp present
+      exact List.mem_cons_of_mem _ List.mem_cons_self
+    · intro alt present
+      obtain rfl := List.mem_singleton.mp present
+      change SendContextWith Eq Tree.observes 1 "Result" [] discard _ loopExit done
+      rw [loop_exit_eq]
+      have head : Tree.observes (send result done) (.choice .send 1 ⟨"Result", [], done⟩ []) := Tree.head_graft _
+      exact .send head (by simp) List.mem_cons_self rfl .nil
+    · intro alt offered absent
+      rcases List.mem_cons.mp offered with rfl | rest
+      · rfl
+      · obtain rfl := List.mem_singleton.mp rest
+        exact (absent List.mem_cons_self).elim
+  apply SendContextWith.residual_subtype Eq Tree.observes 1 "Result" [] Tree.observes_functional
+    (valid := fun _ => True) progress looping_refined (single_step result _) cut ?_ trivial
+  intro leftTree leftPrunes history state bad _
+  obtain ⟨root, pruned⟩ := Prunes.exists_of_progress progress .receive (state := state) trivial
+  refine ⟨root, pruned, ?_⟩
+  have same : history = [again] := bad
+  subst history
+  apply RejectsOutputMatch.of_fifo Eq 1 "Result" [] (channel := (.send, 0)) (trace := [again.erasePayloads])
+  · exact .take ⟨rfl, rfl⟩ .empty
+  · intro path follows forbidden
+    have seen : Tree.observes (send exit done) (.choice .send 0 ⟨"Exit", [], done⟩ []) := Tree.head_graft _
+    obtain ⟨alt, present, _, moved, _⟩ := leftPrunes.selected_action Tree.observes_functional seen
+    obtain rfl := List.mem_singleton.mp present
+    obtain ⟨tail, rfl, _⟩ := follows.singleton_head Tree.observes_functional (leftPrunes.forced_choice moved)
+    rw [Path.map_cons] at forbidden
+    have on : exit.erasePayloads.OnChannel (.send, 0) := ⟨rfl, rfl⟩
+    have same := (ChannelPrefix.cons_on on).mp forbidden
+    exact (by decide : ("Again" : String) ≠ "Exit") (congrArg Action.label same.1)
 
 end Mpst.Examples.AsyncAssociation

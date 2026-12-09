@@ -62,6 +62,28 @@ theorem prepend_off {skipped : List Act} {rest : Linear} {trace : List Act}
     exact (cons_off (off first List.mem_cons_self)).trans
       (ih (fun action member => off action (List.mem_cons_of_mem _ member)))
 
+/-- Any channel prefix already present in the finite history survives
+appending an arbitrary suffix. -/
+theorem extend_history {history : List Act} {trace : List Act}
+    (recorded : ChannelPrefix key (Path.prepend history .end) trace) (tail : Linear) :
+    ChannelPrefix key (Path.prepend history tail) trace := by
+  classical
+  induction history generalizing trace with
+  | nil =>
+    change ChannelPrefix key .end trace at recorded
+    generalize same : (Path.end : Linear) = path at recorded
+    cases recorded with
+    | empty => exact .empty
+    | take _ _ | skip _ _ => cases congrArg (fun path : Linear => path.atIndex 0) same
+  | cons first rest ih =>
+    by_cases on : first.OnChannel key
+    · cases trace with
+      | nil => exact .empty
+      | cons action trace =>
+        obtain ⟨rfl, continues⟩ := (cons_on on).mp recorded
+        exact .take on (ih continues)
+    · exact .skip on (ih ((cons_off on).mp recorded))
+
 private theorem remove_off {action : Act} (off : ¬ action.OnChannel key) (skipped : List Act)
     {rest : Linear} {trace : List Act} :
     ChannelPrefix key (.prepend skipped (.cons action rest)) trace ↔

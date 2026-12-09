@@ -302,9 +302,11 @@
 
 288. Prove send cancellation for finite contexts that drop only branches without a matching output. Preserve FIFO label prefixes under payload subsorting and verify the recursive counterexample to retaining every viable branch.
 
+289. Prove send cancellation for continuation-sensitive branch exclusions. Use FIFO label prefixes to check a finite cut of the recursive example.
+
 ## To do
 
-263. Construct finite output contexts whose retained branches suffice for the selected subtype continuation, transfer their residual subtyping, and lift those contexts to global reduction.
+263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.

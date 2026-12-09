@@ -300,7 +300,7 @@
   [Lean association completeness for receives](Mpst/Scoped/AsyncAssociationReceivePreservation.lean) ·
   [Lean projection and queue preservation for other roles during a receive](Mpst/Scoped/AsyncAssociationReceiveProjection.lean) ·
   [Lean finite contexts for selected outputs](Mpst/Scoped/AsyncAssociationOutputContext.lean) ·
-  [Lean send cancellation with checked discarded branches](Mpst/Scoped/AsyncAssociationSendContext.lean) ·
+  [Lean send cancellation with continuation-sensitive branch exclusions](Mpst/Scoped/AsyncAssociationSendContext.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
   [Counterexample to completeness with branch-dependent payload sorts](examples/AsyncAssociation/PayloadBranching.md) ·
   [Lean queue and action subtyping](Mpst/Scoped/AsyncAssociationSubsort.lean) ·

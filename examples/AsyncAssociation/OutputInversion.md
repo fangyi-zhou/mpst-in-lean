@@ -47,9 +47,10 @@ iteration. Keeping all branches that can supply (Result) would retain
 (Again) at every unfolding, so Lean proves that no finite cut with that
 retention condition exists.
 
-A finite cut that keeps only (Exit) is sufficient here. Any path that first
-takes (Again) has a different first output to (q) from the continuation of
-(S). A general retention proof therefore needs to account for the subtype's
-continuation as well as the availability of the selected output.
+Lean also checks a finite cut that keeps only (Exit). The history of any
+path taking (Again) records (Again) as its first output to (q). Every
+single-output pruning of the continuation of (S) starts its stream to (q)
+with (Exit), so the two FIFO label prefixes cannot agree. The cancellation
+theorem uses this incompatibility to prove subtyping after the send.
 [Checked example](SendContext.lean) ·
-[Send cancellation theorem](../../Mpst/Scoped/AsyncAssociationSendContext.lean)
+[Continuation-sensitive cancellation](../../Mpst/Scoped/AsyncAssociationSendContext.lean)
