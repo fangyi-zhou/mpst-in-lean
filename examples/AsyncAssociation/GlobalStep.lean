@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationBalanced
+import Mpst.Scoped.AsyncAssociationSendOther
 
 namespace Mpst.Examples.AsyncAssociation
 
@@ -51,6 +51,56 @@ theorem distinct_residuals_for_one_send :
       | .branch _ label _ _ _ => label
       | _ => "") same
     exact (by decide : "Left" ≠ "Right") labels
+
+/-- Role 1 is outside the channel of the anticipated send. Dropping the
+right branch widens its input projection and preserves its empty queue. -/
+theorem anticipated_send_widens_bystander :
+    let after := ready (control "Left") (pending data (.end : Runtime))
+    let ended := Local.Async.Tree.graft (.end : Local.Head (Fin 3) String Unit _)
+    let original := Local.Async.Tree.graft (.choice .receive 0 ⟨"Left", [], ended⟩ [⟨"Right", [], ended⟩])
+    ∃ updatedType, Projects Local.Async.Tree.observes 1 after [] updatedType ∧
+      Local.HalfSub Local.Async.Tree.observes Local.Async.Tree.observes original updatedType ∧
+      ∃ child, Local.Async.Tree.observes updatedType (.choice .receive 0 ⟨"Left", [], child⟩ []) := by
+  intro after ended original
+  let source : Runtime :=
+    .branch (.ready (Global.channel (control "Left"))) "Left" [] (ready data .end)
+      (.cons "Right" [] (ready data .end) .nil)
+  have ends : Local.Async.Tree.DistinctLabels ended :=
+    .of_head (Local.Async.Tree.head_graft _) (by decide) (by intro _ absent; cases absent)
+  have distinct : Local.Async.Tree.DistinctLabels original := by
+    apply Local.Async.Tree.DistinctLabels.of_head (Local.Async.Tree.head_graft _)
+    · decide
+    · intro alt offered
+      rcases List.mem_cons.mp offered with rfl | tail
+      · exact ends
+      · obtain rfl := List.mem_singleton.mp tail
+        exact ends
+  have child : Projects Local.Async.Tree.observes 1 (ready data (.end : Runtime)) [] ended := by
+    have merged : Local.FullMerge Local.Async.Tree.observes [ended] ended :=
+      Local.FullMerge.singleton (valid := Local.Async.Tree.DistinctLabels)
+        (fun tree valid => ⟨tree.head, rfl, valid.heads rfl⟩) ends
+    exact .of_head (fun _ => Local.Async.Tree.head_graft _) (fun _ => rfl) .branch
+      (.readyHidden (by decide) (by decide) (.cons (.terminated (Local.Async.Tree.head_graft _)) .nil) merged)
+  have projection : Projects Local.Async.Tree.observes 1 source [] original :=
+    .of_head (fun off => nomatch off) (fun _ => rfl) .branch
+      (.readyActive (.readyReceive rfl) (Local.Async.Tree.head_graft _) (.refl _) (.cons child (.cons child .nil)))
+  have step : Step ⟨.send, data⟩ source after :=
+    .anticipateSend rfl (by decide) (.keep (.send .here rfl) (.discard .nil))
+  obtain ⟨updatedType, projects, compared, _⟩ := projection.send_bystander distinct step rfl (by decide) (by decide)
+  refine ⟨updatedType, projects, compared, ?_⟩
+  obtain ⟨_, _, head, exposes, view⟩ := projects.heads
+  obtain rfl := exposes.unique Term.Exposes.branch
+  cases view with
+  | readyActive visible seen order paired =>
+    cases visible with
+    | readySend impossible => cases (by decide : (1 : Fin 3) ≠ 0) impossible
+    | readyReceive _ =>
+      cases paired with
+      | cons _ other =>
+        cases other
+        obtain ⟨rfl, rfl⟩ := List.cons.inj (List.perm_singleton.mp order)
+        exact ⟨_, seen⟩
+  | readyHidden _ hidden _ _ => exact (hidden rfl).elim
 
 /-- The en-route context may never skip the head of the same FIFO. -/
 example (after : Runtime) :

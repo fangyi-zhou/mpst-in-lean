@@ -310,7 +310,11 @@
 
 292. Preserve the sender projection, payload subtyping, and FIFO order at a head send. Combine the role proofs into head-send completeness and check a send followed by a final receive.
 
+293. Preserve deterministic projections and association for roles outside an anticipated send’s channel, including branch removal and rebuilding a hidden full merge.
+
 ## To do
+
+294. Derive recursive label determinism for journal projections from well-formed global types and use it in anticipated-send preservation.
 
 263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
