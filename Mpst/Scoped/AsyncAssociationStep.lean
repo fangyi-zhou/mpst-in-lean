@@ -1,5 +1,5 @@
 import Mpst.Scoped.AsyncAssociationSubsort
-import Mpst.Scoped.Expose
+import Mpst.Scoped.Validation
 
 namespace Mpst.Scoped.Async.Association
 
@@ -127,5 +127,62 @@ theorem pending_receive_eq {event : Action} {channel : Channel Role}
 /-- A finite run of the global semantics from source syntax. -/
 def Traces (global : Scoped.Global Role Label SortName 0) (trace : List Action) : Prop :=
   ∃ after, Run Step trace (Async.initial global) after
+
+theorem _root_.Mpst.Scoped.Async.At.distinctLabels [DecidableEq Label] {tag : Label}
+    {payload : List SortName} {index : Nat} {next : Runtime} {menu : Menu}
+    (branch : At tag payload next index menu) (distinct : menu.distinctAlternatives) :
+    next.distinctLabels := by
+  induction branch with
+  | here => exact (Bool.and_eq_true_iff.mp distinct).1
+  | there _ ih => exact ih (Bool.and_eq_true_iff.mp distinct).2
+
+private theorem distinct_ready_after_menu [DecidableEq Label] {channel : Channel Role}
+    {label label' : Label} {sorts sorts' : List SortName} {next next' : Runtime} {rest rest' : Menu}
+    (distinct : (.branch (.ready channel) label sorts next rest : Runtime).distinctLabels)
+    (retains : (Branches.cons label sorts next rest).distinctAlternatives →
+      (Branches.cons label' sorts' next' rest').distinctAlternatives ∧
+        (Branches.cons label' sorts' next' rest').labels.Sublist (Branches.cons label sorts next rest).labels) :
+    (Term.branch (.ready channel) label' sorts' next' rest').distinctLabels := by
+  have ⟨head, tail⟩ := Bool.and_eq_true_iff.mp distinct
+  obtain ⟨labels, sub⟩ := retains (Bool.and_eq_true_iff.mpr ⟨(Bool.and_eq_true_iff.mp head).2, tail⟩)
+  have unique := sub.nodup (of_decide_eq_true (Bool.and_eq_true_iff.mp head).1)
+  have ⟨newHead, newTail⟩ := Bool.and_eq_true_iff.mp labels
+  exact Bool.and_eq_true_iff.mpr ⟨Bool.and_eq_true_iff.mpr ⟨decide_eq_true unique, newHead⟩, newTail⟩
+
+/-- Global reduction retains the relative order of the branch labels
+and preserves the distinct-label invariant in every continuation. -/
+theorem StepWith.preserves_distinctLabels [DecidableEq Label] {event : Action} {before after : Runtime}
+    (moved : StepWith accepts event before after) (distinct : before.distinctLabels) :
+    after.distinctLabels := by
+  refine StepWith.rec
+    (motive_1 := fun _ before after _ => before.distinctLabels → after.distinctLabels)
+    (motive_2 := fun _ _ before after _ =>
+      before.distinctAlternatives → after.distinctAlternatives ∧ after.labels.Sublist before.labels)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ moved distinct
+  · intro _ _ _ _ _ _ _ _ selected _ valid
+    simp only [Term.distinctLabels, Branches.labels, Branches.distinctAlternatives, Bool.and_eq_true]
+    have branchValid := Bool.and_eq_true_iff.mp valid
+    exact ⟨⟨by simp, selected.distinctLabels (Bool.and_eq_true_iff.mpr
+      ⟨(Bool.and_eq_true_iff.mp branchValid.1).2, branchValid.2⟩)⟩, trivial⟩
+  · intro _ _ valid
+    exact (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp valid).1).2
+  · intro _ _ _ _ ih valid
+    exact ih (Term.distinctLabels_unfold valid)
+  · intro _ _ _ _ _ _ _ _ _ _ ih valid
+    exact distinct_ready_after_menu valid ih
+  · intro _ _ _ _ _ _ _ _ _ _ _ _ _ ih valid
+    exact distinct_ready_after_menu valid ih
+  · intro _ _ _ _ _ _ _ _ ih valid
+    exact Bool.and_eq_true_iff.mpr
+      ⟨Bool.and_eq_true_iff.mpr ⟨by simp [Branches.labels], ih (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp valid).1).2⟩, rfl⟩
+  · intros
+    exact ⟨rfl, .slnil⟩
+  · intro _ _ _ _ _ _ _ _ _ _ ihFirst ihRest valid
+    have ⟨head, tail⟩ := Bool.and_eq_true_iff.mp valid
+    obtain ⟨after, sub⟩ := ihRest tail
+    exact ⟨Bool.and_eq_true_iff.mpr ⟨ihFirst head, after⟩, sub.cons_cons _⟩
+  · intro _ _ _ _ _ _ _ ih valid
+    obtain ⟨after, sub⟩ := ih (Bool.and_eq_true_iff.mp valid).2
+    exact ⟨after, sub.cons _⟩
 
 end Mpst.Scoped.Async.Association

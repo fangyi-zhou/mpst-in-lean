@@ -1,4 +1,4 @@
-import Mpst.Scoped
+import Mpst.Scoped.Expose
 
 namespace Mpst.Scoped
 
@@ -55,6 +55,84 @@ mutual
     | _, .nil => true
     | _, .cons _ _ next rest => next.distinctLabels && rest.distinctAlternatives
 end
+
+omit [DecidableEq Label] in
+private theorem Branches.labels_rename {source target : Nat} (rho : Fin source → Fin target) :
+    ∀ (rest : Branches Guard Label SortName source), (rest.rename rho).labels = rest.labels
+  | .nil => rfl
+  | .cons _ _ _ rest => by simp only [Branches.rename, Branches.labels, rest.labels_rename rho]
+
+omit [DecidableEq Label] in
+private theorem Branches.labels_substitute {source target : Nat} (sigma : Fin source → Term Guard Label SortName target) :
+    ∀ (rest : Branches Guard Label SortName source), (rest.substitute sigma).labels = rest.labels
+  | .nil => rfl
+  | .cons _ _ _ rest => by simp only [Branches.substitute, Branches.labels, rest.labels_substitute sigma]
+
+mutual
+  theorem Term.distinctLabels_rename :
+      ∀ {source target : Nat} (term : Term Guard Label SortName source) (rho : Fin source → Fin target),
+        (term.rename rho).distinctLabels = term.distinctLabels
+    | _, _, .end, _ | _, _, .var _, _ => rfl
+    | _, _, .mu body, rho => body.distinctLabels_rename (liftRenaming rho)
+    | _, _, .branch _ _ _ first rest, rho => by
+      simp only [Term.rename, Term.distinctLabels, rest.labels_rename rho,
+        first.distinctLabels_rename rho, rest.distinctAlternatives_rename rho]
+
+  theorem Branches.distinctAlternatives_rename :
+      ∀ {source target : Nat} (rest : Branches Guard Label SortName source) (rho : Fin source → Fin target),
+        (rest.rename rho).distinctAlternatives = rest.distinctAlternatives
+    | _, _, .nil, _ => rfl
+    | _, _, .cons _ _ first rest, rho => by
+      simp only [Branches.rename, Branches.distinctAlternatives,
+        first.distinctLabels_rename rho, rest.distinctAlternatives_rename rho]
+end
+
+mutual
+  theorem Term.distinctLabels_substitute :
+      ∀ {source target : Nat} (term : Term Guard Label SortName source)
+        (sigma : Fin source → Term Guard Label SortName target),
+        term.distinctLabels → (∀ index, (sigma index).distinctLabels) → (term.substitute sigma).distinctLabels
+    | _, _, .end, _, _, _ => rfl
+    | _, _, .var index, _, _, valid => valid index
+    | _, _, .mu body, sigma, distinct, valid => by
+      apply body.distinctLabels_substitute (liftSubstitution sigma) distinct
+      intro index
+      cases index using Fin.cases with
+      | zero => rfl
+      | succ earlier =>
+        simpa only [liftSubstitution, Fin.cases_succ, Term.distinctLabels_rename] using valid earlier
+    | _, _, .branch _ _ _ first rest, sigma, distinct, valid => by
+      simp only [Term.distinctLabels, Bool.and_eq_true] at distinct
+      simp only [Term.substitute, Term.distinctLabels, rest.labels_substitute sigma, Bool.and_eq_true]
+      exact ⟨⟨distinct.1.1, first.distinctLabels_substitute sigma distinct.1.2 valid⟩,
+        rest.distinctAlternatives_substitute sigma distinct.2 valid⟩
+
+  theorem Branches.distinctAlternatives_substitute :
+      ∀ {source target : Nat} (rest : Branches Guard Label SortName source)
+        (sigma : Fin source → Term Guard Label SortName target),
+        rest.distinctAlternatives → (∀ index, (sigma index).distinctLabels) →
+        (rest.substitute sigma).distinctAlternatives
+    | _, _, .nil, _, _, _ => rfl
+    | _, _, .cons _ _ first rest, sigma, distinct, valid => by
+      simp only [Branches.distinctAlternatives, Bool.and_eq_true] at distinct
+      simp only [Branches.substitute, Branches.distinctAlternatives, Bool.and_eq_true]
+      exact ⟨first.distinctLabels_substitute sigma distinct.1 valid,
+        rest.distinctAlternatives_substitute sigma distinct.2 valid⟩
+end
+
+theorem Term.distinctLabels_unfold {depth : Nat} {body : Term Guard Label SortName (depth + 1)}
+    (distinct : body.distinctLabels) : body.unfold.distinctLabels := by
+  apply body.distinctLabels_substitute _ distinct
+  intro index
+  cases index using Fin.cases
+  · exact distinct
+  · rfl
+
+theorem Term.Exposes.distinctLabels {depth : Nat} {before head : Term Guard Label SortName depth}
+    (exposed : Term.Exposes before head) (distinct : before.distinctLabels) : head.distinctLabels := by
+  induction exposed with
+  | «end» | branch => exact distinct
+  | unfold _ ih => exact ih (Term.distinctLabels_unfold distinct)
 
 end Labels
 

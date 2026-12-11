@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationDeterministicMerge
+import Mpst.Scoped.AsyncAssociationProjectionLabels
 import Mpst.Scoped.AsyncAssociationReceiveProjection
 import Mpst.Scoped.AsyncAssociationSubtypingTransport
 import Mpst.Scoped.ControlRuntime
@@ -291,5 +291,71 @@ theorem RoleAssociated.send_bystander
     have widened := SyncSubSubsort.of_sync subsort reflexive widened.sync
     exact ⟨finalEntry, queue, updatedType, final, afterProjection, queues.congr subsort senderQueue .refl,
       localType.symm ▸ typed.transport_right subsort Tree.observes_functional transitive widened⟩
+
+private theorem RoleAssociated.send_bystander_of_distinct
+    {subsort : SortName → SortName → Prop} {Endpoint : Type}
+    {observe : Observe (Fin n) Label SortName Endpoint}
+    {event : Action} {global residual : R} {before after : TypingContext n Label SortName Endpoint}
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    {role : Fin n} (associated : RoleAssociated subsort observe Tree.observes global before role)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (moved : ContextStep subsort observe event.toCfsm before after)
+    (globalStep : SubsortedStep subsort event global residual) (sending : event.direction = .send)
+    (otherSender : role ≠ event.communication.sender) (otherReceiver : role ≠ event.communication.receiver) :
+    RoleAssociated subsort observe Tree.observes residual after role :=
+  associated.send_bystander reflexive transitive
+    (fun projected => projected.distinct_labels (ListRelated.refl reflexive) distinct balanced)
+    moved globalStep sending otherSender otherReceiver
+
+/-- Every remaining role outside the send's channel stays associated. -/
+theorem AssociatedContext.send_preserves_bystander
+    {subsort : SortName → SortName → Prop} {Endpoint : Type}
+    {observe : Observe (Fin n) Label SortName Endpoint}
+    {event : Action} {global residual : R} {before after : TypingContext n Label SortName Endpoint}
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    (associated : AssociatedContext subsort observe Tree.observes global before)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (moved : ContextStep subsort observe event.toCfsm before after)
+    (globalStep : SubsortedStep subsort event global residual) (sending : event.direction = .send)
+    {role : Fin n} (otherSender : role ≠ event.communication.sender) (otherReceiver : role ≠ event.communication.receiver)
+    (present : hasParticipant role residual = true) : RoleAssociated subsort observe Tree.observes residual after role := by
+  have beforePresent : hasParticipant role global = true := by
+    apply Bool.eq_true_of_ne_false
+    intro absent
+    cases (globalStep.preserves_absent role absent).symm.trans present
+  exact (associated.associated role beforePresent).send_bystander_of_distinct reflexive transitive distinct balanced
+    moved globalStep sending otherSender otherReceiver
+
+/-- Retained entries for roles outside the send's channel and residual
+protocol are idle. This includes roles dropped by an earlier choice. -/
+theorem AssociatedContext.send_idle_bystander
+    {subsort : SortName → SortName → Prop} {Endpoint : Type}
+    {observe : Observe (Fin n) Label SortName Endpoint}
+    {event : Action} {global residual : R} {before after : TypingContext n Label SortName Endpoint}
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    (associated : AssociatedContext subsort observe Tree.observes global before)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (moved : ContextStep subsort observe event.toCfsm before after)
+    (globalStep : SubsortedStep subsort event global residual) (sending : event.direction = .send)
+    {role : Fin n} (otherSender : role ≠ event.communication.sender) (otherReceiver : role ≠ event.communication.receiver)
+    (absent : hasParticipant role residual = false) {entry : ContextEntry n Label SortName Endpoint}
+    (found : after role = some entry) (prunable : ∃ tree, Local.Async.Prunes .send observe entry.2 tree) :
+    entry.1 = [] ∧ observe entry.2 .end := by
+  by_cases present : hasParticipant role global = true
+  · exact ((associated.associated role present).send_bystander_of_distinct reflexive transitive distinct balanced
+      moved globalStep sending otherSender otherReceiver).idle_of_absent absent found prunable
+  · have subject : event.toCfsm.subject = event.communication.sender := by simp [Event.subject, sending]
+    have sameType := moved.unchanged role (fun same => otherSender (same.trans subject))
+    have sameQueue : QueueCongruent (after.queues role) (before.queues role) := by
+      simpa [Event.toCfsm, otherSender] using moved.send_queues_congr sending role
+    cases original : before role with
+    | none =>
+      have sameDomain := moved.same_domain subsort observe role
+      simp [original, found] at sameDomain
+    | some initial =>
+      obtain ⟨empty, ended⟩ := associated.idleOutside role (Bool.eq_false_iff.mpr present) initial original
+      have equalType : entry.2 = initial.2 := by simpa [TypingContext.endpoint, found, original] using sameType
+      refine ⟨QueueCongruent.eq_nil ?_ rfl, equalType.symm ▸ ended⟩
+      simpa [TypingContext.queues, original, found, empty] using sameQueue
 
 end Mpst.Scoped.Async.Association

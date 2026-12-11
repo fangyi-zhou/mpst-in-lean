@@ -53,30 +53,6 @@ private theorem advance_one {event : Action} {branches : B} {label : Label} {sor
   | here => exact .keep moved (discard_all subsort event _)
   | there _ ih => exact .discard ih
 
-private theorem BalancedWith.exposed_ready_child (reflexive : ∀ sort, subsort sort sort)
-    {before first child : R} {channel : Channel (Fin n)} {firstLabel label : Label}
-    {firstSorts sorts : List SortName} {rest : B} {index : Nat}
-    (balanced : BalancedWith (PayloadSubsort subsort) before)
-    (exposed : Term.Exposes before (.branch (.ready channel) firstLabel firstSorts first rest))
-    (chosen : At label sorts child index (.cons firstLabel firstSorts first rest)) :
-    BalancedWith (PayloadSubsort subsort) child := by
-  let message : Communication (Fin n) Label SortName :=
-    ⟨channel.sender, channel.receiver, channel.distinct, label, sorts⟩
-  have send : SubsortedStep subsort ⟨.send, message⟩ before (.branch (.pending channel 0) label sorts child .nil) :=
-    .of_exposes exposed (.send chosen (ListRelated.refl reflexive sorts))
-  have receive : SubsortedStep subsort ⟨.receive, message⟩ (.branch (.pending channel 0) label sorts child .nil) child :=
-    .receive
-  exact fun {_ _} run role present => balanced (.cons send (.cons receive run)) role present
-
-private theorem BalancedWith.exposed_pending_child
-    {before next : R} {channel : Channel (Fin n)} {label : Label} {sorts : List SortName}
-    (balanced : BalancedWith (PayloadSubsort subsort) before)
-    (exposed : Term.Exposes before (.branch (.pending channel 0) label sorts next .nil)) :
-    BalancedWith (PayloadSubsort subsort) next :=
-  let message : Communication (Fin n) Label SortName :=
-    ⟨channel.sender, channel.receiver, channel.distinct, label, sorts⟩
-  balanced.step (show SubsortedStep subsort ⟨.receive, message⟩ before next from .of_exposes exposed .receive)
-
 variable [DecidableEq Label]
 
 private theorem Projects.has_output_participant (functional : observe.Functional)
@@ -144,7 +120,7 @@ theorem Projects.send_of_output_context (functional : observe.Functional)
             | otherOutput different seen present output =>
               cases functional seen visible
               obtain ⟨_, _, chosen, child⟩ := MenuMatches.at_alternative paired (order.mem_iff.mp present)
-              obtain ⟨_, moved⟩ := visibleChild (Nat.lt_succ_self _) (balanced.exposed_ready_child reflexive exposes chosen)
+              obtain ⟨_, moved⟩ := visibleChild (Nat.lt_succ_self _) (balanced.exposed_ready_child (ListRelated.refl reflexive) exposes chosen)
                 child output
               exact ⟨_, .anticipateSend sender different (advance_one chosen moved)⟩
           | readyReceive receiver =>
@@ -153,7 +129,7 @@ theorem Projects.send_of_output_context (functional : observe.Functional)
             | input seen children =>
               cases functional seen visible
               obtain ⟨after, moved⟩ := advance_all paired (fun alt present {_ _} chosen child =>
-                visibleChild (Nat.lt_succ_self _) (balanced.exposed_ready_child reflexive exposes chosen)
+                visibleChild (Nat.lt_succ_self _) (balanced.exposed_ready_child (ListRelated.refl reflexive) exposes chosen)
                   child (children alt (order.mem_iff.mpr present)))
               cases moved with
               | keep first tail =>
@@ -166,7 +142,7 @@ theorem Projects.send_of_output_context (functional : observe.Functional)
             obtain ⟨childDepth, childDefined, small⟩ := participantDepth_ready_child sender receiver
               (child.has_output_participant functional childOutput) chosen depthAtHead
             exact lessHidden childDepth (Nat.lt_of_lt_of_le small bounded) childDefined
-              (balanced.exposed_ready_child reflexive exposes chosen) child childOutput)
+              (balanced.exposed_ready_child (ListRelated.refl reflexive) exposes chosen) child childOutput)
           cases moved with
           | keep first tail =>
             exact ⟨_, .underReady sender (.keep first tail)⟩

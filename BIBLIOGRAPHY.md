@@ -287,6 +287,7 @@
   [Lean coinductive full merge](Mpst/Scoped/CoinductiveMerge.lean) ·
   [Lean correspondence with executable graph merge](Mpst/Scoped/CoinductiveGraphMerge.lean) ·
   [Lean journal endpoint and queue projection](Mpst/Scoped/AsyncAssociationProjection.lean) ·
+  [Lean distinct-label invariant for projected trees](Mpst/Scoped/AsyncAssociationProjectionLabels.lean) ·
   [Lean correspondence with executable source projection and initial association](Mpst/Scoped/AsyncAssociationInitial.lean) ·
   [Lean projection examples](examples/AsyncAssociation/Projection.lean) ·
   [Lean typing contexts and transitions](Mpst/Scoped/AsyncAssociationContext.lean) ·

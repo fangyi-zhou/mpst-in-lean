@@ -67,14 +67,6 @@ theorem anticipated_send_widens_bystander :
       (.cons "Right" [] (ready data .end) .nil)
   have ends : Local.Async.Tree.DistinctLabels ended :=
     .of_head (Local.Async.Tree.head_graft _) (by decide) (by intro _ absent; cases absent)
-  have distinct : Local.Async.Tree.DistinctLabels original := by
-    apply Local.Async.Tree.DistinctLabels.of_head (Local.Async.Tree.head_graft _)
-    · decide
-    · intro alt offered
-      rcases List.mem_cons.mp offered with rfl | tail
-      · exact ends
-      · obtain rfl := List.mem_singleton.mp tail
-        exact ends
   have child : Projects Local.Async.Tree.observes 1 (ready data (.end : Runtime)) [] ended := by
     have merged : Local.FullMerge Local.Async.Tree.observes [ended] ended :=
       Local.FullMerge.singleton (valid := Local.Async.Tree.DistinctLabels)
@@ -86,6 +78,8 @@ theorem anticipated_send_widens_bystander :
       (.readyActive (.readyReceive rfl) (Local.Async.Tree.head_graft _) (.refl _) (.cons child (.cons child .nil)))
   have step : Step ⟨.send, data⟩ source after :=
     .anticipateSend rfl (by decide) (.keep (.send .here rfl) (.discard .nil))
+  have finite : FiniteRuntime source := .ready (.ready .end .nil) (.cons (.ready .end .nil) .nil)
+  have distinct := projection.distinct_labels (fun _ => rfl) (by decide) finite.balanced
   obtain ⟨updatedType, projects, compared, _⟩ := projection.send_bystander distinct step rfl (by decide) (by decide)
   refine ⟨updatedType, projects, compared, ?_⟩
   obtain ⟨_, _, head, exposes, view⟩ := projects.heads

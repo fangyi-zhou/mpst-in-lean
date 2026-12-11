@@ -784,6 +784,30 @@ theorem BalancedWith.step {event : Event Role Label SortName} {before after : Ru
     BalancedWith accepts after :=
   fun run role present => balanced (.cons moved run) role present
 
+theorem BalancedWith.exposed_ready_child (reflexive : ∀ sorts, accepts sorts sorts)
+    {before first child : Runtime 0} {channel : Channel Role} {firstLabel label : Label}
+    {firstSorts sorts : List SortName} {rest : Menu 0} {index : Nat}
+    (balanced : BalancedWith accepts before)
+    (exposed : Term.Exposes before (.branch (.ready channel) firstLabel firstSorts first rest))
+    (chosen : At label sorts child index (.cons firstLabel firstSorts first rest)) :
+    BalancedWith accepts child := by
+  let message : Communication Role Label SortName :=
+    ⟨channel.sender, channel.receiver, channel.distinct, label, sorts⟩
+  have send : StepWith accepts ⟨.send, message⟩ before (.branch (.pending channel 0) label sorts child .nil) :=
+    .of_exposes exposed (.send chosen (reflexive sorts))
+  have receive : StepWith accepts ⟨.receive, message⟩ (.branch (.pending channel 0) label sorts child .nil) child :=
+    .receive
+  exact fun {_ _} run role present => balanced (.cons send (.cons receive run)) role present
+
+theorem BalancedWith.exposed_pending_child
+    {before next : Runtime 0} {channel : Channel Role} {label : Label} {sorts : List SortName}
+    (balanced : BalancedWith accepts before)
+    (exposed : Term.Exposes before (.branch (.pending channel 0) label sorts next .nil)) :
+    BalancedWith accepts next :=
+  let message : Communication Role Label SortName :=
+    ⟨channel.sender, channel.receiver, channel.distinct, label, sorts⟩
+  balanced.step (show StepWith accepts ⟨.receive, message⟩ before next from .of_exposes exposed .receive)
+
 theorem BalancedPlusWith.step {event : Event Role Label SortName} {before after : Runtime 0}
     (balanced : BalancedPlusWith accepts before) (moved : StepWith accepts event before after) :
     BalancedPlusWith accepts after := by

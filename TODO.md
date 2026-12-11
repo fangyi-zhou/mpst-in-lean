@@ -312,9 +312,9 @@
 
 293. Preserve deterministic projections and association for roles outside an anticipated send’s channel, including branch removal and rebuilding a hidden full merge.
 
-## To do
+294. Derive recursive label determinism for journal projections from distinct global labels and balancedness. Preserve distinct labels across global steps and reestablish association or idleness for roles outside the channel of an anticipated send.
 
-294. Derive recursive label determinism for journal projections from well-formed global types and use it in anticipated-send preservation.
+## To do
 
 263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
