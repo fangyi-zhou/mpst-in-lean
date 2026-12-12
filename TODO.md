@@ -324,10 +324,11 @@
 
 299. Lift selected-output cancellation through pending global messages and recursive unfolding. Prove send completeness when the selected channel is the first ready interaction. Check that an anticipated reply retains its pending input.
 
+300. Lift supplied branch decisions through an earlier visible ready choice to a global send, sender projection, and local cancellation. Preserve every input branch and require rejection evidence for discarded output branches. Verify both cases.
+
 ## To do
 
 263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.
-300. Rebuild the sender projection and cancellation witness when an earlier ready choice is visible, retaining all input branches and checking exclusions for discarded output branches.
 301. Transport sender cancellation through the full merge of an earlier hidden ready choice.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.

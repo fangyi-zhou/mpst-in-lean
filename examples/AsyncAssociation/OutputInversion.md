@@ -54,3 +54,15 @@ with (Exit), so the two FIFO label prefixes cannot agree. The cancellation
 theorem uses this incompatibility to prove subtyping after the send.
 [Checked example](SendContext.lean) ·
 [Continuation-sensitive cancellation](../../Mpst/Scoped/AsyncAssociationSendContext.lean)
+
+## Lifting branch decisions through a visible global choice
+
+Given cancellation witnesses for the retained branches and rejection
+witnesses for discarded branches, `Projects.send_through_visible_ready`
+builds a global send and a cancellation witness for its projected sender.
+The checked output example advances `Result` through the `Exit` branch of
+an earlier output choice and discards `Quit`. The checked input example
+advances `Result` through both branches and keeps the sender's original
+local input order when it differs from global order.
+[Checked examples](SendContext.lean) ·
+[Visible-choice lifting](../../Mpst/Scoped/AsyncAssociationSendChoice.lean)

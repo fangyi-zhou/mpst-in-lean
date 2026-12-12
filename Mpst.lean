@@ -17,6 +17,7 @@ import Mpst.Scoped.AsyncAssociationReceiveProjection
 import Mpst.Scoped.AsyncAssociationReceivePreservation
 import Mpst.Scoped.AsyncAssociationOutputContext
 import Mpst.Scoped.AsyncAssociationSendContext
+import Mpst.Scoped.AsyncAssociationSendChoice
 import Mpst.Scoped.AsyncAssociationSend
 import Mpst.Scoped.AsyncAssociationSendProjection
 import Mpst.Scoped.AsyncAssociationSendOther

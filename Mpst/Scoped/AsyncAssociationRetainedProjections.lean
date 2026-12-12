@@ -15,17 +15,74 @@ local notation "Q" => List (Fin n × (Label × List SortName))
 local notation "T" => Tree (Fin n) Label SortName
 local notation "Alt" => Alternative Label SortName T
 
-private def updated (pair : Alt × T) : Alt := pair.1.map (fun _ => pair.2)
+def updateAlternative (pair : Alt × T) : Alt := pair.1.map (fun _ => pair.2)
 
-/-- A projection of the retained menu together with the comparison of
-each retained continuation to its original. -/
-def RetainedProjections (role : Fin n) (queue : Q) (menu : List Alt)
-    (after : B) (canDiscard : Bool) (transform : T → T := id) : Prop :=
+/-- A projection of the retained menu with evidence for its retained and
+removed alternatives. -/
+def RetainedMenu (role : Fin n) (queue : Q) (menu : List Alt)
+    (after : B) (canDiscard : Bool) (compare : Alt → T → Prop) (discarded : Alt → Prop) : Prop :=
   ∃ pairs : List (Alt × T),
     (pairs.map Prod.fst).Sublist menu ∧
     (canDiscard = false → pairs.map Prod.fst = menu) ∧
-    MenuMatches (fun next endpoint => Projects Tree.observes role next queue endpoint) (pairs.map updated) after ∧
-    ∀ pair ∈ pairs, pair.2.DistinctLabels ∧ HalfSub Tree.observes Tree.observes (transform pair.1.next) pair.2
+    MenuMatches (fun next endpoint => Projects Tree.observes role next queue endpoint) (pairs.map updateAlternative) after ∧
+    (∀ pair ∈ pairs, compare pair.1 pair.2) ∧
+    (∀ alt ∈ menu, alt ∉ pairs.map Prod.fst → discarded alt)
+
+theorem RetainedMenu.nil {role : Fin n} {queue : Q} {canDiscard : Bool}
+    {compare : Alt → T → Prop} {discarded : Alt → Prop} : RetainedMenu role queue [] .nil canDiscard compare discarded :=
+  ⟨[], .slnil, fun _ => rfl, .nil, by simp, by simp⟩
+
+theorem RetainedMenu.keep {role : Fin n} {queue : Q} {menu : List Alt} {rest : B} {canDiscard : Bool}
+    {compare : Alt → T → Prop} {discarded : Alt → Prop} {label : Label} {sorts : List SortName} {next : R} {old new : T}
+    (projects : Projects Tree.observes role next queue new) (compared : compare ⟨label, sorts, old⟩ new)
+    (retained : RetainedMenu role queue menu rest canDiscard compare discarded) :
+    RetainedMenu role queue (⟨label, sorts, old⟩ :: menu) (.cons label sorts next rest) canDiscard compare discarded := by
+  obtain ⟨tail, subset, kept, restProjects, bounds, rejected⟩ := retained
+  refine ⟨(_, new) :: tail, subset.cons_cons _, fun keep => ?_, .cons projects restProjects, ?_, ?_⟩
+  · simp [kept keep]
+  · intro pair present
+    rcases List.mem_cons.mp present with rfl | inTail
+    · exact compared
+    · exact bounds pair inTail
+  · intro alt available absent
+    rcases List.mem_cons.mp available with rfl | inTail
+    · exact (absent List.mem_cons_self).elim
+    · exact rejected alt inTail (fun member => absent (List.mem_cons_of_mem _ member))
+
+theorem RetainedMenu.discard {role : Fin n} {queue : Q} {menu : List Alt} {rest : B}
+    {compare : Alt → T → Prop} {discarded : Alt → Prop} {old : Alt} (rejected : discarded old)
+    (retained : RetainedMenu role queue menu rest true compare discarded) :
+    RetainedMenu role queue (old :: menu) rest true compare discarded := by
+  obtain ⟨tail, subset, _, projects, bounds, restRejected⟩ := retained
+  refine ⟨tail, subset.cons _, Bool.noConfusion, projects, bounds, ?_⟩
+  intro alt available absent
+  rcases List.mem_cons.mp available with rfl | inTail
+  · exact rejected
+  · exact restRejected alt inTail absent
+
+/-- A projection of the retained menu together with the comparison of
+each retained continuation to its original. -/
+abbrev RetainedProjections (role : Fin n) (queue : Q) (menu : List Alt)
+    (after : B) (canDiscard : Bool) (transform : T → T := id) : Prop :=
+  RetainedMenu role queue menu after canDiscard
+    (fun original updated => updated.DistinctLabels ∧ HalfSub Tree.observes Tree.observes (transform original.next) updated)
+    (fun _ => True)
+
+theorem Projects.of_visible_ready {role peer : Fin n} {direction : Direction} {channel : Channel (Fin n)}
+    {label : Label} {sorts : List SortName} {first : R} {rest : B} {queue : Q}
+    {localFirst : Alt} {localRest menu : List Alt} {endpoint : T}
+    (visible : VisibleTo role (.ready channel) direction peer)
+    (seen : Tree.observes endpoint (.choice direction peer localFirst localRest))
+    (order : (localFirst :: localRest).Perm menu)
+    (paired : MenuMatches (fun next type => Projects Tree.observes role next queue type) menu (.cons label sorts first rest)) :
+    Projects Tree.observes role (.branch (.ready channel) label sorts first rest) queue endpoint := by
+  refine .of_head ?_ (Projects.ready_empty_of_menu paired) .branch (.readyActive visible seen order paired)
+  intro inactive
+  have involved : role = channel.sender ∨ role = channel.receiver := by
+    cases visible with
+    | readySend sender => exact .inl sender
+    | readyReceive receiver => exact .inr receiver
+  cases (hasActingParticipant_of_participates (.ready involved)).symm.trans inactive
 
 theorem RetainedProjections.visible_from {role peer : Fin n} {queue : Q}
     {channel : Channel (Fin n)} {direction : Direction} {localFirst : Alt} {localRest : List Alt}
@@ -39,14 +96,14 @@ theorem RetainedProjections.visible_from {role peer : Fin n} {queue : Q}
     (retained : RetainedProjections role queue menu (.cons label sorts next rest) canDiscard transform) :
     ∃ updatedType, Projects Tree.observes role (.branch (.ready channel) label sorts next rest) queue updatedType ∧
       HalfSub Tree.observes Tree.observes endpoint updatedType ∧ updatedType.DistinctLabels := by
-  obtain ⟨pairs, subset, keeps, paired, bounds⟩ := retained
+  obtain ⟨pairs, subset, keeps, paired, bounds, _⟩ := retained
   cases pairs with
   | nil => cases paired
   | cons first tail =>
-    let alts := (first :: tail).map updated
-    let head := Head.choice direction peer (updated first) (tail.map updated)
+    let alts := (first :: tail).map updateAlternative
+    let head := Head.choice direction peer (updateAlternative first) (tail.map updateAlternative)
     have labels : alts.map Alternative.label = ((first :: tail).map Prod.fst).map Alternative.label := by
-      simp [alts, updated, Alternative.map, List.map_map, Function.comp_def]
+      simp [alts, updateAlternative, Alternative.map, List.map_map, Function.comp_def]
     have unique : (alts.map Alternative.label).Nodup := by
       rw [labels]
       have offered := (valid.heads seen).1
@@ -60,15 +117,8 @@ theorem RetainedProjections.visible_from {role peer : Fin n} {queue : Q}
       exact ⟨pair.1.map transform, List.mem_map_of_mem (order.mem_iff.mpr (subset.subset (List.mem_map_of_mem inPairs))),
         rfl, rfl, (bounds pair inPairs).2⟩
     have observes : Tree.observes (Tree.graft head) head := Tree.head_graft _
-    refine ⟨Tree.graft head, Projects.of_head ?_ (Projects.ready_empty_of_menu paired) .branch
-      (.readyActive visible observes (.refl _) paired), HalfSub.of_heads seen observes ?_,
-      Tree.DistinctLabels.of_head observes unique ?_⟩
-    · intro inactive
-      have involved : role = channel.sender ∨ role = channel.receiver := by
-        cases visible with
-        | readySend sender => exact .inl sender
-        | readyReceive receiver => exact .inr receiver
-      cases (hasActingParticipant_of_participates (.ready involved)).symm.trans inactive
+    refine ⟨Tree.graft head, Projects.of_visible_ready visible observes (.refl _) paired,
+      HalfSub.of_heads seen observes ?_, Tree.DistinctLabels.of_head observes unique ?_⟩
     · cases direction with
       | receive => exact .receive back
       | send =>
@@ -80,7 +130,7 @@ theorem RetainedProjections.visible_from {role peer : Fin n} {queue : Q}
         rw [← keeps (keepOutputs rfl)] at member
         obtain ⟨pair, inPairs, same⟩ := List.mem_map.mp member
         subst before
-        exact ⟨updated pair, List.mem_map_of_mem inPairs, rfl, rfl, (bounds pair inPairs).2⟩
+        exact ⟨updateAlternative pair, List.mem_map_of_mem inPairs, rfl, rfl, (bounds pair inPairs).2⟩
     · intro alt present
       change alt ∈ alts at present
       obtain ⟨pair, inPairs, rfl⟩ := List.mem_map.mp present
@@ -98,16 +148,16 @@ theorem RetainedProjections.hidden_from {role : Fin n} {queue : Q} {channel : Ch
     (retained : RetainedProjections role queue menu (.cons label sorts first rest) canDiscard transform) :
     ∃ updatedType, Projects Tree.observes role (.branch (.ready channel) label sorts first rest) queue updatedType ∧
       HalfSub Tree.observes Tree.observes endpoint updatedType ∧ updatedType.DistinctLabels := by
-  obtain ⟨pairs, subset, _, paired, bounds⟩ := retained
+  obtain ⟨pairs, subset, _, paired, bounds, _⟩ := retained
   cases pairs with
   | nil => cases paired
   | cons firstPair more =>
-    have validOperands : ∀ operand ∈ ((firstPair :: more).map updated).map Alternative.next, Tree.DistinctLabels operand := by
+    have validOperands : ∀ operand ∈ ((firstPair :: more).map updateAlternative).map Alternative.next, Tree.DistinctLabels operand := by
       intro operand member
       obtain ⟨alt, present, rfl⟩ := List.mem_map.mp member
       obtain ⟨pair, inPairs, rfl⟩ := List.mem_map.mp present
       exact (bounds pair inPairs).1
-    have lower : ∀ operand ∈ ((firstPair :: more).map updated).map Alternative.next,
+    have lower : ∀ operand ∈ ((firstPair :: more).map updateAlternative).map Alternative.next,
         ∃ original ∈ menu.map Alternative.next, HalfSub Tree.observes Tree.observes (transform original) operand := by
       intro operand member
       obtain ⟨alt, present, rfl⟩ := List.mem_map.mp member
@@ -149,8 +199,7 @@ theorem RetainedProjections.hidden {role : Fin n} {queue : Q} {channel : Channel
       exact (original.lower member).trans Tree.observes_functional below))
 
 theorem RetainedProjections.nil {role : Fin n} {queue : Q} {canDiscard : Bool} {transform : T → T} :
-    RetainedProjections role queue [] .nil canDiscard transform :=
-  ⟨[], .slnil, fun _ => rfl, .nil, by simp⟩
+    RetainedProjections role queue [] .nil canDiscard transform := RetainedMenu.nil
 
 theorem RetainedProjections.keep {role : Fin n} {queue : Q} {menu : List Alt}
     {label : Label} {sorts : List SortName} {next : R} {rest : B}
@@ -158,20 +207,13 @@ theorem RetainedProjections.keep {role : Fin n} {queue : Q} {menu : List Alt}
     (projects : Projects Tree.observes role next queue new) (valid : new.DistinctLabels)
     (below : HalfSub Tree.observes Tree.observes (transform old) new)
     (retained : RetainedProjections role queue menu rest canDiscard transform) :
-    RetainedProjections role queue (⟨label, sorts, old⟩ :: menu) (.cons label sorts next rest) canDiscard transform := by
-  obtain ⟨tail, subset, kept, restProjects, bounds⟩ := retained
-  refine ⟨(_, new) :: tail, subset.cons_cons _, fun keep => ?_, .cons projects restProjects, ?_⟩
-  · simp [kept keep]
-  · intro pair present
-    rcases List.mem_cons.mp present with rfl | inTail
-    · exact ⟨valid, below⟩
-    · exact bounds pair inTail
+    RetainedProjections role queue (⟨label, sorts, old⟩ :: menu) (.cons label sorts next rest) canDiscard transform :=
+  RetainedMenu.keep projects ⟨valid, below⟩ retained
 
 theorem RetainedProjections.discard {role : Fin n} {queue : Q} {menu : List Alt}
     {rest : B} {old : Alt} {transform : T → T}
     (retained : RetainedProjections role queue menu rest true transform) :
-    RetainedProjections role queue (old :: menu) rest true transform := by
-  obtain ⟨tail, subset, _, projects, bounds⟩ := retained
-  exact ⟨tail, subset.cons _, Bool.noConfusion, projects, bounds⟩
+    RetainedProjections role queue (old :: menu) rest true transform :=
+  RetainedMenu.discard trivial retained
 
 end Mpst.Scoped.Async.Association

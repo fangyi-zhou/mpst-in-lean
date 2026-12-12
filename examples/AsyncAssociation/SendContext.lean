@@ -1,4 +1,5 @@
-import Mpst.Scoped.AsyncAssociationSendContext
+import Mpst.Scoped.AsyncAssociationSendChoice
+import Mpst.Scoped.AsyncAssociationSendProjection
 
 namespace Mpst.Examples.AsyncAssociation
 
@@ -199,5 +200,141 @@ theorem finite_cut_with_fifo_rejection :
     have on : exit.erasePayloads.OnChannel (.send, 0) := ⟨rfl, rfl⟩
     have same := (ChannelPrefix.cons_on on).mp forbidden
     exact (by decide : ("Again" : String) ≠ "Exit") (congrArg Action.label same.1)
+
+namespace VisibleChoice
+
+open Scoped.Async (State Alternatives Event ChannelProjection)
+open Scoped.Async.Association (Projects StepWith SubsortedStep)
+open Scoped.Control (MenuMatches)
+
+private abbrev Runtime := State (Fin 3) String Unit 0
+private abbrev LocalTree := Tree (Fin 3) String Unit
+private abbrev Branch := Alternative String Unit LocalTree
+private abbrev Trace := List (Action (Fin 3) String Unit)
+
+private def resultMessage : Communication (Fin 3) String Unit := ⟨0, 2, by decide, "Result", []⟩
+private def resultChannel := Global.channel resultMessage
+private def leaf : Runtime := .branch (.ready resultChannel) "Result" [] .end .nil
+private def sent : Runtime := .branch (.pending resultChannel 0) "Result" [] .end .nil
+private def stopped : LocalTree := Tree.graft .end
+private def wantsResult : LocalTree := Tree.graft (.choice .send 2 ⟨"Result", [], stopped⟩ [])
+private def resultQueue : List (Fin 3 × (String × List Unit)) := [(2, ("Result", []))]
+
+private theorem resultAtHead : Projects Tree.observes 0 leaf [] wantsResult :=
+  .of_head (fun off => nomatch off) (fun _ => rfl) .branch
+    (.readyActive (.readySend rfl) (Tree.head_graft _) (.refl _) (.cons (.terminated (Tree.head_graft _)) .nil))
+
+private theorem cancelLeaf {history : Trace} {reject : Trace → LocalTree → Prop} {original : LocalTree}
+    (projected : Projects Tree.observes 0 leaf [] original) :
+    ∃ updated, Projects Tree.observes 0 sent resultQueue updated ∧
+      SendContextWith Eq Tree.observes 2 "Result" [] reject history original updated := by
+  have channel : ChannelProjection (Event.mk .send resultMessage).toCfsm.channel leaf [] :=
+    .ready (fun _ => rfl) .end .nil
+  exact projected.send_head_sender_with (message := resultMessage) .here .nil (by decide) channel
+
+private def quit : Branch := ⟨"Quit", [], stopped⟩
+private def exitBranch : Branch := ⟨"Exit", [], wantsResult⟩
+private def choosing : LocalTree := Tree.graft (.choice .send 1 quit [exitBranch])
+private def selection : Scoped.Channel (Fin 3) := ⟨0, 1, by decide⟩
+private def offers : Runtime := .branch (.ready selection) "Quit" [] .end (.cons "Exit" [] leaf .nil)
+private def retainedExit : Runtime := .branch (.ready selection) "Exit" [] sent .nil
+private def rejectQuit (history : Trace) (_ : LocalTree) : Prop := history = [⟨.send, 1, "Quit", []⟩]
+
+/-- The global send and cancellation witness both retain Exit and drop Quit. -/
+theorem visible_output_keeps_only_exit : SubsortedStep Eq ⟨.send, resultMessage⟩ offers retainedExit ∧
+    ∃ updated, Projects Tree.observes 0 retainedExit resultQueue updated ∧
+      SendContextWith Eq Tree.observes 2 "Result" [] rejectQuit [] choosing updated := by
+  have branches : MenuMatches (fun next type => Projects Tree.observes 0 next [] type)
+      [quit, exitBranch] (.cons "Quit" [] .end (.cons "Exit" [] leaf .nil)) :=
+    .cons (.terminated (Tree.head_graft _)) (.cons resultAtHead .nil)
+  have advanceChild : ∀ alt ∈ [quit, exitBranch], alt.label = "Exit" →
+      ∀ {child index}, Scoped.Async.At alt.label alt.sorts child index (.cons "Quit" [] .end (.cons "Exit" [] leaf .nil)) →
+      Projects Tree.observes 0 child [] alt.next →
+      ∃ residual updated, SubsortedStep Eq ⟨.send, resultMessage⟩ child residual ∧
+        Projects Tree.observes 0 residual resultQueue updated ∧
+        SendContextWith Eq Tree.observes 2 "Result" [] rejectQuit [⟨.send, 1, alt.label, alt.sorts⟩] alt.next updated := by
+    intro alt member kept child index picked projected
+    rcases List.mem_cons.mp member with rfl | tail
+    · exact ((by decide : ("Quit" : String) ≠ "Exit") kept).elim
+    · obtain rfl := List.mem_singleton.mp tail
+      have offered := picked.alternative_mem
+      have same : child = leaf := by simpa [exitBranch, Branches.alternatives] using offered
+      subst child
+      obtain ⟨updated, projects, cut⟩ := cancelLeaf projected
+      exact ⟨sent, updated, .send .here .nil, projects, cut⟩
+  have rejectChild : ∀ alt ∈ [quit, exitBranch], alt.label ≠ "Exit" →
+      rejectQuit [⟨.send, 1, alt.label, alt.sorts⟩] alt.next := by
+    intro alt member dropped
+    rcases List.mem_cons.mp member with rfl | tail
+    · rfl
+    · exact (dropped (by rw [List.mem_singleton.mp tail]; rfl)).elim
+  obtain ⟨residual, updated, moved, projected, cut⟩ := Projects.send_through_visible_ready
+    (subsort := Eq) (message := resultMessage) (canReject := rejectQuit) (queue := []) (history := [])
+    (endpoint := choosing) (channel := selection) (.readySend rfl) (Tree.head_graft _) (.refl _)
+    branches (by decide) (fun _ => by decide) (fun alt => alt.label = "Exit")
+    ⟨exitBranch, by simp, rfl⟩ (fun direction => nomatch direction) advanceChild rejectChild
+  change StepWith (Scoped.Async.Association.PayloadSubsort Eq) (Event.mk .send resultMessage) offers residual at moved
+  cases moved with
+  | underReady different _ => exact (different rfl).elim
+  | anticipateSend _ _ menu =>
+    cases menu with
+    | keep impossible _ => cases impossible
+    | discard tail =>
+      cases tail with
+      | discard empty => cases empty
+      | keep child empty =>
+        cases empty
+        cases child with
+        | underReady different _ => exact (different rfl).elim
+        | anticipateSend _ different _ => exact (different rfl).elim
+        | send chosen _ =>
+          cases chosen with
+          | here => exact ⟨.anticipateSend rfl (by decide) (.discard (.keep (.send .here .nil) .nil)), updated, projected, cut⟩
+          | there impossible => cases impossible
+
+private def leftBranch : Branch := ⟨"Left", [], wantsResult⟩
+private def rightBranch : Branch := ⟨"Right", [], wantsResult⟩
+private def waiting : LocalTree := Tree.graft (.choice .receive 1 rightBranch [leftBranch])
+private def inputChannel : Scoped.Channel (Fin 3) := ⟨1, 0, by decide⟩
+private def waitingGlobal : Runtime := .branch (.ready inputChannel) "Left" [] leaf (.cons "Right" [] leaf .nil)
+
+/-- Both inputs survive the send, in the sender's original display order. -/
+theorem visible_input_preserves_local_order : ∃ residual updated left right,
+    SubsortedStep Eq ⟨.send, resultMessage⟩ waitingGlobal residual ∧
+    Projects Tree.observes 0 residual resultQueue updated ∧
+    Tree.observes updated (.choice .receive 1 ⟨"Right", [], right⟩ [⟨"Left", [], left⟩]) := by
+  have branches : MenuMatches (fun next type => Projects Tree.observes 0 next [] type)
+      [leftBranch, rightBranch] (.cons "Left" [] leaf (.cons "Right" [] leaf .nil)) :=
+    .cons resultAtHead (.cons resultAtHead .nil)
+  have advanceChild : ∀ (alt : Branch), ∀ {child index},
+      Scoped.Async.At alt.label alt.sorts child index (.cons "Left" [] leaf (.cons "Right" [] leaf .nil)) →
+      Projects Tree.observes 0 child [] alt.next →
+      ∃ residual updated, SubsortedStep Eq ⟨.send, resultMessage⟩ child residual ∧
+        Projects Tree.observes 0 residual resultQueue updated ∧
+        SendContextWith Eq Tree.observes 2 "Result" [] (fun _ _ => False) [⟨.receive, 1, alt.label, alt.sorts⟩]
+          alt.next updated := by
+    intro alt child index picked projected
+    have offered := picked.alternative_mem
+    have same : child = leaf := by
+      simp only [Branches.alternatives, List.mem_cons, List.not_mem_nil, or_false, Alternative.mk.injEq] at offered
+      exact offered.elim (fun left => left.2.2) (fun right => right.2.2)
+    subst child
+    obtain ⟨updated, projects, cut⟩ := cancelLeaf projected
+    exact ⟨sent, updated, .send .here .nil, projects, cut⟩
+  have seen : Tree.observes waiting (.choice .receive 1 rightBranch [leftBranch]) := Tree.head_graft _
+  obtain ⟨residual, updated, moved, projected, cut⟩ := Projects.send_through_visible_ready
+    (subsort := Eq) (message := resultMessage) (canReject := fun _ _ => False) (queue := []) (history := [])
+    (channel := inputChannel) (.readyReceive rfl) seen (List.Perm.swap _ _ _)
+    branches (by decide) (fun direction => nomatch direction) (fun _ => True)
+    ⟨leftBranch, List.mem_cons_self, trivial⟩ (fun _ _ _ => trivial)
+    (fun alt _ _ {_ _} picked => advanceChild alt picked) (fun _ _ rejected => rejected trivial)
+  cases cut with
+  | send exposed _ _ _ _ => cases Tree.observes_functional exposed seen
+  | earlierOutput _ _ exposed _ _ _ _ => cases Tree.observes_functional exposed seen
+  | earlierInput next exposed after _ =>
+    obtain ⟨_, rfl, rfl, rfl⟩ := Local.Head.choice.inj (Tree.observes_functional exposed seen)
+    exact ⟨residual, updated, next leftBranch, next rightBranch, moved, projected, after⟩
+
+end VisibleChoice
 
 end Mpst.Examples.AsyncAssociation
