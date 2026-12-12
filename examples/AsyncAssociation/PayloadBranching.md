@@ -80,5 +80,8 @@ A second checked example sends `Result(int)` while an earlier
 projection keeps the first input at `real` and uses `int` for the second.
 The edit is indexed by the incoming FIFO length, so the two messages can
 have the same label.
-[Checked example](PayloadBranching.lean) ·
-[Receiver projection through a pending prefix](../../Mpst/Scoped/AsyncAssociationReceiverSend.lean)
+The sender queue of every residual projection has `Result(real)` before
+`Result(int)` on this FIFO, as checked by `anticipated_send_appends_to_nonempty_sender_fifo`.
+[Checked examples](PayloadBranching.lean) ·
+[Receiver projection through a pending prefix](../../Mpst/Scoped/AsyncAssociationReceiverSend.lean) ·
+[Sender FIFO transport](../../Mpst/Scoped/AsyncAssociationProjection.lean)

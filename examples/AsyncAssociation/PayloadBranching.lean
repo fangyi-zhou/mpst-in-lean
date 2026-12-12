@@ -617,4 +617,25 @@ theorem anticipated_send_narrows_second_receive :
       | pendingHidden _ receiver _ => exact (receiver rfl).elim
       | pendingReceiver _ later _ => exact ⟨_, _, earlier, later⟩
 
+/-- The sender's existing real payload stays ahead of the newly sent int
+payload, even when both messages have the same label. -/
+theorem anticipated_send_appends_to_nonempty_sender_fifo :
+    let after := pendingResult .real (pendingResult .int .end)
+    ∀ {queue endpoint}, Projects Local.observes worker after queue endpoint →
+      messagesFor consumer queue = [("Result", [.real]), ("Result", [.int])] := by
+  intro after queue endpoint targetProjection
+  let waiting := ready result "Result" [.real] .end
+  let before := pendingResult .real waiting
+  let oldQueue : List (Role × (String × List GroundSort)) := [(consumer, ("Result", [.real]))]
+  have projectsWaiting : Projects Local.observes worker waiting [] (workerBranch .real) :=
+    single_active (.readySend rfl) rfl (.terminated end_observed)
+  have sourceProjection : Projects Local.observes worker before oldQueue (workerBranch .real) :=
+    .of_head (fun off => nomatch off) (fun off => nomatch off) .branch (.pendingSender rfl .refl projectsWaiting)
+  have sourceFifos : Scoped.Async.QueueProjection before (fun channel =>
+      Scoped.Async.prependMessage channel early.channel ("Result", [.real]) []) := by
+    intro channel
+    exact .pending .here (.ready (fun _ => rfl) .end .nil)
+  have compatible := sourceProjection.send_queue targetProjection sourceFifos anticipated_send_narrows_second_receive.1
+  exact compatible.messagesFor_eq consumer
+
 end Mpst.Examples.AsyncAssociation.PayloadBranching

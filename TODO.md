@@ -320,9 +320,12 @@
 
 297. Compare the 2026 top-down journal paper with the original asynchronous subtyping papers and the Coq negation theorem. Record which claims the checked counterexamples address.
 
+298. Prove that matched sends append the actual message to every sender projection. Use FIFO covariance to reduce preservation of the associated context to the sender continuation proof. Check a send on a nonempty FIFO.
+
 ## To do
 
 263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.
+299. Lift selected-output cancellation through pending global messages and recursive unfolding.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.

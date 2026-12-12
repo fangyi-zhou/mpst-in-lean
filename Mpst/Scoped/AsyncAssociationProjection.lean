@@ -202,6 +202,85 @@ theorem Projects.agrees_on_channel {observe : Observe (Fin n) Label SortName End
   · intros
     trivial
 
+/-- A projected sender queue has no messages addressed to the sender itself. -/
+theorem Projects.no_self_messages {observe : Observe (Fin n) Label SortName Endpoint}
+    {role : Fin n} {tracked : Cfsm.Channel n} {global : Runtime} {queue : Queue}
+    {localType : Endpoint} {messages : List (Label × List SortName)}
+    (projected : Projects observe role global queue localType)
+    (fifo : ChannelProjection tracked global messages) : messagesFor role queue = [] := by
+  revert queue localType
+  refine ChannelProjection.rec
+    (motive_1 := fun term _ _ => ∀ {queue localType},
+      Projects observe role term queue localType → messagesFor role queue = [])
+    (motive_2 := fun _ _ _ => True)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ fifo
+  · intro _ _ projected
+    simp [projected.heads.2.1 rfl, messagesFor]
+  · intro index
+    exact index.elim0
+  · intro body _ _ projected
+    simp [projected.heads.2.1 (hasQueuedSender_initial _ (.mu body)), messagesFor]
+  · intro _ _ _ _ _ _ _ _ _ ih _ _ _ projected
+    obtain ⟨_, _, _, exposed, atHead⟩ := projected.heads
+    obtain rfl := exposed.unique Term.Exposes.branch
+    cases atHead with
+    | readyActive _ _ _ branches | readyHidden _ _ branches _ =>
+      cases branches with
+      | cons first _ => exact ih first
+  · intro _ _ _ _ _ _ _ _ _ channel chosen _ ih _ _ projected
+    obtain ⟨_, _, _, exposed, atHead⟩ := projected.heads
+    obtain rfl := exposed.unique Term.Exposes.branch
+    cases atHead with
+    | pendingSender sender queued next =>
+      cases chosen
+      have different : channel.receiver ≠ role := fun same => channel.distinct (sender.symm.trans same.symm)
+      rw [queued.messagesFor_eq role]
+      simpa [messagesFor, different] using ih next
+    | pendingReceiver _ _ next | pendingHidden _ _ next =>
+      cases chosen
+      exact ih next
+  · intros
+    trivial
+  · intros
+    trivial
+
+/-- In every sender projection, a matched global send appends its actual
+message to the recipient FIFO and leaves the other recipient FIFOs intact. -/
+theorem Projects.send_queue {observe : Observe (Fin n) Label SortName Endpoint}
+    {message : Communication (Fin n) Label SortName} {global residual : Runtime}
+    {before after : Queue} {source target : Endpoint}
+    {queues : Cfsm.Queues n (Label × List SortName)}
+    (projected : Projects observe message.sender global before source)
+    (projectedAfter : Projects observe message.sender residual after target)
+    (fifo : QueueProjection global queues)
+    (moved : StepWith accepts ⟨.send, message⟩ global residual) :
+    QueueCongruent after (before ++ [(message.receiver, (message.label, message.payloads))]) := by
+  let event := (Event.mk .send message).toCfsm
+  obtain ⟨next, step, residualFifo⟩ := step_projects_queues moved fifo
+  apply (queueCongruent_iff_messagesFor_eq _ _).mpr
+  intro recipient
+  by_cases self : recipient = message.sender
+  · subst recipient
+    rw [projectedAfter.no_self_messages (residualFifo event.channel)]
+    have empty := projected.no_self_messages (fifo event.channel)
+    unfold messagesFor at empty
+    simp [messagesFor, List.filterMap_append, empty, message.distinct.symm]
+  · let tracked : Cfsm.Channel n := ⟨message.sender, recipient, Ne.symm self⟩
+    have sourceFifo : messagesFor recipient before = queues tracked :=
+      projected.agrees_on_channel (fifo tracked)
+    have targetFifo : messagesFor recipient after = next tracked :=
+      projectedAfter.agrees_on_channel (residualFifo tracked)
+    rw [targetFifo]
+    unfold messagesFor at sourceFifo
+    by_cases selected : recipient = message.receiver
+    · subst recipient
+      change next event.channel = _
+      rw [show next event.channel = queues event.channel ++ [event.message] from step.1]
+      simp [messagesFor, List.filterMap_append, sourceFifo, event, Event.toCfsm, tracked]
+    · have other : tracked ≠ event.channel := fun equal => selected (congrArg Cfsm.Channel.receiver equal)
+      rw [step.2 tracked other]
+      simp [messagesFor, List.filterMap_append, sourceFifo, Ne.symm selected]
+
 theorem Projects.fifos_eq {observe : Observe (Fin n) Label SortName Endpoint}
     {global : Runtime} {endpoints : Fin n → Endpoint} {queues : SenderQueues n (Label × List SortName)}
     {fifos : Cfsm.Queues n (Label × List SortName)}
