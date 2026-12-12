@@ -67,3 +67,13 @@ step. The residual association above is checked separately for this
 protocol.
 [Lean send matching](../../Mpst/Scoped/AsyncAssociationSend.lean) ·
 [Instantiation with both payload sorts](PayloadBranching.lean)
+
+## Two pending messages on the same FIFO
+
+A second checked example sends `Result(int)` while an earlier
+`Result(real)` remains pending on the same channel. The receiver's
+projection keeps the first input at `real` and uses `int` for the second.
+The edit is indexed by the incoming FIFO length, so the two messages can
+have the same label.
+[Checked example](PayloadBranching.lean) ·
+[Receiver projection through a pending prefix](../../Mpst/Scoped/AsyncAssociationReceiverSend.lean)

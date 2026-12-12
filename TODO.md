@@ -314,7 +314,11 @@
 
 294. Derive recursive label determinism for journal projections from distinct global labels and balancedness. Preserve distinct labels across global steps and reestablish association or idleness for roles outside the channel of an anticipated send.
 
+295. Index the receiver payload edit by its incoming FIFO. Prove structural widening, rebuild hidden merges from edited operands, and lift the edit through earlier pending messages. Check a second send on a nonempty FIFO.
+
 ## To do
+
+296. Lift the receiver payload edit through unresolved ready choices and assemble receiver association for arbitrary anticipated sends.
 
 263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.

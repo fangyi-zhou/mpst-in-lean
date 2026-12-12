@@ -1,5 +1,6 @@
 import Mpst.Scoped.AsyncAssociationReceive
 import Mpst.Scoped.AsyncAssociationSend
+import Mpst.Scoped.AsyncAssociationReceiverSend
 import Mpst.Scoped.AsyncAssociationSubtypingTransport
 
 namespace Mpst.Examples.AsyncAssociation.PayloadBranching
@@ -545,5 +546,52 @@ theorem repaired_protocol_can_receive_early :
     consumer_projects_after.receive_of_fifo_head (sendPayload := PayloadSubsort Subsort)
       Local.observes_functional fifo reaches
   exact ⟨_, moved⟩
+
+private def pendingResult (payload : GroundSort) (next : Runtime) : Runtime :=
+  .branch (.pending result 0) "Result" [payload] next .nil
+
+private def resultInput (payload : GroundSort) (next : BranchTree) : Local.Head Role String GroundSort BranchTree :=
+  .choice .receive worker ⟨"Result", [payload], next⟩ []
+
+/-- Sending a second Result on the same FIFO narrows the second projected
+receive, while the earlier pending Result keeps its original real sorts. -/
+theorem anticipated_send_narrows_second_receive :
+    let waiting := ready result "Result" [.real] .end
+    let before := pendingResult .real waiting
+    let after := pendingResult .real (pendingResult .int .end)
+    let ended := Tree.graft (.end : Head Role String GroundSort BranchTree)
+    let original := Tree.graft (resultInput .real (Tree.graft (resultInput .real ended)))
+    SubsortedStep Subsort ⟨.send, message [.int]⟩ before after ∧
+      ∃ updated, Projects Tree.observes consumer after [] updated ∧
+        Local.HalfSub Tree.observes Tree.observes
+          (original.editReceiveAt worker (Local.Async.queuedReceivePayload Subsort "Result" [.int]) (some 1)) updated ∧
+        ∃ child last, Tree.observes updated (resultInput .real child) ∧ Tree.observes child (resultInput .int last) := by
+  intro waiting before after ended original
+  let second := Tree.graft (resultInput .real ended)
+  have earlier : Projects Tree.observes consumer waiting [] second :=
+    .of_head (fun off => nomatch off) (fun _ => rfl) .branch
+      (.readyActive (.readyReceive rfl) (Tree.head_graft _) (.refl _) (.cons (.terminated (Tree.head_graft _)) .nil))
+  have projected : Projects Tree.observes consumer before [] original :=
+    .of_head (fun off => nomatch off) (fun _ => rfl) .branch (.pendingReceiver rfl (Tree.head_graft _) earlier)
+  have narrower : PayloadSubsort Subsort [.int] [.real] := .cons (.inr ⟨rfl, rfl⟩) .nil
+  have step : SubsortedStep Subsort ⟨.send, message [.int]⟩ before after :=
+    .underPending (.inl rfl) (.send .here narrower)
+  obtain ⟨updated, projectedAfter, compared⟩ :=
+    projected.send_under_pending_receiver_edit (message := message [.int]) (messages := [])
+      (fun child => child.send_head_receiver_edit (message := message [.int]) .here narrower)
+  refine ⟨step, updated, projectedAfter, ?_, ?_⟩
+  · simpa [Scoped.Async.prependMessage, Scoped.Async.Event.toCfsm, Scoped.Async.fifoChannel, result, message] using compared
+  · obtain ⟨_, _, _, exposed, view⟩ := projectedAfter.heads
+    obtain rfl := exposed.unique Term.Exposes.branch
+    cases view with
+    | pendingSender sender _ _ => exact (by decide : consumer ≠ worker) sender |>.elim
+    | pendingHidden _ receiver _ => exact (receiver rfl).elim
+    | pendingReceiver _ earlier child =>
+      obtain ⟨_, _, _, exposed, nextView⟩ := child.heads
+      obtain rfl := exposed.unique Term.Exposes.branch
+      cases nextView with
+      | pendingSender sender _ _ => exact (by decide : consumer ≠ worker) sender |>.elim
+      | pendingHidden _ receiver _ => exact (receiver rfl).elim
+      | pendingReceiver _ later _ => exact ⟨_, _, earlier, later⟩
 
 end Mpst.Examples.AsyncAssociation.PayloadBranching
