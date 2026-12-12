@@ -1,3 +1,4 @@
+import Mpst.Scoped.AsyncAssociationBoundedSendContext
 import Mpst.Scoped.AsyncAssociationSendChoice
 
 namespace Mpst.Scoped.Local.Async
@@ -11,26 +12,26 @@ local notation "T" => Tree Role Label SortName
 local notation "Alt" => Alternative Label SortName T
 local notation "Act" => Action Role Label SortName
 local notation "Below" => HalfSub Tree.observes Tree.observes
-local notation "Cut" => SendContextWith subsort Tree.observes peer label sorts
+local notation "Cut" => SendContextWithin subsort Tree.observes peer label sorts
 
 private def afterBranch (history : List Act) (direction : Direction) (other : Role) (alt : Alt) : List Act :=
   history ++ [⟨direction, other, alt.label, alt.sorts⟩]
 
-private theorem restrict_menu {reference operand : List Alt} {next : Alt → T}
+private theorem restrict_menu {height : Nat} {reference operand : List Alt} {next : Alt → T}
     {history : List Act} {direction : Direction} {other : Role}
     (back : Includes (fun b a => Below a b) operand reference)
     (valid : ∀ alt ∈ operand, alt.next.DistinctLabels)
     (restrictChild : ∀ alt ∈ reference, ∀ {child}, Below alt.next child → child.DistinctLabels →
-      ∃ updated, Cut (fun _ _ => True) (afterBranch history direction other alt) child updated ∧
+      ∃ updated, Cut (fun _ _ => True) height (afterBranch history direction other alt) child updated ∧
         Below (next alt) updated ∧ updated.DistinctLabels) :
     ∃ update : Alt → T,
-      (∀ alt ∈ operand, Cut (fun _ _ => True) (afterBranch history direction other alt) alt.next (update alt) ∧
+      (∀ alt ∈ operand, Cut (fun _ _ => True) height (afterBranch history direction other alt) alt.next (update alt) ∧
         (update alt).DistinctLabels) ∧
       Includes (fun b a => Below a b) (operand.map fun alt => alt.map (fun _ => update alt))
         (reference.map fun alt => alt.map (fun _ => next alt)) := by
   classical
   have candidates : ∀ alt ∈ operand, ∃ updated,
-      Cut (fun _ _ => True) (afterBranch history direction other alt) alt.next updated ∧
+      Cut (fun _ _ => True) height (afterBranch history direction other alt) alt.next updated ∧
       updated.DistinctLabels ∧ ∃ original ∈ reference,
         alt.label = original.label ∧ alt.sorts = original.sorts ∧ Below (next original) updated := by
     intro alt present
@@ -40,7 +41,7 @@ private theorem restrict_menu {reference operand : List Alt} {next : Alt → T}
     simpa only [afterBranch, tagged, payloads] using cut
   let update (alt : Alt) : T := if present : alt ∈ operand then (candidates alt present).choose else alt.next
   have chosen (alt : Alt) (present : alt ∈ operand) :
-      Cut (fun _ _ => True) (afterBranch history direction other alt) alt.next (update alt) ∧
+      Cut (fun _ _ => True) height (afterBranch history direction other alt) alt.next (update alt) ∧
       (update alt).DistinctLabels ∧ ∃ original ∈ reference,
         alt.label = original.label ∧ alt.sorts = original.sorts ∧ Below (next original) (update alt) := by
     simpa only [update, dite_eq_left present] using (candidates alt present).choose_spec
@@ -55,11 +56,11 @@ operands. The same output decisions are used at matching histories. The
 residual operand stays above the original cancellation's residual under
 half subtyping. Rejection evidence is needed at the original endpoint,
 where it will be used to prove residual asynchronous subtyping. -/
-theorem SendContextWith.of_halfSupertype {before after operand : T}
+theorem SendContextWithin.of_halfSupertype {height : Nat} {before after operand : T}
     {history : List Act} {canReject : List Act → T → Prop}
-    (cut : Cut canReject history before after) (below : Below before operand)
+    (cut : Cut canReject height history before after) (below : Below before operand)
     (validSource : before.DistinctLabels) (validAfter : after.DistinctLabels) (validOperand : operand.DistinctLabels) :
-    ∃ updated, Cut (fun _ _ => True) history operand updated ∧ Below after updated ∧ updated.DistinctLabels := by
+    ∃ updated, Cut (fun _ _ => True) height history operand updated ∧ Below after updated ∧ updated.DistinctLabels := by
   induction cut generalizing operand with
   | send seen _ offered tagged payload =>
     obtain ⟨_, _, seenOriginal, seenOperand, halves⟩ := below.heads
@@ -69,7 +70,7 @@ theorem SendContextWith.of_halfSupertype {before after operand : T}
       obtain ⟨other, found, labelEq, sortsEq, related⟩ := forward _ offered
       refine ⟨other.next, .send seenOperand (validOperand.heads seenOperand).1 found
         (labelEq.symm.trans tagged) (sortsEq ▸ payload), related, (validOperand.heads seenOperand).2 other found⟩
-  | @earlierInput _ _ _ other _ _ next seen seenAfter _ ih =>
+  | @earlierInput _ _ _ _ other _ _ next seen seenAfter _ ih =>
     obtain ⟨_, _, seenOriginal, seenOperand, halves⟩ := below.heads
     obtain rfl := Tree.observes_functional seenOriginal seen
     cases halves with
@@ -88,7 +89,7 @@ theorem SendContextWith.of_halfSupertype {before after operand : T}
         change alt ∈ (operandFirst :: operandRest).map (fun alt => alt.map (fun _ => update alt)) at present
         obtain ⟨original, member, rfl⟩ := List.mem_map.mp present
         exact (cuts original member).2
-  | @earlierOutput _ _ _ other first kept rest remaining next different seen seenAfter subset _ _ ih =>
+  | @earlierOutput _ _ _ _ other first kept rest remaining next different seen seenAfter subset _ _ ih =>
     obtain ⟨_, _, seenOriginal, seenOperand, halves⟩ := below.heads
     obtain rfl := Tree.observes_functional seenOriginal seen
     cases halves with
@@ -156,13 +157,22 @@ theorem SendContextWith.of_halfSupertype {before after operand : T}
           obtain ⟨original, member, rfl⟩ := List.mem_map.mp present
           exact (cuts original (keptMenu.symm ▸ member)).2
 
+theorem SendContextWith.of_halfSupertype {before after operand : T}
+    {history : List Act} {canReject : List Act → T → Prop}
+    (cut : SendContextWith subsort Tree.observes peer label sorts canReject history before after) (below : Below before operand)
+    (validSource : before.DistinctLabels) (validAfter : after.DistinctLabels) (validOperand : operand.DistinctLabels) :
+    ∃ updated, SendContextWith subsort Tree.observes peer label sorts (fun _ _ => True) history operand updated ∧ Below after updated ∧ updated.DistinctLabels := by
+  obtain ⟨_, bounded⟩ := cut.exists_bound
+  obtain ⟨updated, restricted, compared, valid⟩ := bounded.of_halfSupertype below validSource validAfter validOperand
+  exact ⟨updated, restricted.unbounded, compared, valid⟩
+
 end Mpst.Scoped.Local.Async
 
 namespace Mpst.Scoped.Async.Association
 
 open Control (MenuMatches)
 open Local (Alternative FullMerge HalfSub)
-open Local.Async (SendContextWith Tree)
+open Local.Async (SendContextWith SendContextWithin Tree)
 
 variable {n : Nat} {Label SortName : Type} [DecidableEq Label]
 variable {subsort : SortName → SortName → Prop}
@@ -178,7 +188,7 @@ local notation "Below" => HalfSub Tree.observes Tree.observes
 /-- Lift a sender cancellation through a hidden ready choice. Restrict the
 same cancellation to each branch, advance all branches, and merge the new
 projections above the cancelled endpoint. -/
-theorem Projects.send_through_hidden_ready
+theorem Projects.send_through_hidden_ready_within {height : Nat}
     {message : Communication (Fin n) Label SortName} {channel : Channel (Fin n)}
     {label : Label} {sorts : List SortName} {first : R} {rest : B}
     {queue : Q} {before cancelled : T} {menu : List Alt} {history : List Act} {canReject : List Act → T → Prop}
@@ -186,12 +196,12 @@ theorem Projects.send_through_hidden_ready
     (paired : MenuMatches (fun next type => Projects Tree.observes message.sender next queue type)
       menu (.cons label sorts first rest))
     (merged : FullMerge Tree.observes (menu.map Alternative.next) before)
-    (cut : SendContextWith subsort Tree.observes message.receiver message.label message.payloads canReject history before cancelled)
+    (cut : SendContextWithin subsort Tree.observes message.receiver message.label message.payloads canReject height history before cancelled)
     (validCut : cancelled.DistinctLabels)
     (advanceChild : ∀ alt ∈ menu, ∀ {child index}, At alt.label alt.sorts child index (.cons label sorts first rest) →
       Projects Tree.observes message.sender child queue alt.next → ∀ {candidate},
-      SendContextWith subsort Tree.observes message.receiver message.label message.payloads (fun _ _ => True)
-        history alt.next candidate → candidate.DistinctLabels →
+      SendContextWithin subsort Tree.observes message.receiver message.label message.payloads (fun _ _ => True)
+        height history alt.next candidate → candidate.DistinctLabels →
       ∃ residual updated, SubsortedStep subsort ⟨.send, message⟩ child residual ∧
         Projects Tree.observes message.sender residual (queue ++ [(message.receiver, (message.label, message.payloads))]) updated ∧
         updated.DistinctLabels ∧ Below candidate updated) :
@@ -223,5 +233,30 @@ theorem Projects.send_through_hidden_ready
         obtain ⟨_, _, below⟩ := bounds operand present
         exact below))
     exact ⟨_, updated, .underReady sender (.keep first rest), projected, distinct, compared⟩
+
+theorem Projects.send_through_hidden_ready
+    {message : Communication (Fin n) Label SortName} {channel : Channel (Fin n)}
+    {label : Label} {sorts : List SortName} {first : R} {rest : B}
+    {queue : Q} {before cancelled : T} {menu : List Alt} {history : List Act} {canReject : List Act → T → Prop}
+    (sender : message.sender ≠ channel.sender) (receiver : message.sender ≠ channel.receiver)
+    (paired : MenuMatches (fun next type => Projects Tree.observes message.sender next queue type)
+      menu (.cons label sorts first rest))
+    (merged : FullMerge Tree.observes (menu.map Alternative.next) before)
+    (cut : SendContextWith subsort Tree.observes message.receiver message.label message.payloads canReject history before cancelled)
+    (validCut : cancelled.DistinctLabels)
+    (advanceChild : ∀ alt ∈ menu, ∀ {child index}, At alt.label alt.sorts child index (.cons label sorts first rest) →
+      Projects Tree.observes message.sender child queue alt.next → ∀ {candidate},
+      SendContextWith subsort Tree.observes message.receiver message.label message.payloads (fun _ _ => True)
+        history alt.next candidate → candidate.DistinctLabels →
+      ∃ residual updated, SubsortedStep subsort ⟨.send, message⟩ child residual ∧
+        Projects Tree.observes message.sender residual (queue ++ [(message.receiver, (message.label, message.payloads))]) updated ∧
+        updated.DistinctLabels ∧ Below candidate updated) :
+    ∃ residual updated, SubsortedStep subsort ⟨.send, message⟩ (.branch (.ready channel) label sorts first rest) residual ∧
+      Projects Tree.observes message.sender residual (queue ++ [(message.receiver, (message.label, message.payloads))]) updated ∧
+      updated.DistinctLabels ∧ Below cancelled updated := by
+  obtain ⟨_, bounded⟩ := cut.exists_bound
+  exact Projects.send_through_hidden_ready_within sender receiver paired merged bounded validCut
+    (fun alt present {_ _} atChild projects {_} restricted valid =>
+      advanceChild alt present atChild projects restricted.unbounded valid)
 
 end Mpst.Scoped.Async.Association

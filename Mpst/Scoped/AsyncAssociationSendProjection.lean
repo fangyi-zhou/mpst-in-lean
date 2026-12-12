@@ -271,6 +271,32 @@ theorem Projects.send_sender_through_pending
         exact projected.send_under_pending_sender_with (fun child =>
           ih child (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp distinct).1).2 continues moved)
 
+/-- Pack the post-send endpoint and queue witnesses into a sender entry. -/
+theorem RoleAssociated.of_send
+    (reflexive : ∀ sort, subsort sort sort)
+    {Endpoint Projected : Type} {observe : Observe (Fin n) Label SortName Endpoint}
+    {projectionObserve : Observe (Fin n) Label SortName Projected}
+    {message : Communication (Fin n) Label SortName} {residual : R}
+    {before after : TypingContext n Label SortName Endpoint} {entry : ContextEntry n Label SortName Endpoint}
+    {queue updatedQueue : Q} {continuation : Endpoint} {updated : Projected}
+    (moved : ContextStep subsort observe (Event.mk .send message).toCfsm before after)
+    (atEntry : before message.sender = some entry) (atNext : after.endpoint message.sender = some continuation)
+    (queues : SenderQueueSubtype subsort entry.1 queue)
+    (projectedAfter : Projects projectionObserve message.sender residual updatedQueue updated)
+    (queueAfter : QueueCongruent updatedQueue (queue ++ [(message.receiver, (message.label, message.payloads))]))
+    (refined : AsyncSubSubsort subsort observe projectionObserve continuation updated) :
+    RoleAssociated subsort observe projectionObserve residual after message.sender := by
+  cases final : after message.sender with
+  | none => simp [TypingContext.endpoint, final] at atNext
+  | some finalEntry =>
+    have localType : finalEntry.2 = continuation := by
+      simpa [TypingContext.endpoint, final] using atNext
+    have sameQueue := moved.send_queues_congr rfl message.sender
+    have senderQueue : QueueCongruent finalEntry.1 (entry.1 ++ [(message.receiver, (message.label, message.payloads))]) := by
+      simpa [TypingContext.queues, Event.toCfsm, atEntry, final] using sameQueue
+    exact ⟨finalEntry, updatedQueue, updated, final, projectedAfter,
+      (queues.snoc subsort _ reflexive).congr subsort senderQueue queueAfter, localType.symm ▸ refined⟩
+
 private theorem RoleAssociated.send_sender_of_residual_queue
     (reflexive : ∀ sort, subsort sort sort)
     {Endpoint Projected : Type} {observe : Observe (Fin n) Label SortName Endpoint}
@@ -294,16 +320,7 @@ private theorem RoleAssociated.send_sender_of_residual_queue
   have current : source = entry.2 := by simpa [TypingContext.endpoint, atEntry] using atSource.symm
   subst source
   obtain ⟨updatedQueue, updated, projectedAfter, queueAfter, refined⟩ := update projected typed sends
-  cases final : after message.sender with
-  | none => simp [TypingContext.endpoint, final] at atNext
-  | some finalEntry =>
-    have localType : finalEntry.2 = continuation := by
-      simpa [TypingContext.endpoint, final] using atNext
-    have sameQueue := moved.send_queues_congr rfl message.sender
-    have senderQueue : QueueCongruent finalEntry.1 (entry.1 ++ [(message.receiver, (message.label, message.payloads))]) := by
-      simpa [TypingContext.queues, Event.toCfsm, atEntry, final] using sameQueue
-    exact ⟨finalEntry, updatedQueue, updated, final, projectedAfter,
-      (queues.snoc subsort _ reflexive).congr subsort senderQueue queueAfter, localType.symm ▸ refined⟩
+  exact RoleAssociated.of_send reflexive moved atEntry atNext queues projectedAfter queueAfter refined
 
 /-- To transport sender association through a matched send, it suffices to
 find a projected endpoint for the residual that bounds the local continuation.
@@ -451,12 +468,11 @@ theorem AssociatedContext.send_head_complete
   | underReady different _ => exact (different rfl).elim
   | anticipateSend _ different _ => exact (different rfl).elim
 
-/-- A matching global send preserves association once the sender's local
-continuation refines a projection of the residual protocol. -/
-theorem AssociatedContext.send_preserves_of_sender_projection
+/-- A matched send preserves the context once the residual sender entry
+is associated. -/
+theorem AssociatedContext.send_preserves_of_sender
     (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
     {Endpoint : Type} {observe : Observe (Fin n) Label SortName Endpoint}
-    (functional : observe.Functional)
     {message : Communication (Fin n) Label SortName} {global residual : R}
     {before after : TypingContext n Label SortName Endpoint} {queues : Cfsm.Queues n (Label × List SortName)}
     (associated : AssociatedContext subsort observe Tree.observes global before)
@@ -465,17 +481,8 @@ theorem AssociatedContext.send_preserves_of_sender_projection
     (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
     (fifo : QueueProjection global queues)
     (afterPrunes : ∀ {role entry}, after role = some entry → ∃ tree, Prunes .send observe entry.2 tree)
-    (update : ∀ {queue endpoint source continuation},
-      Projects Tree.observes message.sender global queue endpoint →
-      AsyncSubSubsort subsort observe Tree.observes source endpoint →
-      ObservedStep observe .send message.receiver message.label message.payloads source continuation →
-      ∃ updatedQueue updated, Projects Tree.observes message.sender residual updatedQueue updated ∧
-        AsyncSubSubsort subsort observe Tree.observes continuation updated) :
+    (sender : RoleAssociated subsort observe Tree.observes residual after message.sender) :
     AssociatedContext subsort observe Tree.observes residual after := by
-  have subject : hasParticipant message.sender global = true :=
-    IdleOutside.subject_participates subsort observe functional associated.idleOutside moved
-  have sender := (associated.associated message.sender subject).send_sender_of_projection
-    reflexive moved globalStep fifo update
   obtain ⟨receiver, receiverPresent⟩ := associated.send_preserves_receiver
     reflexive transitive moved globalStep distinct balanced fifo
   have senderPresent : hasParticipant message.sender residual = true := by
@@ -505,6 +512,33 @@ theorem AssociatedContext.send_preserves_of_sender_projection
     have otherReceiver : role ≠ message.receiver := fun same => by subst role; simp [receiverPresent] at absent
     exact associated.send_idle_bystander reflexive transitive distinct balanced moved globalStep rfl
       otherSender otherReceiver absent found (afterPrunes found)
+
+/-- A matching global send preserves association once the sender's local
+continuation refines a projection of the residual protocol. -/
+theorem AssociatedContext.send_preserves_of_sender_projection
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    {Endpoint : Type} {observe : Observe (Fin n) Label SortName Endpoint}
+    (functional : observe.Functional)
+    {message : Communication (Fin n) Label SortName} {global residual : R}
+    {before after : TypingContext n Label SortName Endpoint} {queues : Cfsm.Queues n (Label × List SortName)}
+    (associated : AssociatedContext subsort observe Tree.observes global before)
+    (moved : ContextStep subsort observe (Event.mk .send message).toCfsm before after)
+    (globalStep : SubsortedStep subsort ⟨.send, message⟩ global residual)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (fifo : QueueProjection global queues)
+    (afterPrunes : ∀ {role entry}, after role = some entry → ∃ tree, Prunes .send observe entry.2 tree)
+    (update : ∀ {queue endpoint source continuation},
+      Projects Tree.observes message.sender global queue endpoint →
+      AsyncSubSubsort subsort observe Tree.observes source endpoint →
+      ObservedStep observe .send message.receiver message.label message.payloads source continuation →
+      ∃ updatedQueue updated, Projects Tree.observes message.sender residual updatedQueue updated ∧
+        AsyncSubSubsort subsort observe Tree.observes continuation updated) :
+    AssociatedContext subsort observe Tree.observes residual after := by
+  have subject : hasParticipant message.sender global = true :=
+    IdleOutside.subject_participates subsort observe functional associated.idleOutside moved
+  have sender := (associated.associated message.sender subject).send_sender_of_projection
+    reflexive moved globalStep fifo update
+  exact associated.send_preserves_of_sender reflexive transitive moved globalStep distinct balanced fifo afterPrunes sender
 
 /-- Association is preserved by a matched send after its sender has
 anticipated the first ready interaction over pending messages. -/

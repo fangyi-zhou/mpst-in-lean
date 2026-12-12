@@ -80,3 +80,16 @@ proof belongs to the original cancellation, where it is used to prove
 residual asynchronous subtyping.
 [Checked examples](SendContext.lean) ·
 [Hidden-choice lifting](../../Mpst/Scoped/AsyncAssociationSendMerge.lean)
+
+## Nested choices and residual association
+
+A finite cancellation has one height bound for all retained branches.
+Restricting a cancellation to a merge operand preserves that bound.
+`Projects.send_of_cancellation` decreases it at visible choices and uses
+participant depth at hidden choices and pending messages that contribute no
+local action at the sender. The checked example sends `Result` past a
+pending message, a hidden choice, and a visible input choice in sequence.
+`AssociatedContext.send_complete_of_cancellation` uses rejection witnesses
+for discarded branches to preserve the whole context after the matched send.
+[Checked example](SendContext.lean) ·
+[Nested lifting and association](../../Mpst/Scoped/AsyncAssociationSendLifting.lean)
