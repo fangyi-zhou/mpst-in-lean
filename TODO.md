@@ -318,6 +318,8 @@
 
 296. Lift the receiver payload edit through unresolved ready choices, share retained-menu proofs with the bystander case, and establish receiver association and participation after arbitrary matched sends.
 
+297. Compare the 2026 top-down journal paper with the original asynchronous subtyping papers and the Coq negation theorem. Record which claims the checked counterexamples address.
+
 ## To do
 
 263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.

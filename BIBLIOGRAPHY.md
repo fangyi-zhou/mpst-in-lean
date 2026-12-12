@@ -260,6 +260,13 @@
   finite-trace contract of this project.
   [Publisher](https://link.springer.com/chapter/10.1007/978-3-031-57262-3_8) ·
   [Preprint](https://arxiv.org/abs/2401.16395)
+- Burak Ekici and Nobuko Yoshida. **Completeness of Asynchronous Session Tree
+  Subtyping in Coq.** ITP 2024, LIPIcs 309, article 13. Formalises the
+  equivalence between failure of subtyping and its explicit negation using
+  coinductive SO and SI witnesses.
+  [Paper](https://doi.org/10.4230/LIPIcs.ITP.2024.13) ·
+  [Coq theorem](https://github.com/ekiciburak/async-mpst-st/blob/66d52113bde90b4493b4ed3535d9c3f1e436968d/completeness/completeness.v#L18-L25) ·
+  [Relation to the Lean counterexample](examples/AsyncPreciseness/NonregularOutput.md#effect-on-the-completeness-argument)
 - Thien Udomsrirungruang and Nobuko Yoshida. **Top-Down or Bottom-Up? Complexity
   Analyses of Synchronous Multiparty Session Types.** *Proceedings of the ACM on
   Programming Languages* 9 (POPL), 2025, pp. 1040–1071. Definition 4.23 and the
@@ -270,10 +277,11 @@
   [Graph projection](Mpst/Scoped/GraphProjection.lean)
 - Kai Pischke, Jake Masters, and Nobuko Yoshida. **Asynchronous Global
   Protocols, Precisely.** *Information and Computation* 312, article 105501,
-  2026. Uses asynchronous subtyping to relate global transitions to
-  typing contexts with optimized endpoint and queue types. Provides a
-  runtime global semantics and coinductive full-merge projection, and
-  proves operational correspondence and liveness for associated contexts.
+  2026. Applies Ghilezan et al.'s local subtyping relation to a top-down
+  system with a global runtime semantics, coinductive full-merge projection
+  of endpoint and queue types, and operational correspondence for associated
+  contexts. Its liveness argument uses downward closure under subtyping
+  from the 2023 TOCL article.
   [Publisher](https://doi.org/10.1016/j.ic.2026.105501) ·
   [Journal manuscript](https://mrg.cs.ox.ac.uk/publications/asynchronous-global-protocols-precisely-journal/main.pdf) ·
   [Lean global transitions for their asynchronous association](Mpst/Scoped/AsyncAssociationStep.lean) ·

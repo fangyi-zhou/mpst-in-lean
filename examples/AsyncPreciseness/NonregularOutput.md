@@ -109,28 +109,63 @@ separate question.
 [Journal article, §5](https://doi.org/10.1145/3568422) ·
 [Appendix C.2](https://backend.orbit.dtu.dk/ws/portalfiles/portal/345994362/3565026.pdf#page=66)
 
-Ekici and Yoshida's Coq theorem `lcompletenessI` equates the negation of
-subtyping with the explicit refutation predicate `nsubltypeI`. Its
-witnesses range over coinductive SO and SI trees, so the Thue–Morse tree
-fits that theorem.
+Ekici and Yoshida reformulate the negation of SISO refinement. Their Coq
+theorem `lcompletenessI` equates the negation of subtyping with the
+explicit refutation predicate `nsubltypeI`. Its witnesses range over
+coinductive SO and SI trees, so the Thue–Morse tree fits that theorem.
+[ITP 2024 paper](https://doi.org/10.4230/LIPIcs.ITP.2024.13) ·
 [Coq theorem](https://github.com/ekiciburak/async-mpst-st/blob/66d52113bde90b4493b4ed3535d9c3f1e436968d/completeness/completeness.v#L18-L25) ·
 [Coq witness definition](https://github.com/ekiciburak/async-mpst-st/blob/66d52113bde90b4493b4ed3535d9c3f1e436968d/negations/nsubtyping.v#L12-L17)
 
 ### The later top-down result
 
-Pischke, Masters, and Yoshida retain the SO/SI quantifiers and the SISO
-send rules in their 2026 journal article (§2.3, Definition 5). The
-send-only, fixed-payload example above therefore also applies to their
-local subtyping relation.
-[Journal manuscript, §2.3](https://mrg.cs.ox.ac.uk/publications/asynchronous-global-protocols-precisely-journal/main.pdf#page=10)
+Definition 5 in Pischke, Masters, and Yoshida's 2026 journal article
+uses the same quantifier order as Definition 3.7 in POPL 2021 and
+Definition 3.13 in the 2023 TOCL article. For each single-output pruning
+of the subtype and each single-input pruning of the supertype, some pair
+of SISO paths must refine. The SISO rules retain output payload covariance,
+input payload contravariance, the allowed anticipation prefixes, and the
+residual action-set equality. The send-only, fixed-payload example above
+therefore also applies to their local subtyping relation.
+[POPL 2021, §3](https://mrg.cs.ox.ac.uk/publications/precise-subtyping-for-asynchronous-multiparty-sessions/main.pdf#page=8) ·
+[2023 TOCL article, §3](https://doi.org/10.1145/3568422) ·
+[2026 journal article, §2.3](https://arxiv.org/html/2505.17676v4#S2.SS3)
 
-Their completeness theorem concerns transition correspondence. Given an
-already associated global protocol and local typing context, a context
-step has a corresponding global step that preserves association. The
-proofs use the existing liveness preservation result for subtyping.
-The regular-representative claim of Theorem C.13 concerns the existence
-of witnesses for failed subtyping, which is outside this correspondence.
-[Journal manuscript, Definition 21 and Theorems 11–13](https://mrg.cs.ox.ac.uk/publications/asynchronous-global-protocols-precisely-journal/main.pdf#page=25)
+The 2023 TOCL revision changed what the bottom-up theory guarantees. It
+uses fair session liveness as the criterion for operational preciseness,
+replacing the POPL paper's absence of reachable errors, and restricts
+recursive process typing to repair an unsound interaction with subtyping.
+The 2026 paper builds on that revised bottom-up theory.
+[2023 TOCL article, §§2.3 and 7](https://doi.org/10.1145/3568422) ·
+[2026 journal article, §6](https://arxiv.org/html/2505.17676v4#S6)
+
+The journal adds a global runtime semantics that can represent in-flight
+messages and anticipated actions, and a coinductive full-merge projection
+that yields both an endpoint and its outgoing queue. Definition 21 uses
+subtyping to associate those projections with an optimised typing context.
+Theorem 11 asks for each context step to have a matching global step that
+preserves association. Theorem 12 asks for a step on each side when the
+global type can step, allowing a different global step from the one in
+the premise. The resulting pair must also be associated. Theorem 13
+derives liveness from projection liveness and
+reuses Ghilezan et al.'s downward closure of liveness under subtyping
+(Lemma 24 in the 2026 paper, citing Lemma 4.10 of the 2023 paper). These
+results start with positive subtype judgments. Theorem C.13 instead
+asserts the existence of regular witnesses for negative judgments.
+[2026 journal article, §§2–5](https://arxiv.org/html/2505.17676v4#S2) ·
+[Oxford Research Archive copy](https://ora.ox.ac.uk/objects/uuid:054383ff-2367-4e76-b147-dca84b8abc51/files/r8k71nk79z)
+
+The repository checks two separate failures of the printed Theorem 11.
+Definition 21 permits extra context roles that can step independently
+of the global type. Even with exactly the global roles, a single subtype
+payload can match different declared sorts in different branches, while
+the global context rule requires one identical action across them.
+The Lean development addresses these cases with `IdleOutside` and
+`SubsortedStep`. The proof that the sender's residual endpoint remains
+a subtype after an arbitrary anticipated send is still open in Lean.
+[Extra context roles](../AsyncAssociation/ExtraContextRole.md) ·
+[Branch-dependent payloads](../AsyncAssociation/PayloadBranching.md) ·
+[Current proof tasks](../../TODO.md#to-do)
 
 ## Checking the Lean development
 
