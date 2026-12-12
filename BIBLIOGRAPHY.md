@@ -305,7 +305,7 @@
   [Lean structural widening of asynchronous subtyping](Mpst/Scoped/AsyncAssociationSubtypingTransport.lean) ·
   [Lean association completeness for head sends](Mpst/Scoped/AsyncAssociationSendProjection.lean) ·
   [Lean projection and association for roles outside an anticipated send](Mpst/Scoped/AsyncAssociationSendOther.lean) ·
-  [Lean receiver projection through earlier pending sends](Mpst/Scoped/AsyncAssociationReceiverSend.lean) ·
+  [Lean receiver projection and association across anticipated sends](Mpst/Scoped/AsyncAssociationReceiverSend.lean) ·
   [Lean example of a matched send and final receive](examples/AsyncAssociation/ReceivePreservation.lean) ·
   [Lean send cancellation with continuation-sensitive branch exclusions](Mpst/Scoped/AsyncAssociationSendContext.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·

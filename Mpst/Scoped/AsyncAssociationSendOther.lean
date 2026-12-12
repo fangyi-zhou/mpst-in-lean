@@ -1,12 +1,12 @@
 import Mpst.Scoped.AsyncAssociationProjectionLabels
-import Mpst.Scoped.AsyncAssociationReceiveProjection
+import Mpst.Scoped.AsyncAssociationRetainedProjections
 import Mpst.Scoped.AsyncAssociationSubtypingTransport
 import Mpst.Scoped.ControlRuntime
 
 namespace Mpst.Scoped.Async.Association
 
 open Control (MenuMatches)
-open Local (Alternative FullMerge HalfSub Head Includes Observe)
+open Local (Alternative HalfSub Head Observe)
 open Local.Async (SyncSubSubsort Tree)
 
 variable {n : Nat} {Label SortName : Type} [DecidableEq Label]
@@ -18,101 +18,6 @@ local notation "Q" => List (Fin n × (Label × List SortName))
 local notation "T" => Tree (Fin n) Label SortName
 local notation "Alt" => Alternative Label SortName T
 local notation "Action" => Event (Fin n) Label SortName
-
-private def updated (pair : Alt × T) : Alt := pair.1.map (fun _ => pair.2)
-
-private def RetainedProjections (role : Fin n) (queue : Q) (menu : List Alt)
-    (after : B) (canDiscard : Bool) : Prop :=
-  ∃ pairs : List (Alt × T),
-    (pairs.map Prod.fst).Sublist menu ∧
-    (canDiscard = false → pairs.map Prod.fst = menu) ∧
-    MenuMatches (fun next endpoint => Projects Tree.observes role next queue endpoint) (pairs.map updated) after ∧
-    ∀ pair ∈ pairs, pair.2.DistinctLabels ∧ HalfSub Tree.observes Tree.observes pair.1.next pair.2
-
-private theorem RetainedProjections.visible {role peer : Fin n} {queue : Q}
-    {channel : Channel (Fin n)} {direction : Direction} {localFirst : Alt} {localRest : List Alt}
-    {label : Label} {sorts : List SortName} {next : R} {rest : B} {endpoint : T} {menu : List Alt} {canDiscard : Bool}
-    (visible : VisibleTo role (.ready channel) direction peer)
-    (seen : Tree.observes endpoint (.choice direction peer localFirst localRest))
-    (order : (localFirst :: localRest).Perm menu)
-    (valid : endpoint.DistinctLabels)
-    (keepOutputs : direction = .send → canDiscard = false)
-    (retained : RetainedProjections role queue menu (.cons label sorts next rest) canDiscard) :
-    ∃ updatedType, Projects Tree.observes role (.branch (.ready channel) label sorts next rest) queue updatedType ∧
-      HalfSub Tree.observes Tree.observes endpoint updatedType ∧ updatedType.DistinctLabels := by
-  obtain ⟨pairs, subset, keeps, paired, bounds⟩ := retained
-  cases pairs with
-  | nil => cases paired
-  | cons first tail =>
-    let alts := (first :: tail).map updated
-    let head := Head.choice direction peer (updated first) (tail.map updated)
-    have labels : alts.map Alternative.label = ((first :: tail).map Prod.fst).map Alternative.label := by
-      simp [alts, updated, Alternative.map, List.map_map, Function.comp_def]
-    have unique : (alts.map Alternative.label).Nodup := by
-      rw [labels]
-      exact (subset.map Alternative.label).nodup ((order.map Alternative.label).nodup_iff.mp (valid.heads seen).1)
-    have back : Includes (fun new old => HalfSub Tree.observes Tree.observes old new)
-        alts (localFirst :: localRest) := by
-      intro alt present
-      obtain ⟨pair, inPairs, rfl⟩ := List.mem_map.mp present
-      exact ⟨pair.1, order.mem_iff.mpr (subset.subset (List.mem_map_of_mem inPairs)), rfl, rfl, (bounds pair inPairs).2⟩
-    have observes : Tree.observes (Tree.graft head) head := Tree.head_graft _
-    refine ⟨Tree.graft head, Projects.of_head ?_ (Projects.ready_empty_of_menu paired) .branch
-      (.readyActive visible observes (.refl _) paired), HalfSub.of_heads seen observes ?_,
-      Tree.DistinctLabels.of_head observes unique ?_⟩
-    · intro inactive
-      have involved : role = channel.sender ∨ role = channel.receiver := by
-        cases visible with
-        | readySend sender => exact .inl sender
-        | readyReceive receiver => exact .inr receiver
-      cases (hasActingParticipant_of_participates (.ready involved)).symm.trans inactive
-    · cases direction with
-      | receive => exact .receive back
-      | send =>
-        refine .send ?_ back
-        intro alt present
-        have original := order.mem_iff.mp present
-        rw [← keeps (keepOutputs rfl)] at original
-        obtain ⟨pair, inPairs, same⟩ := List.mem_map.mp original
-        subst alt
-        exact ⟨updated pair, List.mem_map_of_mem inPairs, rfl, rfl, (bounds pair inPairs).2⟩
-    · intro alt present
-      change alt ∈ alts at present
-      obtain ⟨pair, inPairs, rfl⟩ := List.mem_map.mp present
-      exact (bounds pair inPairs).1
-
-private theorem RetainedProjections.hidden {role : Fin n} {queue : Q} {channel : Channel (Fin n)}
-    {label : Label} {sorts : List SortName} {first : R} {rest : B} {endpoint : T} {menu : List Alt} {canDiscard : Bool}
-    (sender : role ≠ channel.sender) (receiver : role ≠ channel.receiver)
-    (original : FullMerge Tree.observes (menu.map Alternative.next) endpoint)
-    (retained : RetainedProjections role queue menu (.cons label sorts first rest) canDiscard) :
-    ∃ updatedType, Projects Tree.observes role (.branch (.ready channel) label sorts first rest) queue updatedType ∧
-      HalfSub Tree.observes Tree.observes endpoint updatedType ∧ updatedType.DistinctLabels := by
-  obtain ⟨pairs, subset, _, paired, bounds⟩ := retained
-  cases pairs with
-  | nil => cases paired
-  | cons firstPair more =>
-    have wellFormed := original.distinct_trees.1
-    have validOperands : ∀ operand ∈ ((firstPair :: more).map updated).map Alternative.next, Tree.DistinctLabels operand := by
-      intro operand member
-      obtain ⟨alt, present, rfl⟩ := List.mem_map.mp member
-      obtain ⟨pair, inPairs, rfl⟩ := List.mem_map.mp present
-      exact (bounds pair inPairs).1
-    have lower : ∀ operand ∈ ((firstPair :: more).map updated).map Alternative.next,
-        HalfSub Tree.observes Tree.observes endpoint operand := by
-      intro operand member
-      obtain ⟨alt, present, rfl⟩ := List.mem_map.mp member
-      obtain ⟨pair, inPairs, rfl⟩ := List.mem_map.mp present
-      have old := subset.subset (List.mem_map_of_mem inPairs)
-      exact (original.lower (List.mem_map_of_mem old)).trans Tree.observes_functional (bounds pair inPairs).2
-    obtain ⟨result, merged, compared⟩ := FullMerge.trees_of_common (by simp) wellFormed validOperands lower
-    refine ⟨result, .of_head ?_ (Projects.ready_empty_of_menu paired) .branch (.readyHidden sender receiver paired merged),
-      compared, merged.distinct_trees.1⟩
-    intro inactive
-    cases paired with
-    | cons child _ =>
-      exact merged.observes_end_of_member Tree.observes_functional List.mem_cons_self
-        (child.heads.1 (hasActingParticipant_ready_first inactive))
 
 private theorem sends_bystander_head {message : Communication (Fin n) Label SortName} {role : Fin n}
     {label : Label} {sorts declared : List SortName} {first next : R} {rest : B} {index : Nat}
@@ -239,25 +144,19 @@ theorem Projects.send_bystander {role : Fin n} {event : Action} {before after : 
         exact projects.heads.2.1 (by simpa [hasQueuedSender_pending, atSender] using empty)
   · intro _ _ _ _ _ _ _ paired _
     cases paired
-    exact ⟨[], .slnil, fun _ => rfl, .nil, by simp⟩
+    exact .nil
   · intro _ _ _ _ _ _ _ _ _ _ ihFirst ihRest sending sender receiver _ _ paired valid
     cases paired with
     | cons child children =>
       obtain ⟨new, projects, compared, wellFormed⟩ := ihFirst sending sender receiver child (valid _ List.mem_cons_self)
       obtain ⟨tail, subset, kept, restProjects, bounds⟩ := ihRest sending sender receiver children
         (fun alt present => valid alt (List.mem_cons_of_mem _ present))
-      refine ⟨(_, new) :: tail, subset.cons_cons _, fun keep => ?_, .cons projects restProjects, ?_⟩
-      · simp [kept keep]
-      · intro pair present
-        rcases List.mem_cons.mp present with rfl | inTail
-        · exact ⟨wellFormed, compared⟩
-        · exact bounds pair inTail
+      exact RetainedProjections.keep projects wellFormed compared ⟨tail, subset, kept, restProjects, bounds⟩
   · intro _ _ _ _ _ _ _ ih sending sender receiver _ _ paired valid
     cases paired with
     | cons _ children =>
-      obtain ⟨tail, subset, _, projects, bounds⟩ := ih sending sender receiver children
-        (fun alt present => valid alt (List.mem_cons_of_mem _ present))
-      exact ⟨tail, subset.cons _, Bool.noConfusion, projects, bounds⟩
+      exact RetainedProjections.discard (ih sending sender receiver children
+        (fun alt present => valid alt (List.mem_cons_of_mem _ present)))
 
 /-- A role outside the communication channel stays associated after
 matched sends. Its endpoint can keep its type after projection is widened. -/

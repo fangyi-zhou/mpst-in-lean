@@ -68,6 +68,11 @@ protocol.
 [Lean send matching](../../Mpst/Scoped/AsyncAssociationSend.lean) ·
 [Instantiation with both payload sorts](PayloadBranching.lean)
 
+The general receiver projection theorem also applies directly to the
+executable projection of this protocol. It rebuilds the receiver's hidden
+full merge across both retained branches using the actual payload.
+[Checked receiver projection](PayloadBranching.lean)
+
 ## Two pending messages on the same FIFO
 
 A second checked example sends `Result(int)` while an earlier

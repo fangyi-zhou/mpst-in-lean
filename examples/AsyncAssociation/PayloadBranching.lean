@@ -1,3 +1,4 @@
+import Mpst.Scoped.AsyncAssociationInitial
 import Mpst.Scoped.AsyncAssociationReceive
 import Mpst.Scoped.AsyncAssociationSend
 import Mpst.Scoped.AsyncAssociationReceiverSend
@@ -436,6 +437,24 @@ theorem variance_aware_send_projects_fifo :
       simp [after, different, Cfsm.emptyQueues]
   exact ⟨variance_step, Cfsm.QueueStep.unique queued expected ▸ projected⟩
 
+/-- The general receiver projection proof rebuilds the full merge while
+the worker's earlier input choice remains unresolved. -/
+theorem receiver_projection_after_anticipation :
+    ∃ original updated : BranchTree,
+      Projects Tree.observes consumer protocol [] original ∧
+      Projects Tree.observes consumer afterEarlySend [] updated ∧
+      Local.HalfSub Tree.observes Tree.observes
+        (original.editReceiveAt worker (Local.Async.queuedReceivePayload Subsort "Result" [.int]) (some 0)) updated := by
+  have succeeds : (Global.projectFull consumer source).isSome := by native_decide
+  obtain ⟨_, computed⟩ := Option.isSome_iff_exists.mp succeeds
+  obtain ⟨tree, projection, _⟩ := Global.projectFull_initial_projects computed
+  have finite : FiniteRuntime protocol :=
+    .ready (.ready (.ready .end .nil) .nil) (.cons (.ready (.ready .end .nil) .nil) .nil)
+  have valid := projection.distinct_labels (ListRelated.refl reflexive) (by decide) finite.balancedWith
+  obtain ⟨updated, after, compared, _⟩ := projection.send_receiver_edit valid variance_step
+    (Scoped.Async.initial_projects_channel _ source)
+  exact ⟨tree, updated, projection, after, compared⟩
+
 private def workerQueue : List (Role × (String × List GroundSort)) :=
   [(consumer, ("Result", [.int]))]
 
@@ -576,11 +595,15 @@ theorem anticipated_send_narrows_second_receive :
   have narrower : PayloadSubsort Subsort [.int] [.real] := .cons (.inr ⟨rfl, rfl⟩) .nil
   have step : SubsortedStep Subsort ⟨.send, message [.int]⟩ before after :=
     .underPending (.inl rfl) (.send .here narrower)
-  obtain ⟨updated, projectedAfter, compared⟩ :=
-    projected.send_under_pending_receiver_edit (message := message [.int]) (messages := [])
-      (fun child => child.send_head_receiver_edit (message := message [.int]) .here narrower)
-  refine ⟨step, updated, projectedAfter, ?_, ?_⟩
-  · simpa [Scoped.Async.prependMessage, Scoped.Async.Event.toCfsm, Scoped.Async.fifoChannel, result, message] using compared
+  let fifo := (Event.mk .send (message [.int])).toCfsm.channel
+  have waitingFifo : Scoped.Async.ChannelProjection fifo waiting [] :=
+    .ready (fun _ => rfl) .end .nil
+  have projectedFifo : Scoped.Async.ChannelProjection fifo before [("Result", [.real])] :=
+    .pending .here waitingFifo
+  have finite : FiniteRuntime before := .pending (.ready .end .nil)
+  have valid := projected.distinct_labels (ListRelated.refl reflexive) (by decide) finite.balancedWith
+  obtain ⟨updated, projectedAfter, compared, _⟩ := projected.send_receiver_edit valid step projectedFifo
+  refine ⟨step, updated, projectedAfter, compared, ?_⟩
   · obtain ⟨_, _, _, exposed, view⟩ := projectedAfter.heads
     obtain rfl := exposed.unique Term.Exposes.branch
     cases view with
