@@ -326,10 +326,12 @@
 
 300. Lift supplied branch decisions through an earlier visible ready choice to a global send, sender projection, and local cancellation. Preserve every input branch and require rejection evidence for discarded output branches. Verify both cases.
 
+301. Restrict sender cancellation to the operands of a full merge and rebuild an earlier hidden choice after advancing them. Check restriction to a smaller input menu and a send across a hidden choice.
+
 ## To do
 
 263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.
-301. Transport sender cancellation through the full merge of an earlier hidden ready choice.
+302. Lift a supplied sender cancellation through nested visible and hidden choices, pending messages, and unfolding in one global send proof.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.

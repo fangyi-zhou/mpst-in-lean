@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationSendChoice
+import Mpst.Scoped.AsyncAssociationSendMerge
 import Mpst.Scoped.AsyncAssociationSendProjection
 
 namespace Mpst.Examples.AsyncAssociation
@@ -334,6 +334,128 @@ theorem visible_input_preserves_local_order : ∃ residual updated left right,
   | earlierInput next exposed after _ =>
     obtain ⟨_, rfl, rfl, rfl⟩ := Local.Head.choice.inj (Tree.observes_functional exposed seen)
     exact ⟨residual, updated, next leftBranch, next rightBranch, moved, projected, after⟩
+
+private def onlyRight : LocalTree := Tree.graft (.choice .receive 1 rightBranch [])
+private def afterWaiting : LocalTree := Tree.graft (.choice .receive 1 ⟨"Right", [], stopped⟩ [⟨"Left", [], stopped⟩])
+
+private theorem stoppedDistinct : stopped.DistinctLabels :=
+  Tree.DistinctLabels.of_head (Tree.head_graft _) (by simp [Head.alternatives]) (by simp [Head.alternatives])
+
+private theorem resultDistinct : wantsResult.DistinctLabels := by
+  refine Tree.DistinctLabels.of_head (Tree.head_graft _) (by simp [Head.alternatives]) ?_
+  intro alt present
+  change alt ∈ [⟨"Result", [], stopped⟩] at present
+  obtain rfl := List.mem_singleton.mp present
+  exact stoppedDistinct
+
+/-- When the operand accepts only Right, cancelling the common output
+keeps just Right in that operand even though the merged view accepts Left. -/
+theorem cancellation_restricts_to_one_input_branch :
+    ∃ updated, Local.HalfSub Tree.observes Tree.observes afterWaiting updated ∧
+      ∃ child, Tree.observes updated (.choice .receive 1 ⟨"Right", [], child⟩ []) := by
+  have operandSeen : Tree.observes onlyRight (.choice .receive 1 rightBranch []) := Tree.head_graft _
+  have seen : Tree.observes waiting (.choice .receive 1 rightBranch [leftBranch]) := Tree.head_graft _
+  have afterSeen : Tree.observes afterWaiting (.choice .receive 1 ⟨"Right", [], stopped⟩ [⟨"Left", [], stopped⟩]) :=
+    Tree.head_graft _
+  have same : Local.HalfSub Tree.observes Tree.observes wantsResult wantsResult :=
+    Local.HalfSub.refl (invariant := fun _ => True) (fun tree _ => ⟨tree.head, rfl, fun _ _ => trivial⟩) trivial
+  have below : Local.HalfSub Tree.observes Tree.observes waiting onlyRight := by
+    apply Local.HalfSub.of_heads seen operandSeen (.receive ?_)
+    intro alt offered
+    obtain rfl := List.mem_singleton.mp offered
+    exact ⟨rightBranch, List.mem_cons_self, rfl, rfl, same⟩
+  have cut : SendContextWith Eq Tree.observes 2 "Result" [] (fun _ _ => False) [] waiting afterWaiting := by
+    refine .earlierInput (fun _ => stopped) seen afterSeen ?_
+    intro alt offered
+    have next : alt.next = wantsResult := by
+      rcases List.mem_cons.mp offered with rfl | tail
+      · rfl
+      · obtain rfl := List.mem_singleton.mp tail
+        rfl
+    rw [next]
+    have sendsResult : Tree.observes wantsResult (.choice .send 2 ⟨"Result", [], stopped⟩ []) := Tree.head_graft _
+    exact .send sendsResult (by simp) List.mem_cons_self rfl .nil
+  have operandValid : onlyRight.DistinctLabels := by
+    refine Tree.DistinctLabels.of_head operandSeen (by simp [Head.alternatives]) ?_
+    intro alt offered
+    change alt ∈ [rightBranch] at offered
+    obtain rfl := List.mem_singleton.mp offered
+    exact resultDistinct
+  have originalValid {child : LocalTree} (valid : child.DistinctLabels) :
+      (Tree.graft (.choice .receive (1 : Fin 3) ⟨"Right", [], child⟩ [⟨"Left", [], child⟩])).DistinctLabels := by
+    refine Tree.DistinctLabels.of_head (Tree.head_graft _) ?_ ?_
+    · change (["Right", "Left"] : List String).Nodup
+      decide
+    · intro alt offered
+      change alt ∈ [⟨"Right", [], child⟩, ⟨"Left", [], child⟩] at offered
+      rcases List.mem_cons.mp offered with rfl | tail
+      · exact valid
+      · obtain rfl := List.mem_singleton.mp tail
+        exact valid
+  obtain ⟨updated, restricted, compared, _⟩ := cut.of_halfSupertype below
+    (originalValid resultDistinct) (originalValid stoppedDistinct) operandValid
+  refine ⟨updated, compared, ?_⟩
+  cases restricted with
+  | send exposed _ _ _ _ => cases Tree.observes_functional exposed operandSeen
+  | earlierOutput _ _ exposed _ _ _ _ => cases Tree.observes_functional exposed operandSeen
+  | earlierInput next exposed after _ =>
+    obtain ⟨_, rfl, rfl, rfl⟩ := Local.Head.choice.inj (Tree.observes_functional exposed operandSeen)
+    exact ⟨next rightBranch, after⟩
+
+private def hiddenChannel : Scoped.Channel (Fin 3) := ⟨1, 2, by decide⟩
+private def hiddenSource : Runtime := .branch (.ready hiddenChannel) "Left" [] leaf (.cons "Right" [] leaf .nil)
+
+/-- The sender can anticipate Result across a choice made by two other
+participants, using the same cancellation in both branches. -/
+theorem hidden_choice_preserves_cancelled_sender : ∃ residual updated,
+    SubsortedStep Eq ⟨.send, resultMessage⟩ hiddenSource residual ∧
+    Projects Tree.observes 0 residual resultQueue updated ∧ Local.HalfSub Tree.observes Tree.observes stopped updated := by
+  have paired : MenuMatches (fun next type => Projects Tree.observes 0 next [] type)
+      [leftBranch, rightBranch] (.cons "Left" [] leaf (.cons "Right" [] leaf .nil)) :=
+    .cons resultAtHead (.cons resultAtHead .nil)
+  have refl (tree : LocalTree) : Local.HalfSub Tree.observes Tree.observes tree tree :=
+    Local.HalfSub.refl (invariant := fun _ => True) (fun tree _ => ⟨tree.head, rfl, fun _ _ => trivial⟩) trivial
+  obtain ⟨merged, merge, covered⟩ := FullMerge.trees_of_common (operands := [wantsResult, wantsResult])
+    (by simp) resultDistinct (by simp [resultDistinct]) (by simpa using refl wantsResult)
+  have seesResult : Tree.observes wantsResult (.choice .send 2 ⟨"Result", [], stopped⟩ []) := Tree.head_graft _
+  have direct : SendContextWith Eq Tree.observes 2 "Result" [] (fun _ _ => True) [] wantsResult stopped :=
+    .send seesResult (by simp) List.mem_cons_self rfl .nil
+  obtain ⟨candidate, cut, below, candidateValid⟩ := direct.of_halfSupertype covered
+    resultDistinct stoppedDistinct merge.distinct_trees.1
+  have projected : Projects Tree.observes 0 sent resultQueue stopped :=
+    .of_head (fun _ => Tree.head_graft _) (fun impossible => nomatch impossible) .branch
+      (.pendingSender rfl .refl (.terminated (Tree.head_graft _)))
+  have advanceChild : ∀ alt ∈ [leftBranch, rightBranch], ∀ {child index},
+      Scoped.Async.At alt.label alt.sorts child index (.cons "Left" [] leaf (.cons "Right" [] leaf .nil)) →
+      Projects Tree.observes 0 child [] alt.next → ∀ {residualType},
+      SendContextWith Eq Tree.observes 2 "Result" [] (fun _ _ => True) [] alt.next residualType →
+      residualType.DistinctLabels →
+      ∃ residual updated, SubsortedStep Eq ⟨.send, resultMessage⟩ child residual ∧
+        Projects Tree.observes 0 residual resultQueue updated ∧ updated.DistinctLabels ∧
+        Local.HalfSub Tree.observes Tree.observes residualType updated := by
+    intro alt available child index picked _ residualType residualCut _
+    have offered := picked.alternative_mem
+    have same : child = leaf := by
+      simp only [Branches.alternatives, List.mem_cons, List.not_mem_nil, or_false, Alternative.mk.injEq] at offered
+      exact offered.elim (fun left => left.2.2) (fun right => right.2.2)
+    subst child
+    have source : alt.next = wantsResult := by
+      rcases List.mem_cons.mp available with rfl | tail
+      · rfl
+      · obtain rfl := List.mem_singleton.mp tail
+        rfl
+    rw [source] at residualCut
+    cases residualCut with
+    | earlierInput _ exposed _ _ => cases Tree.observes_functional exposed seesResult
+    | earlierOutput _ distinctPeer exposed _ _ _ _ =>
+      exact (distinctPeer (Local.Head.choice.inj (Tree.observes_functional exposed seesResult)).2.1.symm).elim
+    | send exposed _ found _ _ =>
+      obtain ⟨_, _, rfl, rfl⟩ := Local.Head.choice.inj (Tree.observes_functional exposed seesResult)
+      obtain rfl := List.mem_singleton.mp found
+      exact ⟨sent, stopped, .send .here .nil, projected, stoppedDistinct, refl stopped⟩
+  obtain ⟨residual, updated, moved, projects, _, compared⟩ := Projects.send_through_hidden_ready
+    (message := resultMessage) (channel := hiddenChannel) (by decide) (by decide) paired merge cut candidateValid advanceChild
+  exact ⟨residual, updated, moved, projects, below.trans Tree.observes_functional compared⟩
 
 end VisibleChoice
 

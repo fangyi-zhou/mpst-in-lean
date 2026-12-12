@@ -60,6 +60,41 @@ theorem RetainedMenu.discard {role : Fin n} {queue : Q} {menu : List Alt} {rest 
   · exact rejected
   · exact restRejected alt inTail absent
 
+/-- Advance the selected branches in their global order and collect the
+updated projections. Every removed alternative supplies its rejection proof. -/
+theorem RetainedMenu.advance {role : Fin n} {queue updatedQueue : Q} {menu : List Alt} {before : B}
+    {event : Event (Fin n) Label SortName} {canDiscard : Bool}
+    {compare : Alt → T → Prop} {discarded : Alt → Prop} (keep : Alt → Prop)
+    (paired : MenuMatches (fun next type => Projects Tree.observes role next queue type) menu before)
+    (keepAll : canDiscard = false → ∀ alt ∈ menu, keep alt)
+    (advanceChild : ∀ alt ∈ menu, keep alt → ∀ {child index}, At alt.label alt.sorts child index before →
+      Projects Tree.observes role child queue alt.next →
+      ∃ residual updated, StepWith accepts event child residual ∧
+        Projects Tree.observes role residual updatedQueue updated ∧ compare alt updated)
+    (rejectChild : ∀ alt ∈ menu, ¬ keep alt → discarded alt) :
+    ∃ after, StepMenuWith accepts event canDiscard before after ∧
+      RetainedMenu role updatedQueue menu after canDiscard compare discarded ∧
+      ((∃ alt ∈ menu, keep alt) → after ≠ .nil) := by
+  classical
+  induction paired with
+  | nil => exact ⟨.nil, .nil, RetainedMenu.nil, by simp⟩
+  | @cons child target tail rest label sorts projected _ ih =>
+    let first : Alt := ⟨label, sorts, target⟩
+    obtain ⟨after, moved, retained, someKept⟩ := ih
+      (fun all alt present => keepAll all alt (List.mem_cons_of_mem _ present))
+      (fun alt present chosen {_ _} selected => advanceChild alt (List.mem_cons_of_mem _ present) chosen (.there selected))
+      (fun alt present => rejectChild alt (List.mem_cons_of_mem _ present))
+    by_cases chosen : keep first
+    · obtain ⟨residual, updated, step, projects, cut⟩ := advanceChild first List.mem_cons_self chosen .here projected
+      exact ⟨.cons label sorts residual after, .keep step moved, RetainedMenu.keep projects cut retained, by simp⟩
+    · have canDrop : canDiscard = true := Bool.eq_true_of_ne_false fun all => chosen (keepAll all first List.mem_cons_self)
+      subst canDiscard
+      refine ⟨after, .discard moved, RetainedMenu.discard (rejectChild first List.mem_cons_self chosen) retained, ?_⟩
+      rintro ⟨alt, present, kept⟩
+      rcases List.mem_cons.mp present with rfl | inTail
+      · exact (chosen kept).elim
+      · exact someKept ⟨alt, inTail, kept⟩
+
 /-- A projection of the retained menu together with the comparison of
 each retained continuation to its original. -/
 abbrev RetainedProjections (role : Fin n) (queue : Q) (menu : List Alt)

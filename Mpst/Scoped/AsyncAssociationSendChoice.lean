@@ -139,26 +139,8 @@ theorem RetainedSendCancellations.advance {message : Communication (Fin n) Label
     (rejectChild : ∀ alt ∈ menu, ¬ keep alt → canReject (branchHistory history direction peer alt) alt.next) :
     ∃ after, StepMenuWith (PayloadSubsort subsort) ⟨.send, message⟩ canDiscard before after ∧
       RetainedSendCancellations subsort message canReject direction peer history queue menu after canDiscard ∧
-      ((∃ alt ∈ menu, keep alt) → after ≠ .nil) := by
-  classical
-  induction paired with
-  | nil => exact ⟨.nil, .nil, RetainedMenu.nil, by simp⟩
-  | @cons child target tail rest label sorts projected _ ih =>
-    let first : Alt := ⟨label, sorts, target⟩
-    obtain ⟨after, moved, retained, someKept⟩ := ih
-      (fun all alt present => keepAll all alt (List.mem_cons_of_mem _ present))
-      (fun alt present chosen {_ _} selected => advanceChild alt (List.mem_cons_of_mem _ present) chosen (.there selected))
-      (fun alt present => rejectChild alt (List.mem_cons_of_mem _ present))
-    by_cases chosen : keep first
-    · obtain ⟨residual, updated, step, projects, cut⟩ := advanceChild first List.mem_cons_self chosen .here projected
-      exact ⟨.cons label sorts residual after, .keep step moved, RetainedMenu.keep projects cut retained, by simp⟩
-    · have canDrop : canDiscard = true := Bool.eq_true_of_ne_false fun all => chosen (keepAll all first List.mem_cons_self)
-      subst canDiscard
-      refine ⟨after, .discard moved, RetainedMenu.discard (rejectChild first List.mem_cons_self chosen) retained, ?_⟩
-      rintro ⟨alt, present, kept⟩
-      rcases List.mem_cons.mp present with rfl | inTail
-      · exact (chosen kept).elim
-      · exact someKept ⟨alt, inTail, kept⟩
+      ((∃ alt ∈ menu, keep alt) → after ≠ .nil) :=
+  RetainedMenu.advance keep paired keepAll advanceChild rejectChild
 
 /-- A visible earlier ready choice can be crossed when its retained
 branches all supply the selected send. The proof builds one global step

@@ -66,3 +66,17 @@ advances `Result` through both branches and keeps the sender's original
 local input order when it differs from global order.
 [Checked examples](SendContext.lean) ·
 [Visible-choice lifting](../../Mpst/Scoped/AsyncAssociationSendChoice.lean)
+
+## Lifting a cancellation through a hidden global choice
+
+For a role outside an earlier communication, projection merges the
+endpoint trees from its branches. A cancellation at that merged endpoint
+restricts to every operand. At an input, the restricted cancellation uses
+only the operand's offered labels. At an earlier output, it uses the same
+retained labels as the original cancellation. After advancing every global
+branch, the residual operands merge into a projection that lies above the
+cancelled endpoint under half subtyping. The discarded-output rejection
+proof belongs to the original cancellation, where it is used to prove
+residual asynchronous subtyping.
+[Checked examples](SendContext.lean) ·
+[Hidden-choice lifting](../../Mpst/Scoped/AsyncAssociationSendMerge.lean)
