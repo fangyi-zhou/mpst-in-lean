@@ -141,4 +141,41 @@ example : ∃ matched, SubsortedStep Eq matched pending .end ∧
   have consumed := (pending_receive_eq compared.1.symm sameChannel step).2.2
   exact ⟨matched, consumed ▸ step, compared, consumed ▸ associated⟩
 
+private def reply : Communication (Fin 2) String Unit := ⟨1, 0, by decide, "Ack", []⟩
+private def replyBody : Global (Fin 2) String Unit 1 :=
+  .branch (Global.channel reply) "Ack" [] .end .nil
+private def readyReply : Runtime := Scoped.Async.initial (.mu replyBody)
+private def pendingReply : Runtime := .branch (.pending (Global.channel reply) 0) "Ack" [] .end .nil
+private def awaitingReply : Runtime := .branch (.pending channel 0) "Go" [] readyReply .nil
+private def afterReply : Runtime := .branch (.pending channel 0) "Go" [] pendingReply .nil
+private def sendingReply : Endpoint := Tree.graft (.choice .send 0 ⟨"Ack", [], ended⟩ [])
+private def receivingBeforeReply : Endpoint := Tree.graft (.choice .receive 0 ⟨"Go", [], sendingReply⟩ [])
+
+/-- Ack can pass the pending Go and unfold the continuation. Cancellation
+keeps the earlier receive in the projected endpoint and enqueues Ack. -/
+example : SubsortedStep Eq ⟨.send, reply⟩ awaitingReply afterReply ∧
+    ∃ endpoint, Projects Tree.observes (1 : Fin 2) afterReply [(0, ("Ack", []))] endpoint ∧
+      ∃ continuation, Tree.observes endpoint (.choice .receive 0 ⟨"Go", [], continuation⟩ []) ∧
+        Tree.observes continuation .end := by
+  have atReply : Projects Tree.observes (1 : Fin 2) readyReply [] sendingReply :=
+    .of_head (fun off => nomatch off) (fun _ => rfl) (.unfold .branch)
+      (.readyActive (.readySend rfl) (Tree.head_graft _) (.refl _) (.cons (.terminated (Tree.head_graft _)) .nil))
+  have projected : Projects Tree.observes (1 : Fin 2) awaitingReply [] receivingBeforeReply :=
+    .of_head (fun off => nomatch off) (fun _ => rfl) .branch (.pendingReceiver rfl (Tree.head_graft _) atReply)
+  have step : SubsortedStep Eq ⟨.send, reply⟩ awaitingReply afterReply :=
+    .underPending (.inl rfl) (.unfold (.send .here .nil))
+  have exposes : ExposesReadyThroughPending (Global.channel reply) awaitingReply :=
+    .pending (.unfold .ready)
+  have projectedFifo : Scoped.Async.ChannelProjection (Event.mk .send reply).toCfsm.channel awaitingReply [] :=
+    .pending .here (.mu replyBody)
+  obtain ⟨endpoint, projectedAfter, _⟩ := projected.send_sender_through_pending
+    (canDiscard := fun _ _ => False) (history := []) exposes step (by decide) projectedFifo
+  refine ⟨step, endpoint, projectedAfter, ?_⟩
+  obtain ⟨_, _, _, exposed, view⟩ := projectedAfter.heads
+  obtain rfl := exposed.unique Term.Exposes.branch
+  cases view with
+  | pendingSender same _ _ => exact (by decide : (1 : Fin 2) ≠ channel.sender) same |>.elim
+  | pendingReceiver _ received child => exact ⟨_, received, child.heads.1 rfl⟩
+  | pendingHidden _ inactive _ => exact (inactive rfl).elim
+
 end Mpst.Examples.AsyncAssociation

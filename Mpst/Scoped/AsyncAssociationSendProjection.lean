@@ -9,8 +9,8 @@ import Mpst.Scoped.ControlRuntime
 namespace Mpst.Scoped.Async.Association
 
 open Control (MenuMatches)
-open Local (Alternative Observe ObservedStep SyncSub)
-open Local.Async (AsyncSubSubsort Prunes SendContext SyncSubSubsort SyncSubsortHead Tree)
+open Local (Alternative Head Observe ObservedStep SyncSub)
+open Local.Async (AsyncSubSubsort Prunes SendContext SendContextWith SyncSubSubsort SyncSubsortHead Tree)
 
 variable {n : Nat} {Label SortName : Type} [DecidableEq Label]
 variable {subsort : SortName → SortName → Prop}
@@ -19,6 +19,7 @@ local notation "R" => State (Fin n) Label SortName 0
 local notation "Q" => List (Fin n × (Label × List SortName))
 local notation "T" => Tree (Fin n) Label SortName
 local notation "B" => Alternatives (Fin n) Label SortName 0
+local notation "Act" => Local.Async.Action (Fin n) Label SortName
 
 omit [DecidableEq Label] in
 private theorem tree_sync_refl (reflexive : ∀ sort, subsort sort sort) (tree : T) :
@@ -110,10 +111,10 @@ theorem RoleAssociated.send_head_other
 /-- Project a send at the global head onto its sender. The projection
 records the actual payload, and the local continuation removes the
 selected send. The recipient FIFO was empty at the ready interaction. -/
-theorem Projects.send_head_sender
+theorem Projects.send_head_sender_with
     {message : Communication (Fin n) Label SortName}
     {label : Label} {sorts declared : List SortName} {first next : R} {rest : B} {index : Nat}
-    {queue : Q} {endpoint : T}
+    {queue : Q} {endpoint : T} {history : List Act} {canDiscard : List Act → T → Prop}
     (selected : At message.label declared next index (.cons label sorts first rest))
     (payload : PayloadSubsort subsort message.payloads declared)
     (projected : Projects Tree.observes message.sender
@@ -125,7 +126,7 @@ theorem Projects.send_head_sender
     ∃ updated, Projects Tree.observes message.sender
       (.branch (.pending (Global.channel message) 0) message.label message.payloads next .nil)
       (queue ++ [(message.receiver, (message.label, message.payloads))]) updated ∧
-      SendContext subsort Tree.observes message.receiver message.label message.payloads endpoint updated := by
+      SendContextWith subsort Tree.observes message.receiver message.label message.payloads canDiscard history endpoint updated := by
   have empty := projected.agrees_on_channel fifo
   have readyEmpty : messages = [] := by
     cases fifo with
@@ -150,6 +151,125 @@ theorem Projects.send_head_sender
       · intro impossible
         simp [hasQueuedSender_pending, Global.channel] at impossible
   | readyHidden sender _ _ _ => exact (sender rfl).elim
+
+/-- A head send gives a cancellation witness starting with empty history. -/
+theorem Projects.send_head_sender
+    {message : Communication (Fin n) Label SortName}
+    {label : Label} {sorts declared : List SortName} {first next : R} {rest : B} {index : Nat}
+    {queue : Q} {endpoint : T}
+    (selected : At message.label declared next index (.cons label sorts first rest))
+    (payload : PayloadSubsort subsort message.payloads declared)
+    (projected : Projects Tree.observes message.sender
+      (.branch (.ready (Global.channel message)) label sorts first rest) queue endpoint)
+    (distinct : (.branch (.ready (Global.channel message)) label sorts first rest : R).distinctLabels)
+    {messages : List (Label × List SortName)}
+    (fifo : ChannelProjection ((Event.mk .send message).toCfsm.channel)
+      (.branch (.ready (Global.channel message)) label sorts first rest) messages) :
+    ∃ updated, Projects Tree.observes message.sender
+      (.branch (.pending (Global.channel message) 0) message.label message.payloads next .nil)
+      (queue ++ [(message.receiver, (message.label, message.payloads))]) updated ∧
+      SendContext subsort Tree.observes message.receiver message.label message.payloads endpoint updated := by
+  exact projected.send_head_sender_with selected payload distinct fifo
+
+/-- Carry selected-output cancellation through an earlier in-flight
+message. A pending receive extends the cancellation history. An earlier
+message queued by this sender stays ahead of the new send. -/
+theorem Projects.send_under_pending_sender_with
+    {message : Communication (Fin n) Label SortName}
+    {channel : Channel (Fin n)} {label : Label} {sorts : List SortName} {first next : R}
+    {queue : Q} {endpoint : T} {history : List Act} {canDiscard : List Act → T → Prop}
+    (projected : Projects Tree.observes message.sender (.branch (.pending channel 0) label sorts first .nil)
+      queue endpoint)
+    (childUpdate : ∀ {tail original}, Projects Tree.observes message.sender first tail original →
+      ∃ updated, Projects Tree.observes message.sender next
+          (tail ++ [(message.receiver, (message.label, message.payloads))]) updated ∧
+        SendContextWith subsort Tree.observes message.receiver message.label message.payloads canDiscard
+          (if message.sender = channel.receiver then history ++ [⟨.receive, channel.sender, label, sorts⟩]
+            else history) original updated) :
+    ∃ updated, Projects Tree.observes message.sender (.branch (.pending channel 0) label sorts next .nil)
+        (queue ++ [(message.receiver, (message.label, message.payloads))]) updated ∧
+      SendContextWith subsort Tree.observes message.receiver message.label message.payloads canDiscard
+        history endpoint updated := by
+  obtain ⟨_, _, _, exposed, view⟩ := projected.heads
+  obtain rfl := exposed.unique Term.Exposes.branch
+  cases view with
+  | pendingSender sender queued child =>
+    have other : message.sender ≠ channel.receiver := fun same => channel.distinct (sender.symm.trans same)
+    obtain ⟨updated, continues, cancelled⟩ := childUpdate child
+    refine ⟨updated, .of_head ?_ ?_ .branch
+      (.pendingSender sender (queued.snoc _) continues), by simpa [other] using cancelled⟩
+    · intro inactive
+      exact continues.heads.1 (by simpa [hasActingParticipant_pending, other] using inactive)
+    · intro impossible
+      simp [hasQueuedSender_pending, sender] at impossible
+  | pendingReceiver receiver seen child =>
+    rename_i original
+    have other : message.sender ≠ channel.sender := fun same => channel.distinct (same.symm.trans receiver)
+    obtain ⟨updated, continues, cancelled⟩ := childUpdate child
+    let head : Head (Fin n) Label SortName T := .choice .receive channel.sender ⟨label, sorts, updated⟩ []
+    have shown : Tree.observes (Tree.graft head) head := Tree.head_graft _
+    refine ⟨Tree.graft head, .of_head ?_ ?_ .branch (.pendingReceiver receiver shown continues), ?_⟩
+    · intro impossible
+      simp [hasActingParticipant_pending, receiver] at impossible
+    · intro empty
+      exact continues.heads.2.1 (by simpa [hasQueuedSender_pending, other] using empty)
+    · apply SendContextWith.earlierInput (fun _ => updated) seen shown
+      intro alt present
+      obtain rfl := List.mem_singleton.mp present
+      simpa [receiver] using cancelled
+  | pendingHidden sender receiver child =>
+    obtain ⟨updated, continues, cancelled⟩ := childUpdate child
+    refine ⟨updated, .of_head ?_ ?_ .branch (.pendingHidden sender receiver continues),
+      by simpa [receiver] using cancelled⟩
+    · intro inactive
+      exact continues.heads.1 (by simpa [hasActingParticipant_pending, receiver] using inactive)
+    · intro empty
+      exact continues.heads.2.1 (by simpa [hasQueuedSender_pending, sender] using empty)
+
+/-- The first ready interaction, after unfolding and passing en-route
+messages, is on this channel. -/
+inductive ExposesReadyThroughPending (channel : Channel (Fin n)) : R → Prop where
+  | ready : ExposesReadyThroughPending channel (.branch (.ready channel) label sorts first rest)
+  | unfold : ExposesReadyThroughPending channel body.unfold → ExposesReadyThroughPending channel (.mu body)
+  | pending : ExposesReadyThroughPending channel first →
+      ExposesReadyThroughPending channel (.branch (.pending earlier 0) label sorts first .nil)
+
+/-- A send at the first ready interaction cancels in the sender projection
+through any intervening en-route messages and recursive unfoldings. -/
+theorem Projects.send_sender_through_pending
+    {message : Communication (Fin n) Label SortName} {global residual : R}
+    {queue : Q} {endpoint : T} {messages : List (Label × List SortName)}
+    {history : List Act} {canDiscard : List Act → T → Prop}
+    (projected : Projects Tree.observes message.sender global queue endpoint)
+    (exposes : ExposesReadyThroughPending (Global.channel message) global)
+    (moved : SubsortedStep subsort ⟨.send, message⟩ global residual)
+    (distinct : global.distinctLabels)
+    (fifo : ChannelProjection (Event.mk .send message).toCfsm.channel global messages) :
+    ∃ updated, Projects Tree.observes message.sender residual
+        (queue ++ [(message.receiver, (message.label, message.payloads))]) updated ∧
+      SendContextWith subsort Tree.observes message.receiver message.label message.payloads canDiscard history endpoint updated := by
+  change StepWith (PayloadSubsort subsort) (Event.mk .send message) global residual at moved
+  induction exposes generalizing residual queue endpoint messages history with
+  | ready =>
+    cases moved with
+    | send chosen payload => exact projected.send_head_sender_with chosen payload distinct fifo
+    | underReady different _ => exact (different rfl).elim
+    | anticipateSend _ different _ => exact (different rfl).elim
+  | unfold exposes ih =>
+    cases moved with
+    | unfold moved =>
+      cases fifo with
+      | mu source =>
+        exact ih projected.unfold (Term.distinctLabels_unfold distinct)
+          (initial_unfold source ▸ initial_projects_channel _ source.unfold) moved
+  | pending exposes ih =>
+    cases moved with
+    | underPending _ moved =>
+      cases fifo with
+      | pending chosen continues =>
+        cases chosen
+        exact projected.send_under_pending_sender_with (fun child =>
+          ih child (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp distinct).1).2 continues moved)
 
 private theorem RoleAssociated.send_sender_of_residual_queue
     (reflexive : ∀ sort, subsort sort sort)
@@ -385,5 +505,59 @@ theorem AssociatedContext.send_preserves_of_sender_projection
     have otherReceiver : role ≠ message.receiver := fun same => by subst role; simp [receiverPresent] at absent
     exact associated.send_idle_bystander reflexive transitive distinct balanced moved globalStep rfl
       otherSender otherReceiver absent found (afterPrunes found)
+
+/-- Association is preserved by a matched send after its sender has
+anticipated the first ready interaction over pending messages. -/
+theorem AssociatedContext.send_preserves_through_pending
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    {Endpoint : Type} {observe : Observe (Fin n) Label SortName Endpoint}
+    (functional : observe.Functional)
+    {message : Communication (Fin n) Label SortName} {global residual : R}
+    {before after : TypingContext n Label SortName Endpoint} {queues : Cfsm.Queues n (Label × List SortName)}
+    (associated : AssociatedContext subsort observe Tree.observes global before)
+    (moved : ContextStep subsort observe (Event.mk .send message).toCfsm before after)
+    (globalStep : SubsortedStep subsort ⟨.send, message⟩ global residual)
+    (exposes : ExposesReadyThroughPending (Global.channel message) global)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (fifo : QueueProjection global queues)
+    (afterPrunes : ∀ {role entry}, after role = some entry → ∃ tree, Prunes .send observe entry.2 tree) :
+    AssociatedContext subsort observe Tree.observes residual after := by
+  apply associated.send_preserves_of_sender_projection reflexive transitive functional moved globalStep
+    distinct balanced fifo afterPrunes
+  intro queue endpoint source continuation projected typed sends
+  obtain ⟨updated, projectedAfter, cut⟩ := projected.send_sender_through_pending
+    (canDiscard := fun _ state => ¬ Local.Async.OutputContext subsort Tree.observes message.receiver
+      message.label message.payloads state) (history := []) exposes globalStep distinct (fifo _)
+  have context : SendContext subsort Tree.observes message.receiver message.label message.payloads endpoint updated := cut
+  exact ⟨_, updated, projectedAfter, context.residual_subtype subsort Tree.observes message.receiver message.label
+    message.payloads Tree.observes_functional (valid := fun _ => True)
+    (fun tree _ => ⟨tree.head, rfl, fun _ _ => trivial⟩) typed sends trivial⟩
+
+/-- Sends are complete when the first ready interaction is on the selected
+channel. The matching global step can pass pending messages and unfold recursion. -/
+theorem AssociatedContext.send_complete_through_pending
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    {Endpoint : Type} {observe : Observe (Fin n) Label SortName Endpoint}
+    (functional : observe.Functional) {valid : Endpoint → Prop}
+    (progress : ∀ state, valid state → ∃ head, observe state head ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    {message : Communication (Fin n) Label SortName} {global : R}
+    {before after : TypingContext n Label SortName Endpoint} {queues : Cfsm.Queues n (Label × List SortName)}
+    (initial : ∀ {role source}, before.endpoint role = some source → valid source)
+    (associated : AssociatedContext subsort observe Tree.observes global before)
+    (moved : ContextStep subsort observe (Event.mk .send message).toCfsm before after)
+    (exposes : ExposesReadyThroughPending (Global.channel message) global)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (fifo : QueueProjection global queues) :
+    ∃ residual, SubsortedStep subsort ⟨.send, message⟩ global residual ∧
+      AssociatedContext subsort observe Tree.observes residual after := by
+  have prunes {role continuation} (present : after.endpoint role = some continuation) :
+      ∃ tree, Prunes .send observe continuation tree :=
+    Prunes.exists_of_progress progress .send (moved.valid_endpoints functional progress initial present)
+  obtain ⟨residual, globalStep⟩ := AssociatedContext.match_send functional Tree.observes_functional reflexive
+    (valid := fun _ => True) (fun tree _ => ⟨tree.head, rfl, fun _ _ => trivial⟩) (fun _ => trivial)
+    (fun present => prunes present) balanced associated moved rfl
+  exact ⟨residual, globalStep, associated.send_preserves_through_pending reflexive transitive functional
+    moved globalStep exposes distinct balanced fifo
+      (fun {role _} present => prunes (role := role) (by simp [TypingContext.endpoint, present]))⟩
 
 end Mpst.Scoped.Async.Association
