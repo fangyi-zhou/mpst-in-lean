@@ -112,6 +112,72 @@ theorem ContextStep.send_queues_congr {event : FifoEvent n Label SortName}
   cases event
   exact SenderQueues.send_append sends sending role
 
+
+private theorem ContextStep.of_queue_update {event : FifoEvent n Label SortName}
+    {before : TypingContext n Label SortName Endpoint} {source next : Endpoint}
+    (present : before.endpoint event.subject = some source)
+    (action : Local.ObservedStep observe event.direction (Async.peer event) event.message.1 event.message.2 source next)
+    (senderPresent : (before event.channel.sender).isSome) (actual : List SortName)
+    (comparison : match event.direction with
+      | .send => actual = event.message.2
+      | .receive => (before event.channel.sender).isSome ∧ PayloadSubsort subsort actual event.message.2)
+    (queues : SenderQueues n (Label × List SortName))
+    (queued : SenderQueues.step {event with message := (event.message.1, actual)} before.queues queues)
+    (otherQueues : ∀ role, role ≠ event.channel.sender → queues role = before.queues role) :
+    ∃ after, ContextStep subsort observe event before after := by
+  let after : TypingContext n Label SortName Endpoint := fun role =>
+    (before role).map fun entry => (queues role, if role = event.subject then next else entry.2)
+  have nextPresent : after.endpoint event.subject = some next := by
+    cases entry : before event.subject with
+    | none => simp [TypingContext.endpoint, entry] at present
+    | some current => simp [after, TypingContext.endpoint, entry]
+  have afterQueues : after.queues = queues := by
+    funext role
+    cases entry : before role with
+    | none =>
+      have away : role ≠ event.channel.sender := by
+        intro same
+        simp [← same, entry] at senderPresent
+      rw [otherQueues role away]
+      simp [after, TypingContext.queues, entry]
+    | some _ => simp [after, TypingContext.queues, entry]
+  refine ⟨after, ⟨source, next, present, nextPresent, action⟩, ?_, ⟨actual, comparison, afterQueues.symm ▸ queued⟩⟩
+  intro role other
+  cases entry : before role <;> simp [after, TypingContext.endpoint, entry, other]
+
+/-- An exposed local output is enabled. The context appends the message
+and advances the sending endpoint. -/
+theorem ContextStep.send_of_endpoint {before : TypingContext n Label SortName Endpoint}
+    {channel : Cfsm.Channel n} {source next : Endpoint} {label : Label} {sorts : List SortName}
+    (present : before.endpoint channel.sender = some source)
+    (action : Local.ObservedStep observe .send channel.receiver label sorts source next) :
+    ∃ after, ContextStep subsort observe ⟨.send, channel, label, sorts⟩ before after := by
+  let event : FifoEvent n Label SortName := ⟨.send, channel, label, sorts⟩
+  have senderPresent : (before channel.sender).isSome := by
+    simpa [TypingContext.endpoint] using congrArg Option.isSome present
+  apply ContextStep.of_queue_update (event := event) present action senderPresent sorts rfl _
+    (SenderQueues.send_to_append (event := event) rfl before.queues)
+  intro role different
+  simp [event, different]
+
+/-- An exposed input is enabled when the oldest queued message for its
+channel has the required label and a compatible payload. -/
+theorem ContextStep.receive_of_endpoint {before : TypingContext n Label SortName Endpoint}
+    {channel : Cfsm.Channel n} {source next : Endpoint} {label : Label} {sorts actual : List SortName}
+    (present : before.endpoint channel.receiver = some source)
+    (action : Local.ObservedStep observe .receive channel.sender label sorts source next)
+    (senderPresent : (before channel.sender).isSome) (accepted : PayloadSubsort subsort actual sorts)
+    {rest : List (Label × List SortName)}
+    (available : before.queues.fifos channel = (label, actual) :: rest) :
+    ∃ after, ContextStep subsort observe ⟨.receive, channel, label, sorts⟩ before after := by
+  let event : FifoEvent n Label SortName := ⟨.receive, channel, label, sorts⟩
+  let queuedEvent : FifoEvent n Label SortName := ⟨.receive, channel, label, actual⟩
+  apply ContextStep.of_queue_update (event := event) present action senderPresent actual ⟨senderPresent, accepted⟩ _
+    (SenderQueues.receive_to_dequeue (event := queuedEvent) rfl available)
+  intro role different
+  change role ≠ channel.sender at different
+  simp [queuedEvent, different]
+
 end
 
 /-- On total scoped contexts and equality payloads, the journal transitions

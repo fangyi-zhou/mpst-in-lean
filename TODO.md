@@ -346,11 +346,12 @@
 
 308. Expose the first ready interaction or termination after the finite leading pending prefix. Relate the prefix to projected FIFO heads and show that a subtype can send or match a receive from the prefix.
 
-## To do
-
 309. Prove that the head actions admitted by associated endpoint subtyping address distinct peers. Construct enabled context sends and receives from local steps and FIFO heads.
 
-265. Prove soundness of asynchronous association with the journal's existential matching global step.
+265. Prove soundness of asynchronous association with the journal's existential matching global step. Check that the supplied global branch and the matching branch can differ.
+
+## To do
+
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
 267. Transfer safety, deadlock-freedom, and fair liveness to associated contexts under asynchronous subtyping.
 268. Derive subject reduction, session fidelity, and liveness for enabled asynchronous top-down process typing. Verify representative journal examples.

@@ -339,6 +339,8 @@
   [Lean association completeness with idle extra entries and payload subsorting](Mpst/Scoped/AsyncAssociationCompleteness.lean) ·
   [Lean leading pending prefixes and projected FIFO heads](Mpst/Scoped/AsyncAssociationFrontier.lean) ·
   [Lean initial actions of subtypes at a pending prefix](Mpst/Scoped/AsyncAssociationEnabled.lean) ·
+  [Lean proof that projected endpoint actions address distinct peers](Mpst/Scoped/AsyncAssociationProjectionPeers.lean) ·
+  [Lean association soundness and context progress](Mpst/Scoped/AsyncAssociationSoundness.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
   [Lean send correspondence from a finite cancellation and its rejection witnesses](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·

@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationCompleteness
+import Mpst.Scoped.AsyncAssociationSoundness
 
 namespace Mpst.Examples.AsyncAssociation
 
@@ -153,6 +153,101 @@ example : ∃ matched, SubsortedStep Eq matched pending .end ∧
     Scoped.Async.fifoChannel_eq_iff.mp compared.2.1.symm
   have consumed := (pending_receive_eq compared.1.symm sameChannel step).2.2
   exact ⟨matched, consumed ▸ step, compared, consumed ▸ associated⟩
+
+private def fallback : Communication (Fin 2) String Unit := ⟨0, 1, by decide, "Stop", []⟩
+private def choiceReady : Runtime :=
+  .branch (.ready channel) "Go" [] .end (.cons "Stop" [] .end .nil)
+private def stopAlt : Local.Alternative String Unit Endpoint := ⟨"Stop", [], ended⟩
+private def both (direction : Direction) (peer : Fin 2) : Head (Fin 2) String Unit Endpoint :=
+  .choice direction peer ⟨"Go", [], ended⟩ [stopAlt]
+private def listeningEither : Endpoint := Tree.graft (both .receive 0)
+private def choiceContext : Context :=
+  fun role => if role = 0 then some ([], sending) else some ([], listeningEither)
+
+private theorem selects_go : AsyncSubSubsort Eq Tree.observes Tree.observes sending (Tree.graft (both .send 1)) := by
+  have terminal : Local.SyncSub Tree.observes Tree.observes ended ended :=
+    (Local.SyncSub.eq_1 _ _ _ _).mpr ⟨.end, .end, Tree.head_graft _, Tree.head_graft _, .end⟩
+  have smaller : Local.SyncSub Tree.observes Tree.observes sending (Tree.graft (both .send 1)) := by
+    refine (Local.SyncSub.eq_1 _ _ _ _).mpr ⟨sendHead, both .send 1, Tree.head_graft _, Tree.head_graft _, .send ?_⟩
+    intro alt member
+    obtain rfl := List.mem_singleton.mp member
+    exact ⟨_, List.mem_cons_self, rfl, rfl, terminal⟩
+  exact AsyncSubSubsort.of_existing Eq (fun _ => rfl)
+    (smaller.async Tree.observes_functional Tree.observes_functional)
+
+private theorem choice_associated : AssociatedContext Eq Tree.observes Tree.observes choiceReady choiceContext := by
+  have roles : ∀ role : Fin 2, role = 0 ∨ role = 1 := by decide
+  have terminal : ∀ role : Fin 2, Projects Tree.observes role .end [] ended :=
+    fun _ => .terminated (Tree.head_graft _)
+  constructor
+  · intro role _
+    rcases roles role with rfl | rfl
+    · refine ⟨([], sending), [], _, rfl, ?_, SenderQueueSubtype.refl Eq (fun _ => rfl) [], selects_go⟩
+      exact .of_head (fun off => nomatch off) (fun _ => rfl) .branch
+        (.readyActive (.readySend rfl) (Tree.head_graft _) (.refl _) (.cons (terminal 0) (.cons (terminal 0) .nil)))
+    · refine ⟨([], listeningEither), [], _, rfl, ?_, SenderQueueSubtype.refl Eq (fun _ => rfl) [],
+        exact_subtype listeningEither⟩
+      exact .of_head (fun off => nomatch off) (fun _ => rfl) .branch
+        (.readyActive (.readyReceive rfl) (Tree.head_graft _) (.refl _) (.cons (terminal 1) (.cons (terminal 1) .nil)))
+  · intro role absent
+    rcases roles role with rfl | rfl <;> cases absent
+
+/-- The global Stop branch can step. Its associated context enables Go,
+so existential soundness matches the context with the global Go branch. -/
+theorem soundness_can_choose_go : ∃ localAction nextContext globalAction next,
+    ContextStep Eq Tree.observes localAction choiceContext nextContext ∧
+    SubsortedStep Eq globalAction choiceReady next ∧
+    EventSubtype Eq localAction globalAction.toCfsm ∧
+    AssociatedContext Eq Tree.observes Tree.observes next nextContext ∧
+    globalAction.communication.label = "Go" := by
+  let valid (type : Endpoint) : Prop := validEndpoint type ∨ type = listeningEither
+  have progress (type : Endpoint) (holds : valid type) :
+      ∃ head, Tree.observes type head ∧ (head.alternatives.map Local.Alternative.label).Nodup ∧
+        ∀ alt ∈ head.alternatives, valid alt.next := by
+    rcases holds with known | rfl
+    · obtain ⟨head, seen, distinct, children⟩ := validEndpoint_progress type known
+      exact ⟨head, seen, distinct, fun alt offered => .inl (children alt offered)⟩
+    · refine ⟨both .receive 0, Tree.head_graft _, by decide, ?_⟩
+      intro alt offered
+      rcases List.mem_cons.mp offered with rfl | other
+      · exact .inl (.inl rfl)
+      · obtain rfl := List.mem_singleton.mp other
+        exact .inl (.inl rfl)
+  have initial {role : Fin 2} {endpoint : Endpoint}
+      (present : choiceContext.endpoint role = some endpoint) : valid endpoint := by
+    by_cases sender : role = 0
+    · have same : sending = endpoint := by simpa [choiceContext, TypingContext.endpoint, sender] using present
+      exact .inl (.inr (.inr same.symm))
+    · have same : listeningEither = endpoint := by simpa [choiceContext, TypingContext.endpoint, sender] using present
+      exact .inr same.symm
+  have otherStep : SubsortedStep Eq ⟨.send, fallback⟩ choiceReady
+      (.branch (.pending channel 0) "Stop" [] .end .nil) := .send (.there .here) .nil
+  have finite : FiniteRuntime choiceReady := .ready .end (.cons .end .nil)
+  have empty : Scoped.Async.QueueProjection choiceReady (fun _ => []) :=
+    fun peer => .ready (fun _ => rfl) .end (.cons .end .nil)
+  obtain ⟨localAction, nextContext, globalAction, next, contextStep, globalStep, compared, associated⟩ :=
+    choice_associated.sound (fun _ => rfl) (fun a b => a.trans b) Tree.observes_functional progress initial
+      otherStep (by decide) finite.balancedWith empty
+  refine ⟨localAction, nextContext, globalAction, next, contextStep, globalStep, compared, associated, ?_⟩
+  obtain ⟨endpoint, _, present, _, head, seen, step⟩ := contextStep.endpoints
+  by_cases sender : localAction.subject = 0
+  · have same : sending = endpoint := by simpa [choiceContext, TypingContext.endpoint, sender] using present
+    subst endpoint
+    obtain rfl := Tree.observes_functional seen (Tree.head_graft sendHead)
+    have selected := Local.Head.Step.in_choice (event := (⟨localAction.direction, Scoped.Async.peer localAction,
+      localAction.message.1, localAction.message.2⟩ : Local.Async.Action (Fin 2) String Unit)) step
+    have label : localAction.message.1 = "Go" :=
+      congrArg Local.Alternative.label (List.mem_singleton.mp selected.2.2)
+    exact compared.2.2.1.symm.trans label
+  · have same : listeningEither = endpoint := by simpa [choiceContext, TypingContext.endpoint, sender] using present
+    subst endpoint
+    obtain rfl := Tree.observes_functional seen (Tree.head_graft (both .receive 0))
+    have selected := Local.Head.Step.in_choice (event := (⟨localAction.direction, Scoped.Async.peer localAction,
+      localAction.message.1, localAction.message.2⟩ : Local.Async.Action (Fin 2) String Unit)) step
+    obtain ⟨_, _, _, queued⟩ := contextStep.receive_fifo Eq Tree.observes selected.1
+    have emptyQueue (role : Fin 2) : choiceContext.queues role = [] := by
+      by_cases sender : role = 0 <;> simp [TypingContext.queues, choiceContext, sender]
+    simp [SenderQueues.fifos, emptyQueue, messagesFor] at queued
 
 private def reply : Communication (Fin 2) String Unit := ⟨1, 0, by decide, "Ack", []⟩
 private def replyBody : Global (Fin 2) String Unit 1 :=

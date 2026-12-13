@@ -317,6 +317,46 @@ theorem SenderQueues.send_append {event : Cfsm.Event n Message} {before after : 
   simp [SenderQueues.step, sends, insertMessage] at moved
   exact moved role
 
+/-- Appending an outgoing message constructs a sender-queue transition. -/
+theorem SenderQueues.send_to_append {event : Cfsm.Event n Message} (sending : event.direction = .send)
+    (before : SenderQueues n Message) :
+    SenderQueues.step event before (fun sender =>
+      if sender = event.channel.sender then before sender ++ [(event.channel.receiver, event.message)]
+      else before sender) := by
+  rw [SenderQueues.step, sending]
+  exact fun _ => .refl
+
+/-- Dequeueing the available FIFO head constructs a sender-queue transition,
+commuting past any earlier messages for other peers. -/
+theorem SenderQueues.receive_to_dequeue {event : Cfsm.Event n Message}
+    (receiving : event.direction = .receive) {before : SenderQueues n Message} {rest : List Message}
+    (available : before.fifos event.channel = event.message :: rest) :
+    SenderQueues.step event before (fun sender =>
+      if sender = event.channel.sender then dequeueFor event.channel.receiver (before sender)
+      else before sender) := by
+  rw [SenderQueues.step, receiving]
+  intro sender
+  by_cases active : sender = event.channel.sender
+  · subst sender
+    simp only [insertMessage, ↓reduceIte, Bool.false_eq_true]
+    apply (queueCongruent_iff_messagesFor_eq _ _).mpr
+    intro peer
+    let remaining := dequeueFor event.channel.receiver (before event.channel.sender)
+    have unfoldHead : messagesFor peer ((event.channel.receiver, event.message) :: remaining) =
+        if event.channel.receiver = peer then event.message :: messagesFor peer remaining
+        else messagesFor peer remaining := by
+      by_cases equal : event.channel.receiver = peer <;> simp [messagesFor, equal]
+    rw [unfoldHead]
+    dsimp only [remaining]
+    rw [messagesFor_dequeueFor]
+    by_cases same : peer = event.channel.receiver
+    · subst peer
+      change messagesFor event.channel.receiver (before event.channel.sender) = _ at available
+      simp [available]
+    · simp [same, Ne.symm same]
+  · simp only [insertMessage, active, ite_false]
+    exact .refl
+
 /-- The sender-queue transitions modulo commutation are exactly the
 existing channel FIFO transitions. -/
 theorem SenderQueues.step_iff_fifo_step (event : Cfsm.Event n Message) {before after : SenderQueues n Message}
