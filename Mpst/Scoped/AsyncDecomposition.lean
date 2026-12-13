@@ -102,6 +102,11 @@ def graft (head : Head Role Label SortName BranchTree) : BranchTree
     | some alt => alt.next history
     | none => .end
 
+/-- Grafting indexes the root alternatives independently of the children. -/
+theorem graft_root_map (head : Head Role Label SortName A) (first last : A → BranchTree) :
+    graft (head.map first) [] = graft (head.map last) [] := by
+  simp only [graft, numberHead_map]
+
 private theorem Menu.eq {choices retained : List (Alternative Label SortName A)}
     (same : Pruning.Menu Eq choices retained) : choices = retained := by
   induction same with

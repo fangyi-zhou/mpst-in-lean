@@ -1,3 +1,4 @@
+import Mpst.Scoped.AsyncAssociationSendBounds
 import Mpst.Scoped.AsyncAssociationSendLifting
 
 namespace Mpst.Examples.AsyncAssociation
@@ -219,6 +220,25 @@ private theorem loop_labels : looping.DistinctLabels := by
     exact .inr (.inr rfl)
   · rw [loopDone, Tree.head_ofHeads]
     simp [loopHeads, Head.map, Head.alternatives]
+
+/-- Compactness supplies a common match bound for the recursive
+reference directly from its subtype judgment. -/
+theorem recursive_match_bound :
+    ∃ height, ∀ left, Prunes .send Tree.observes (send exit done) left →
+      ∀ right, Prunes .receive Tree.observes looping right →
+        SelectedOutputMatch Eq 1 "Result" [] (· < height) left right := by
+  have stopValid : done.DistinctLabels :=
+    Tree.DistinctLabels.of_head (Tree.head_graft .end) (by simp [Head.alternatives])
+      (by simp [Head.alternatives])
+  have exitValid : (send exit done).DistinctLabels := by
+    refine Tree.DistinctLabels.of_head (Tree.head_graft _) (by simp [Head.alternatives]) ?_
+    intro alt offered
+    obtain rfl := List.mem_singleton.mp offered
+    exact stopValid
+  exact looping_refined.bounded_selected_outputs Tree.observes_functional Tree.observes_functional
+    (single_step result (send exit done))
+    (fun pruning => pruning.distinct_labels_of exitValid (fun holds seen => holds.heads seen))
+    (fun pruning => pruning.distinct_labels_of loop_labels (fun holds seen => holds.heads seen))
 
 /-- A height of two suffices for the loop. Its Again branch can still
 produce Result, but the one remaining position cannot reach it. -/

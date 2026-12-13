@@ -334,6 +334,9 @@
   [Lean lifting of sender cancellation through hidden ready choices](Mpst/Scoped/AsyncAssociationSendMerge.lean) ·
   [Lean finite replay of SISO refinement prefixes from bounded choices](Mpst/Scoped/AsyncRefinementReplay.lean) ·
   [Lean stability of selected-output matches under bounded pruning agreement](Mpst/Scoped/AsyncAssociationMatchReplay.lean) ·
+  [Lean compactness of finite pruning prefixes](Mpst/Scoped/AsyncPruningCompact.lean) ·
+  [Lean uniform bound on selected-output matches from subtyping](Mpst/Scoped/AsyncAssociationSendBounds.lean) ·
+  [Lean association completeness with idle extra entries and payload subsorting](Mpst/Scoped/AsyncAssociationCompleteness.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
   [Lean send correspondence from a finite cancellation and its rejection witnesses](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·

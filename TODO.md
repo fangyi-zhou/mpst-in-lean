@@ -338,12 +338,14 @@
 
 306. Relate bounded agreement of label-deterministic prunings to finite SISO replay. Prove that the selected send has the same matching position in each agreeing pruning pair, with its own payload comparisons and residual subtype witness.
 
+307. Prove compactness of the SO and SI prunings of fixed endpoints under finite menu agreement. Construct limits from finite truncations and show that the pruning rules hold at the limits.
+
+263. Derive a common bound on selected-output matches across all SO and SI prunings of label-deterministic endpoints from asynchronous subtyping. Verify the theorem on a recursive reference.
+
+264. Establish association completeness with idle extra entries, distinct labels, balanced global types, and a variance-aware global semantics. Prove action comparison and residual association for sends and receives.
+
 ## To do
 
-307. Prove compactness of the SO and SI prunings of fixed endpoints under finite menu agreement. Use it to pass from locally bounded matches to a common bound across all pruning pairs.
-
-263. Derive a common bound on selected-output matches from unrestricted asynchronous subtyping, or construct an alternative continuation-sensitive cancellation witness.
-264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
 267. Transfer safety, deadlock-freedom, and fair liveness to associated contexts under asynchronous subtyping.

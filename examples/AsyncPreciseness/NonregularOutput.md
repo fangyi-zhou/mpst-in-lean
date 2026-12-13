@@ -175,11 +175,13 @@ of the global type. Even with exactly the global roles, a single subtype
 payload can match different declared sorts in different branches, while
 the global context rule requires one identical action across them.
 The Lean development addresses these cases with `IdleOutside` and
-`SubsortedStep`. The proof that the sender's residual endpoint remains
-a subtype after an arbitrary anticipated send is still open in Lean.
+`SubsortedStep`. The resulting completeness theorem matches each
+context send or receive with a global step and reestablishes
+association, including subtyping of the sender's residual endpoint
+after an anticipated send.
 [Extra context roles](../AsyncAssociation/ExtraContextRole.md) ·
 [Branch-dependent payloads](../AsyncAssociation/PayloadBranching.md) ·
-[Current proof tasks](../../TODO.md#to-do)
+[Lean completeness theorem](../../Mpst/Scoped/AsyncAssociationCompleteness.lean)
 
 ## Checking the Lean development
 

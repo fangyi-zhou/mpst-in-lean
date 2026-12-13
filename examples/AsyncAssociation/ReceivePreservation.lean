@@ -1,5 +1,4 @@
-import Mpst.Scoped.AsyncAssociationReceivePreservation
-import Mpst.Scoped.AsyncAssociationSendProjection
+import Mpst.Scoped.AsyncAssociationCompleteness
 
 namespace Mpst.Examples.AsyncAssociation
 
@@ -70,16 +69,40 @@ private theorem local_send : ContextStep Eq Tree.observes (Event.mk .send messag
     have roles : role = 0 ∨ role = 1 := (show ∀ role : Fin 2, role = 0 ∨ role = 1 by decide) role
     rcases roles with rfl | rfl <;> exact .refl
 
+private def validEndpoint (type : Endpoint) : Prop :=
+  type = ended ∨ type = listening ∨ type = sending
+
+private theorem validEndpoint_progress (type : Endpoint) (holds : validEndpoint type) :
+    ∃ head, Tree.observes type head ∧ (head.alternatives.map Local.Alternative.label).Nodup ∧
+      ∀ alt ∈ head.alternatives, validEndpoint alt.next := by
+  rcases holds with rfl | rfl | rfl
+  · exact ⟨.end, Tree.head_graft _, by simp [Head.alternatives], by simp [Head.alternatives]⟩
+  · refine ⟨receiveHead, Tree.head_graft _, by simp [receiveHead, Head.alternatives], ?_⟩
+    intro alt offered
+    obtain rfl := List.mem_singleton.mp offered
+    exact .inl rfl
+  · refine ⟨sendHead, Tree.head_graft _, by simp [sendHead, Head.alternatives], ?_⟩
+    intro alt offered
+    obtain rfl := List.mem_singleton.mp offered
+    exact .inl rfl
+
 /-- The head send commits the branch, enqueues its payload, and establishes
 the associated pending state used by the final receive below. -/
 theorem head_send_preserves_association :
     SubsortedStep Eq ⟨.send, message⟩ ready pending ∧
       AssociatedContext Eq Tree.observes Tree.observes pending before := by
   have finite : FiniteRuntime ready := .ready .end .nil
-  have empty : Scoped.Async.ChannelProjection fifo ready [] := .ready (fun _ => rfl) .end .nil
-  obtain ⟨_, step, associated⟩ := AssociatedContext.send_head_complete (fun _ => rfl) (fun a b => a.trans b)
-    Tree.observes_functional (valid := fun _ => True) (fun tree _ => ⟨tree.head, rfl, fun _ _ => trivial⟩)
-    (fun _ => trivial) start_associated local_send finite.balancedWith (by decide) empty
+  have emptyFifos : Scoped.Async.QueueProjection ready (fun _ => []) :=
+    fun peer => .ready (fun _ => rfl) .end .nil
+  have initial {role : Fin 2} {endpoint : Endpoint}
+      (found : start.endpoint role = some endpoint) : validEndpoint endpoint := by
+    by_cases sender : role = 0
+    · have same : sending = endpoint := by simpa [start, TypingContext.endpoint, sender] using found
+      exact .inr (.inr same.symm)
+    · have same : listening = endpoint := by simpa [start, TypingContext.endpoint, sender] using found
+      exact .inr (.inl same.symm)
+  obtain ⟨_, step, associated⟩ := start_associated.send_complete (fun _ => rfl) (fun a b => a.trans b)
+    Tree.observes_functional validEndpoint_progress initial local_send (by decide) finite.balancedWith emptyFifos
   change SubsortedStep Eq ⟨.send, message⟩ (.branch (.ready (Global.channel message)) "Go" [] .end .nil) _ at step
   cases step with
   | send selected _ =>
@@ -115,27 +138,17 @@ private theorem projectedFifos : Scoped.Async.QueueProjection pending fifoBefore
 idle at the terminal global state. -/
 example : ∃ matched, SubsortedStep Eq matched pending .end ∧
     EventSubtype Eq localEvent matched.toCfsm ∧ AssociatedContext Eq Tree.observes Tree.observes .end after := by
-  let valid (type : Endpoint) : Prop := type = ended ∨ type = listening
-  have progress (type : Endpoint) (holds : valid type) :
-      ∃ head, Tree.observes type head ∧ (head.alternatives.map Local.Alternative.label).Nodup ∧
-        ∀ alt ∈ head.alternatives, valid alt.next := by
-    rcases holds with rfl | rfl
-    · exact ⟨.end, Tree.head_graft _, by simp [Head.alternatives], by simp [Head.alternatives]⟩
-    · refine ⟨receiveHead, Tree.head_graft _, by simp [receiveHead, Head.alternatives], ?_⟩
-      intro alt offered
-      change alt ∈ [⟨"Go", [], ended⟩] at offered
-      obtain rfl := List.mem_singleton.mp offered
-      exact .inl rfl
   have initial {role : Fin 2} {endpoint : Endpoint}
-      (found : before.endpoint role = some endpoint) : valid endpoint := by
+      (found : before.endpoint role = some endpoint) : validEndpoint endpoint := by
     by_cases sender : role = 0
     · have same : ended = endpoint := by simpa [before, TypingContext.endpoint, sender] using found
       exact .inl same.symm
     · have same : listening = endpoint := by simpa [before, TypingContext.endpoint, sender] using found
-      exact .inr same.symm
+      exact .inr (.inl same.symm)
+  have finite : FiniteRuntime pending := .pending .end
   obtain ⟨matched, residual, step, compared, associated⟩ :=
-    AssociatedContext.receive_complete Tree.observes_functional progress initial
-      head_send_preserves_association.2 local_receive rfl projectedFifos (by decide)
+    head_send_preserves_association.2.complete (fun _ => rfl) (fun a b => a.trans b)
+      Tree.observes_functional validEndpoint_progress initial local_receive (by decide) finite.balancedWith projectedFifos
   have sameChannel : Global.channel matched.communication = channel :=
     Scoped.Async.fifoChannel_eq_iff.mp compared.2.1.symm
   have consumed := (pending_receive_eq compared.1.symm sameChannel step).2.2

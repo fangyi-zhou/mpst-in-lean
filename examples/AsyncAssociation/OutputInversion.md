@@ -59,13 +59,15 @@ The recursive example also admits a bound of two on the length of the
 tested prefix, including `Result`. No match fits within one position.
 With two positions, `Exit` can precede `Result`, while taking `Again`
 leaves too little room for both. In general, a common bound across all
-SO/SI pruning pairs yields a finite cancellation, a subtype proof for
-the resulting sender endpoint, and residual association for the matched
-global send. Deriving that common bound from subtyping is an open task
-in the Lean development.
+SO/SI pruning pairs yields a finite cancellation and subtyping of the
+sender continuation. The compactness proof derives one bound from
+subtyping for label-deterministic endpoints. If every bound failed, a
+sequence of failing pruning pairs would have a limit pair. Replay of a
+match for that pair gives a bounded match for arbitrarily late members
+of the sequence.
 [Checked example](SendContext.lean) ·
-[Bounded cancellation](../../Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
-[Send completeness from bounded matches](../../Mpst/Scoped/AsyncAssociationSendLifting.lean)
+[Uniform bound](../../Mpst/Scoped/AsyncAssociationSendBounds.lean) ·
+[Bounded cancellation](../../Mpst/Scoped/AsyncAssociationBoundedOutput.lean)
 
 ## Lifting branch decisions through a visible global choice
 
@@ -101,7 +103,9 @@ Restricting a cancellation to a merge operand preserves that bound.
 participant depth at hidden choices and pending messages that contribute no
 local action at the sender. The checked example sends `Result` past a
 pending message, a hidden choice, and a visible input choice in sequence.
-`AssociatedContext.send_complete_of_cancellation` uses rejection witnesses
-for discarded branches to preserve the whole context after the matched send.
+`AssociatedContext.send_complete` obtains the cancellation from
+subtyping and preserves association of the whole context after the
+matched send.
 [Checked example](SendContext.lean) ·
-[Nested lifting and association](../../Mpst/Scoped/AsyncAssociationSendLifting.lean)
+[Nested lifting](../../Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
+[Association completeness](../../Mpst/Scoped/AsyncAssociationCompleteness.lean)
