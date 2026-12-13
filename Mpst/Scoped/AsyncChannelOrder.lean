@@ -122,7 +122,7 @@ private theorem head_occurs {path : Linear} {first : Act} {tail : List Act}
 
 end ChannelPrefix
 
-private theorem Action.off_channel_of_overtaken {early crossed : Act} {key : Direction × Role}
+theorem Action.off_channel_of_overtaken {early crossed : Act} {key : Direction × Role}
     (on : early.OnChannel key) (could : early.CanOvertake crossed) :
     ¬ crossed.OnChannel key := by
   intro also
@@ -444,7 +444,7 @@ theorem channel_disagreement_of_lost_action {action : Act} {skipped : List Act} 
     exact Classical.byContradiction (fun disagreement => agrees ⟨key, trace, disagreement⟩)
   exact lost (sameActions_of_channel_prefixes (channel_prefixes_after_match legal exactOnEveryChannel))
 
-private theorem ChannelPrefix.finite_cut {key : Direction × Role} {path : Linear} {trace : List Act}
+theorem ChannelPrefix.finite_cut {key : Direction × Role} {path : Linear} {trace : List Act}
     (recorded : ChannelPrefix key path trace) :
     ∃ actions tail, path = Path.prepend actions tail ∧ ChannelPrefix key (Path.prepend actions .end) trace := by
   induction recorded with

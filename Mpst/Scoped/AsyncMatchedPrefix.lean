@@ -170,7 +170,7 @@ theorem receive_obstruction {action : Act} {pending : List Act}
 
 end Refinement
 
-private theorem compare_prepended {left right : List A} {first last : Path A}
+theorem Path.compare_prepended {left right : List A} {first last : Path A}
     (same : Path.prepend left first = Path.prepend right last) :
     (∃ extra, right = left ++ extra ∧ first = Path.prepend extra last) ∨
       (∃ extra, left = right ++ extra ∧ last = Path.prepend extra first) := by
@@ -195,7 +195,7 @@ private theorem advance_prefix_match {action : Act} {skipped performed tested pe
       Path.prepend skipped (.cons action before) = Path.prepend nextTested tail ∧
       Refinement.MatchesPrefix (action :: performed) nextTested nextPending ∧
       continues (Path.prepend nextPending tail) := by
-  rcases compare_prepended same with ⟨extra, rfl, rightSuffix⟩ | ⟨extra, extended, rightSuffix⟩
+  rcases Path.compare_prepended same with ⟨extra, rfl, rightSuffix⟩ | ⟨extra, extended, rightSuffix⟩
   · refine ⟨skipped ++ action :: extra, pending, after, ?_,
       .advance action skipped extra legal matched, continuation⟩
     rw [rightSuffix, Path.prepend_append]
@@ -269,7 +269,7 @@ theorem Refines.matches_finite {performed tested : List Act}
   change tail = .end at ended
   subst tail
   have sameList : lookedAt = tested := by
-    rcases compare_prepended same with ⟨extra, extended, suffix⟩ | ⟨extra, extended, suffix⟩
+    rcases Path.compare_prepended same with ⟨extra, extended, suffix⟩ | ⟨extra, extended, suffix⟩
     · cases extra with
       | nil => simpa using extended
       | cons event rest =>

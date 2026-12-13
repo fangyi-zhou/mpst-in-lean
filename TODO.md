@@ -334,7 +334,11 @@
 
 304. Check the 2026 journal revisions against the 2025 top-down abstract and identify the theorem in the expanded Coq artifact.
 
+305. Prove that a finite right prefix of a SISO refinement is forced by bounded SO and SI choices. Use FIFO positions to account for repeated labels and preserve the order of receives before an unmatched send.
+
 ## To do
+
+306. Relate bounded agreement of label-deterministic prunings to finite SISO replay. Use the erased-action refinement to recover a bound on the selected send in every nearby pruning pair.
 
 263. Derive a common bound on selected-output matches from unrestricted asynchronous subtyping, or construct an alternative continuation-sensitive cancellation witness.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
