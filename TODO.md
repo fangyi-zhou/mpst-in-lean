@@ -344,7 +344,11 @@
 
 264. Establish association completeness with idle extra entries, distinct labels, balanced global types, and a variance-aware global semantics. Prove action comparison and residual association for sends and receives.
 
+308. Expose the first ready interaction or termination after the finite leading pending prefix. Relate the prefix to projected FIFO heads and show that a subtype can send or match a receive from the prefix.
+
 ## To do
+
+309. Prove that the head actions admitted by associated endpoint subtyping address distinct peers. Construct enabled context sends and receives from local steps and FIFO heads.
 
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
