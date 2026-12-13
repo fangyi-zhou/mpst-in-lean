@@ -200,6 +200,54 @@ theorem finite_cut_with_fifo_rejection :
     have same := (ChannelPrefix.cons_on on).mp forbidden
     exact (by decide : ("Again" : String) ≠ "Exit") (congrArg Action.label same.1)
 
+private theorem loop_labels : looping.DistinctLabels := by
+  let known (tree : Endpoint) := tree = looping ∨ tree = loopExit ∨ tree = loopDone
+  apply Tree.DistinctLabels.coinduct known ?_ looping (.inl rfl)
+  rintro tree (rfl | rfl | rfl)
+  · rw [show looping.head = _ from visible_loop]
+    refine ⟨by simp [Head.alternatives], ?_⟩
+    intro alt offered
+    rcases List.mem_cons.mp offered with rfl | rest
+    · exact .inl rfl
+    · obtain rfl := List.mem_singleton.mp rest
+      exact .inr (.inl rfl)
+  · rw [loopExit, Tree.head_ofHeads]
+    change (["Result"] : List String).Nodup ∧ ∀ alt ∈ ([⟨"Result", [], loopDone⟩] : List (Alternative String Unit Endpoint)), known alt.next
+    refine ⟨by simp, ?_⟩
+    intro alt offered
+    obtain rfl := List.mem_singleton.mp offered
+    exact .inr (.inr rfl)
+  · rw [loopDone, Tree.head_ofHeads]
+    simp [loopHeads, Head.map, Head.alternatives]
+
+/-- A height of two suffices for the loop. Its Again branch can still
+produce Result, but the one remaining position cannot reach it. -/
+theorem bounded_cut_in_recursive_loop :
+    (¬ OutputContextWithin Eq Tree.observes 1 "Result" [] 1 looping) ∧
+    ∃ residual, SendContextWithin Eq Tree.observes 1 "Result" []
+      (NoOutputWithinRemaining Eq 1 "Result" [] 2) 2 [] looping residual ∧
+      residual.DistinctLabels ∧ AsyncSubSubsort Eq Tree.observes Tree.observes (send exit done) residual := by
+  constructor
+  · intro within
+    cases within with
+    | output visible _ _ _ | input visible _ => cases Tree.observes_functional visible visible_loop
+    | otherOutput _ _ _ shorter => cases shorter
+  have progress (tree : Endpoint) (_ : True) : ∃ head, Tree.observes tree head ∧ ∀ alt ∈ head.alternatives, True :=
+    ⟨tree.head, rfl, fun _ _ => trivial⟩
+  apply cancellation_of_bounded_matches loop_labels (Prunes.exists_of_progress progress .send trivial)
+  intro left leftPrunes right rightPrunes
+  have exitHead : Tree.observes (send exit done) (.choice .send 0 ⟨"Exit", [], done⟩ []) := Tree.head_graft _
+  obtain ⟨choice, present, _, moved, prunedEnd⟩ := leftPrunes.selected_action Tree.observes_functional exitHead
+  obtain rfl := List.mem_singleton.mp present
+  have following := FollowTrace.prepend_path (trace := [exit]) (.cons moved .empty) (pruned_done prunedEnd)
+  have selectExit : ObservedStep Tree.observes .send 0 "Exit" [] looping (send result done) :=
+    loop_exit_eq ▸ ⟨_, visible_loop, .choose (List.mem_cons_of_mem _ List.mem_cons_self)⟩
+  exact ⟨result, [exit], .cons exit .end, .end, by decide, Action.Subsort.refl Eq (fun _ => rfl) result,
+    (fun act member => by
+      obtain rfl := List.mem_singleton.mp member
+      exact .inr (by decide)), reference_path rightPrunes selectExit, following,
+    RefinesSubsort.of_existing Eq (fun _ => rfl) (Refines.refl _)⟩
+
 namespace VisibleChoice
 
 open Scoped.Async (State Alternatives Event ChannelProjection)

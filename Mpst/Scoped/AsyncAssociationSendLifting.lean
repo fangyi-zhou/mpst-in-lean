@@ -1,3 +1,4 @@
+import Mpst.Scoped.AsyncAssociationBoundedOutput
 import Mpst.Scoped.AsyncAssociationSendMerge
 import Mpst.Scoped.AsyncAssociationSendProjection
 
@@ -5,7 +6,7 @@ namespace Mpst.Scoped.Async.Association
 
 open Control (MenuMatches)
 open Local (Alternative Head HalfSub Includes ObservedStep)
-open Local.Async (AsyncSubSubsort Prunes RejectsOutputMatch SendContextWith SendContextWithin SyncSubSubsort Tree)
+open Local.Async (AsyncSubSubsort Prunes RejectsOutputMatch SelectedOutputMatch SendContextWith SendContextWithin SyncSubSubsort Tree)
 
 variable {n : Nat} {Label SortName : Type} [DecidableEq Label]
 variable {subsort : SortName → SortName → Prop}
@@ -378,6 +379,45 @@ theorem Projects.send_of_cancellation
   obtain ⟨_, bounded⟩ := cut.exists_bound
   exact projected.send_of_cancellation_within reflexive bounded validCandidate distinct balanced fifo
 
+/-- A cancellation and its local continuation comparison determine a
+matching global step preserving the whole associated context. -/
+theorem AssociatedContext.send_complete_of_cancellation_subtype
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    {Endpoint : Type} {observe : Local.Observe (Fin n) Label SortName Endpoint}
+    (functional : observe.Functional)
+    {message : Communication (Fin n) Label SortName} {global : R}
+    {before after : TypingContext n Label SortName Endpoint} {queues : Cfsm.Queues n (Label × List SortName)}
+    (associated : AssociatedContext subsort observe Tree.observes global before)
+    (moved : ContextStep subsort observe (Event.mk .send message).toCfsm before after)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (fifo : QueueProjection global queues)
+    (afterPrunes : ∀ {role entry}, after role = some entry → ∃ tree, Prunes .send observe entry.2 tree)
+    (choose : ∀ {queue endpoint source continuation},
+      Projects Tree.observes message.sender global queue endpoint →
+      AsyncSubSubsort subsort observe Tree.observes source endpoint →
+      ObservedStep observe .send message.receiver message.label message.payloads source continuation →
+      after.endpoint message.sender = some continuation →
+      ∃ candidate canReject,
+        SendContextWith subsort Tree.observes message.receiver message.label message.payloads canReject [] endpoint candidate ∧
+        candidate.DistinctLabels ∧ AsyncSubSubsort subsort observe Tree.observes continuation candidate) :
+    ∃ residual, SubsortedStep subsort ⟨.send, message⟩ global residual ∧
+      AssociatedContext subsort observe Tree.observes residual after := by
+  have subject : hasParticipant message.sender global = true :=
+    IdleOutside.subject_participates subsort observe functional associated.idleOutside moved
+  obtain ⟨entry, queue, endpoint, atEntry, projected, queueSubtype, typed⟩ := associated.associated message.sender subject
+  obtain ⟨source, continuation, atSource, atNext, sends⟩ := moved.endpoints
+  change before.endpoint message.sender = some source at atSource
+  change after.endpoint message.sender = some continuation at atNext
+  have current : source = entry.2 := by simpa [TypingContext.endpoint, atEntry] using atSource.symm
+  subst source
+  obtain ⟨candidate, canReject, cut, valid, residualSubtype⟩ := choose projected typed sends atNext
+  obtain ⟨residual, updated, step, projectedAfter, _, compared⟩ :=
+    projected.send_of_cancellation reflexive cut valid distinct balanced (fifo _)
+  have refined := residualSubtype.transport_right subsort Tree.observes_functional transitive
+    (SyncSubSubsort.of_sync subsort reflexive compared.sync)
+  have sender := RoleAssociated.of_send reflexive moved atEntry atNext queueSubtype projectedAfter .refl refined
+  exact ⟨residual, step, associated.send_preserves_of_sender reflexive transitive moved step distinct balanced fifo afterPrunes sender⟩
+
 /-- A supplied cancellation with rejection witnesses yields a matching
 global step and preserves the whole associated context. -/
 theorem AssociatedContext.send_complete_of_cancellation
@@ -403,23 +443,47 @@ theorem AssociatedContext.send_complete_of_cancellation
             RejectsOutputMatch subsort message.receiver message.label message.payloads leftTree history root) :
     ∃ residual, SubsortedStep subsort ⟨.send, message⟩ global residual ∧
       AssociatedContext subsort observe Tree.observes residual after := by
-  have subject : hasParticipant message.sender global = true :=
-    IdleOutside.subject_participates subsort observe functional associated.idleOutside moved
-  obtain ⟨entry, queue, endpoint, atEntry, projected, queueSubtype, typed⟩ := associated.associated message.sender subject
-  obtain ⟨source, continuation, atSource, atNext, sends⟩ := moved.endpoints
-  change before.endpoint message.sender = some source at atSource
-  change after.endpoint message.sender = some continuation at atNext
-  have current : source = entry.2 := by simpa [TypingContext.endpoint, atEntry] using atSource.symm
-  subst source
+  apply associated.send_complete_of_cancellation_subtype reflexive transitive functional moved distinct balanced fifo afterPrunes
+  intro _ _ _ _ projected typed sends _
   obtain ⟨candidate, canReject, cut, valid, blocking⟩ := choose projected typed sends
-  obtain ⟨residual, updated, step, projectedAfter, _, compared⟩ :=
-    projected.send_of_cancellation reflexive cut valid distinct balanced (fifo _)
-  have residualSubtype := cut.residual_subtype subsort Tree.observes message.receiver message.label message.payloads
+  refine ⟨candidate, canReject, cut, valid, ?_⟩
+  exact cut.residual_subtype subsort Tree.observes message.receiver message.label message.payloads
     Tree.observes_functional (valid := fun _ => True) (fun tree _ => ⟨tree.head, rfl, fun _ _ => trivial⟩)
     typed sends (fun tree pruned history state rejected _ => blocking tree pruned history state rejected) trivial
-  have refined := residualSubtype.transport_right subsort Tree.observes_functional transitive
-    (SyncSubSubsort.of_sync subsort reflexive compared.sync)
-  have sender := RoleAssociated.of_send reflexive moved atEntry atNext queueSubtype projectedAfter .refl refined
-  exact ⟨residual, step, associated.send_preserves_of_sender reflexive transitive moved step distinct balanced fifo afterPrunes sender⟩
+
+/-- A bound shared by all SO/SI matches suffices for send correspondence
+and residual association. -/
+theorem AssociatedContext.send_complete_of_bounded_matches
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    {Endpoint : Type} {observe : Local.Observe (Fin n) Label SortName Endpoint}
+    (functional : observe.Functional)
+    {message : Communication (Fin n) Label SortName} {global : R}
+    {before after : TypingContext n Label SortName Endpoint} {queues : Cfsm.Queues n (Label × List SortName)}
+    (associated : AssociatedContext subsort observe Tree.observes global before)
+    (moved : ContextStep subsort observe (Event.mk .send message).toCfsm before after)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (fifo : QueueProjection global queues)
+    (afterPrunes : ∀ {role entry}, after role = some entry → ∃ tree, Prunes .send observe entry.2 tree)
+    (choose : ∀ {queue endpoint source continuation},
+      Projects Tree.observes message.sender global queue endpoint →
+      AsyncSubSubsort subsort observe Tree.observes source endpoint →
+      ObservedStep observe .send message.receiver message.label message.payloads source continuation →
+      ∃ height, ∀ leftTree, Prunes .send observe continuation leftTree →
+        ∀ rightTree, Prunes .receive Tree.observes endpoint rightTree →
+          SelectedOutputMatch subsort message.receiver message.label message.payloads (· < height) leftTree rightTree) :
+    ∃ residual, SubsortedStep subsort ⟨.send, message⟩ global residual ∧
+      AssociatedContext subsort observe Tree.observes residual after := by
+  apply associated.send_complete_of_cancellation_subtype reflexive transitive functional moved distinct balanced fifo afterPrunes
+  intro _ _ _ continuation projected typed sends atNext
+  obtain ⟨height, bounded⟩ := choose projected typed sends
+  have prunable : ∃ tree, Prunes .send observe continuation tree := by
+    cases found : after message.sender with
+    | none => simp [TypingContext.endpoint, found] at atNext
+    | some entry =>
+      have equal : entry.2 = continuation := by simpa [TypingContext.endpoint, found] using atNext
+      exact equal ▸ afterPrunes found
+  obtain ⟨candidate, cut, valid, typed⟩ := Local.Async.cancellation_of_bounded_matches
+    (projected.distinct_labels (ListRelated.refl reflexive) distinct balanced) prunable bounded
+  exact ⟨candidate, _, cut.unbounded, valid, typed⟩
 
 end Mpst.Scoped.Async.Association

@@ -82,10 +82,21 @@ theorem RejectsOutputMatch.of_fifo {leftTree source : T} {history : List Act} {c
   rw [Path.map_prepend, List.map_append, Path.prepend_append]
   exact recorded.extend_history _
 
+/-- Reject matches whose selected output is within the admitted positions
+of the original reference path. Positions start at zero. -/
+def RejectsOutputMatchWhen (admitted : Nat → Prop) (leftTree : T) (history : List Act) (source : T) : Prop :=
+  ∀ {matched : Act} {skipped : List Act} {tail leftPath : Linear},
+    admitted (history.length + skipped.length) →
+    (Wanted).Subsort subsort matched → (∀ prior ∈ skipped, (Wanted).CanOvertake prior) →
+    Follows Tree.observes source (Path.prepend skipped (.cons matched tail)) →
+    Follows Tree.observes leftTree leftPath →
+    RefinesSubsort subsort leftPath (Path.prepend (history ++ skipped) tail) → False
+
 /-- Every matching path whose residual refines the chosen continuation
 can delete the selected output and follow the given residual pruning. -/
-private def RemovesOnPaths (leftTree : T) (history : List Act) (source residual : T) : Prop :=
+private def RemovesOnPaths (admitted : Nat → Prop) (leftTree : T) (history : List Act) (source residual : T) : Prop :=
   ∀ {matched : Act} {skipped : List Act} {tail leftPath : Linear},
+    admitted (history.length + skipped.length) →
     (Wanted).Subsort subsort matched → (∀ prior ∈ skipped, (Wanted).CanOvertake prior) →
     Follows Tree.observes source (Path.prepend skipped (.cons matched tail)) →
     Follows Tree.observes leftTree leftPath →
@@ -107,13 +118,13 @@ private theorem rejects_path {source : T}
 private theorem lift_at_send (functional : right.Functional) {valid : B → Prop}
     (progress : ∀ state, valid state →
       ∃ head, right state head ∧ ∀ alt ∈ head.alternatives, valid alt.next)
-    {before : B} {first picked : Alt} {rest : List Alt} {tree leftTree : T} {history : List Act}
+    {before : B} {first picked : Alt} {rest : List Alt} {tree leftTree : T} {history : List Act} {admitted : Nat → Prop}
     (validSource : valid before)
     (head : right before (.choice .send peer first rest))
     (distinct : ((first :: rest).map Alternative.label).Nodup)
     (offered : picked ∈ first :: rest) (sameLabel : picked.label = label)
     (pruned : Prunes .receive right picked.next tree) :
-    ∃ source, Prunes .receive right before source ∧ RemovesOnPaths subsort peer label sorts leftTree history source tree := by
+    ∃ source, Prunes .receive right before source ∧ RemovesOnPaths subsort peer label sorts admitted leftTree history source tree := by
   let action : Act := ⟨.send, peer, picked.label, picked.sorts⟩
   have moved : ObservedStep right .send peer picked.label picked.sorts before picked.next :=
     ⟨_, head, .choose (by cases picked; exact offered)⟩
@@ -121,7 +132,7 @@ private theorem lift_at_send (functional : right.Functional) {valid : B → Prop
     Prunes.prepend_trace functional progress validSource
       (.cons moved .empty : FollowTrace right [action] before picked.next) pruned
   refine ⟨source, pruning, ?_⟩
-  intro matched skipped tail leftPath compared legal walk _ _
+  intro matched skipped tail leftPath _ compared legal walk _ _
   cases step with
   | cons firstStep done =>
     cases done
@@ -152,19 +163,19 @@ private theorem lift_at_send (functional : right.Functional) {valid : B → Prop
 
 private theorem lift_past_input
     {before : B} {other : Role} {original : Alt} {first : Alt} {rest : List Alt}
-    {residual child newChild leftTree : T} {history : List Act}
+    {residual child newChild leftTree : T} {history : List Act} {admitted : Nat → Prop}
     (head : right before (.choice .receive other first rest)) (present : original ∈ first :: rest)
     (pruned : Prunes .receive right original.next newChild)
     (kept : ObservedStep Tree.observes .receive other original.label original.sorts residual child)
-    (continues : RemovesOnPaths subsort peer label sorts leftTree
+    (continues : RemovesOnPaths subsort peer label sorts admitted leftTree
       (history ++ [⟨.receive, other, original.label, original.sorts⟩]) newChild child) :
-    ∃ source, Prunes .receive right before source ∧ RemovesOnPaths subsort peer label sorts leftTree history source residual := by
+    ∃ source, Prunes .receive right before source ∧ RemovesOnPaths subsort peer label sorts admitted leftTree history source residual := by
   let action : Act := ⟨.receive, other, original.label, original.sorts⟩
   let source := Tree.graft (.choice .receive other ⟨original.label, original.sorts, newChild⟩ [])
   have moved : ObservedStep right .receive other original.label original.sorts before original.next :=
     ⟨_, head, .choose (by cases original; exact present)⟩
   refine ⟨source, Prunes.select_head moved pruned, ?_⟩
-  intro matched skipped tail leftPath compared legal walk leftWalk refines
+  intro matched skipped tail leftPath within compared legal walk leftWalk refines
   obtain ⟨out, split, remaining⟩ := Follows.singleton_head Tree.observes_functional (Tree.head_graft _) walk
   cases skipped with
   | nil =>
@@ -174,7 +185,9 @@ private theorem lift_past_input
     obtain ⟨sameAction, sameTail⟩ := Path.cons_injective split
     subst crossed
     subst out
-    have shorter := continues compared (fun prior found => legal prior (List.mem_cons_of_mem _ found)) remaining
+    have short : admitted ((history ++ [action]).length + earlier.length) := by
+      simpa only [List.length_append, List.length_singleton, List.length_cons, List.length_nil, Nat.zero_add, Nat.add_assoc, Nat.add_comm 1] using within
+    have shorter := continues short compared (fun prior found => legal prior (List.mem_cons_of_mem _ found)) remaining
       leftWalk (by simpa only [List.append_assoc, List.singleton_append] using refines)
     exact FollowTrace.prepend_path (trace := [action]) (.cons kept .empty) shorter
 
@@ -189,7 +202,7 @@ private theorem valid_menu (functional : right.Functional) {valid : B → Prop}
 
 private theorem lift_past_output (functional : right.Functional) {valid : B → Prop}
     {before after : B} {other : Role} {first kept : Alt} {rest remaining : List Alt}
-    {leftTree : T} {history : List Act} {canDiscard : List Act → B → Prop}
+    {leftTree : T} {history : List Act} {admitted : Nat → Prop} {canDiscard : List Act → B → Prop}
     (next : Alt → B) (different : peer ≠ other)
     (head : right before (.choice .send other first rest))
     (residualHead : right after (.choice .send other (kept.map (fun _ => next kept))
@@ -197,17 +210,18 @@ private theorem lift_past_output (functional : right.Functional) {valid : B → 
     (dropped : ∀ alt ∈ first :: rest, alt ∉ kept :: remaining →
       canDiscard (history ++ [⟨.send, other, alt.label, alt.sorts⟩]) alt.next)
     (blocking : ∀ history state, canDiscard history state → valid state →
-      ∃ root, Prunes .receive right state root ∧ RejectsOutputMatch subsort peer label sorts leftTree history root)
+      ∃ root, Prunes .receive right state root ∧ RejectsOutputMatchWhen subsort peer label sorts admitted leftTree history root)
     (children : ∀ alt ∈ first :: rest, valid alt.next)
     (recurse : ∀ alt ∈ kept :: remaining,
       ∀ {tree}, valid alt.next → Prunes .receive right (next alt) tree →
-        ∃ source, Prunes .receive right alt.next source ∧ RemovesOnPaths subsort peer label sorts leftTree
+        ∃ source, Prunes .receive right alt.next source ∧ RemovesOnPaths subsort peer label sorts admitted leftTree
           (history ++ [⟨.send, other, alt.label, alt.sorts⟩]) source tree)
     {residual : T} (pruned : Prunes .receive right after residual) :
-    ∃ source, Prunes .receive right before source ∧ RemovesOnPaths subsort peer label sorts leftTree history source residual := by
+    ∃ source, Prunes .receive right before source ∧ RemovesOnPaths subsort peer label sorts admitted leftTree history source residual := by
   classical
   let Advances (alt : Alt) (source : T) : Prop :=
     ∀ {matched : Act} {skipped : List Act} {tail leftPath : Linear},
+      admitted ((history ++ [(⟨.send, other, alt.label, alt.sorts⟩ : Act)]).length + skipped.length) →
       (Wanted).Subsort subsort matched → (∀ prior ∈ skipped, (Wanted).CanOvertake prior) →
       Follows Tree.observes source (Path.prepend skipped (.cons matched tail)) →
       Follows Tree.observes leftTree leftPath →
@@ -222,11 +236,11 @@ private theorem lift_past_output (functional : right.Functional) {valid : B → 
         exact List.mem_map_of_mem (f := fun branch => branch.map fun _ => next branch) retained
       obtain ⟨child, moved, cut⟩ := pruned.retained_step functional (by decide) continuation
       obtain ⟨source, chosen, follows⟩ := recurse alt retained (children alt present) cut
-      exact ⟨source, chosen, fun compared legal path leftWalk refines =>
-        ⟨_, moved, follows compared legal path leftWalk refines⟩⟩
+      exact ⟨source, chosen, fun within compared legal path leftWalk refines =>
+        ⟨_, moved, follows within compared legal path leftWalk refines⟩⟩
     · obtain ⟨source, prunes, rejects⟩ := blocking _ _ (dropped alt present retained) (children alt present)
-      exact ⟨source, prunes, fun compared legal path leftWalk refines =>
-        (rejects compared legal path leftWalk refines).elim⟩
+      exact ⟨source, prunes, fun within compared legal path leftWalk refines =>
+        (rejects within compared legal path leftWalk refines).elim⟩
   let child (alt : Alt) : T :=
     if present : alt ∈ first :: rest then (choice alt present).choose else Tree.graft .end
   let put (alt : Alt) : Alternative Label SortName T := alt.map (fun _ => child alt)
@@ -239,7 +253,7 @@ private theorem lift_past_output (functional : right.Functional) {valid : B → 
     intro alt present
     simpa only [child, dite_eq_left present] using (choice alt present).choose_spec.1
   refine ⟨root, rootPrunes, ?_⟩
-  intro matched skipped tail leftPath compared legal walk leftWalk refines
+  intro matched skipped tail leftPath within compared legal walk leftWalk refines
   obtain ⟨alt, offered, out, split, follows⟩ := walk.choice_head Tree.observes_functional grafted
   change alt ∈ (first :: rest).map put at offered
   obtain ⟨original, present, rfl⟩ := List.mem_map.mp offered
@@ -254,11 +268,13 @@ private theorem lift_past_output (functional : right.Functional) {valid : B → 
     have carries : Advances original (child original) := by
       have same : child original = (choice original present).choose := by simp only [child, dite_eq_left present]
       rw [same]
-      intro matched skipped tail leftPath compared legal walk leftWalk refines
-      exact (choice original present).choose_spec.2 compared legal walk leftWalk refines
+      intro matched skipped tail leftPath within compared legal walk leftWalk refines
+      exact (choice original present).choose_spec.2 within compared legal walk leftWalk refines
     change RefinesSubsort subsort leftPath
       (Path.prepend (history ++ ⟨.send, other, original.label, original.sorts⟩ :: earlier) tail) at refines
-    obtain ⟨after, moved, afterWalk⟩ := carries compared (fun prior found => legal prior (List.mem_cons_of_mem _ found)) follows
+    have short : admitted ((history ++ [(⟨.send, other, original.label, original.sorts⟩ : Act)]).length + earlier.length) := by
+      simpa only [List.length_append, List.length_singleton, List.length_cons, List.length_nil, Nat.zero_add, Nat.add_assoc, Nat.add_comm 1] using within
+    obtain ⟨after, moved, afterWalk⟩ := carries short compared (fun prior found => legal prior (List.mem_cons_of_mem _ found)) follows
       leftWalk (by simpa only [List.append_assoc, List.singleton_append] using refines)
     exact FollowTrace.prepend_path (trace := [⟨.send, other, original.label, original.sorts⟩])
       (.cons moved .empty) afterWalk
@@ -266,12 +282,12 @@ private theorem lift_past_output (functional : right.Functional) {valid : B → 
 private theorem SendContextWith.lift_pruning (functional : right.Functional) {valid : B → Prop}
     (progress : ∀ state, valid state →
       ∃ head, right state head ∧ ∀ alt ∈ head.alternatives, valid alt.next)
-    {before after : B} {tree leftTree : T} {history : List Act} {canDiscard : List Act → B → Prop}
+    {before after : B} {tree leftTree : T} {history : List Act} {admitted : Nat → Prop} {canDiscard : List Act → B → Prop}
     (context : SendContextWith subsort right peer label sorts canDiscard history before after)
     (blocking : ∀ history state, canDiscard history state → valid state →
-      ∃ root, Prunes .receive right state root ∧ RejectsOutputMatch subsort peer label sorts leftTree history root)
+      ∃ root, Prunes .receive right state root ∧ RejectsOutputMatchWhen subsort peer label sorts admitted leftTree history root)
     (validSource : valid before) (pruned : Prunes .receive right after tree) :
-    ∃ source, Prunes .receive right before source ∧ RemovesOnPaths subsort peer label sorts leftTree history source tree := by
+    ∃ source, Prunes .receive right before source ∧ RemovesOnPaths subsort peer label sorts admitted leftTree history source tree := by
   induction context generalizing tree with
   | send exposed distinct offered sameLabel _ =>
     exact lift_at_send subsort right peer label sorts functional progress validSource exposed distinct offered sameLabel pruned
@@ -285,6 +301,40 @@ private theorem SendContextWith.lift_pruning (functional : right.Functional) {va
   | earlierOutput next different exposed residualHead _ _ dropped ih =>
     exact lift_past_output subsort right peer label sorts functional next different exposed residualHead dropped
       blocking (valid_menu right functional progress validSource exposed) ih pruned
+
+/-- The selected send has a match at an admitted position, and its
+remaining paths refine after removing that send. -/
+def SelectedOutputMatch (admitted : Nat → Prop) (leftTree rightTree : T) : Prop :=
+  ∃ (matched : Act) (skipped : List Act) (leftPath rightTail : Linear),
+    admitted skipped.length ∧
+    (Wanted).Subsort subsort matched ∧
+    (∀ prior ∈ skipped, (Wanted).CanOvertake prior) ∧
+    Follows Tree.observes rightTree (Path.prepend skipped (.cons matched rightTail)) ∧
+    Follows Tree.observes leftTree leftPath ∧ RefinesSubsort subsort leftPath (Path.prepend skipped rightTail)
+
+/-- Cancel the output using only admitted matches. The rejection proof
+for each discarded branch needs to consider those positions. -/
+theorem SendContextWith.residual_subtype_when {left : Observe Role Label SortName A} {valid : B → Prop}
+    {canDiscard : List Act → B → Prop} {admitted : Nat → Prop}
+    (functional : right.Functional)
+    (progress : ∀ state, valid state →
+      ∃ head, right state head ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    {next : A} {before after : B}
+    (bounded : ∀ leftTree, Prunes .send left next leftTree → ∀ rightTree, Prunes .receive right before rightTree →
+      SelectedOutputMatch subsort peer label sorts admitted leftTree rightTree)
+    (context : SendContextWith subsort right peer label sorts canDiscard [] before after)
+    (blocking : ∀ leftTree, Prunes .send left next leftTree → ∀ history state, canDiscard history state →
+      valid state → ∃ root, Prunes .receive right state root ∧
+        RejectsOutputMatchWhen subsort peer label sorts admitted leftTree history root)
+    (validSource : valid before) :
+    AsyncSubSubsort subsort left right next after := by
+  intro leftTree leftPrunes rightTree rightPrunes
+  obtain ⟨root, prunes, removes⟩ := context.lift_pruning subsort right peer label sorts functional progress
+    (blocking leftTree leftPrunes) validSource rightPrunes
+  obtain ⟨matched, skipped, leftPath, rightTail, within, compared, legal, followsRight, followsLeft, continues⟩ :=
+    bounded leftTree leftPrunes root prunes
+  exact ⟨leftPath, Path.prepend skipped rightTail, followsLeft,
+    removes (by simpa using within) compared legal followsRight followsLeft continues, continues⟩
 
 /-- A discarded branch is admissible if each SO pruning of the subtype's
 continuation admits an SI pruning of that branch whose matching paths
@@ -302,13 +352,16 @@ theorem SendContextWith.residual_subtype {left : Observe Role Label SortName A} 
       valid state → ∃ root, Prunes .receive right state root ∧ RejectsOutputMatch subsort peer label sorts leftTree history root)
     (validSource : valid before) :
     AsyncSubSubsort subsort left right next after := by
-  intro leftTree leftPrunes rightTree rightPrunes
-  obtain ⟨root, prunes, removes⟩ := context.lift_pruning subsort right peer label sorts functional progress
-    (blocking leftTree leftPrunes) validSource rightPrunes
-  obtain ⟨p, q, followsLeft, followsRight, sub⟩ := typed _ (Prunes.select_head selected leftPrunes) _ prunes
-  obtain ⟨leftTail, rfl, leftWalk⟩ := followsLeft.singleton_head Tree.observes_functional (Tree.head_graft _)
-  obtain ⟨matched, skipped, rightTail, rfl, compared, legal, continues⟩ := sub.invert_head subsort
-  exact ⟨leftTail, Path.prepend skipped rightTail, leftWalk, removes compared legal followsRight leftWalk continues, continues⟩
+  apply SendContextWith.residual_subtype_when subsort right peer label sorts (admitted := fun _ => True)
+    functional progress ?_ context ?_ validSource
+  · intro leftTree leftPrunes rightTree rightPrunes
+    obtain ⟨p, q, followsLeft, followsRight, sub⟩ := typed _ (Prunes.select_head selected leftPrunes) _ rightPrunes
+    obtain ⟨leftTail, rfl, leftWalk⟩ := followsLeft.singleton_head Tree.observes_functional (Tree.head_graft _)
+    obtain ⟨matched, skipped, rightTail, rfl, compared, legal, continues⟩ := sub.invert_head subsort
+    exact ⟨matched, skipped, leftTail, rightTail, trivial, compared, legal, followsRight, leftWalk, continues⟩
+  · intro leftTree leftPrunes history state rejected valid
+    obtain ⟨root, prunes, cannot⟩ := blocking leftTree leftPrunes history state rejected valid
+    exact ⟨root, prunes, fun _ => cannot⟩
 
 /-- In particular, one may discard an earlier branch whose SI pruning
 cannot supply the selected output at all. -/

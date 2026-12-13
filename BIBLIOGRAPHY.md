@@ -267,6 +267,14 @@
   [Paper](https://doi.org/10.4230/LIPIcs.ITP.2024.13) ·
   [Coq theorem](https://github.com/ekiciburak/async-mpst-st/blob/66d52113bde90b4493b4ed3535d9c3f1e436968d/completeness/completeness.v#L18-L25) ·
   [Relation to the Lean counterexample](examples/AsyncPreciseness/NonregularOutput.md#effect-on-the-completeness-argument)
+- Burak Ekici and Nobuko Yoshida. **Formalising Asynchronous Session
+  Subtyping.** *ACM Transactions on Computational Logic* 27(3), article 18,
+  2026. Expands the Coq development. Definition 4.5 permits coinductive SO
+  and SI witnesses, and Corollary 5.2 identifies explicit refutation with
+  logical negation of the local subtype judgment.
+  [Publisher](https://doi.org/10.1145/3815176) ·
+  [Author manuscript](https://mrg.cs.ox.ac.uk/publications/formalising-asynhronous-session-subtyping/main.pdf) ·
+  [Coq artifact](https://doi.org/10.5281/zenodo.18268293)
 - Thien Udomsrirungruang and Nobuko Yoshida. **Top-Down or Bottom-Up? Complexity
   Analyses of Synchronous Multiparty Session Types.** *Proceedings of the ACM on
   Programming Languages* 9 (POPL), 2025, pp. 1040–1071. Definition 4.23 and the
@@ -275,6 +283,11 @@
   [Publisher](https://doi.org/10.1145/3704872) ·
   [Full version](https://arxiv.org/abs/2411.07452) ·
   [Graph projection](Mpst/Scoped/GraphProjection.lean)
+- Kai Pischke and Nobuko Yoshida. **Asynchronous Global Protocols, Precisely.**
+  *Components Operationally: Reversibility and System Engineering* (COORDINATION
+  2025), LNCS 16065, pp. 116–133. Extended abstract of the top-down
+  association results developed in the 2026 journal article.
+  [Author copy](https://mrg.cs.ox.ac.uk/publications/asynchronous-global-protocols-precisely/main.pdf)
 - Kai Pischke, Jake Masters, and Nobuko Yoshida. **Asynchronous Global
   Protocols, Precisely.** *Information and Computation* 312, article 105501,
   2026. Applies Ghilezan et al.'s local subtyping relation to a top-down
@@ -319,6 +332,7 @@
   [Lean send cancellation with continuation-sensitive branch exclusions](Mpst/Scoped/AsyncAssociationSendContext.lean) ·
   [Lean lifting of sender cancellation through visible ready choices](Mpst/Scoped/AsyncAssociationSendChoice.lean) ·
   [Lean lifting of sender cancellation through hidden ready choices](Mpst/Scoped/AsyncAssociationSendMerge.lean) ·
+  [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
   [Lean send correspondence from a finite cancellation and its rejection witnesses](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
   [Counterexample to completeness with branch-dependent payload sorts](examples/AsyncAssociation/PayloadBranching.md) ·

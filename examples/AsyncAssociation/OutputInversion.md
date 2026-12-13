@@ -55,6 +55,18 @@ theorem uses this incompatibility to prove subtyping after the send.
 [Checked example](SendContext.lean) ·
 [Continuation-sensitive cancellation](../../Mpst/Scoped/AsyncAssociationSendContext.lean)
 
+The recursive example also admits a bound of two on the length of the
+tested prefix, including `Result`. No match fits within one position.
+With two positions, `Exit` can precede `Result`, while taking `Again`
+leaves too little room for both. In general, a common bound across all
+SO/SI pruning pairs yields a finite cancellation, a subtype proof for
+the resulting sender endpoint, and residual association for the matched
+global send. Deriving that common bound from subtyping is an open task
+in the Lean development.
+[Checked example](SendContext.lean) ·
+[Bounded cancellation](../../Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
+[Send completeness from bounded matches](../../Mpst/Scoped/AsyncAssociationSendLifting.lean)
+
 ## Lifting branch decisions through a visible global choice
 
 Given cancellation witnesses for the retained branches and rejection

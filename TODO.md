@@ -330,9 +330,13 @@
 
 302. Bound the height of finite sender cancellations and preserve it across full merge. Lift a supplied cancellation through nested choices, pending messages, and unfolding. Prove residual association given its rejection witnesses and check a nested example.
 
+303. Construct finite sender cancellations from a common bound on selected-output matches for SO and SI prunings. Prove bounded branch rejection and residual association, and check a recursive example.
+
+304. Check the 2026 journal revisions against the 2025 top-down abstract and identify the theorem in the expanded Coq artifact.
+
 ## To do
 
-263. Derive finite output contexts with sufficient continuation-sensitive branch exclusions and lift them through global reduction and projection.
+263. Derive a common bound on selected-output matches from unrestricted asynchronous subtyping, or construct an alternative continuation-sensitive cancellation witness.
 264. Establish association completeness with idle extra entries and a variance-aware global semantics. Prove action comparison and residual association.
 265. Prove soundness of asynchronous association with the journal's existential matching global step.
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.

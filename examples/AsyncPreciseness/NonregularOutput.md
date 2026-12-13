@@ -117,6 +117,13 @@ coinductive SO and SI trees, so the Thue–Morse tree fits that theorem.
 [Coq theorem](https://github.com/ekiciburak/async-mpst-st/blob/66d52113bde90b4493b4ed3535d9c3f1e436968d/completeness/completeness.v#L18-L25) ·
 [Coq witness definition](https://github.com/ekiciburak/async-mpst-st/blob/66d52113bde90b4493b4ed3535d9c3f1e436968d/negations/nsubtyping.v#L12-L17)
 
+The `acm` branch is the expanded 2026 Coq artifact. Definition 4.5 and
+Corollary 5.2 of its companion article give the same witness scope and
+equivalence. The article leaves liveness preservation under subtyping
+and process subject reduction to future work.
+[Expanded Coq paper, §§4–5 and 7](https://mrg.cs.ox.ac.uk/publications/formalising-asynhronous-session-subtyping/main.pdf) ·
+[Archived Coq artifact](https://doi.org/10.5281/zenodo.18268293)
+
 ### The later top-down result
 
 Definition 5 in Pischke, Masters, and Yoshida's 2026 journal article
@@ -139,9 +146,16 @@ The 2026 paper builds on that revised bottom-up theory.
 [2023 TOCL article, §§2.3 and 7](https://doi.org/10.1145/3568422) ·
 [2026 journal article, §6](https://arxiv.org/html/2505.17676v4#S6)
 
-The journal adds a global runtime semantics that can represent in-flight
-messages and anticipated actions, and a coinductive full-merge projection
-that yields both an endpoint and its outgoing queue. Definition 21 uses
+Relative to the 2025 top-down extended abstract, the 2026 journal
+article reports corrections to the global transition semantics,
+full revised proofs, and new examples.
+[2025 extended abstract](https://mrg.cs.ox.ac.uk/publications/asynchronous-global-protocols-precisely/main.pdf) ·
+[2026 journal manuscript, §1.3](https://mrg.cs.ox.ac.uk/publications/asynchronous-global-protocols-precisely-journal/main.pdf#page=5)
+
+Relative to the original subtyping papers, the journal adds a global
+runtime semantics with in-flight messages and anticipated actions, and
+a coinductive full-merge projection that yields both an endpoint and
+its outgoing queue. Definition 21 uses
 subtyping to associate those projections with an optimised typing context.
 Theorem 11 asks for each context step to have a matching global step that
 preserves association. Theorem 12 asks for a step on each side when the
