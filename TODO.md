@@ -368,8 +368,10 @@
 
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling. Apply the result to journal tree projections and executable full projections, and check a two-send example.
 
+319. Prove safety and deadlock-freedom of asynchronously associated contexts by preserving association along finite runs. Check label and payload compatibility of a FIFO head at an exposed input.
+
 ## To do
 
-267. Transfer safety, deadlock-freedom, and fair liveness to associated contexts under asynchronous subtyping.
+267. Establish the associated-context properties under asynchronous subtyping. Prove the remaining fair-liveness transfer and combine it with the safety and deadlock-freedom results.
 312. Extend liveness transfer to variance-aware contexts and account for covariant payload subsorting in their initial FIFOs.
 268. Derive subject reduction, session fidelity, and liveness for enabled asynchronous top-down process typing. Verify representative journal examples.

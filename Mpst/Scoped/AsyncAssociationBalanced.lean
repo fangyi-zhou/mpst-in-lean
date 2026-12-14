@@ -448,6 +448,15 @@ theorem hasQueuedSender_unfold {depth : Nat} (role : Role) (body : Runtime (dept
     hasQueuedSender role body.unfold = hasQueuedSender role (.mu body) :=
   hasRole_unfold _ _ body
 
+/-- Unfolding leading recursion preserves the current participant set. -/
+theorem hasParticipant_exposes (role : Role) {before head : Runtime 0}
+    (exposed : Term.Exposes before head) : hasParticipant role head = hasParticipant role before := by
+  induction exposed with
+  | «end» | branch => rfl
+  | @unfold _ body _ ih =>
+    rw [ih, hasParticipant_split role body.unfold, hasActingParticipant_unfold, hasQueuedSender_unfold,
+      hasParticipant_split role (.mu body)]
+
 omit [DecidableEq Role] in
 private theorem hasRole_receive (ready pending : Channel Role → Bool)
     {depth : Nat} {event : Event Role Label SortName} {before after : Runtime depth}

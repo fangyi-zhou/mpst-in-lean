@@ -349,6 +349,7 @@
   [Lean queue and input liveness along structurally associated executions](Mpst/Scoped/AsyncAssociationLiveness.lean) ·
   [Lean preservation of structural subtyping across matched sends and receives](Mpst/Scoped/AsyncAssociationStructuralPreservation.lean) ·
   [Lean liveness of journal and executable full projections](Mpst/Scoped/AsyncAssociationProjectionLiveness.lean) ·
+  [Lean safety and deadlock-freedom of asynchronously associated contexts](Mpst/Scoped/AsyncAssociationContextProperties.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
   [Lean send correspondence from a finite cancellation and its rejection witnesses](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·

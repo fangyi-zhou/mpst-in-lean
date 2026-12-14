@@ -321,15 +321,7 @@ theorem ExecutionCorrespondence.fair_head_completed
   cases root with
   | «end» =>
     exfalso
-    have inactive {before head : R} (visible : Term.Exposes before head)
-        (ended : head = .end) : hasParticipant role before = false := by
-      induction visible with
-      | «end» => rfl
-      | branch => cases ended
-      | @unfold _ body _ ih =>
-        rw [hasParticipant_split, ← hasActingParticipant_unfold, ← hasQueuedSender_unfold, ← hasParticipant_split]
-        exact ih ended
-    exact Bool.noConfusion (present.symm.trans (inactive exposed rfl))
+    exact Bool.noConfusion (present.symm.trans (hasParticipant_exposes role exposed).symm)
   | readyActive | readyHidden => exact send exposed
   | pendingSender | pendingReceiver | pendingHidden => exact collect (Nat.le_refl _) exposed
 
