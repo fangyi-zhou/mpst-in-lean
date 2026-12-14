@@ -347,6 +347,7 @@
   [Lean waiting-message depth and FIFO head transfer](Mpst/Scoped/AsyncAssociationQueueProgress.lean) ·
   [Lean fair progress of structurally associated heads](Mpst/Scoped/AsyncAssociationHeadProgress.lean) ·
   [Lean queue and input liveness along structurally associated executions](Mpst/Scoped/AsyncAssociationLiveness.lean) ·
+  [Lean preservation of structural subtyping across receives and at nonsenders](Mpst/Scoped/AsyncAssociationStructuralPreservation.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
   [Lean send correspondence from a finite cancellation and its rejection witnesses](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·

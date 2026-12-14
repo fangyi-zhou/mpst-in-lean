@@ -22,6 +22,7 @@ import Mpst.Scoped.AsyncAssociationSendMerge
 import Mpst.Scoped.AsyncAssociationSend
 import Mpst.Scoped.AsyncAssociationSendProjection
 import Mpst.Scoped.AsyncAssociationLiveness
+import Mpst.Scoped.AsyncAssociationStructuralPreservation
 import Mpst.Scoped.AsyncAssociationSendOther
 import Mpst.Scoped.AsyncAssociationReceiverSend
 import Mpst.Scribble.ScopedDesugaring

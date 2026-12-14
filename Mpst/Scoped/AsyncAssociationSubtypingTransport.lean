@@ -205,6 +205,44 @@ theorem SyncSubSubsort.of_sync {left : Observe Role Label SortName A} {right : O
     obtain ⟨target, found, label, sorts, next⟩ := accepted alt present
     exact ⟨target, found, label, by rw [← sorts]; exact ListRelated.refl reflexive _, next⟩
 
+/-- Structural subtyping composes through a deterministic observer,
+using transitivity of ground subtyping in both variances. -/
+theorem SyncSubSubsort.trans {C : Type} {left : Observe Role Label SortName A}
+    {middle : Observe Role Label SortName B} {right : Observe Role Label SortName C}
+    (functional : middle.Functional) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    {a : A} {b : B} {c : C}
+    (first : SyncSubSubsort subsort left middle a b) (second : SyncSubSubsort subsort middle right b c) :
+    SyncSubSubsort subsort left right a c := by
+  let composed a c := ∃ b, SyncSubSubsort subsort left middle a b ∧ SyncSubSubsort subsort middle right b c
+  apply SyncSubSubsort.coinduct subsort left right composed ?_ a c ⟨b, first, second⟩
+  rintro source target ⟨between, first, second⟩
+  obtain ⟨_, _, atSource, atMiddle, firstHeads⟩ := first.heads
+  obtain ⟨_, _, atMiddle', atTarget, secondHeads⟩ := second.heads
+  rw [functional atMiddle' atMiddle] at secondHeads
+  refine ⟨_, _, atSource, atTarget, ?_⟩
+  cases firstHeads with
+  | «end» =>
+    cases secondHeads
+    exact .end
+  | send fromSource =>
+    cases secondHeads with
+    | send fromMiddle =>
+      apply SyncSubsortHead.send
+      intro alt present
+      obtain ⟨between, found, firstLabel, firstSorts, firstNext⟩ := fromSource alt present
+      obtain ⟨target, issued, secondLabel, secondSorts, secondNext⟩ := fromMiddle between found
+      exact ⟨target, issued, firstLabel.trans secondLabel,
+        ListRelated.trans (related := subsort) transitive firstSorts secondSorts, between.next, firstNext, secondNext⟩
+  | receive fromMiddle =>
+    cases secondHeads with
+    | receive fromTarget =>
+      apply SyncSubsortHead.receive
+      intro alt present
+      obtain ⟨between, found, firstLabel, firstSorts, secondNext⟩ := fromTarget alt present
+      obtain ⟨source, issued, secondLabel, secondSorts, firstNext⟩ := fromMiddle between found
+      exact ⟨source, issued, firstLabel.trans secondLabel,
+        ListRelated.trans (related := subsort) transitive firstSorts secondSorts, between.next, firstNext, secondNext⟩
+
 private structure InputTransport (left : Observe Role Label SortName A) (right : Observe Role Label SortName B) where
   source : A
   target : B

@@ -79,14 +79,18 @@ private theorem pending_head_step {event : Fifo} {before after : R} {channel : C
 
 variable [DecidableEq Label]
 
-/-- Every participating endpoint is a structural subtype of its projection.
-The queue comparison is supplied separately by asynchronous association. -/
+/-- The current endpoint is a structural subtype of its projection. -/
+def RoleStructurallyAssociated (global : R) (context : Context) (role : Fin n) : Prop :=
+  ∃ endpoint queue projected,
+    context.endpoint role = some endpoint ∧
+    Projects Tree.observes role global queue projected ∧
+    SyncSubSubsort subsort observe Tree.observes endpoint projected
+
+/-- All participating endpoints are structurally below their projections.
+Asynchronous association supplies the queue comparison separately. -/
 def StructurallyAssociated (global : R) (context : Context) : Prop :=
   ∀ role, hasParticipant role global = true →
-    ∃ endpoint queue projected,
-      context.endpoint role = some endpoint ∧
-      Projects Tree.observes role global queue projected ∧
-      SyncSubSubsort subsort observe Tree.observes endpoint projected
+    RoleStructurallyAssociated (subsort := subsort) (observe := observe) global context role
 
 omit [DecidableEq Label] in
 private theorem present_of_exposes {before head : R} {role : Fin n}

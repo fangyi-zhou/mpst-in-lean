@@ -1,3 +1,4 @@
+import Mpst.Scoped.AsyncAssociationHeadProgress
 import Mpst.Scoped.AsyncAssociation
 import Mpst.Scoped.CoinductiveGraphMerge
 import Mpst.Scoped.ControlRuntime
@@ -201,5 +202,17 @@ theorem associated_initial_projections {subsort : SortName → SortName → Prop
     rw [Tree.observes_functional right ended] at half
     cases half
     exact ⟨rfl, left⟩
+
+/-- Successful executable projections supply the structural association
+at the initial cut. -/
+theorem structurallyAssociated_initial_projections {subsort : SortName → SortName → Prop}
+    (reflexive : ∀ sort, subsort sort sort)
+    {protocol : Scoped.Global (Fin n) Label SortName 0} {endpoints : Endpoints n Label SortName}
+    (projected : ∀ role, Global.projectFull role protocol = some (endpoints role)) :
+    StructurallyAssociated (subsort := subsort) (observe := Local.observes) (initial protocol)
+      (fun role => some ([], endpoints role)) := by
+  intro role _
+  obtain ⟨tree, projection, same⟩ := Global.projectFull_initial_projects (projected role)
+  exact ⟨endpoints role, [], tree, rfl, projection, Local.Async.SyncSubSubsort.of_sync subsort reflexive same.half.sync⟩
 
 end Mpst.Scoped.Async.Association
