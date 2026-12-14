@@ -581,4 +581,18 @@ theorem projectFull_guarded {role : Role} {protocol : Scoped.Global Role Label S
       have same := Option.some.inj success
       exact same ▸ endpoint.reify_guarded endpoint.start
 
+/-- The selected graph's well-formed menus remain label-deterministic
+when reified into scoped syntax. -/
+theorem projectFull_distinctLabels {role : Role} {protocol : Scoped.Global Role Label SortName 0}
+    {type : Scoped.Local Role Label SortName 0} (success : projectFull role protocol = some type) :
+    type.distinctLabels := by
+  cases compiled : Control.compile protocol with
+  | error => simp [projectFull, compiled] at success
+  | ok graph =>
+    cases projected : graph.projectFull role with
+    | none => simp [projectFull, compiled, projected] at success
+    | some endpoint =>
+      have same : endpoint.reify endpoint.start = type := by simpa [projectFull, compiled, projected] using success
+      exact same ▸ endpoint.reify_distinct (Control.Graph.projectFull_frontier_bounds projected).1 endpoint.start
+
 end Mpst.Scoped.Global

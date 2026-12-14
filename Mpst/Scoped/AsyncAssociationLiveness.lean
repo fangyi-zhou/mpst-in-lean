@@ -1,8 +1,8 @@
-import Mpst.Scoped.AsyncAssociationHeadProgress
+import Mpst.Scoped.AsyncAssociationStructuralPreservation
 
 namespace Mpst.Scoped.Async.Association
 
-open Local (Observe)
+open Local (Alternative Observe)
 open Local.Async (Tree)
 
 variable {n : Nat} {Label SortName Endpoint : Type}
@@ -28,6 +28,12 @@ structure ContextExecutionLive (run : Cfsm.Execution (ContextStep subsort observ
     (run.states i).endpoint channel.receiver = some source →
     observe source (.choice .receive channel.sender first rest) →
     ∃ j, i ≤ j ∧ ∃ message : Msg, run.events j = some ⟨.receive, channel, message⟩
+
+/-- A context is live when every fair maximal execution from it
+satisfies both liveness obligations. -/
+def ContextLive (context : TypingContext n Label SortName Endpoint) : Prop :=
+  ∀ run : Cfsm.Execution (ContextStep subsort observe), run.states 0 = context →
+    run.Fair → ContextExecutionLive run
 
 /-- If all cuts retain structural association, fairness consumes the
 initially queued label on its channel. Each completed global head on
@@ -188,5 +194,29 @@ theorem ExecutionCorrespondence.live_of_structural
   ⟨fun _ _ _ _ _ queued => replay.fair_consumes_queued_head fair (transitive := transitive) structural queued,
     fun _ _ _ _ _ source waiting =>
       replay.fair_serves_exposed_input fair (transitive := transitive) functional structural source waiting⟩
+
+/-- A balanced context below its projections by structural subtyping
+is live. Each fair local run has a replay preserving that relation. -/
+theorem StructurallyAssociated.context_live
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    (functional : observe.Functional) {valid : Endpoint → Prop}
+    (progress : ∀ source, valid source → ∃ head, observe source head ∧
+      (head.alternatives.map Alternative.label).Nodup ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    {global : R} {context : TypingContext n Label SortName Endpoint} {queues : Cfsm.Queues n Msg}
+    (initial : ∀ {role source}, context.endpoint role = some source → valid source)
+    (structural : StructurallyAssociated (subsort := subsort) (observe := observe) global context)
+    (associated : AssociatedContext subsort observe Tree.observes global context)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (projection : QueueProjection global queues) :
+    ContextLive (subsort := subsort) (observe := observe) context := by
+  intro run starts fair
+  rw [← starts] at initial structural associated
+  obtain ⟨globalRun, _, structuralAt, replay, _⟩ :=
+    AssociatedContext.replay_execution_with reflexive transitive functional progress
+      (StructurallyAssociated (subsort := subsort) (observe := observe))
+      (fun ready associated structural moved distinct balanced fifo =>
+        structural.complete reflexive transitive functional progress ready associated moved distinct balanced fifo)
+      run initial associated distinct balanced projection structural
+  exact replay.live_of_structural fair (transitive := transitive) functional structuralAt
 
 end Mpst.Scoped.Async.Association

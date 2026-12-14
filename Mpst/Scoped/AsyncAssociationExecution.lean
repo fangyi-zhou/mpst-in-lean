@@ -42,28 +42,38 @@ variable [DecidableEq Label]
 variable {subsort : SortName → SortName → Prop}
 variable {observe : Observe (Fin n) Label SortName Endpoint}
 
-private structure ReplayCut (context : Context) where
+private structure ReplayCut (invariant : R → Context → Prop) (context : Context) where
   state : R
   fifo : Fifos
   projected : QueueProjection state fifo
   associated : AssociatedContext subsort observe Tree.observes state context
   distinct : state.distinctLabels
   balanced : BalancedWith (PayloadSubsort subsort) state
+  holds : invariant state context
 
-/-- Any maximal context execution replays as one maximal global
-execution, with association and queue projection at every cut.
-A stopped local slot is also stopped in the global semantics. -/
-theorem AssociatedContext.replay_execution
+/-- Replay a maximal context execution while carrying a relation
+preserved by the chosen matching steps. -/
+theorem AssociatedContext.replay_execution_with
     (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
     (functional : observe.Functional) {valid : Endpoint → Prop}
     (progress : ∀ source, valid source → ∃ head, observe source head ∧
       (head.alternatives.map Alternative.label).Nodup ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    (invariant : R → Context → Prop)
+    (matchStep : ∀ {global : R} {before after : Context} {event : Fifo} {queues : Fifos},
+      (∀ {role source}, before.endpoint role = some source → valid source) →
+      AssociatedContext subsort observe Tree.observes global before →
+      invariant global before → ContextStep subsort observe event before after →
+      global.distinctLabels → BalancedWith (PayloadSubsort subsort) global → QueueProjection global queues →
+      ∃ globalEvent next, SubsortedStep subsort globalEvent global next ∧
+        EventSubtype subsort event globalEvent.toCfsm ∧
+        AssociatedContext subsort observe Tree.observes next after ∧ invariant next after)
     {global : R} {queues : Fifos} (localRun : Cfsm.Execution (ContextStep subsort observe))
     (initial : ∀ {role source}, (localRun.states 0).endpoint role = some source → valid source)
     (associated : AssociatedContext subsort observe Tree.observes global (localRun.states 0))
     (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
-    (projection : QueueProjection global queues) :
+    (projection : QueueProjection global queues) (atStart : invariant global (localRun.states 0)) :
     ∃ globalRun, globalRun.states 0 = global ∧
+      (∀ i, invariant (globalRun.states i) (localRun.states i)) ∧
       ∃ replay : ExecutionCorrespondence subsort observe localRun globalRun, replay.queues 0 = queues := by
   classical
   have observeValid (source : Endpoint) (holds : valid source) :
@@ -83,7 +93,7 @@ theorem AssociatedContext.replay_execution
       | some event =>
         have moved := Cfsm.Execution.event_step emits
         exact fun {_ _} present => moved.valid_endpoints functional observeValid previous present
-  let Cut (i : Nat) := ReplayCut (subsort := subsort) (observe := observe) (localRun.states i)
+  let Cut (i : Nat) := ReplayCut (subsort := subsort) (observe := observe) invariant (localRun.states i)
   let Aligned (i : Nat) (now : Cut i) (next : Cut (i + 1) × Option Fifo) : Prop :=
     Cfsm.ExecutionStep (GlobalFifoStep subsort) next.2 now.state next.1.state ∧
     Option.Rel (EventSubtype subsort) (localRun.events i) next.2 ∧ FifoChanges next.2 now.fifo next.1.fifo
@@ -94,31 +104,63 @@ theorem AssociatedContext.replay_execution
       rw [emits] at stopped
       have stillAssociated : AssociatedContext subsort observe Tree.observes now.state (localRun.states (i + 1)) :=
         stopped.1.symm ▸ now.associated
-      let next : Cut (i + 1) := ⟨now.state, now.fifo, now.projected, stillAssociated, now.distinct, now.balanced⟩
+      let next : Cut (i + 1) :=
+        ⟨now.state, now.fifo, now.projected, stillAssociated, now.distinct, now.balanced, stopped.1.symm ▸ now.holds⟩
       refine ⟨(next, none), ⟨rfl, ?_⟩, emits.symm ▸ .none, rfl⟩
       intro event after moved
       obtain ⟨action, residual, step⟩ := now.associated.has_step reflexive transitive functional observeValid
         (validAt i) moved now.balanced now.projected
       exact stopped.2 action residual step
     | some localEvent =>
-      obtain ⟨event, residual, moved, compared, stillAssociated⟩ := now.associated.complete
-        reflexive transitive functional progress (validAt i) (Cfsm.Execution.event_step emits)
+      obtain ⟨event, residual, moved, compared, stillAssociated, holds⟩ :=
+        matchStep (validAt i) now.associated now.holds (Cfsm.Execution.event_step emits)
         now.distinct now.balanced now.projected
       obtain ⟨nextFifo, queued, projects⟩ := step_projects_queues moved now.projected
       let next : Cut (i + 1) :=
-        ⟨residual, nextFifo, projects, stillAssociated, moved.preserves_distinctLabels now.distinct, BalancedWith.step now.balanced moved⟩
+        ⟨residual, nextFifo, projects, stillAssociated, moved.preserves_distinctLabels now.distinct,
+          BalancedWith.step now.balanced moved, holds⟩
       exact ⟨(next, some event.toCfsm), by simpa only [Cfsm.ExecutionStep, GlobalFifoStep, Event.ofCfsm_toCfsm] using moved,
         emits.symm ▸ .some compared, queued⟩
   let cuts : (i : Nat) → Cut i :=
-    Nat.rec ⟨global, queues, projection, associated, distinct, balanced⟩
+    Nat.rec ⟨global, queues, projection, associated, distinct, balanced, atStart⟩
       (fun i cut => (advance i cut).choose.1)
   let steps (i : Nat) := (advance i (cuts i)).choose
   have comparisons (i : Nat) : Aligned i (cuts i) (steps i) := (advance i (cuts i)).choose_spec
   let globalRun : Cfsm.Execution (GlobalFifoStep subsort) :=
     ⟨fun i => (cuts i).state, fun i => (steps i).2, fun i => (comparisons i).1⟩
-  exact ⟨globalRun, rfl,
+  exact ⟨globalRun, rfl, fun i => (cuts i).holds,
     ⟨fun i => (cuts i).fifo, fun i => (cuts i).projected, fun i => (cuts i).associated,
       fun i => (cuts i).distinct, fun i => (cuts i).balanced, fun i => (comparisons i).2.1, fun i => (comparisons i).2.2⟩, rfl⟩
+
+/-- Any maximal context execution replays as one maximal global
+execution, with association and queue projection at every cut.
+A stopped local slot is also stopped in the global semantics. -/
+theorem AssociatedContext.replay_execution
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    (functional : observe.Functional) {valid : Endpoint → Prop}
+    (progress : ∀ source, valid source → ∃ head, observe source head ∧
+      (head.alternatives.map Alternative.label).Nodup ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    {global : R} {queues : Fifos} (localRun : Cfsm.Execution (ContextStep subsort observe))
+    (initial : ∀ {role source}, (localRun.states 0).endpoint role = some source → valid source)
+    (associated : AssociatedContext subsort observe Tree.observes global (localRun.states 0))
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (projection : QueueProjection global queues) :
+    ∃ globalRun, globalRun.states 0 = global ∧
+      ∃ replay : ExecutionCorrespondence subsort observe localRun globalRun, replay.queues 0 = queues := by
+  have choose {source : R} {before after : Context} {event : Fifo} {queues : Fifos}
+      (ready : ∀ {role state}, before.endpoint role = some state → valid state)
+      (related : AssociatedContext subsort observe Tree.observes source before) (_ : True)
+      (step : ContextStep subsort observe event before after) (distinct : source.distinctLabels)
+      (balanced : BalancedWith (PayloadSubsort subsort) source) (fifo : QueueProjection source queues) :
+      ∃ globalEvent next, SubsortedStep subsort globalEvent source next ∧
+        EventSubtype subsort event globalEvent.toCfsm ∧
+        AssociatedContext subsort observe Tree.observes next after ∧ True := by
+    obtain ⟨globalEvent, next, matched, compared, relatedAfter⟩ :=
+      related.complete reflexive transitive functional progress ready step distinct balanced fifo
+    exact ⟨globalEvent, next, matched, compared, relatedAfter, trivial⟩
+  obtain ⟨globalRun, starts, _, replay⟩ := AssociatedContext.replay_execution_with reflexive transitive functional progress
+    (fun _ _ => True) choose localRun initial associated distinct balanced projection trivial
+  exact ⟨globalRun, starts, replay⟩
 
 /-- A global event in the replay is at the same slot as its comparable
 context event. -/

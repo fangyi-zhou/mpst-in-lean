@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationInitial
+import Mpst.Scoped.AsyncAssociationProjectionLiveness
 import Mpst.Scoped.AsyncAssociationReceiveProjection
 
 namespace Mpst.Examples.AsyncAssociation
@@ -71,5 +71,22 @@ example : ∃ endpoints : Scoped.Async.Endpoints 4 String Unit,
   have computed (role : Fin 4) := Option.isSome_iff_exists.mp (succeeds role)
   exact ⟨fun role => (computed role).choose, fun role => (computed role).choose_spec,
     associated_initial_projections (fun _ => rfl) (fun role => (computed role).choose_spec)⟩
+
+private def twoSends : Scoped.Global (Fin 3) String Unit 0 :=
+  .branch control "Control" [] (.branch data "Data" [] .end .nil) .nil
+
+/-- The fair-liveness theorem applies to computed projections, including
+the sender that can enqueue both messages before either receive. -/
+example : ∃ endpoints : Scoped.Async.Endpoints 3 String Unit,
+    (∀ role, Global.projectFull role twoSends = some (endpoints role)) ∧
+    ContextLive (subsort := Eq) (observe := Local.observes) (fun role => some ([], endpoints role)) := by
+  have succeeds : ∀ role, (Global.projectFull role twoSends).isSome := by native_decide
+  have computed (role : Fin 3) := Option.isSome_iff_exists.mp (succeeds role)
+  have finite : FiniteRuntime (Scoped.Async.initial twoSends) := .ready (.ready .end .nil) .nil
+  have wellFormed : RuntimeWellFormedWith (PayloadSubsort Eq) (Scoped.Async.initial twoSends) :=
+    ⟨by decide, by decide, balancedPlusWith_initial_iff.mpr finite.balancedWith⟩
+  exact ⟨fun role => (computed role).choose, fun role => (computed role).choose_spec,
+    initial_projections_live (fun _ => rfl) (fun first second => first.trans second) wellFormed
+      (fun role => (computed role).choose_spec)⟩
 
 end Mpst.Examples.AsyncAssociation
