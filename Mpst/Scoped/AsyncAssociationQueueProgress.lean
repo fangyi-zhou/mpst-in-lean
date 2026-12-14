@@ -64,18 +64,18 @@ theorem ExecutionCorrespondence.message_depth_of_queued
   have counted := count_of_channelProjection (tracked := scopedChannel channel) (replay.projected i channel)
   exact messageDepth_of_positive_count _ _ (by omega) counted
 
-/-- The depth of a waiting message cannot grow during any segment of
-the associated run that does not receive on its channel. -/
-theorem ExecutionCorrespondence.message_depth_segment
-    (replay : ExecutionCorrespondence subsort observe localRun globalRun)
-    (channel : Cfsm.Channel n) {start stop : Nat} (ordered : start ≤ stop)
-    (unreceived : ∀ i, start ≤ i → i < stop →
-      ∀ action, localRun.events i = some action → action.direction = .receive → action.channel ≠ channel) :
-    DepthLe (messageDepth (scopedChannel channel) (globalRun.states stop))
-      (messageDepth (scopedChannel channel) (globalRun.states start)) := by
+omit [DecidableEq Label] in
+/-- A rank that cannot increase at each step of an execution segment
+cannot increase over the entire segment. -/
+theorem globalDepth_segment (depth : R → Option Nat) (allowed : Fifo → Prop)
+    (bounds : ∀ {action before after}, GlobalFifoStep subsort action before after →
+      allowed action → DepthLe (depth after) (depth before))
+    {start stop : Nat} (ordered : start ≤ stop)
+    (events : ∀ i, start ≤ i → i < stop →
+      ∀ action, globalRun.events i = some action → allowed action) :
+    DepthLe (depth (globalRun.states stop)) (depth (globalRun.states start)) := by
   have remains (offset : Nat) (inside : start + offset ≤ stop) :
-      DepthLe (messageDepth (scopedChannel channel) (globalRun.states (start + offset)))
-        (messageDepth (scopedChannel channel) (globalRun.states start)) := by
+      DepthLe (depth (globalRun.states (start + offset))) (depth (globalRun.states start)) := by
     induction offset with
     | zero => exact DepthLe.refl _
     | succ offset ih =>
@@ -88,22 +88,32 @@ theorem ExecutionCorrespondence.message_depth_segment
         exact moves.1.symm ▸ earlier
       | some action =>
         rw [emitted] at moves
-        have permitted : action.direction = .send ∨ Global.channel (Event.ofCfsm action).communication ≠ scopedChannel channel := by
-          cases direction : action.direction with
-          | send => exact .inl rfl
-          | receive =>
-            right
-            intro same
-            have onChannel : action.channel = channel :=
-              congrArg fifoChannel same
-            obtain ⟨actual, fired, compared⟩ := replay.local_event emitted
-            exact unreceived _ (Nat.le_add_right _ _) before actual fired
-              (compared.1.trans direction) (compared.2.1.trans onChannel)
-        have advances : DepthLe (messageDepth (scopedChannel channel) (globalRun.states (start + offset + 1)))
-            (messageDepth (scopedChannel channel) (globalRun.states (start + offset))) :=
-          fun _ defined => messageDepth_step (show GlobalFifoStep subsort action _ _ from moves) permitted defined
-        exact advances.trans earlier
+        exact (bounds moves (events _ (Nat.le_add_right _ _) before action emitted)).trans earlier
   simpa only [Nat.add_sub_of_le ordered] using remains (stop - start) (by omega)
+
+/-- The depth of a waiting message cannot grow during any segment of
+the associated run that does not receive on its channel. -/
+theorem ExecutionCorrespondence.message_depth_segment
+    (replay : ExecutionCorrespondence subsort observe localRun globalRun)
+    (channel : Cfsm.Channel n) {start stop : Nat} (ordered : start ≤ stop)
+    (unreceived : ∀ i, start ≤ i → i < stop →
+      ∀ action, localRun.events i = some action → action.direction = .receive → action.channel ≠ channel) :
+    DepthLe (messageDepth (scopedChannel channel) (globalRun.states stop))
+      (messageDepth (scopedChannel channel) (globalRun.states start)) := by
+  let allowed (action : Fifo) := action.direction = .send ∨
+    Global.channel (Event.ofCfsm action).communication ≠ scopedChannel channel
+  apply globalDepth_segment (messageDepth (scopedChannel channel)) (allowed := allowed) (bounds := fun step permitted _ defined =>
+    messageDepth_step step permitted defined) ordered
+  intro i fromStart before action emitted
+  cases direction : action.direction with
+  | send => exact .inl direction
+  | receive =>
+    right
+    intro same
+    have onChannel : action.channel = channel := congrArg fifoChannel same
+    obtain ⟨actual, fired, compared⟩ := replay.local_event emitted
+    exact unreceived i fromStart before actual fired
+      (compared.1.trans direction) (compared.2.1.trans onChannel)
 
 /-- If the replay eventually receives on a queued channel, the local
 execution receives the head label there, with its accepted payload. -/
