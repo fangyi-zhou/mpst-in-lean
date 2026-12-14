@@ -362,11 +362,12 @@
 
 317. Preserve structural subtyping at the endpoint that takes a matched receive. Combine all roles to preserve structural association for a matched receive.
 
+318. Match structurally associated sends by cancelling the head of the sender projection. Preserve structural and asynchronous association in the resulting context after either kind of step.
+
 ## To do
 
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
 314. Preserve structural association when replaying steps from projected contexts.
-318. Preserve structural subtyping at the sender of a matched send, choosing a structural replay where necessary.
 267. Transfer safety, deadlock-freedom, and fair liveness to associated contexts under asynchronous subtyping.
 312. Extend liveness transfer to variance-aware contexts and account for covariant payload subsorting in their initial FIFOs.
 268. Derive subject reduction, session fidelity, and liveness for enabled asynchronous top-down process typing. Verify representative journal examples.

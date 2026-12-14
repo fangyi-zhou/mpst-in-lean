@@ -162,4 +162,136 @@ theorem StructurallyAssociated.send_receiver
   exact ⟨entry, queue, updated, same.trans found, projectedAfter,
     typedAfter.trans subsort Tree.observes_functional transitive wider⟩
 
+/-- A structurally associated sender matches the local send at the
+head of its projected endpoint. Lifting that cancellation gives a
+global step preserving both structural and asynchronous association. -/
+theorem StructurallyAssociated.send_complete
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    (functional : observe.Functional) {valid : Endpoint → Prop}
+    (progress : ∀ source, valid source → ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    {global : R} {context residual : Context} {message : Communication (Fin n) Label SortName}
+    {queues : Cfsm.Queues n (Label × List SortName)}
+    (initial : ∀ {role source}, context.endpoint role = some source → valid source)
+    (structural : StructurallyAssociated (subsort := subsort) (observe := observe) global context)
+    (associated : AssociatedContext subsort observe Tree.observes global context)
+    (moved : ContextStep subsort observe (Event.mk .send message).toCfsm context residual)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (fifo : QueueProjection global queues) :
+    ∃ after, SubsortedStep subsort ⟨.send, message⟩ global after ∧
+      StructurallyAssociated (subsort := subsort) (observe := observe) after residual ∧
+      AssociatedContext subsort observe Tree.observes after residual := by
+  let event := (Event.mk .send message).toCfsm
+  have present : hasParticipant message.sender global = true :=
+    IdleOutside.subject_participates subsort observe functional associated.idleOutside moved
+  obtain ⟨source, queue, tree, found, projection, typed⟩ := structural message.sender present
+  obtain ⟨current, next, prior, afterStep, head, seen, chosen⟩ := moved.endpoints
+  change context.endpoint message.sender = some current at prior
+  change residual.endpoint message.sender = some next at afterStep
+  change Local.Head.Step .send message.receiver message.label message.payloads head next at chosen
+  obtain rfl := Option.some.inj (prior.symm.trans found)
+  obtain ⟨_, _, atSource, atTree, heads⟩ := typed.heads
+  rw [functional seen atSource] at chosen
+  have labels := projection.distinct_labels (ListRelated.refl reflexive) distinct balanced
+  have nextValid := moved.valid_endpoints functional progress initial afterStep
+  have afterPrunes {role : Fin n} {entry : ContextEntry n Label SortName Endpoint}
+      (present : residual role = some entry) : ∃ tree, Local.Async.Prunes .send observe entry.2 tree :=
+    Local.Async.Prunes.exists_of_progress progress .send
+      (moved.valid_endpoints functional progress initial (role := role)
+        (by simp [TypingContext.endpoint, present]))
+  cases heads with
+  | «end» | receive _ => cases chosen
+  | send included =>
+    cases chosen with
+    | choose selected =>
+      obtain ⟨alt, offered, sameLabel, payload, continuation⟩ := included _ selected
+      obtain ⟨unique, validChildren⟩ := labels.heads atTree
+      have cut : Local.Async.SendContextWith subsort Tree.observes message.receiver message.label message.payloads
+          (fun _ _ => False) [] tree alt.next :=
+        .send atTree unique offered sameLabel.symm payload
+      obtain ⟨after, updated, step, projectedAfter, _, widened⟩ :=
+        projection.send_of_cancellation reflexive cut (validChildren alt offered) distinct balanced (fifo event.channel)
+      have structuralNext := continuation.trans subsort Tree.observes_functional transitive
+        (SyncSubSubsort.of_sync subsort reflexive widened.sync)
+      have sender : RoleStructurallyAssociated (subsort := subsort) (observe := observe) after residual message.sender :=
+        ⟨next, _, updated, afterStep, projectedAfter, structuralNext⟩
+      have structuralAfter : StructurallyAssociated (subsort := subsort) (observe := observe) after residual := by
+        intro role remaining
+        by_cases isSender : role = message.sender
+        · subst role
+          exact sender
+        · by_cases isReceiver : role = message.receiver
+          · subst role
+            exact structural.send_receiver reflexive transitive moved step distinct balanced fifo remaining
+          · exact structural.send_bystander reflexive transitive moved
+              (by simpa only [GlobalFifoStep, Event.ofCfsm_toCfsm] using step) distinct balanced rfl
+              isSender isReceiver remaining
+      obtain ⟨entry, originalQueue, _, atEntry, originalProjection, queueSubtype, _⟩ :=
+        associated.associated message.sender present
+      have sameQueues : QueueCongruent queue originalQueue := by
+        apply (queueCongruent_iff_messagesFor_eq _ _).mpr
+        intro recipient
+        by_cases self : recipient = message.sender
+        · subst recipient
+          rw [projection.no_self_messages (fifo event.channel), originalProjection.no_self_messages (fifo event.channel)]
+        · let channel : Cfsm.Channel n := ⟨message.sender, recipient, Ne.symm self⟩
+          exact (projection.agrees_on_channel (fifo channel)).trans
+            (originalProjection.agrees_on_channel (fifo channel)).symm
+      have sameEndpoint := (Local.HalfSub.refl progress nextValid).sync.async functional functional
+      have asyncNext := (Local.Async.AsyncSubSubsort.of_existing subsort reflexive sameEndpoint).transport_right
+        subsort Tree.observes_functional transitive structuralNext
+      have senderAfter := RoleAssociated.of_send reflexive moved atEntry afterStep
+        (queueSubtype.congr subsort .refl sameQueues) projectedAfter .refl asyncNext
+      exact ⟨after, step, structuralAfter,
+        associated.send_preserves_of_sender reflexive transitive moved step distinct balanced fifo afterPrunes senderAfter⟩
+
+/-- A context step from a structurally associated cut has a global
+match preserving both endpoint relations. -/
+theorem StructurallyAssociated.complete
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    (functional : observe.Functional) {valid : Endpoint → Prop}
+    (progress : ∀ source, valid source → ∃ head, observe source head ∧
+      (head.alternatives.map Local.Alternative.label).Nodup ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    {global : R} {context residual : Context} {event : Fifo}
+    {queues : Cfsm.Queues n (Label × List SortName)}
+    (initial : ∀ {role source}, context.endpoint role = some source → valid source)
+    (structural : StructurallyAssociated (subsort := subsort) (observe := observe) global context)
+    (associated : AssociatedContext subsort observe Tree.observes global context)
+    (moved : ContextStep subsort observe event context residual)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (fifo : QueueProjection global queues) :
+    ∃ globalEvent after, SubsortedStep subsort globalEvent global after ∧
+      EventSubtype subsort event globalEvent.toCfsm ∧
+      AssociatedContext subsort observe Tree.observes after residual ∧
+      StructurallyAssociated (subsort := subsort) (observe := observe) after residual := by
+  cases direction : event.direction with
+  | receive =>
+    obtain ⟨globalEvent, after, step, compared, associatedAfter⟩ :=
+      associated.receive_complete functional progress initial moved direction fifo distinct
+    have unique {role source head} (present : context.endpoint role = some source) (seen : observe source head) :
+        (head.alternatives.map Local.Alternative.label).Nodup := by
+      obtain ⟨_, observed, labels, _⟩ := progress source (initial present)
+      exact functional observed seen ▸ labels
+    have receives : globalEvent.toCfsm.direction = .receive := compared.1.symm.trans direction
+    have globalStep : GlobalFifoStep subsort globalEvent.toCfsm global after := by
+      simpa only [GlobalFifoStep, Event.ofCfsm_toCfsm] using step
+    exact ⟨globalEvent, after, step, compared, associatedAfter,
+      structural.receive functional unique moved globalStep compared receives distinct fifo⟩
+  | send =>
+    let globalEvent := Event.mk .send (Event.ofCfsm event).communication
+    have same : globalEvent.toCfsm = event := by
+      cases event with
+      | mk direction channel message =>
+        cases direction
+        · rfl
+    have observes (source : Endpoint) (holds : valid source) :
+        ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
+      obtain ⟨head, seen, _, children⟩ := progress source holds
+      exact ⟨head, seen, children⟩
+    obtain ⟨after, step, structuralAfter, associatedAfter⟩ :=
+      structural.send_complete reflexive transitive functional observes initial associated
+        (same.symm ▸ moved) distinct balanced fifo
+    refine ⟨globalEvent, after, step, ?_, associatedAfter, structuralAfter⟩
+    rw [same]
+    exact ⟨rfl, rfl, rfl, by rw [direction]; exact ListRelated.refl reflexive _⟩
+
 end Mpst.Scoped.Async.Association
