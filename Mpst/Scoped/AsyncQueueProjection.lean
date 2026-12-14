@@ -131,6 +131,16 @@ mutual
       .cons (initial_projects_channel tracked next) (initialAlternatives_project_channel tracked rest)
 end
 
+/-- Exposing leading recursion preserves the projected FIFO. -/
+theorem ChannelProjection.expose {global head : G} {tracked : Cfsm.Channel n} {messages : Messages Label SortName}
+    (fifo : ChannelProjection tracked global messages) (exposed : Term.Exposes global head) :
+    ChannelProjection tracked head messages := by
+  induction exposed generalizing messages with
+  | «end» | branch => exact fifo
+  | unfold _ ih =>
+    cases fifo with
+    | mu source => exact ih (initial_unfold source ▸ initial_projects_channel tracked source.unfold)
+
 def QueueProjection (state : G) (queues : Cfsm.Queues n (Label × List SortName)) : Prop :=
   ∀ channel, ChannelProjection channel state (queues channel)
 

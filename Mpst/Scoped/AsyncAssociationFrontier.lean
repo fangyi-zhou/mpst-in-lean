@@ -125,7 +125,7 @@ theorem PendingFrontier.sender_participates {global tip : R} {entries : List Com
     · simp [Global.channel]
     · exact Bool.or_eq_true_iff.mpr (.inr (ih later))
 
-private theorem of_exposed_participant {role : Fin n} {before head : R}
+theorem Participates.of_exposes {role : Fin n} {before head : R}
     (exposed : Term.Exposes before head) (present : Participates role head) : Participates role before := by
   induction exposed with
   | «end» | branch => exact present
@@ -134,7 +134,7 @@ private theorem of_exposed_participant {role : Fin n} {before head : R}
 theorem PendingFrontier.lift_tip_participant {global tip : R} {entries : List Communication} {role : Fin n}
     (leading : PendingFrontier global entries tip) (present : Participates role tip) : Participates role global := by
   induction leading with
-  | «end» exposed | ready exposed => exact of_exposed_participant exposed present
+  | «end» exposed | ready exposed => exact Participates.of_exposes exposed present
   | pending _ ih => exact .underPending .here (ih present)
 
 theorem PendingFrontier.receiver_participates {global tip : R} {entries : List Communication}
@@ -188,8 +188,8 @@ theorem PendingFrontier.exists_of_step [DecidableEq Label]
   obtain ⟨phase, _, _, _, _, exposed⟩ := moved.exposes_branch
   have someRole : ∃ role, Participates role global := by
     cases phase with
-    | ready channel => exact ⟨channel.receiver, of_exposed_participant exposed (.ready (.inr rfl))⟩
-    | pending channel _ => exact ⟨channel.receiver, of_exposed_participant exposed (.pending rfl)⟩
+    | ready channel => exact ⟨channel.receiver, Participates.of_exposes exposed (.ready (.inr rfl))⟩
+    | pending channel _ => exact ⟨channel.receiver, Participates.of_exposes exposed (.pending rfl)⟩
   obtain ⟨role, acts⟩ := someRole
   have present : hasParticipant role global = true := by
     rw [hasParticipant_split, hasActingParticipant_of_participates acts]

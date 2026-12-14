@@ -113,16 +113,6 @@ private theorem send_visible_to_candidate {message : Communication (Fin n) Label
         | receive => exact .receive backward
 
 omit [DecidableEq Label] in
-private theorem fifo_at_exposed_head {global head : R} {tracked : Cfsm.Channel n} {messages : List (Label × List SortName)}
-    (exposed : Term.Exposes global head) (fifo : ChannelProjection tracked global messages) :
-    ChannelProjection tracked head messages := by
-  induction exposed generalizing messages with
-  | «end» | branch => exact fifo
-  | unfold _ ih =>
-    cases fifo with
-    | mu source => exact ih (initial_unfold source ▸ initial_projects_channel tracked source.unfold)
-
-omit [DecidableEq Label] in
 private theorem pending_fifos {tracked : Cfsm.Channel n} {channel : Channel (Fin n)}
     {label : Label} {sorts : List SortName} {next : R} {messages : List (Label × List SortName)}
     (fifo : ChannelProjection tracked (.branch (.pending channel 0) label sorts next .nil) messages) :
@@ -198,7 +188,7 @@ theorem Projects.send_of_cancellation_within
         intro global queue endpoint candidate history canReject messages defined projected cut valid distinct balanced fifo
         obtain ⟨_, _, head, exposed, view⟩ := projected.heads
         obtain ⟨_, headDepth, bounded⟩ := participantDepth_exposes message.sender exposed depth defined
-        have headFifo := fifo_at_exposed_head exposed fifo
+        have headFifo := fifo.expose exposed
         have headDistinct := exposed.distinctLabels distinct
         have visibleChild {prior : Nat} (small : prior < height) {child : R} {queue : Q} {localType target : T}
             {trace : List Act} {deny : List Act → T → Prop} {messages}

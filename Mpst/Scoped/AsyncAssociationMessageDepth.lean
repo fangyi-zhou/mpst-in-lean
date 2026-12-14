@@ -71,6 +71,27 @@ mutual
     | _, _, index + 1, .cons _ _ _ rest, sigma => messageDepthAt_substitute tracked index rest sigma
 end
 
+/-- Unfolding leading recursion does not increase a defined message depth. -/
+theorem messageDepth_exposes (tracked : Channel Role) {before head : Runtime 0}
+    (exposed : Term.Exposes before head) : DepthLe (messageDepth tracked head) (messageDepth tracked before) := by
+  induction exposed with
+  | «end» | branch => exact DepthLe.refl _
+  | @unfold _ body _ ih =>
+    refine ih.trans ?_
+    simpa only [messageDepth, Term.unfold] using
+      messageDepth_substitute tracked body (Fin.cases (.mu body) Term.var)
+
+/-- Consuming the head on another channel strictly reduces a defined
+message depth. -/
+theorem messageDepth_pending_child {depth bound : Nat} {tracked channel : Channel Role}
+    {label : Label} {sorts : List SortName} {next : Runtime depth}
+    (other : tracked ≠ channel)
+    (defined : messageDepth tracked (.branch (.pending channel 0) label sorts next .nil) = some bound) :
+    ∃ amount, messageDepth tracked next = some amount ∧ amount < bound := by
+  simp only [messageDepth, ite_eq_right other, Option.map_eq_some_iff] at defined
+  obtain ⟨depth, found, rfl⟩ := defined
+  exact ⟨depth, found, Nat.lt_succ_self _⟩
+
 private theorem messageDepth_menu_at {depth index : Nat} (tracked : Channel Role)
     {label : Label} {sorts : List SortName} {next : Runtime depth} {rest : Menu depth}
     (selected : At label sorts next index rest) : DepthLe (messageDepth tracked next) (maxMessageDepth tracked rest) := by

@@ -354,9 +354,13 @@
 
 311. Compare the queue hypotheses of TOCL Lemma 4.10 and journal Lemma 24. Record the extra liveness transfer needed for covariant queue payloads.
 
+313. Prove that structural association enables the global head and that fairness eventually completes it. Derive consumption of queued head labels when structural association holds at every cut.
+
 ## To do
 
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
+314. Preserve structural association when replaying steps from projected contexts.
+315. Prove that exposed inputs are served under fairness when structural association holds at every cut.
 267. Transfer safety, deadlock-freedom, and fair liveness to associated contexts under asynchronous subtyping.
 312. Extend liveness transfer to variance-aware contexts and account for covariant payload subsorting in their initial FIFOs.
 268. Derive subject reduction, session fidelity, and liveness for enabled asynchronous top-down process typing. Verify representative journal examples.

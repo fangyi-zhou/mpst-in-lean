@@ -74,6 +74,16 @@ theorem StepWith.of_exposes {event : Action} {before head after : Runtime}
   | «end» | branch => exact moved
   | unfold _ ih => exact .unfold (ih moved)
 
+theorem StepWith.at_exposed {accepts : List SortName → List SortName → Prop}
+    {event : Action} {before head after : Runtime}
+    (moved : StepWith accepts event before after) (exposed : Term.Exposes before head) :
+    StepWith accepts event head after := by
+  induction exposed with
+  | «end» | branch => exact moved
+  | unfold _ ih =>
+    cases moved with
+    | unfold moved => exact ih moved
+
 theorem StepWith.mono {checks : List SortName → List SortName → Prop} {event : Action} {before after : Runtime}
     (moved : StepWith accepts event before after) (included : ∀ {actual declared}, accepts actual declared → checks actual declared) :
     StepWith checks event before after := by

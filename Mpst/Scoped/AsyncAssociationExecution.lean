@@ -134,6 +134,20 @@ theorem ExecutionCorrespondence.local_event
   cases pair with
   | some comparison => exact ⟨_, rfl, comparison⟩
 
+/-- Each context event is matched by a comparable global event in
+the same execution slot. -/
+theorem ExecutionCorrespondence.global_event
+    {localRun : Cfsm.Execution (ContextStep subsort observe)}
+    {globalRun : Cfsm.Execution (GlobalFifoStep subsort)}
+    (replay : ExecutionCorrespondence subsort observe localRun globalRun)
+    {i : Nat} {event : Fifo} (emitted : localRun.events i = some event) :
+    ∃ actual, globalRun.events i = some actual ∧ EventSubtype subsort event actual := by
+  have pair := replay.comparable i
+  rw [emitted] at pair
+  generalize fires : globalRun.events i = observed at pair
+  cases pair with
+  | some comparison => exact ⟨_, rfl, comparison⟩
+
 /-- Pair the replay states with their projected FIFOs to use the existing
 queue execution lemmas. -/
 def ExecutionCorrespondence.withFifos

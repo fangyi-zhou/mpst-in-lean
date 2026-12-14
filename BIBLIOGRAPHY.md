@@ -345,6 +345,8 @@
   [Lean association soundness and context progress](Mpst/Scoped/AsyncAssociationSoundness.lean) ·
   [Lean replay of maximal context executions](Mpst/Scoped/AsyncAssociationExecution.lean) ·
   [Lean waiting-message depth and FIFO head transfer](Mpst/Scoped/AsyncAssociationQueueProgress.lean) ·
+  [Lean fair progress of structurally associated heads](Mpst/Scoped/AsyncAssociationHeadProgress.lean) ·
+  [Lean queued-head liveness along structurally associated executions](Mpst/Scoped/AsyncAssociationLiveness.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
   [Lean send correspondence from a finite cancellation and its rejection witnesses](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·

@@ -60,6 +60,39 @@ theorem QueueStep.retain_head {event : Event n Message} {before after : Queues n
     | receive => exact (other direction same).elim
   · exact ⟨rest, (move.2 _ (Ne.symm same)).trans head⟩
 
+/-- The queued head persists until a receive on its channel. -/
+theorem Execution.retain_head_through {step : Event n Message → State → State → Prop}
+    (execution : Execution step) (queues : State → Queues n Message)
+    (tracks : ∀ {event before after}, step event before after → QueueStep event (queues before) (queues after))
+    {start stop : Nat} {channel : Channel n} {head : Message} {rest : List Message}
+    (queued : queues (execution.states start) channel = head :: rest) (waited : start ≤ stop)
+    (unreceived : ∀ i, start ≤ i → i < stop → ∀ message,
+      execution.events i ≠ some ⟨.receive, channel, message⟩) :
+    ∃ remaining, queues (execution.states stop) channel = head :: remaining := by
+  have retained : ∀ offset, start + offset ≤ stop →
+      ∃ remaining, queues (execution.states (start + offset)) channel = head :: remaining := by
+    intro offset
+    induction offset with
+    | zero => intro _; exact ⟨rest, queued⟩
+    | succ offset ih =>
+      intro beforeReceive
+      have earlier : start + offset < stop := by omega
+      obtain ⟨_, stillQueued⟩ := ih (Nat.le_of_lt earlier)
+      have transition := execution.follows (start + offset)
+      cases emitted : execution.events (start + offset) with
+      | none =>
+        simp only [ExecutionStep, emitted] at transition
+        exact ⟨_, transition.1.symm ▸ stillQueued⟩
+      | some action =>
+        simp only [ExecutionStep, emitted] at transition
+        apply (tracks transition).retain_head stillQueued
+        intro receives same
+        obtain ⟨direction, channel', message⟩ := action
+        cases receives
+        cases same
+        exact unreceived _ (Nat.le_add_right _ _) earlier message emitted
+  simpa only [Nat.add_sub_of_le waited] using retained (stop - start) (by omega)
+
 /-- If the channel is eventually received from, the first receive on it
 consumes the message that was initially at its head. -/
 theorem Execution.first_receive_head {step : Event n Message → State → State → Prop}
@@ -72,31 +105,8 @@ theorem Execution.first_receive_head {step : Event n Message → State → State
   let receivesAt i : Prop := ∃ message, execution.events i = some ⟨.receive, channel, message⟩
   obtain ⟨j, fromStart, before, ⟨message, emitted⟩, earliest⟩ :=
     exists_first_index (holds := receivesAt) (bound := later) ⟨later, waited, Nat.le_refl _, consumed, received⟩
-  have retained : ∀ offset, start + offset ≤ j →
-      ∃ rest, queues (execution.states (start + offset)) channel = head :: rest := by
-    intro offset
-    induction offset with
-    | zero => intro _; exact ⟨rest, queued⟩
-    | succ offset ih =>
-      intro beforeReceive
-      have earlier : start + offset < j := by omega
-      obtain ⟨_, stillQueued⟩ := ih (Nat.le_of_lt earlier)
-      have transition := execution.follows (start + offset)
-      cases used : execution.events (start + offset) with
-      | none =>
-        simp only [ExecutionStep, used] at transition
-        exact ⟨_, transition.1.symm ▸ stillQueued⟩
-      | some action =>
-        simp only [ExecutionStep, used] at transition
-        apply (tracks transition).retain_head stillQueued
-        intro receives same
-        apply earliest (start + offset) (Nat.le_add_right _ _) earlier
-        obtain ⟨direction, channel', message⟩ := action
-        cases receives
-        cases same
-        exact ⟨message, used⟩
-  obtain ⟨_, stillQueued⟩ := retained (j - start) (by omega)
-  rw [Nat.add_sub_of_le fromStart] at stillQueued
+  obtain ⟨_, stillQueued⟩ := execution.retain_head_through queues tracks queued fromStart
+    (fun i waited earlier message emitted => earliest i waited earlier ⟨message, emitted⟩)
   have transition := execution.follows j
   simp only [ExecutionStep, emitted] at transition
   have current : queues (execution.states j) channel = message :: queues (execution.states (j + 1)) channel :=
