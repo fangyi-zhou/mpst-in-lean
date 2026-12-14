@@ -370,8 +370,10 @@
 
 319. Prove safety and deadlock-freedom of asynchronously associated contexts by preserving association along finite runs. Check label and payload compatibility of a FIFO head at an exposed input.
 
+320. Replay a fair execution with covariantly narrowed initial FIFO payloads against a safe reference with the same endpoints. Transfer both liveness obligations from the reference.
+
 ## To do
 
 267. Establish the associated-context properties under asynchronous subtyping. Prove the remaining fair-liveness transfer and combine it with the safety and deadlock-freedom results.
-312. Extend liveness transfer to variance-aware contexts and account for covariant payload subsorting in their initial FIFOs.
+312. Extend endpoint replacement to variance-aware contexts with equal queues. Combine it with the liveness proof for covariantly narrowed initial FIFOs.
 268. Derive subject reduction, session fidelity, and liveness for enabled asynchronous top-down process typing. Verify representative journal examples.

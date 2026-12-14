@@ -175,12 +175,15 @@ messages to different recipients, but preserves their payload sorts. The
 2026 journal compares projected queues covariantly in their payloads
 and invokes Lemma 24 at that wider relation in Theorem 13. Applying
 the 2023 result here needs a further argument for queues related by
-proper payload subsorting. The Lean liveness transfer currently covers
-equality payloads.
+proper payload subsorting. Lean proves that narrowing the initial FIFO
+payloads preserves liveness for a safe live reference with fixed endpoints.
+The separate endpoint-replacement theorem currently compares payloads
+by equality.
 [2023 TOCL article, §4.2](https://backend.orbit.dtu.dk/ws/portalfiles/portal/345994362/3565026.pdf#page=25) ·
 [2026 manuscript, queue subtyping](https://arxiv.org/html/2505.17676v4#S2.SS4) ·
 [2026 manuscript, liveness transfer](https://arxiv.org/html/2505.17676v4#S5.SS3) ·
-[Lean liveness transfer](../../Mpst/Scoped/AsyncSubtypingSoundness.lean)
+[Lean queue liveness transfer](../../Mpst/Scoped/AsyncAssociationQueueLiveness.lean) ·
+[Lean endpoint replacement](../../Mpst/Scoped/AsyncSubtypingSoundness.lean)
 
 The repository checks two separate failures of the printed Theorem 11.
 Definition 21 permits extra context roles that can step independently
