@@ -1,3 +1,5 @@
+import Mpst.Process.AsyncTopDown
+import Mpst.Process.Characteristic
 import Mpst.Scoped.AsyncAssociationProjectionLiveness
 import Mpst.Scoped.AsyncAssociationReceiveProjection
 
@@ -75,6 +77,11 @@ example : ∃ endpoints : Scoped.Async.Endpoints 4 String Unit,
 private def twoSends : Scoped.Global (Fin 3) String Unit 0 :=
   .branch control "Control" [] (.branch data "Data" [] .end .nil) .nil
 
+private theorem two_sends_wellFormed :
+    RuntimeWellFormedWith (PayloadSubsort Eq) (Scoped.Async.initial twoSends) :=
+  ⟨by decide, by decide, balancedPlusWith_initial_iff.mpr (FiniteRuntime.ready
+    (.ready .end .nil) .nil).balancedWith⟩
+
 /-- The fair-liveness theorem applies to computed projections, including
 the sender that can enqueue both messages before either receive. -/
 example : ∃ endpoints : Scoped.Async.Endpoints 3 String Unit,
@@ -82,11 +89,43 @@ example : ∃ endpoints : Scoped.Async.Endpoints 3 String Unit,
     ContextLive (subsort := Eq) (observe := Local.observes) (fun role => some ([], endpoints role)) := by
   have succeeds : ∀ role, (Global.projectFull role twoSends).isSome := by native_decide
   have computed (role : Fin 3) := Option.isSome_iff_exists.mp (succeeds role)
-  have finite : FiniteRuntime (Scoped.Async.initial twoSends) := .ready (.ready .end .nil) .nil
-  have wellFormed : RuntimeWellFormedWith (PayloadSubsort Eq) (Scoped.Async.initial twoSends) :=
-    ⟨by decide, by decide, balancedPlusWith_initial_iff.mpr finite.balancedWith⟩
   exact ⟨fun role => (computed role).choose, fun role => (computed role).choose_spec,
-    initial_projections_live (fun _ => rfl) (fun first second => first.trans second) wellFormed
+    initial_projections_live (fun _ => rfl) (fun first second => first.trans second) two_sends_wellFormed
       (fun role => (computed role).choose_spec)⟩
+
+private def twoSendEndpoints (role : Fin 3) : Endpoint :=
+  if role = 0 then
+    .mu (.branch (.send, 1) "Control" [] (.mu (.branch (.send, 2) "Data" [] .end .nil)) .nil)
+  else if role = 1 then
+    .mu (.branch (.receive, 0) "Control" [] .end .nil)
+  else
+    .mu (.branch (.receive, 0) "Data" [] .end .nil)
+
+private theorem two_send_roles (role : Fin 3) : role = 0 ∨ role = 1 ∨ role = 2 := by omega
+
+/-- Characteristic processes of the two-send protocol's executable projections are live. -/
+example : Mpst.Process.Async.ProcessLive
+    (Mpst.Process.Configuration.initial
+      (fun role => Mpst.Process.characteristic (fun (_ : Unit) => ()) (twoSendEndpoints role))) := by
+  have projected : ∀ role, Global.projectFull role twoSends = some (twoSendEndpoints role) := by
+    intro role
+    rcases two_send_roles role with rfl | rfl | rfl <;> native_decide
+  have valid : ∀ role, (twoSendEndpoints role).guarded ∧ (twoSendEndpoints role).distinctLabels ∧
+      Global.peersDistinct role (twoSendEndpoints role) := by
+    intro role
+    rcases two_send_roles role with rfl | rfl | rfl
+    all_goals
+      refine ⟨by decide, by decide, ?_⟩
+      simp [twoSendEndpoints, Global.peersDistinct, Term.AllGuards, Branches.AllGuards]
+  have subtypes (role : Fin 3) : Local.Async.AsyncSubtype (twoSendEndpoints role) (twoSendEndpoints role) := by
+    obtain ⟨invariant, initial, progress⟩ := Local.validated_observations (valid role).1 (valid role).2.1
+    have observes (source : Endpoint) (holds : invariant source) :
+        ∃ head, Local.observes source head ∧ ∀ alt ∈ head.alternatives, invariant alt.next := by
+      obtain ⟨head, seen, _, children⟩ := progress source holds
+      exact ⟨head, seen, children⟩
+    exact (Local.SyncSub.refl observes initial).async
+      Local.observes_functional Local.observes_functional
+  exact Mpst.Process.Async.initial_process_live_of_projections two_sends_wellFormed projected subtypes valid valid
+    (fun role => Mpst.Process.characteristic_typed _ (twoSendEndpoints role))
 
 end Mpst.Examples.AsyncAssociation

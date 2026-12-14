@@ -378,9 +378,11 @@
 
 324. Relate total scoped journal contexts to FIFO configurations at equality payloads. Reuse the one-endpoint theorem to transfer liveness under pointwise asynchronous replacement.
 
+325. Prove subject reduction and session fidelity for scoped asynchronous top-down process typing at equality payloads. Transfer projection liveness to asynchronously refined process implementations and check the two-send example.
+
 ## To do
 
 267. Establish the associated-context properties under asynchronous subtyping. Prove the remaining fair-liveness transfer and combine it with the safety and deadlock-freedom results.
 312. Extend endpoint replacement to variance-aware contexts with equal queues. Combine it with the liveness proof for covariantly narrowed initial FIFOs.
 323. Reuse the payload-free endpoint replacement proof for journal typing contexts and compose it with the erasure theorems.
-268. Derive subject reduction, session fidelity, and liveness for enabled asynchronous top-down process typing. Verify representative journal examples.
+268. Extend asynchronous top-down process typing, subject reduction, session fidelity, and liveness to payload variance. Verify representative variance-aware journal examples.
