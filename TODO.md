@@ -374,10 +374,11 @@
 
 321. Prove payload erasure preserves asynchronous subtyping by lifting input and output prunings. Map safe fair executions to payload-free executions and transfer their liveness back to the typed contexts.
 
+322. Lift fair payload-free executions of a safe reference context to typed executions with deterministic labels. Transfer reference liveness through erasure.
+
 ## To do
 
 267. Establish the associated-context properties under asynchronous subtyping. Prove the remaining fair-liveness transfer and combine it with the safety and deadlock-freedom results.
 312. Extend endpoint replacement to variance-aware contexts with equal queues. Combine it with the liveness proof for covariantly narrowed initial FIFOs.
-322. Lift fair payload-free executions of a safe reference context to typed executions with deterministic labels. Transfer reference liveness through erasure.
 323. Reuse the payload-free endpoint replacement proof for journal typing contexts and compose it with the erasure theorems.
 268. Derive subject reduction, session fidelity, and liveness for enabled asynchronous top-down process typing. Verify representative journal examples.

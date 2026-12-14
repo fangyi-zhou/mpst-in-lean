@@ -74,7 +74,8 @@ theorem ContextStep.erasePayloads {before after : Context} {event : Fifo}
     · rw [TypingContext.queues_erasePayloads, TypingContext.queues_erasePayloads]
       exact SenderQueues.step_map eraseMessagePayload queued
 
-private theorem typed_fifo_head_of_erased {before : Context} {channel : Cfsm.Channel n}
+/-- Recover the payload of the typed FIFO head for an erased head label. -/
+theorem TypingContext.fifo_head_before_erasure {before : Context} {channel : Cfsm.Channel n}
     {message : Label × List Unit} {rest : List (Label × List Unit)}
     (queued : before.erasePayloads.queues.fifos channel = message :: rest) :
     ∃ payload remaining, before.queues.fifos channel = (message.1, payload) :: remaining := by
@@ -112,7 +113,7 @@ theorem ContextStep.enabled_before_erasure {before : Context} {erasedAfter : Era
     exact ⟨_, after, rfl, performed⟩
   | receive =>
     obtain ⟨_, senderPresent, _, fifo⟩ := moved.receive_fifo Eq observe.erasePayloads rfl
-    obtain ⟨payload, _, queued⟩ := typed_fifo_head_of_erased fifo
+    obtain ⟨payload, _, queued⟩ := TypingContext.fifo_head_before_erasure fifo
     cases step with
     | choose _ =>
       obtain ⟨alt, offered, sameLabel, accepts⟩ := safe .empty present seen queued

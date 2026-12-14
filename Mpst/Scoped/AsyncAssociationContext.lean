@@ -100,6 +100,27 @@ theorem ContextStep.valid_endpoints
     | choose member => exact children _ member
   · exact initial ((moved.unchanged role receives).symm.trans present)
 
+/-- Deterministic labels make an event determine the endpoint update. -/
+theorem ContextStep.equal_endpoints_after
+    (functional : observe.Functional)
+    {before after reference next : TypingContext n Label SortName Endpoint} {event : FifoEvent n Label SortName}
+    (same : before.endpoint = reference.endpoint)
+    (unique : ∀ {source head}, before.endpoint event.subject = some source → observe source head →
+      (head.alternatives.map Local.Alternative.label).Nodup)
+    (left : ContextStep subsort observe event before after) (right : ContextStep subsort observe event reference next) :
+    after.endpoint = next.endpoint := by
+  funext role
+  by_cases acts : role = event.subject
+  · subst role
+    obtain ⟨source, target, first, last, head, seen, chosen⟩ := left.endpoints
+    obtain ⟨otherSource, otherTarget, otherFirst, otherLast, otherHead, otherSeen, otherChosen⟩ := right.endpoints
+    rw [← same] at otherFirst
+    obtain rfl := Option.some.inj (first.symm.trans otherFirst)
+    rw [functional otherSeen seen] at otherChosen
+    have sameNext := chosen.deterministic (unique first seen) otherChosen
+    rw [last, otherLast, sameNext]
+  · rw [left.unchanged role acts, right.unchanged role acts, same]
+
 theorem ContextStep.send_queues_congr {event : FifoEvent n Label SortName}
     {before after : TypingContext n Label SortName Endpoint}
     (moved : ContextStep subsort observe event before after) (sending : event.direction = .send) (role : Fin n) :
@@ -180,6 +201,25 @@ theorem ContextStep.receive_of_endpoint {before : TypingContext n Label SortName
 
 end
 
+/-- With equality payloads, the context's event identifies the
+message used by its FIFO step. -/
+theorem ContextStep.fifo_step_eq {event : FifoEvent n Label SortName}
+    {before after : TypingContext n Label SortName Endpoint}
+    (moved : ContextStep Eq observe event before after) :
+    Cfsm.QueueStep event before.queues.fifos after.queues.fifos := by
+  obtain ⟨payloads, comparison, queue⟩ := moved.queued
+  have same : payloads = event.message.2 := by
+    cases direction : event.direction with
+    | send => simpa only [direction] using comparison
+    | receive =>
+      rw [direction] at comparison
+      exact ListRelated.eq_iff.mp comparison.2
+  have rebuilt : { event with message := (event.message.1, payloads) } = event := by
+    cases event
+    cases same
+    rfl
+  exact SenderQueues.step_to_fifos (rebuilt ▸ queue)
+
 /-- On total scoped contexts and equality payloads, the journal transitions
 coincide with the existing asynchronous configuration transitions. -/
 theorem contextStep_ofConfiguration_iff {event : FifoEvent n Label SortName}
@@ -198,18 +238,7 @@ theorem contextStep_ofConfiguration_iff {event : FifoEvent n Label SortName}
     refine ⟨Local.observes_step_iff.mp step, ?_, ?_⟩
     · intro role different
       simpa only [TypingContext.ofConfiguration_endpoint, Option.some.injEq] using moved.unchanged role different
-    · obtain ⟨payloads, comparison, fifo⟩ := moved.queued
-      have same : payloads = event.message.2 := by
-        cases direction : event.direction with
-        | send => simpa only [direction] using comparison
-        | receive =>
-          rw [direction] at comparison
-          exact ListRelated.eq_iff.mp comparison.2
-      have rebuilt : { event with message := (event.message.1, payloads) } = event := by
-        cases event
-        cases same
-        rfl
-      exact queues.mp (rebuilt ▸ fifo)
+    · simpa only [TypingContext.ofConfiguration_queues, SenderQueues.fifos_ofFifos] using moved.fifo_step_eq
   · rintro ⟨step, same, fifo⟩
     refine ⟨⟨_, _, rfl, rfl, Local.observes_step_iff.mpr step⟩, ?_, ?_⟩
     · intro role different

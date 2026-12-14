@@ -15,6 +15,10 @@ def Head.erasePayloads : Head Role Label SortName A → Head Role Label Unit A
   | .choice direction peer first rest =>
     .choice direction peer first.erasePayloads (rest.map Alternative.erasePayloads)
 
+@[simp] theorem Head.erasePayloads_labels (head : Head Role Label SortName A) :
+    (head.erasePayloads.alternatives.map Alternative.label) = head.alternatives.map Alternative.label := by
+  cases head <;> simp [Head.erasePayloads, Head.alternatives, List.map_map, Function.comp_def, Alternative.erasePayloads]
+
 /-- Observe the same endpoint states with payload-free heads. -/
 def Observe.erasePayloads (observe : Observe Role Label SortName A) : Observe Role Label Unit A :=
   fun state head => ∃ typed, observe state typed ∧ typed.erasePayloads = head

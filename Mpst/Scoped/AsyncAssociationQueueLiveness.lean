@@ -100,26 +100,6 @@ theorem ContextStep.enabled_with_narrower_queues
       ((sender_present_of_endpoints same).trans senderPresent)
       (ListRelated.trans (related := subsort) transitive related accepted) fifo
 
-private theorem equal_endpoints_after
-    (functional : observe.Functional)
-    {before after reference next : Context} {event : Fifo}
-    (same : before.endpoint = reference.endpoint)
-    (unique : ∀ {source head}, before.endpoint event.subject = some source → observe source head →
-      (head.alternatives.map Alternative.label).Nodup)
-    (left : ContextStep subsort observe event before after) (right : ContextStep subsort observe event reference next) :
-    after.endpoint = next.endpoint := by
-  funext role
-  by_cases acts : role = event.subject
-  · subst role
-    obtain ⟨source, target, first, last, head, seen, chosen⟩ := left.endpoints
-    obtain ⟨otherSource, otherTarget, otherFirst, otherLast, otherHead, otherSeen, otherChosen⟩ := right.endpoints
-    rw [← same] at otherFirst
-    obtain rfl := Option.some.inj (first.symm.trans otherFirst)
-    rw [functional otherSeen seen] at otherChosen
-    have sameNext := chosen.deterministic (unique first seen) otherChosen
-    rw [last, otherLast, sameNext]
-  · rw [left.unchanged role acts, right.unchanged role acts, same]
-
 private theorem widen_step
     (reflexive : ∀ sort, subsort sort sort)
     (functional : observe.Functional)
@@ -149,7 +129,7 @@ private theorem widen_step
         exact ContextStep.receive_of_endpoint atReference ⟨_, seen, .choose member⟩
           ((sender_present_of_endpoints same).symm.trans senderPresent) fits fifo
   obtain ⟨next, step⟩ := lift
-  exact ⟨next, step, equal_endpoints_after functional same unique moved step, related_queue_steps reflexive compared moved step⟩
+  exact ⟨next, step, ContextStep.equal_endpoints_after functional same unique moved step, related_queue_steps reflexive compared moved step⟩
 
 private structure QueueReplayCut (localContext : Context) where
   context : Context
