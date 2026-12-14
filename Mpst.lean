@@ -21,7 +21,7 @@ import Mpst.Scoped.AsyncAssociationSendChoice
 import Mpst.Scoped.AsyncAssociationSendMerge
 import Mpst.Scoped.AsyncAssociationSend
 import Mpst.Scoped.AsyncAssociationSendProjection
-import Mpst.Scoped.AsyncAssociationSoundness
+import Mpst.Scoped.AsyncAssociationQueueProgress
 import Mpst.Scoped.AsyncAssociationSendOther
 import Mpst.Scoped.AsyncAssociationReceiverSend
 import Mpst.Scribble.ScopedDesugaring

@@ -386,6 +386,43 @@ theorem hasQueuedSender_pending {depth : Nat} (role : Role) (channel : Channel R
     hasQueuedSender role (.branch (.pending channel 0) label sorts next .nil) =
       (decide (role = channel.sender) || hasQueuedSender role next) := rfl
 
+private theorem hasQueuedSender_pending_at {depth index : Nat} (role : Role) (channel : Channel Role)
+    {label selected : Label} {sorts payloads : List SortName} {first next : Runtime depth} {rest : Menu depth}
+    (chosen : At selected payloads next index (.cons label sorts first rest)) :
+    hasQueuedSender role (.branch (.pending channel index) label sorts first rest) =
+      (decide (role = channel.sender) || hasQueuedSender role next) := by
+  cases chosen with
+  | here => rfl
+  | there later => simp only [hasQueuedSender, hasRole, hasRoleAt_of_at _ _ later]
+
+/-- Every nonempty projected FIFO identifies a queued sender in the
+global type, including under ready choices and pending prefixes. -/
+theorem hasQueuedSender_of_projected_fifo {n depth : Nat} {tracked : Cfsm.Channel n}
+    {state : State (Fin n) Label SortName depth} {messages : List (Label × List SortName)}
+    (fifo : ChannelProjection tracked state messages) (nonempty : messages ≠ []) :
+    hasQueuedSender tracked.sender state = true := by
+  refine ChannelProjection.rec
+    (motive_1 := fun state messages _ => messages ≠ [] → hasQueuedSender tracked.sender state = true)
+    (motive_2 := fun _ _ _ => True) ?_ ?_ ?_ ?_ ?_ ?_ ?_ fifo nonempty
+  · intro nonempty
+    exact (nonempty rfl).elim
+  · intro _ nonempty
+    exact (nonempty rfl).elim
+  · intro _ nonempty
+    exact (nonempty rfl).elim
+  · intro _ _ _ _ _ _ _ _ _ head _ nonempty
+    exact Bool.or_eq_true_iff.mpr (.inl (head nonempty))
+  · intro _ _ _ _ _ _ _ _ _ channel chosen _ next nonempty
+    rw [hasQueuedSender_pending_at tracked.sender channel chosen]
+    by_cases same : tracked = fifoChannel channel
+    · have sender : tracked.sender = channel.sender := congrArg Cfsm.Channel.sender same
+      simp [sender]
+    · exact Bool.or_eq_true_iff.mpr (.inr (next (by simpa [prependMessage, same] using nonempty)))
+  · intros
+    trivial
+  · intros
+    trivial
+
 theorem StepWith.preserves_absent {depth : Nat} {event : Event Role Label SortName}
     {before after : Runtime depth} (moved : StepWith accepts event before after) (role : Role)
     (absent : hasParticipant role before = false) : hasParticipant role after = false :=

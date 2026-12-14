@@ -350,6 +350,8 @@
 
 265. Prove soundness of asynchronous association with the journal's existential matching global step. Check that the supplied global branch and the matching branch can differ.
 
+310. Replay maximal context executions globally with comparable events, preserved association, and projected FIFO updates. Establish finite and nonincreasing depth for a waiting FIFO head, and transfer eventual global receives to local consumption of its label.
+
 ## To do
 
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
