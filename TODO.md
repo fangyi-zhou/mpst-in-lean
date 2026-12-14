@@ -376,6 +376,8 @@
 
 322. Lift fair payload-free executions of a safe reference context to typed executions with deterministic labels. Transfer reference liveness through erasure.
 
+324. Relate total scoped journal contexts to FIFO configurations at equality payloads. Reuse the one-endpoint theorem to transfer liveness under pointwise asynchronous replacement.
+
 ## To do
 
 267. Establish the associated-context properties under asynchronous subtyping. Prove the remaining fair-liveness transfer and combine it with the safety and deadlock-freedom results.

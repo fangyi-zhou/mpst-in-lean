@@ -366,4 +366,60 @@ theorem Configuration.live_of_async_subtype [DecidableEq Label] {candidate expec
   exact endpointPath_maximal_of_validation referenceFair referenceLive
     (begins.symm ▸ guarded) (begins.symm ▸ distinct) (begins.symm ▸ separate)
 
+/-- The one-endpoint theorem extends to pointwise replacement of every
+role, preserving the common initial FIFO queues. -/
+theorem Configuration.live_of_async_subtypes [DecidableEq Label] {candidate expected : Types}
+    (subtypes : ∀ role, AsyncSub Local.observes Local.observes (candidate.endpoints role) (expected.endpoints role))
+    (validCandidate : ∀ role, (candidate.endpoints role).guarded ∧ (candidate.endpoints role).distinctLabels ∧
+      Global.peersDistinct role (candidate.endpoints role))
+    (validExpected : ∀ role, (expected.endpoints role).guarded ∧ (expected.endpoints role).distinctLabels ∧
+      Global.peersDistinct role (expected.endpoints role))
+    (queues : candidate.queues = expected.queues)
+    (live : Cfsm.Live Configuration.step Configuration.queues Waiting expected) :
+    Cfsm.Live Configuration.step Configuration.queues Waiting candidate := by
+  let changeRoles (replaced : List (Fin n)) : Types :=
+    ⟨fun role => if role ∈ replaced then candidate.endpoints role else expected.endpoints role, expected.queues⟩
+  have stages : ∀ replaced, Cfsm.Live Configuration.step Configuration.queues Waiting (changeRoles replaced) := by
+    intro replaced
+    induction replaced with
+    | nil =>
+      have same : changeRoles [] = expected := by
+        cases expected
+        simp [changeRoles]
+      exact same.symm ▸ live
+    | cons added replaced previous =>
+      by_cases wasReplaced : added ∈ replaced
+      · have same : changeRoles (added :: replaced) = changeRoles replaced := by
+          have endpoints : (changeRoles (added :: replaced)).endpoints = (changeRoles replaced).endpoints := by
+            funext role
+            by_cases atAdded : role = added
+            · subst role
+              simp [changeRoles, wasReplaced]
+            · simp [changeRoles, atAdded]
+          exact congrArg (fun endpoints => Configuration.mk endpoints expected.queues) endpoints
+        exact same.symm ▸ previous
+      · have subtype : AsyncSub Local.observes Local.observes
+            ((changeRoles (added :: replaced)).endpoints added) ((changeRoles replaced).endpoints added) := by
+          simpa [changeRoles, wasReplaced] using subtypes added
+        have atAdded : (changeRoles (added :: replaced)).endpoints added = candidate.endpoints added := by
+          simp [changeRoles]
+        apply Configuration.live_of_async_subtype subtype
+          (atAdded.symm ▸ (validCandidate added).1) (atAdded.symm ▸ (validCandidate added).2.1) ?_ ?_ rfl previous
+        · intro role
+          by_cases done : role ∈ replaced
+          · simpa [changeRoles, done] using validCandidate role
+          · simpa [changeRoles, done] using validExpected role
+        · intro role other
+          simp [changeRoles, other]
+  have same : changeRoles (List.finRange n) = candidate := by
+    have endpoints : (changeRoles (List.finRange n)).endpoints = candidate.endpoints := by
+      funext role
+      simp [changeRoles, List.mem_finRange]
+    cases candidate with
+    | mk programs buffers =>
+      change Configuration.mk (changeRoles (List.finRange n)).endpoints expected.queues =
+        Configuration.mk programs buffers
+      exact Configuration.mk.injEq _ _ _ _ |>.mpr ⟨endpoints, queues.symm⟩
+  exact same ▸ stages (List.finRange n)
+
 end Mpst.Scoped.Async
