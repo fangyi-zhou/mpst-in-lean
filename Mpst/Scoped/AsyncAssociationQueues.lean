@@ -20,6 +20,17 @@ theorem QueueCongruent.symm {first last : List (Role × Message)}
   | swap different => exact .swap (Ne.symm different)
   | trans _ _ ihLeft ihRight => exact ihRight.trans ihLeft
 
+/-- Mapping messages preserves the permitted commutations. -/
+theorem QueueCongruent.map {Target : Type} (f : Message → Target)
+    {first last : List (Role × Message)} (same : QueueCongruent first last) :
+    QueueCongruent (first.map fun entry => (entry.1, f entry.2))
+      (last.map fun entry => (entry.1, f entry.2)) := by
+  induction same with
+  | refl => exact .refl
+  | cons _ ih => exact .cons ih
+  | swap different => exact .swap different
+  | trans _ _ left right => exact left.trans right
+
 theorem QueueCongruent.length_eq {first last : List (Role × Message)}
     (same : QueueCongruent first last) : first.length = last.length := by
   induction same with
@@ -160,6 +171,24 @@ abbrev SenderQueues (n : Nat) (Message : Type) := Fin n → List (Fin n × Messa
 def SenderQueues.fifos (queues : SenderQueues n Message) : Cfsm.Queues n Message :=
   fun channel => messagesFor channel.receiver (queues channel.sender)
 
+/-- Map message payloads and keep their recipient tags. -/
+def SenderQueues.map {Target : Type} (f : Message → Target) (queues : SenderQueues n Message) :
+    SenderQueues n Target :=
+  fun sender => (queues sender).map fun entry => (entry.1, f entry.2)
+
+theorem messagesFor_map {Target : Type} [DecidableEq Role] (f : Message → Target) (recipient : Role)
+    (queue : List (Role × Message)) :
+    messagesFor recipient (queue.map fun entry => (entry.1, f entry.2)) = (messagesFor recipient queue).map f := by
+  induction queue with
+  | nil => rfl
+  | cons entry rest ih =>
+    by_cases same : entry.1 = recipient <;> simp [messagesFor, same] at ih ⊢ <;> rw [ih]
+
+theorem SenderQueues.fifos_map {Target : Type} (f : Message → Target) (queues : SenderQueues n Message)
+    (channel : Cfsm.Channel n) :
+    (queues.map f).fifos channel = (queues.fifos channel).map f :=
+  messagesFor_map f channel.receiver (queues channel.sender)
+
 /-- Sender queues contain messages to other participants. -/
 def SenderQueues.Valid (queues : SenderQueues n Message) : Prop :=
   ∀ sender, messagesFor sender (queues sender) = []
@@ -277,6 +306,19 @@ def SenderQueues.step (event : Cfsm.Event n Message) (before after : SenderQueue
   match event.direction with
   | .send => ∀ sender, QueueCongruent (after sender) (insertMessage true event before sender)
   | .receive => ∀ sender, QueueCongruent (before sender) (insertMessage false event after sender)
+
+/-- A message map transports sender-queue steps, including their
+commutations across distinct recipients. -/
+theorem SenderQueues.step_map {Target : Type} (f : Message → Target) {event : Cfsm.Event n Message}
+    {before after : SenderQueues n Message} (moved : SenderQueues.step event before after) :
+    SenderQueues.step (⟨event.direction, event.channel, f event.message⟩ : Cfsm.Event n Target)
+      (before.map f) (after.map f) := by
+  cases direction : event.direction <;> simp only [SenderQueues.step, direction] at moved ⊢
+  all_goals
+    intro sender
+    have same := (moved sender).map f
+    by_cases active : sender = event.channel.sender <;>
+      simpa [SenderQueues.map, direction, insertMessage, active] using same
 
 theorem SenderQueues.step_to_fifos {event : Cfsm.Event n Message} {before after : SenderQueues n Message}
     (moved : SenderQueues.step event before after) : Cfsm.QueueStep event before.fifos after.fifos := by

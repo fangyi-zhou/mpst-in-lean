@@ -351,6 +351,8 @@
   [Lean liveness of journal and executable full projections](Mpst/Scoped/AsyncAssociationProjectionLiveness.lean) ·
   [Lean safety and deadlock-freedom of asynchronously associated contexts](Mpst/Scoped/AsyncAssociationContextProperties.lean) ·
   [Lean liveness transfer for covariantly narrowed initial FIFO payloads](Mpst/Scoped/AsyncAssociationQueueLiveness.lean) ·
+  [Lean erasure of payloads from asynchronous subtyping](Mpst/Scoped/AsyncAssociationPayloadErasure.lean) ·
+  [Lean fair execution and liveness transfer through payload erasure](Mpst/Scoped/AsyncAssociationContextErasure.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
   [Lean send correspondence from a finite cancellation and its rejection witnesses](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
