@@ -352,8 +352,11 @@
 
 310. Replay maximal context executions globally with comparable events, preserved association, and projected FIFO updates. Establish finite and nonincreasing depth for a waiting FIFO head, and transfer eventual global receives to local consumption of its label.
 
+311. Compare the queue hypotheses of TOCL Lemma 4.10 and journal Lemma 24. Record the extra liveness transfer needed for covariant queue payloads.
+
 ## To do
 
 266. Prove live projection contexts by tracking pending messages and participant depths under fair scheduling.
 267. Transfer safety, deadlock-freedom, and fair liveness to associated contexts under asynchronous subtyping.
+312. Extend liveness transfer to variance-aware contexts and account for covariant payload subsorting in their initial FIFOs.
 268. Derive subject reduction, session fidelity, and liveness for enabled asynchronous top-down process typing. Verify representative journal examples.

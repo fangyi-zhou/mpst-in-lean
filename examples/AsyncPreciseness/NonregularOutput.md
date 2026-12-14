@@ -164,10 +164,23 @@ the premise. The resulting pair must also be associated. Theorem 13
 derives liveness from projection liveness and
 reuses Ghilezan et al.'s downward closure of liveness under subtyping
 (Lemma 24 in the 2026 paper, citing Lemma 4.10 of the 2023 paper). These
-results start with positive subtype judgments. Theorem C.13 instead
-asserts the existence of regular witnesses for negative judgments.
+results start with positive subtype judgments. Theorem C.13 asserts
+the existence of regular witnesses for negative judgments.
 [2026 journal article, §§2–5](https://arxiv.org/html/2505.17676v4#S2) ·
 [Oxford Research Archive copy](https://ora.ox.ac.uk/objects/uuid:054383ff-2367-4e76-b147-dca84b8abc51/files/r8k71nk79z)
+
+There is a separate proof obligation in that reuse. The 2023
+Lemma 4.10 assumes structurally congruent queues. Congruence can commute
+messages to different recipients, but preserves their payload sorts. The
+2026 journal compares projected queues covariantly in their payloads
+and invokes Lemma 24 at that wider relation in Theorem 13. Applying
+the 2023 result here needs a further argument for queues related by
+proper payload subsorting. The Lean liveness transfer currently covers
+equality payloads.
+[2023 TOCL article, §4.2](https://backend.orbit.dtu.dk/ws/portalfiles/portal/345994362/3565026.pdf#page=25) ·
+[2026 manuscript, queue subtyping](https://arxiv.org/html/2505.17676v4#S2.SS4) ·
+[2026 manuscript, liveness transfer](https://arxiv.org/html/2505.17676v4#S5.SS3) ·
+[Lean liveness transfer](../../Mpst/Scoped/AsyncSubtypingSoundness.lean)
 
 The repository checks two separate failures of the printed Theorem 11.
 Definition 21 permits extra context roles that can step independently

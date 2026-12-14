@@ -293,8 +293,10 @@
   2026. Applies Ghilezan et al.'s local subtyping relation to a top-down
   system with a global runtime semantics, coinductive full-merge projection
   of endpoint and queue types, and operational correspondence for associated
-  contexts. Its liveness argument uses downward closure under subtyping
-  from the 2023 TOCL article.
+  contexts. Its liveness argument invokes downward closure under subtyping
+  from the 2023 TOCL article. The journal allows covariant queue payloads,
+  so the use of the 2023 result, which assumes congruent queues, needs an
+  additional argument.
   [Publisher](https://doi.org/10.1016/j.ic.2026.105501) ·
   [Journal manuscript](https://mrg.cs.ox.ac.uk/publications/asynchronous-global-protocols-precisely-journal/main.pdf) ·
   [Lean global transitions for their asynchronous association](Mpst/Scoped/AsyncAssociationStep.lean) ·
