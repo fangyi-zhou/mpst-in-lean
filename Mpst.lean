@@ -24,6 +24,8 @@ import Mpst.Scoped.AsyncAssociationSendProjection
 import Mpst.Scoped.AsyncAssociationProjectionLiveness
 import Mpst.Scoped.AsyncAssociationQueueLiveness
 import Mpst.Scoped.AsyncAssociationErasureReplay
+import Mpst.Scoped.AsyncAssociationEndpointMap
+import Mpst.Scoped.PayloadErasure
 import Mpst.Scoped.AsyncAssociationConfiguration
 import Mpst.Scoped.AsyncAssociationSendOther
 import Mpst.Scoped.AsyncAssociationReceiverSend

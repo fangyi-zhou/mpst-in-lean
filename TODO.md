@@ -380,6 +380,8 @@
 
 325. Prove subject reduction and session fidelity for scoped asynchronous top-down process typing at equality payloads. Transfer projection liveness to asynchronously refined process implementations and check the two-send example.
 
+326. Erase payloads from scoped syntax, preserving recursive observations and endpoint validation. Transport asynchronous subtyping and fair liveness across the change of endpoint representation.
+
 ## To do
 
 267. Establish the associated-context properties under asynchronous subtyping. Prove the remaining fair-liveness transfer and combine it with the safety and deadlock-freedom results.
