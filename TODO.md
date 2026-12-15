@@ -394,6 +394,8 @@
 
 332. Prove fair liveness under payload-variant asynchronous replacement and queue covariance for total observed journal contexts. Specialise the generic result to scoped endpoints.
 
+333. Complete omitted journal roles with terminated controls and normalise sender queues modulo commutation. Prove that the canonical total FIFO representation preserves and reflects safety and fair liveness.
+
 ## To do
 
 267. Establish fair liveness of associated contexts for general journal projections, and combine it with safety and deadlock freedom.

@@ -333,6 +333,29 @@ theorem SenderQueues.step_map {Target : Type} (f : Message → Target) {event : 
     by_cases active : sender = event.channel.sender <;>
       simpa [SenderQueues.map, direction, insertMessage, active] using same
 
+/-- Permuting messages for distinct recipients preserves a sender-queue step. -/
+theorem SenderQueues.step_congr {event : Cfsm.Event n Message}
+    {before after source target : SenderQueues n Message}
+    (moved : SenderQueues.step event before after)
+    (first : ∀ sender, QueueCongruent (before sender) (source sender))
+    (last : ∀ sender, QueueCongruent (after sender) (target sender)) :
+    SenderQueues.step event source target := by
+  have insert_congr (append : Bool) {left right : SenderQueues n Message} (sender : Fin n)
+      (congruent : QueueCongruent (left sender) (right sender)) :
+      QueueCongruent (insertMessage append event left sender) (insertMessage append event right sender) := by
+    by_cases active : sender = event.channel.sender
+    · cases append
+      · simpa [insertMessage, active] using QueueCongruent.cons congruent
+      · simpa [insertMessage, active] using congruent.snoc (event.channel.receiver, event.message)
+    · simpa [insertMessage, active] using congruent
+  cases direction : event.direction
+  · rw [SenderQueues.step, direction] at moved ⊢
+    intro sender
+    exact (last sender).symm.trans ((moved sender).trans (insert_congr true sender (first sender)))
+  · rw [SenderQueues.step, direction] at moved ⊢
+    intro sender
+    exact (first sender).symm.trans ((moved sender).trans (insert_congr false sender (last sender)))
+
 theorem SenderQueues.step_to_fifos {event : Cfsm.Event n Message} {before after : SenderQueues n Message}
     (moved : SenderQueues.step event before after) : Cfsm.QueueStep event before.fifos after.fifos := by
   cases direction : event.direction with

@@ -27,6 +27,7 @@ import Mpst.Scoped.AsyncAssociationErasureReplay
 import Mpst.Scoped.AsyncAssociationEndpointMap
 import Mpst.Scoped.PayloadErasure
 import Mpst.Scoped.AsyncAssociationConfiguration
+import Mpst.Scoped.AsyncAssociationCompletion
 import Mpst.Scoped.AsyncAssociationVariance
 import Mpst.Scoped.AsyncAssociationScopedVariance
 import Mpst.Scoped.AsyncAssociationSendOther
