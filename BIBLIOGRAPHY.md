@@ -199,7 +199,7 @@
   [Lean counterexample to general operational completeness for fair FIFO liveness](examples/AsyncPreciseness/ControlAndData.lean) ·
   [Lean finite anticipation and send-only refinement from FIFO channel projections](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
-  [Lean fair rescheduling and preservation of FIFO liveness](Mpst/Scoped/AsyncFairReplay.lean) ·
+  [Lean fair rescheduling of FIFO products with observed endpoints](Mpst/Scoped/AsyncFairReplay.lean) ·
   [Lean fair FIFO liveness from refinement of paths actually executed by typed senders](Mpst/Process/AsyncSafety.lean) ·
   [Lean fair rendezvous with unrelated buffered channels](Mpst/Scoped/AsyncFairRendezvous.lean) ·
   [Lean FIFO reordering, receive deferral, and first-message cancellation](Mpst/Theory/FifoQueueReplay.lean) ·
@@ -236,7 +236,7 @@
   [Lean realization of FIFO type errors](Mpst/Process/AsyncTypeError.lean) ·
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
   [Lean queued-message progress under cofinal channel counts](Mpst/Theory/FifoLivenessTransfer.lean) ·
-  [Lean FIFO liveness transfer along aligned SISO paths](Mpst/Scoped/AsyncExecutionLiveness.lean) ·
+  [Lean FIFO liveness transfer along aligned SISO paths for abstract endpoint transitions](Mpst/Scoped/AsyncExecutionLiveness.lean) ·
   [Lean fair alignment from compatible reference paths](Mpst/Scoped/AsyncPeerAlignment.lean) ·
   [Lean fair scheduling with a common deterministic peer output policy](Mpst/Scoped/AsyncOutputPolicy.lean) ·
   [Lean finite peer replay, input determinacy under refinement, and peer alignment](Mpst/Scoped/AsyncPeerExtension.lean) ·

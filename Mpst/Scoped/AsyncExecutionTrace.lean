@@ -45,9 +45,8 @@ theorem Configuration.exists_fair_observed
     (functional : observe.Functional) (state : Product) :
     ∃ run : Cfsm.Execution (Configuration.stepWith (Local.ObservedStep observe)),
       run.states 0 = state ∧ run.Fair :=
-  Cfsm.exists_fair
-    (Configuration.persistent_with (transition := Local.ObservedStep observe) (Local.ObservedStep.direction_peer functional))
-    Configuration.receiveUnique_with state
+  Configuration.exists_fair_with (transition := Local.ObservedStep observe)
+    (Local.ObservedStep.direction_peer functional) state
 
 /-- The executed local actions of one participant, in the order in which
 they occurred. The path ends if the participant takes no further steps,

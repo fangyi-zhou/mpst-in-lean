@@ -10,11 +10,11 @@ variable {transition : EndpointTransition n Label SortName Control}
 local notation "Act" => Local.Async.Action (Fin n) Label SortName
 local notation "Fifo" => FifoEvent n Label SortName
 local notation "Product" => Configuration n Label SortName Control
-private abbrev localActionStep (step : EndpointTransition n Label SortName Control) (action : Act) :
+abbrev EndpointTransition.onAction (step : EndpointTransition n Label SortName Control) (action : Act) :
     Control → Control → Prop :=
   step action.direction action.peer action.label action.sorts
 
-local notation "LocalMove" => localActionStep transition
+local notation "LocalMove" => EndpointTransition.onAction transition
 
 /-- The local action performed by the subject of a FIFO event. -/
 def endpointAction (event : Fifo) : Act :=

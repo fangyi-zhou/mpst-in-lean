@@ -6,36 +6,76 @@ namespace Mpst.Scoped.Async
 
 open Local.Async (Action ChannelPrefix Follows Path Refines)
 
-variable {n : Nat} {Label SortName : Type}
+variable {n : Nat} {Label SortName State Control : Type}
+variable {step : FifoEvent n Label SortName → State → State → Prop}
+variable {transition : EndpointTransition n Label SortName Control}
 
 local notation "Act" => Action (Fin n) Label SortName
 local notation "Fifo" => FifoEvent n Label SortName
+local notation "Product" => Configuration n Label SortName Control
+local notation "LocalMove" => EndpointTransition.onAction transition
+local notation "ProductStep" => Configuration.stepWith transition
+local notation "ProductExec" => Cfsm.Execution ProductStep
+local notation "ProductWaiting" => Configuration.waitingWith transition
 local notation "Key" => Direction × Fin n
 local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := Label) (SortName := SortName))
 
 /-- In a live configuration, the initial queue on a channel is a prefix of
 what its receiver can consume in a finite local run. -/
-theorem Configuration.queued_receive_prefix {state : Configuration n Label SortName}
-    {waiting : Configuration n Label SortName → Cfsm.Channel n → Prop}
-    (live : Cfsm.Live Configuration.step Configuration.queues waiting state) (channel : Cfsm.Channel n) :
-    ∃ (trace : List Act) (after : Endpoint n Label SortName),
-      Run (fun action => Local.Step action.direction action.peer action.label action.sorts)
+theorem Configuration.queued_receive_prefix_with (guard : transition.SingleGuard) {state : Product}
+    {waiting : Product → Cfsm.Channel n → Prop}
+    (live : Cfsm.Live ProductStep Configuration.queues waiting state) (channel : Cfsm.Channel n) :
+    ∃ (trace : List Act) (after : Control),
+      Run LocalMove
         trace (state.endpoints channel.receiver) after ∧
       state.queues channel <+: endpointMessages .receive channel.sender trace := by
-  obtain ⟨run, begins, fair⟩ := Configuration.exists_fair state
+  obtain ⟨run, begins, fair⟩ := Configuration.exists_fair_with (transition := transition) guard state
   obtain ⟨time, receives⟩ := Cfsm.Execution.Drains.initial_queue_prefix
     (live run begins fair).1 (fun move => move.2.2) channel
-  have endpointRun := Configuration.endpoint_run (run.traceBefore_runs time) channel.receiver
+  have endpointRun := Configuration.endpoint_run_with (run.traceBefore_runs time) channel.receiver
   rw [begins] at endpointRun receives
   refine ⟨_, _, endpointRun, ?_⟩
   have view : endpointMessages .receive channel.sender (endpointTrace channel.receiver (run.traceBefore time)) = _ :=
     endpointMessages_endpointTrace .receive channel _
   exact view.symm ▸ receives
 
+theorem Configuration.queued_receive_prefix {state : Configuration n Label SortName}
+    {waiting : Configuration n Label SortName → Cfsm.Channel n → Prop}
+    (live : Cfsm.Live Configuration.step Configuration.queues waiting state) (channel : Cfsm.Channel n) :
+    ∃ (trace : List Act) (after : Endpoint n Label SortName),
+      Run (fun action => Local.Step action.direction action.peer action.label action.sorts)
+        trace (state.endpoints channel.receiver) after ∧
+      state.queues channel <+: endpointMessages .receive channel.sender trace :=
+  Configuration.queued_receive_prefix_with (transition := Local.Step)
+    (fun first second => Local.Step.direction_peer first second) live channel
+
 /-- The sequence already consumed by a passive replacement, together with
 what is still queued, must be a prefix of a receive sequence of the live
 reference on each incoming channel. The reference can replay the peers
 while leaving its own endpoint idle, then drain the buffered messages. -/
+theorem Configuration.passive_receive_prefix_of_live_reference_with (guard : transition.SingleGuard)
+    {before after reference : Product} {trace : List Fifo} {hole : Fin n}
+    {waiting : Product → Cfsm.Channel n → Prop}
+    (run : Run ProductStep trace before after)
+    (onlyInputs : ∀ action ∈ endpointTrace hole trace, action.direction = .receive)
+    (initialQueues : reference.queues = before.queues)
+    (samePeers : ∀ role, role ≠ hole → reference.endpoints role = before.endpoints role)
+    (live : Cfsm.Live ProductStep Configuration.queues waiting reference)
+    (channel : Cfsm.Channel n) (receiver : channel.receiver = hole) :
+    ∃ (tested : List Act) (residual : Control),
+      Run LocalMove
+        tested (reference.endpoints hole) residual ∧
+      (endpointMessages .receive channel.sender (endpointTrace hole trace) ++ after.queues channel) <+:
+        endpointMessages .receive channel.sender tested := by
+  obtain ⟨_, cut, kept, atHole, _, queues⟩ :=
+    Configuration.replay_with_idle_receiver_with run onlyInputs initialQueues samePeers
+  have liveCut := Cfsm.Live.after_run (Configuration.persistent_with (transition := transition) guard) live kept
+  obtain ⟨tested, residual, receives, covers⟩ := Configuration.queued_receive_prefix_with (transition := transition) guard liveCut channel
+  rw [receiver, atHole] at receives
+  have shape := queues channel
+  rw [ite_eq_left receiver] at shape
+  exact ⟨tested, residual, receives, shape ▸ covers⟩
+
 theorem Configuration.passive_receive_prefix_of_live_reference
     {before after reference : Configuration n Label SortName} {trace : List Fifo} {hole : Fin n}
     {waiting : Configuration n Label SortName → Cfsm.Channel n → Prop}
@@ -49,15 +89,9 @@ theorem Configuration.passive_receive_prefix_of_live_reference
       Run (fun action => Local.Step action.direction action.peer action.label action.sorts)
         tested (reference.endpoints hole) residual ∧
       (endpointMessages .receive channel.sender (endpointTrace hole trace) ++ after.queues channel) <+:
-        endpointMessages .receive channel.sender tested := by
-  obtain ⟨_, cut, kept, atHole, _, queues⟩ :=
-    Configuration.replay_with_idle_receiver run onlyInputs initialQueues samePeers
-  have liveCut := Cfsm.Live.after_run Configuration.persistent live kept
-  obtain ⟨tested, residual, receives, covers⟩ := Configuration.queued_receive_prefix liveCut channel
-  rw [receiver, atHole] at receives
-  have shape := queues channel
-  rw [ite_eq_left receiver] at shape
-  exact ⟨tested, residual, receives, shape ▸ covers⟩
+        endpointMessages .receive channel.sender tested :=
+  Configuration.passive_receive_prefix_of_live_reference_with (transition := Local.Step)
+    (fun first second => Local.Step.direction_peer first second) run onlyInputs initialQueues samePeers live channel receiver
 
 /-- When reference-compatible local runs of a passive replacement can
 consume at most as many messages on a channel as it has already consumed
@@ -160,7 +194,7 @@ private def subjectOf (direction : Direction) (channel : Cfsm.Channel n) : Fin n
 private def peerOf (direction : Direction) (channel : Cfsm.Channel n) : Fin n :=
   if direction = .send then channel.receiver else channel.sender
 
-private theorem channelMessages_from_endpointTrace (run : Exec) (direction : Direction)
+private theorem channelMessages_from_endpointTrace (run : Cfsm.Execution step) (direction : Direction)
     (channel : Cfsm.Channel n) (time : Nat) :
     Cfsm.channelMessages direction channel (run.traceBefore time) =
       ((endpointTrace (subjectOf direction channel) (run.traceBefore time)).filter
@@ -168,7 +202,7 @@ private theorem channelMessages_from_endpointTrace (run : Exec) (direction : Dir
   rw [filtered_signatures_eq_endpointMessages]
   exact (endpointMessages_endpointTrace direction channel (run.traceBefore time)).symm
 
-private theorem channel_prefix_cut {run : Exec} {direction : Direction} {channel : Cfsm.Channel n}
+private theorem channel_prefix_cut {run : Cfsm.Execution step} {direction : Direction} {channel : Cfsm.Channel n}
     {actions : List Act}
     (recorded : ChannelPrefix (direction, peerOf direction channel)
       (endpointPath run (subjectOf direction channel) 0) actions) :
@@ -182,7 +216,7 @@ private theorem channel_prefix_cut {run : Exec} {direction : Direction} {channel
 
 /-- Every finite prefix of the refined path has its channel messages
 represented at a finite cut of the reference execution. -/
-theorem channel_messages_at_refined_prefix {reference : Exec} {path tail : Path Act}
+theorem channel_messages_at_refined_prefix {reference : Cfsm.Execution step} {path tail : Path Act}
     {actions : List Act} (direction : Direction) (channel : Cfsm.Channel n)
     (exposed : path = Path.prepend actions tail)
     (related : Refines path (endpointPath reference (if direction = .send then channel.sender else channel.receiver) 0)) :
@@ -194,7 +228,7 @@ theorem channel_messages_at_refined_prefix {reference : Exec} {path tail : Path 
   obtain ⟨later, represented⟩ := channel_prefix_cut (channel := channel) (related.channel_prefix_forward recorded)
   exact ⟨later, (filtered_signatures_eq_endpointMessages key actions).symm.trans represented⟩
 
-private theorem exact_channel_messages {run reference : Exec} {direction : Direction} {channel : Cfsm.Channel n}
+private theorem exact_channel_messages {run reference : Cfsm.Execution step} {direction : Direction} {channel : Cfsm.Channel n}
     (time : Nat)
     (includes : ∀ trace, ChannelPrefix (direction, peerOf direction channel)
       (endpointPath run (subjectOf direction channel) 0) trace →
@@ -214,7 +248,7 @@ private theorem exact_channel_messages {run reference : Exec} {direction : Direc
 
 /-- A finite reference prefix of sends on a channel is reproduced by a
 finite prefix of the refined sender's execution. -/
-theorem sends_at_refined_endpoint {run reference : Exec} (channel : Cfsm.Channel n)
+theorem sends_at_refined_endpoint {run reference : Cfsm.Execution step} (channel : Cfsm.Channel n)
     (related : Refines (endpointPath run channel.sender 0) (endpointPath reference channel.sender 0)) (time : Nat) :
     ∃ later, Cfsm.channelMessages .send channel (reference.traceBefore time) =
       Cfsm.channelMessages .send channel (run.traceBefore later) :=
@@ -239,14 +273,14 @@ private theorem channelPrefix_of_extension {key : Key} {short complete : Path Ac
 /-- Sends already produced by a possibly incomplete execution appear
 in the reference when its executed path has a refinement extending
 that incomplete path. -/
-theorem sends_at_extended_refinement {run reference : Exec} {path : Path Act} (channel : Cfsm.Channel n)
+theorem sends_at_extended_refinement {run reference : Cfsm.Execution step} {path : Path Act} (channel : Cfsm.Channel n)
     (covers : path.Extends (endpointPath run channel.sender 0))
     (related : Refines path (endpointPath reference channel.sender 0)) (time : Nat) :
     ∃ later, Cfsm.channelMessages .send channel (run.traceBefore time) =
       Cfsm.channelMessages .send channel (reference.traceBefore later) :=
   exact_channel_messages time (fun _ observed => related.channel_prefix_forward (channelPrefix_of_extension observed covers))
 
-private theorem exact_channel_count {run reference : Exec} {direction : Direction} {channel : Cfsm.Channel n}
+private theorem exact_channel_count {run reference : Cfsm.Execution step} {direction : Direction} {channel : Cfsm.Channel n}
     (time : Nat)
     (includes : ∀ trace, ChannelPrefix (direction, peerOf direction channel)
       (endpointPath run (subjectOf direction channel) 0) trace →
@@ -258,7 +292,7 @@ private theorem exact_channel_count {run reference : Exec} {direction : Directio
 
 /-- If the hole's full paths refine and the other roles have the same full
 paths, every finite count of sends and receives occurs in both executions. -/
-theorem cofinal_channel_counts_of_aligned_paths {run reference : Exec} {hole : Fin n}
+theorem cofinal_channel_counts_of_aligned_paths {run reference : Cfsm.Execution step} {hole : Fin n}
     (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
     (otherPaths : ∀ role, role ≠ hole → endpointPath run role 0 = endpointPath reference role 0) :
     (∀ direction channel time, ∃ later, run.channelCount direction channel time =
@@ -278,7 +312,7 @@ theorem cofinal_channel_counts_of_aligned_paths {run reference : Exec} {hole : F
 
 /-- Queued-head progress needs only the aligned local paths and the same
 initial queues. The executions may send and receive at different times. -/
-theorem drains_of_aligned_paths {run reference : Exec} {hole : Fin n}
+theorem drains_of_aligned_paths_with {run reference : ProductExec} {hole : Fin n}
     (drains : reference.Drains Configuration.queues)
     (initial : (run.states 0).queues = (reference.states 0).queues)
     (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
@@ -296,11 +330,25 @@ theorem drains_of_aligned_paths {run reference : Exec} {hole : Fin n}
     obtain ⟨later, count⟩ := backward .receive channel time
     exact ⟨later, Nat.le_of_eq count⟩
 
+/-- Queued-head progress needs only the aligned local paths and the same
+initial queues. The executions may send and receive at different times. -/
+theorem drains_of_aligned_paths {run reference : Exec} {hole : Fin n}
+    (drains : reference.Drains Configuration.queues)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
+    (otherPaths : ∀ role, role ≠ hole → endpointPath run role 0 = endpointPath reference role 0) :
+    run.Drains Configuration.queues :=
+  drains_of_aligned_paths_with drains initial related otherPaths
+
 /-- At an exposed input, a maximal executed path must eventually take a
 receive on that channel. -/
-theorem receives_of_maximal_path {run : Exec} {channel : Cfsm.Channel n} {time : Nat}
-    (waiting : Local.Ready ((run.states time).endpoints channel.receiver) .receive channel.sender)
-    (follows : Follows Local.observes ((run.states time).endpoints channel.receiver)
+theorem receives_of_maximal_path_with {observe : Local.Observe (Fin n) Label SortName Control}
+    (functional : observe.Functional)
+    (steps : ∀ {direction other label sorts start finish},
+      Local.ObservedStep observe direction other label sorts start finish ↔ transition direction other label sorts start finish)
+    {run : ProductExec} {channel : Cfsm.Channel n} {time : Nat}
+    (waiting : ProductWaiting (run.states time) channel)
+    (follows : Follows observe ((run.states time).endpoints channel.receiver)
       (endpointPath run channel.receiver time)) :
     ∃ later, time ≤ later ∧ ∃ message, run.events later = some ⟨.receive, channel, message⟩ := by
   obtain ⟨label, sorts, _, ready⟩ := waiting
@@ -308,16 +356,16 @@ theorem receives_of_maximal_path {run : Exec} {channel : Cfsm.Channel n} {time :
   | none =>
     have ended := endpointPath_ended_iff.mpr selected
     rcases (Follows.eq_1 _ _ _).mp follows with ⟨_, stop⟩ | ⟨action, next, head, _⟩
-    · obtain ⟨_, visible, moves⟩ := Local.observes_step_iff.mpr ready
-      rw [Local.observes_functional visible stop] at moves
+    · obtain ⟨_, visible, moves⟩ := steps.mpr ready
+      rw [functional visible stop] at moves
       cases moves
     · rw [ended] at head
       cases head
   | some found =>
     obtain ⟨later, actual⟩ := found
     obtain ⟨bound, fires, atReceiver, _⟩ := Cfsm.Execution.nextSelected_spec selected
-    have ⟨_, moved, _⟩ := endpointPath_step selected
-    have ⟨direction, sender⟩ := moved.direction_peer ready
+    have ⟨_, moved, _⟩ := endpointPath_step_with selected
+    have ⟨direction, sender⟩ := (steps.mpr moved).direction_peer functional (steps.mpr ready)
     let requested : Fifo := ⟨.receive, channel, actual.message⟩
     have sameKey := Cfsm.Event.key_of_subject_peer (second := requested) direction atReceiver sender
     have sameChannel : actual.channel = channel := congrArg Prod.snd sameKey
@@ -326,6 +374,33 @@ theorem receives_of_maximal_path {run : Exec} {channel : Cfsm.Channel n} {time :
     change actualChannel = channel at sameChannel
     subst side actualChannel
     exact ⟨later, bound, message, fires⟩
+
+/-- At an exposed input, a maximal executed path must eventually take a
+receive on that channel. -/
+theorem receives_of_maximal_path {run : Exec} {channel : Cfsm.Channel n} {time : Nat}
+    (waiting : Local.Ready ((run.states time).endpoints channel.receiver) .receive channel.sender)
+    (follows : Follows Local.observes ((run.states time).endpoints channel.receiver)
+      (endpointPath run channel.receiver time)) :
+    ∃ later, time ≤ later ∧ ∃ message, run.events later = some ⟨.receive, channel, message⟩ :=
+  receives_of_maximal_path_with Local.observes_functional Local.observes_step_iff waiting follows
+
+/-- With maximal replacement paths, an aligned live reference execution
+transfers both obligations of FIFO liveness. -/
+theorem live_of_aligned_paths_with {observe : Local.Observe (Fin n) Label SortName Control}
+    (functional : observe.Functional)
+    (steps : ∀ {direction other label sorts start finish},
+      Local.ObservedStep observe direction other label sorts start finish ↔ transition direction other label sorts start finish)
+    {run reference : ProductExec} {hole : Fin n}
+    (live : reference.Live Configuration.queues
+      ProductWaiting)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
+    (otherPaths : ∀ role, role ≠ hole → endpointPath run role 0 = endpointPath reference role 0)
+    (maximal : ∀ time role,
+      Follows observe ((run.states time).endpoints role) (endpointPath run role time)) :
+    run.Live Configuration.queues ProductWaiting :=
+  ⟨drains_of_aligned_paths_with live.1 initial related otherPaths,
+    fun time channel waiting => receives_of_maximal_path_with functional steps waiting (maximal time channel.receiver)⟩
 
 /-- With maximal replacement paths, an aligned live reference execution
 transfers both obligations of FIFO liveness. -/
@@ -338,8 +413,7 @@ theorem live_of_aligned_paths {run reference : Exec} {hole : Fin n}
     (maximal : ∀ time role,
       Follows Local.observes ((run.states time).endpoints role) (endpointPath run role time)) :
     run.Live Configuration.queues (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender) :=
-  ⟨drains_of_aligned_paths live.1 initial related otherPaths,
-    fun time channel waiting => receives_of_maximal_path waiting (maximal time channel.receiver)⟩
+  live_of_aligned_paths_with Local.observes_functional Local.observes_step_iff live initial related otherPaths maximal
 
 /-- Unambiguous endpoints with the same initial type and local trace
 reach the same continuation independently of the interleaving. -/

@@ -4,14 +4,20 @@ namespace Mpst.Scoped.Async
 
 open Local.Async (Action Path Refines)
 
-variable {n : Nat} {Label SortName : Type}
+variable {n : Nat} {Label SortName State Control : Type}
+variable {step : FifoEvent n Label SortName → State → State → Prop}
+variable {transition : EndpointTransition n Label SortName Control}
 
 local notation "Act" => Action (Fin n) Label SortName
 local notation "Fifo" => FifoEvent n Label SortName
+local notation "Product" => Configuration n Label SortName Control
+local notation "ProductStep" => Configuration.stepWith transition
+local notation "ProductExec" => Cfsm.Execution ProductStep
+local notation "LocalMove" => EndpointTransition.onAction transition
 local notation "Types" => Configuration n Label SortName
 local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := Label) (SortName := SortName))
 
-theorem endpointTrace_before_selected {run : Exec} {role : Fin n} {start index : Nat} {event : Fifo}
+theorem endpointTrace_before_selected {run : Cfsm.Execution step} {role : Fin n} {start index : Nat} {event : Fifo}
     (selected : run.nextSelected (fun action => action.subject = role) start = some (index, event)) :
     endpointTrace role (run.traceBefore index) = endpointTrace role (run.traceBefore start) := by
   obtain ⟨bounds, _, _, earliest⟩ := Cfsm.Execution.nextSelected_spec selected
@@ -30,7 +36,7 @@ theorem endpointTrace_before_selected {run : Exec} {role : Fin n} {start index :
 /-- A finite prefix of a participant's executed path ends at a finite
 execution cut. The projected trace at that cut has exactly this prefix,
 and the path from the cut is the supplied suffix. -/
-theorem endpointPath_prefix_cut {run : Exec} {role : Fin n} {start : Nat}
+theorem endpointPath_prefix_cut {run : Cfsm.Execution step} {role : Fin n} {start : Nat}
     {actions : List Act} {tail : Path Act}
     (exposes : endpointPath run role start = Path.prepend actions tail) :
     ∃ time, start ≤ time ∧
@@ -48,7 +54,12 @@ theorem endpointPath_prefix_cut {run : Exec} {role : Fin n} {start : Nat}
     | some choice =>
       obtain ⟨index, event⟩ := choice
       obtain ⟨later, fires, active, _⟩ := Cfsm.Execution.nextSelected_spec selection
-      obtain ⟨head, _, suffix⟩ := endpointPath_step selection
+      have path : endpointPath run role start =
+          Path.cons (endpointAction event) (endpointPath run role (index + 1)) :=
+        Cfsm.Execution.projectedPath_cons_selected selection
+      have head := congrArg (·.atIndex 0) path
+      have suffix : (endpointPath run role start).tail = endpointPath run role (index + 1) := by
+        simpa only [Path.cons_tail] using congrArg Path.tail path
       have first : endpointAction event = action :=
         Option.some.inj (head.symm.trans (congrArg (·.atIndex 0) exposes))
       have moves : endpointPath run role (index + 1) = Path.prepend rest tail := by
@@ -62,20 +73,20 @@ theorem endpointPath_prefix_cut {run : Exec} {role : Fin n} {start : Nat}
       refine ⟨time, Nat.le_trans later (Nat.le_trans (Nat.le_succ _) reached), ?_, remaining⟩
       rw [inspected, through, List.append_assoc, List.singleton_append]
 
-theorem endpointPath_head_of_fired {run : Exec} {role : Fin n} {index : Nat} {event : Fifo}
+theorem endpointPath_head_of_fired {run : Cfsm.Execution step} {role : Fin n} {index : Nat} {event : Fifo}
     (fired : run.events index = some event) (active : event.subject = role) :
     (endpointPath run role index).atIndex 0 = some (endpointAction event) :=
   Cfsm.Execution.projectedPath_head_of_fired fired active
 
 /-- Restricting the global execution to a suffix also restricts each
 participant's executed path to that suffix. -/
-theorem endpointPath_suffix (run : Exec) (role : Fin n) (start time : Nat) :
+theorem endpointPath_suffix (run : Cfsm.Execution step) (role : Fin n) (start time : Nat) :
     endpointPath (run.suffix start) role time = endpointPath run role (start + time) :=
   Cfsm.Execution.projectedPath_suffix run (fun event => event.subject = role) endpointAction start time
 
 /-- A finite execution prefix is also a prefix of its participant's entire
 executed path, with exactly the path from the cut as its continuation. -/
-theorem endpointPath_prepend_traceBefore (run : Exec) (role : Fin n) (time : Nat) :
+theorem endpointPath_prepend_traceBefore (run : Cfsm.Execution step) (role : Fin n) (time : Nat) :
     endpointPath run role 0 =
       Path.prepend (endpointTrace role (run.traceBefore time)) (endpointPath run role time) := by
   simpa only [endpointPath, endpointTrace, Cfsm.Execution.projectedTrace_eq_filterMap] using
@@ -83,7 +94,7 @@ theorem endpointPath_prepend_traceBefore (run : Exec) (role : Fin n) (time : Nat
 
 /-- A finite rescheduling preserves each entire executed path, including
 the action order before the common suffix. -/
-theorem Reschedules.endpointPath_eq {first second : Exec} (same : Reschedules first second) (role : Fin n) :
+theorem Reschedules.endpointPath_eq {first second : Cfsm.Execution step} (same : Reschedules first second) (role : Fin n) :
     endpointPath first role 0 = endpointPath second role 0 := by
   obtain ⟨time, projected, common⟩ := same
   rw [endpointPath_prepend_traceBefore first role time, endpointPath_prepend_traceBefore second role time,
@@ -94,6 +105,33 @@ theorem Reschedules.endpointPath_eq {first second : Exec} (same : Reschedules fi
 in the replacement. The remaining reference events have a feasible
 queue run, the original peers retain their local continuations, and the
 SISO refinement relates the residual paths at the cut. -/
+theorem exists_replay_cut_of_refined_execution_with {run : ProductExec} {hole : Fin n}
+    {performed : List Act} {leftTail : Path Act} {replacement : Product} {candidateNext : Control}
+    (queues : replacement.queues = (run.states 0).queues)
+    (peers : ∀ role, role ≠ hole → (run.states 0).endpoints role = replacement.endpoints role)
+    (candidateRun : Run LocalMove
+      performed (replacement.endpoints hole) candidateNext)
+    (related : Refines (Path.prepend performed leftTail) (endpointPath run hole 0)) :
+    ∃ (time : Nat) (first remaining : List Fifo) (cut : Product),
+      Run ProductStep first replacement cut ∧ cut.endpoints hole = candidateNext ∧
+      endpointTrace hole first = performed ∧
+      Refines leftTail (Path.prepend (endpointTrace hole remaining) (endpointPath run hole time)) ∧
+      Run Cfsm.QueueStep remaining cut.queues (run.states time).queues ∧
+      (∀ role, role ≠ hole → endpointTrace role (first ++ remaining) = endpointTrace role (run.traceBefore time)) ∧
+      ∀ role, role ≠ hole → Run
+        LocalMove
+        (endpointTrace role remaining) (cut.endpoints role) ((run.states time).endpoints role) := by
+  obtain ⟨tested, pending, rightTail, inspected, matched, relatedTail⟩ := related.exists_prefix_match
+  obtain ⟨time, _, through, atTime⟩ := endpointPath_prefix_cut inspected
+  have view : endpointTrace hole (run.traceBefore time) = tested := through
+  have reference := run.traceBefore_runs time
+  obtain ⟨first, remaining, buffers, early, late, ownOrder, pendingOrder, otherOrder⟩ :=
+    exists_fifo_queue_cut_of_matches hole (Configuration.queue_run_with reference) view matched
+  obtain ⟨cut, reached, atCut, atBuffers, peerRuns⟩ :=
+    Configuration.realize_replay_cut_with reference (queues.symm ▸ early) peers otherOrder (ownOrder.symm ▸ candidateRun)
+  refine ⟨time, first, remaining, cut, reached, atCut, ownOrder, ?_, atBuffers.symm ▸ late, otherOrder, peerRuns⟩
+  simpa only [pendingOrder, atTime] using relatedTail
+
 theorem exists_replay_cut_of_refined_execution {run : Exec} {hole : Fin n}
     {performed : List Act} {leftTail : Path Act} {replacement : Types} {candidateNext : Endpoint n Label SortName}
     (queues : replacement.queues = (run.states 0).queues)
@@ -109,16 +147,7 @@ theorem exists_replay_cut_of_refined_execution {run : Exec} {hole : Fin n}
       (∀ role, role ≠ hole → endpointTrace role (first ++ remaining) = endpointTrace role (run.traceBefore time)) ∧
       ∀ role, role ≠ hole → Run
         (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
-        (endpointTrace role remaining) (cut.endpoints role) ((run.states time).endpoints role) := by
-  obtain ⟨tested, pending, rightTail, inspected, matched, relatedTail⟩ := related.exists_prefix_match
-  obtain ⟨time, _, through, atTime⟩ := endpointPath_prefix_cut inspected
-  have view : endpointTrace hole (run.traceBefore time) = tested := through
-  have reference := run.traceBefore_runs time
-  obtain ⟨first, remaining, buffers, early, late, ownOrder, pendingOrder, otherOrder⟩ :=
-    exists_fifo_queue_cut_of_matches hole (Configuration.queue_run reference) view matched
-  obtain ⟨cut, reached, atCut, atBuffers, peerRuns⟩ :=
-    Configuration.realize_replay_cut reference (queues.symm ▸ early) peers otherOrder (ownOrder.symm ▸ candidateRun)
-  refine ⟨time, first, remaining, cut, reached, atCut, ownOrder, ?_, atBuffers.symm ▸ late, otherOrder, peerRuns⟩
-  simpa only [pendingOrder, atTime] using relatedTail
+        (endpointTrace role remaining) (cut.endpoints role) ((run.states time).endpoints role) :=
+  exists_replay_cut_of_refined_execution_with queues peers candidateRun related
 
 end Mpst.Scoped.Async

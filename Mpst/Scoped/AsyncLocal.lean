@@ -78,11 +78,20 @@ def Configuration.initial (endpoints : Endpoints n Label SortName) :
 variable {Control : Type}
 variable {transition : EndpointTransition n Label SortName Control}
 
+abbrev EndpointTransition.onEvent (transition : EndpointTransition n Label SortName Control)
+    (event : FifoEvent n Label SortName) : Control → Control → Prop :=
+  transition event.direction (peer event) event.message.1 event.message.2
+
+/-- All actions from a control share its direction and peer. -/
+def EndpointTransition.SingleGuard (transition : EndpointTransition n Label SortName Control) : Prop :=
+  ∀ {source left right firstDir secondDir firstPeer secondPeer firstLabel secondLabel firstSorts secondSorts},
+    transition firstDir firstPeer firstLabel firstSorts source left →
+    transition secondDir secondPeer secondLabel secondSorts source right → firstDir = secondDir ∧ firstPeer = secondPeer
+
 /-- In a FIFO product, an event advances only its subject's local control. -/
 def Configuration.stepWith (transition : EndpointTransition n Label SortName Control)
     (event : FifoEvent n Label SortName) (before after : Configuration n Label SortName Control) : Prop :=
-  transition event.direction (peer event) event.message.1 event.message.2
-    (before.endpoints event.subject) (after.endpoints event.subject) ∧
+  transition.onEvent event (before.endpoints event.subject) (after.endpoints event.subject) ∧
     (∀ role, role ≠ event.subject → after.endpoints role = before.endpoints role) ∧
     Cfsm.QueueStep event before.queues after.queues
 
@@ -93,12 +102,10 @@ def Configuration.waitingWith (transition : EndpointTransition n Label SortName 
 
 /-- Product scheduling depends only on a control's next direction and peer. -/
 theorem Configuration.persistent_with
-    (singlePeer : ∀ {source left right firstDir secondDir firstPeer secondPeer firstLabel secondLabel firstSorts secondSorts},
-      transition firstDir firstPeer firstLabel firstSorts source left →
-      transition secondDir secondPeer secondLabel secondSorts source right → firstDir = secondDir ∧ firstPeer = secondPeer) :
+    (singlePeer : transition.SingleGuard) :
     Cfsm.Persistent (Configuration.stepWith transition) := by
   apply Cfsm.persistent_of_product Configuration.endpoints Configuration.queues
-    (fun event => transition event.direction (peer event) event.message.1 event.message.2)
+    transition.onEvent
     (fun endpoints queues => ⟨⟨endpoints, queues⟩, rfl, rfl⟩) (fun {_ _ _} => Iff.rfl)
   intro first second _ _ _ subject left right
   obtain ⟨direction, other⟩ := singlePeer left right
@@ -107,6 +114,12 @@ theorem Configuration.persistent_with
 theorem Configuration.receiveUnique_with :
     Cfsm.ReceiveUnique (Configuration.stepWith transition) :=
   Cfsm.receiveUnique_of_queueSteps Configuration.queues (fun move => move.2.2)
+
+theorem Configuration.exists_fair_with (guard : transition.SingleGuard)
+    (state : Configuration n Label SortName Control) :
+    ∃ run : Cfsm.Execution (Configuration.stepWith transition), run.states 0 = state ∧ run.Fair :=
+  Cfsm.exists_fair (Configuration.persistent_with (transition := transition) guard)
+    Configuration.receiveUnique_with state
 
 /-- Pairwise distinct scoped endpoints communicate through directed FIFO queues. -/
 def Configuration.step (event : FifoEvent n Label SortName)
@@ -120,8 +133,8 @@ configuration for a given event. -/
 theorem Configuration.stepWith_unique_of {event : FifoEvent n Label SortName}
     {source first second : Configuration n Label SortName Control}
     (deterministic : ∀ {a b},
-      transition event.direction (peer event) event.message.1 event.message.2 (source.endpoints event.subject) a →
-      transition event.direction (peer event) event.message.1 event.message.2 (source.endpoints event.subject) b → a = b)
+      transition.onEvent event (source.endpoints event.subject) a →
+      transition.onEvent event (source.endpoints event.subject) b → a = b)
     (left : Configuration.stepWith transition event source first)
     (right : Configuration.stepWith transition event source second) :
     first = second := by

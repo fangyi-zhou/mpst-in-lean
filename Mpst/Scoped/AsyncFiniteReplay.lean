@@ -5,11 +5,16 @@ namespace Mpst.Scoped.Async
 
 open Local.Async (Action Path Refines)
 
-variable {n : Nat} {Label SortName : Type}
+variable {n : Nat} {Label SortName Control : Type}
+variable {transition : EndpointTransition n Label SortName Control}
 
 local notation "Act" => Action (Fin n) Label SortName
 local notation "Fifo" => FifoEvent n Label SortName
 local notation "Buffers" => Cfsm.Queues n (Label × List SortName)
+local notation "Product" => Configuration n Label SortName Control
+local notation "ProductStep" => Configuration.stepWith transition
+local notation "LocalMove" => EndpointTransition.onAction transition
+
 private theorem split_at_endpoint_action (hole : Fin n) {trace : List Fifo}
     {skipped rest : List Act} {action : Act}
     (view : endpointTrace hole trace = skipped ++ action :: rest) :
@@ -144,6 +149,34 @@ theorem defer_endpoint_receives (hole : Fin n) {trace : List Fifo} {before final
 /-- Replay the peers' finite run with a different, idle receiver. The
 peers reach the same endpoint states and the deferred receives remain
 queued at the receiver, on top of any queues already in the residual. -/
+theorem Configuration.replay_with_idle_receiver_with {hole : Fin n} {before after replacement : Product}
+    {trace : List Fifo} (run : Run ProductStep trace before after)
+    (onlyInputs : ∀ action ∈ endpointTrace hole trace, action.direction = .receive)
+    (initialQueues : replacement.queues = before.queues)
+    (samePeers : ∀ role, role ≠ hole → replacement.endpoints role = before.endpoints role) :
+    ∃ kept residual, Run ProductStep kept replacement residual ∧
+      residual.endpoints hole = replacement.endpoints hole ∧
+      (∀ role, role ≠ hole → residual.endpoints role = after.endpoints role) ∧
+      ∀ channel : Cfsm.Channel n, residual.queues channel =
+        (if channel.receiver = hole then endpointMessages .receive channel.sender (endpointTrace hole trace)
+          else []) ++ after.queues channel := by
+  obtain ⟨retained, buffers, queueRun, noHole, peers, queued⟩ :=
+    defer_endpoint_receives hole (Configuration.queue_run_with run) onlyInputs
+  let controls (role : Fin n) :=
+    if role = hole then replacement.endpoints hole else after.endpoints role
+  let residual : Product := ⟨controls, buffers⟩
+  refine ⟨retained, residual, ?_, by simp [residual, controls], fun role outside => by
+    simp [residual, controls, outside], queued⟩
+  apply Configuration.run_of_endpoint_runs_with (initialQueues.symm ▸ queueRun :
+    Run Cfsm.QueueStep retained replacement.queues buffers)
+  intro role
+  by_cases active : role = hole
+  · subst role
+    rw [noHole]
+    simpa [residual, controls] using (Run.empty : Run _ [] (replacement.endpoints hole) (replacement.endpoints hole))
+  · rw [peers role active, samePeers role active]
+    simpa [residual, controls, active] using Configuration.endpoint_run_with run role
+
 theorem Configuration.replay_with_idle_receiver {hole : Fin n} {before after replacement : Configuration n Label SortName}
     {trace : List Fifo} (run : Run Configuration.step trace before after)
     (onlyInputs : ∀ action ∈ endpointTrace hole trace, action.direction = .receive)
@@ -154,23 +187,8 @@ theorem Configuration.replay_with_idle_receiver {hole : Fin n} {before after rep
       (∀ role, role ≠ hole → residual.endpoints role = after.endpoints role) ∧
       ∀ channel : Cfsm.Channel n, residual.queues channel =
         (if channel.receiver = hole then endpointMessages .receive channel.sender (endpointTrace hole trace)
-          else []) ++ after.queues channel := by
-  obtain ⟨retained, buffers, queueRun, noHole, peers, queued⟩ :=
-    defer_endpoint_receives hole (Configuration.queue_run run) onlyInputs
-  let controls (role : Fin n) :=
-    if role = hole then replacement.endpoints hole else after.endpoints role
-  let residual : Configuration n Label SortName := ⟨controls, buffers⟩
-  refine ⟨retained, residual, ?_, by simp [residual, controls], fun role outside => by
-    simp [residual, controls, outside], queued⟩
-  apply Configuration.run_of_endpoint_runs (initialQueues.symm ▸ queueRun :
-    Run Cfsm.QueueStep retained replacement.queues buffers)
-  intro role
-  by_cases active : role = hole
-  · subst role
-    rw [noHole]
-    simpa [residual, controls] using (Run.empty : Run _ [] (replacement.endpoints hole) (replacement.endpoints hole))
-  · rw [peers role active, samePeers role active]
-    simpa [residual, controls, active] using Configuration.endpoint_run run role
+          else []) ++ after.queues channel :=
+  Configuration.replay_with_idle_receiver_with run onlyInputs initialQueues samePeers
 
 /-- The indicated input, including its signature, occupies the head of
 the queue into this participant. -/
@@ -340,6 +358,40 @@ theorem exists_fifo_queue_replay_of_refines (hole : Fin n) (desired : List Act)
 /-- Give a queue replay concrete endpoint controls up to its cut. Every
 unchanged participant has a local continuation along the remaining
 events of its reference trace. -/
+theorem Configuration.realize_replay_cut_with {hole : Fin n} {trace first remaining : List Fifo}
+    {before after replacement : Product}
+    {buffers : Buffers} {candidateNext : Control}
+    (reference : Run ProductStep trace before after)
+    (early : Run Cfsm.QueueStep first replacement.queues buffers)
+    (samePeers : ∀ role, role ≠ hole → before.endpoints role = replacement.endpoints role)
+    (sameTraces : ∀ role, role ≠ hole →
+      endpointTrace role (first ++ remaining) = endpointTrace role trace)
+    (candidateRun : Run LocalMove
+      (endpointTrace hole first) (replacement.endpoints hole) candidateNext) :
+    ∃ cut : Product,
+      Run ProductStep first replacement cut ∧ cut.endpoints hole = candidateNext ∧
+      cut.queues = buffers ∧
+      ∀ role, role ≠ hole → Run
+        LocalMove
+        (endpointTrace role remaining) (cut.endpoints role) (after.endpoints role) := by
+  classical
+  have controls (role : Fin n) :
+      ∃ next, (role = hole → next = candidateNext) ∧
+        Run LocalMove
+          (endpointTrace role first) (replacement.endpoints role) next ∧
+        (role ≠ hole → Run
+          LocalMove
+          (endpointTrace role remaining) next (after.endpoints role)) := by
+    by_cases active : role = hole
+    · subst role
+      exact ⟨candidateNext, fun _ => rfl, candidateRun, fun absent => (absent rfl).elim⟩
+    · have walk := Configuration.endpoint_run_with reference role
+      rw [samePeers role active, ← sameTraces role active, endpointTrace_append] at walk
+      obtain ⟨mid, front, rest⟩ := Run.split_append (endpointTrace role first) walk
+      exact ⟨mid, fun same => (active same).elim, front, fun _ => rest⟩
+  let cut : Product := ⟨fun role => (controls role).choose, buffers⟩
+  exact ⟨cut, Configuration.run_of_endpoint_runs_with early (fun role => (controls role).choose_spec.2.1),
+    (controls hole).choose_spec.1 rfl, rfl, fun role outside => (controls role).choose_spec.2.2 outside⟩
 theorem Configuration.realize_replay_cut {hole : Fin n} {trace first remaining : List Fifo}
     {before after replacement : Configuration n Label SortName}
     {buffers : Buffers} {candidateNext : Endpoint n Label SortName}
@@ -355,24 +407,8 @@ theorem Configuration.realize_replay_cut {hole : Fin n} {trace first remaining :
       cut.queues = buffers ∧
       ∀ role, role ≠ hole → Run
         (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
-        (endpointTrace role remaining) (cut.endpoints role) (after.endpoints role) := by
-  classical
-  have controls (role : Fin n) :
-      ∃ next, (role = hole → next = candidateNext) ∧
-        Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
-          (endpointTrace role first) (replacement.endpoints role) next ∧
-        (role ≠ hole → Run
-          (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
-          (endpointTrace role remaining) next (after.endpoints role)) := by
-    by_cases active : role = hole
-    · subst role
-      exact ⟨candidateNext, fun _ => rfl, candidateRun, fun absent => (absent rfl).elim⟩
-    · have walk := Configuration.endpoint_run reference role
-      rw [samePeers role active, ← sameTraces role active, endpointTrace_append] at walk
-      obtain ⟨mid, front, rest⟩ := Run.split_append (endpointTrace role first) walk
-      exact ⟨mid, fun same => (active same).elim, front, fun _ => rest⟩
-  let cut : Configuration n Label SortName := ⟨fun role => (controls role).choose, buffers⟩
-  exact ⟨cut, Configuration.run_of_endpoint_runs early (fun role => (controls role).choose_spec.2.1),
-    (controls hole).choose_spec.1 rfl, rfl, fun role outside => (controls role).choose_spec.2.2 outside⟩
+        (endpointTrace role remaining) (cut.endpoints role) (after.endpoints role) :=
+  Configuration.realize_replay_cut_with reference early samePeers sameTraces candidateRun
+
 
 end Mpst.Scoped.Async
