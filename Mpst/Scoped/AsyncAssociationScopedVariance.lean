@@ -1,9 +1,6 @@
-import Mpst.Scoped.AsyncAssociationConfiguration
-import Mpst.Scoped.AsyncAssociationEndpointMap
-import Mpst.Scoped.AsyncAssociationErasureReplay
+import Mpst.Scoped.AsyncAssociationVariance
 import Mpst.Scoped.AsyncAssociationProjectionLiveness
 import Mpst.Scoped.AsyncAssociationSubtypingTransport
-import Mpst.Scoped.PayloadErasure
 
 namespace Mpst.Scoped.Async.Association
 
@@ -17,27 +14,6 @@ local notation "Endpoint" => Async.Endpoint n Label SortName
 local notation "Context" => TypingContext n Label SortName Endpoint
 local notation "TypedLive" => ContextLive (subsort := subsort) (observe := Local.observes)
 local notation "Safe" => ContextSafe (subsort := subsort) (observe := Local.observes)
-
-omit [DecidableEq Label] in
-private theorem ofConfiguration_erasePayloads (types : Types) :
-    (TypingContext.ofConfiguration types).erasePayloads.mapEndpoints Term.erasePayloads =
-      TypingContext.ofConfiguration
-        ⟨fun role => (types.endpoints role).erasePayloads, fun channel => (types.queues channel).map eraseMessagePayload⟩ := by
-  funext role
-  have queues := congrFun (SenderQueues.ofFifos_map eraseMessagePayload types.queues) role
-  rw [TypingContext.ofConfiguration, queues]
-  rfl
-
-private theorem erase_configuration_live {expected : Types}
-    (valid : ∀ role, (expected.endpoints role).guarded ∧ (expected.endpoints role).distinctLabels)
-    (safe : Safe (TypingContext.ofConfiguration expected)) (live : TypedLive (TypingContext.ofConfiguration expected)) :
-    ContextLive (subsort := Eq)
-      (observe := Observe.erasePayloads (Local.observes (Role := Fin n) (Label := Label) (SortName := SortName)))
-      (TypingContext.ofConfiguration expected).erasePayloads := by
-  obtain ⟨invariant, validEndpoints, progress⟩ := validated_endpoints_observations valid
-  apply live.erasePayloads Local.observes_functional progress ?_ safe
-  intro role source present
-  exact (Option.some.inj present) ▸ validEndpoints role
 
 /-- In safe scoped contexts, pointwise asynchronous replacement and
 covariant narrowing of initial FIFO payloads preserve fair liveness. -/
@@ -53,29 +29,22 @@ theorem ContextLive.of_scoped_async_subsorts {candidate expected : Types}
     (safeExpected : Safe (TypingContext.ofConfiguration expected))
     (live : TypedLive (TypingContext.ofConfiguration expected)) :
     TypedLive (TypingContext.ofConfiguration candidate) := by
-  let erased (types : Types) : Configuration n Label Unit :=
-    ⟨fun role => (types.endpoints role).erasePayloads, fun channel => (types.queues channel).map eraseMessagePayload⟩
-  have eraseValid {types : Types} (valid : ∀ role, (types.endpoints role).guarded ∧ (types.endpoints role).distinctLabels ∧
-      Global.peersDistinct role (types.endpoints role)) :
-      ∀ role, ((erased types).endpoints role).guarded ∧ ((erased types).endpoints role).distinctLabels ∧
-        Global.peersDistinct role ((erased types).endpoints role) := by
+  have observedSteps : Local.ObservedStep (Local.observes (Role := Fin n) (Label := Label) (SortName := SortName)) =
+      Local.Step (depth := 0) := by
+    funext direction other label sorts start finish
+    exact propext Local.observes_step_iff
+  have observedValid {types : Types}
+      (valid : ∀ role, (types.endpoints role).guarded ∧ (types.endpoints role).distinctLabels ∧
+        Global.peersDistinct role (types.endpoints role)) :
+      ∀ role, Observe.Validated Local.observes (types.endpoints role) ∧
+        EndpointTransition.PeersDistinct (Local.ObservedStep Local.observes) role (types.endpoints role) := by
     intro role
-    simpa [erased, Global.peersDistinct] using valid role
-  have queueEq : (erased candidate).queues = (erased expected).queues := by
-    funext channel
-    exact ListRelated.eq_iff.mp ((queues channel).map eraseMessagePayload
-      (fun related => Prod.ext related.1 rfl))
-  have expectedLive := erase_configuration_live (fun role => ⟨(validExpected role).1, (validExpected role).2.1⟩)
-    safeExpected live
-  have mappedLive := (ContextLive.mapEndpoints_iff Local.observes_erasure_translates).mpr expectedLive
-  rw [ofConfiguration_erasePayloads] at mappedLive
-  have erasedLive := ContextLive.of_scoped_async_subtypes
-    (candidate := erased candidate) (expected := erased expected) (fun role => (subtypes role).eraseScopedPayloads)
-    (eraseValid validCandidate) (eraseValid validExpected) queueEq mappedLive
-  apply ContextLive.of_payload_erasure safeCandidate
-  apply (ContextLive.mapEndpoints_iff Local.observes_erasure_translates).mp
-  rw [ofConfiguration_erasePayloads]
-  exact erasedLive
+    obtain ⟨guarded, labels, peers⟩ := valid role
+    refine ⟨Local.validated_observations guarded labels, ?_⟩
+    rw [observedSteps]
+    exact Global.peersDistinct_transition peers
+  exact ContextLive.of_observed_async_subsorts Local.observes_functional subtypes
+    (observedValid validCandidate) (observedValid validExpected) queues safeCandidate safeExpected live
 
 /-- Replacing the computed projections of a well-formed source by
 validated asynchronous subtypes preserves safety, deadlock freedom, and
