@@ -382,9 +382,11 @@
 
 326. Erase payloads from scoped syntax, preserving recursive observations and endpoint validation. Transport asynchronous subtyping and fair liveness across the change of endpoint representation.
 
+327. Compose payload erasure and scoped FIFO replacement to prove liveness under payload-variant subtyping and initial queue covariance. Prove safety, deadlock freedom, and liveness for refined executable projections and check a widened input.
+
 ## To do
 
-267. Establish the associated-context properties under asynchronous subtyping. Prove the remaining fair-liveness transfer and combine it with the safety and deadlock-freedom results.
-312. Extend endpoint replacement to variance-aware contexts with equal queues. Combine it with the liveness proof for covariantly narrowed initial FIFOs.
-323. Reuse the payload-free endpoint replacement proof for journal typing contexts and compose it with the erasure theorems.
+267. Establish fair liveness of associated contexts for general journal projections, and combine it with safety and deadlock freedom.
+312. Extend variance-aware liveness preservation under endpoint replacement and queue covariance from scoped syntax to general journal contexts.
+323. Generalise payload-free endpoint replacement to the observed types of the journal semantics.
 268. Extend asynchronous top-down process typing, subject reduction, session fidelity, and liveness to payload variance. Verify representative variance-aware journal examples.

@@ -119,19 +119,6 @@ theorem TopDownTyped.process_live {valid : LocalType → Prop}
     ProcessLive network :=
   TypeLive.processLive live.to_configuration typed.implements
 
-omit [DecidableEq Label] in
-
-private theorem initial_context_eq (endpoints : Scoped.Async.Endpoints n Label SortName) :
-    TypingContext.ofConfiguration (Scoped.Async.Configuration.initial endpoints) =
-      fun role => some ([], endpoints role) := by
-  let queues : SenderQueues n (Label × List SortName) := fun _ => []
-  have valid : queues.Valid := fun _ => rfl
-  have congruent := ((SenderQueues.fifos_eq_iff (SenderQueues.ofFifos_valid Cfsm.emptyQueues) valid).mp
-    (SenderQueues.fifos_ofFifos Cfsm.emptyQueues))
-  funext role
-  have empty := (congruent role).eq_nil rfl
-  exact congrArg (fun queue => some (queue, endpoints role)) empty
-
 /-- Executable projections give live process implementations at equality
 payloads, including pointwise optimisation by asynchronous subtyping. -/
 theorem initial_process_live_of_projections [DecidableEq SortName]
@@ -152,7 +139,7 @@ theorem initial_process_live_of_projections [DecidableEq SortName]
     wellFormed projected
   have expectedLive : ContextLive (subsort := Eq) (observe := Scoped.Local.observes)
       (TypingContext.ofConfiguration (Scoped.Async.Configuration.initial expected)) :=
-    (initial_context_eq expected).symm ▸ projectedLive
+    (TypingContext.ofConfiguration_initial expected).symm ▸ projectedLive
   have candidateLive := ContextLive.of_scoped_async_subtypes
     (candidate := Scoped.Async.Configuration.initial candidate) (expected := Scoped.Async.Configuration.initial expected)
     subtypes validCandidate validExpected rfl expectedLive

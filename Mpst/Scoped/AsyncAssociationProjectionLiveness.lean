@@ -59,6 +59,21 @@ theorem projected_context_live {subsort : SortName → SortName → Prop}
         ((reflexiveTree tree).async Tree.observes_functional Tree.observes_functional)⟩
   exact structural.context_live reflexive transitive Tree.observes_functional progress validAt associated distinct balanced fifo
 
+/-- Collect validated endpoints into a single invariant closed under observations. -/
+theorem validated_endpoints_observations {endpoints : Endpoints n Label SortName}
+    (valid : ∀ role, (endpoints role).guarded ∧ (endpoints role).distinctLabels) :
+    ∃ invariant : Endpoint n Label SortName → Prop,
+      (∀ role, invariant (endpoints role)) ∧ ∀ source, invariant source →
+        ∃ head, Local.observes source head ∧ (head.alternatives.map Alternative.label).Nodup ∧
+          ∀ alt ∈ head.alternatives, invariant alt.next := by
+  let validators (role : Fin n) :=
+    Local.validated_observations (valid role).1 (valid role).2
+  let invariant (endpoint : Endpoint n Label SortName) : Prop := ∃ role, (validators role).choose endpoint
+  refine ⟨invariant, fun role => ⟨role, (validators role).choose_spec.1⟩, ?_⟩
+  rintro source ⟨role, accepted⟩
+  obtain ⟨head, seen, labels, next⟩ := (validators role).choose_spec.2 source accepted
+  exact ⟨head, seen, labels, fun alt present => ⟨role, next alt present⟩⟩
+
 variable [DecidableEq SortName]
 
 /-- Every fair execution of the executable full projections of a
@@ -70,23 +85,15 @@ theorem initial_projections_live {subsort : SortName → SortName → Prop}
     (wellFormed : RuntimeWellFormedWith (PayloadSubsort subsort) (initial protocol))
     (projected : ∀ role, Global.projectFull role protocol = some (endpoints role)) :
     ContextLive (subsort := subsort) (observe := Local.observes) (fun role => some ([], endpoints role)) := by
-  let validators (role : Fin n) :=
-    Local.validated_observations (Global.projectFull_guarded (projected role))
-      (Global.projectFull_distinctLabels (projected role))
-  let valid (endpoint : Endpoint n Label SortName) : Prop :=
-    ∃ role, (validators role).choose endpoint
-  have progress (source : Endpoint n Label SortName) (holds : valid source) :
-      ∃ head, Local.observes source head ∧ (head.alternatives.map Alternative.label).Nodup ∧
-        ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨role, accepted⟩ := holds
-    obtain ⟨head, seen, labels, next⟩ := (validators role).choose_spec.2 source accepted
-    exact ⟨head, seen, labels, fun alt present => ⟨role, next alt present⟩⟩
+  obtain ⟨valid, endpointsValid, progress⟩ :=
+    validated_endpoints_observations (endpoints := endpoints) (fun role =>
+      ⟨Global.projectFull_guarded (projected role), Global.projectFull_distinctLabels (projected role)⟩)
   let context : TypingContext n Label SortName _ := fun role => some ([], endpoints role)
   have initial {role : Fin n} {source : Endpoint n Label SortName}
       (present : TypingContext.endpoint context role = some source) :
       valid source := by
     have same : endpoints role = source := Option.some.inj present
-    exact ⟨role, same ▸ (validators role).choose_spec.1⟩
+    exact same ▸ endpointsValid role
   exact StructurallyAssociated.context_live reflexive transitive Local.observes_functional progress initial
     (structurallyAssociated_initial_projections reflexive projected) (associated_initial_projections reflexive projected)
     wellFormed.distinct wellFormed.balanced.1 (initial_projects_queues protocol)

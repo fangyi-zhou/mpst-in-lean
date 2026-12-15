@@ -1,3 +1,4 @@
+import Mpst.Scoped.AsyncAssociationScopedVariance
 import Mpst.Scoped.AsyncAssociationInitial
 import Mpst.Scoped.AsyncAssociationReceive
 import Mpst.Scoped.AsyncAssociationSend
@@ -637,5 +638,51 @@ theorem anticipated_send_appends_to_nonempty_sender_fifo :
     exact .pending .here (.ready (fun _ => rfl) .end .nil)
   have compatible := sourceProjection.send_queue targetProjection sourceFifos anticipated_send_narrows_second_receive.1
   exact compatible.messagesFor_eq consumer
+
+private def oneResult : GlobalTerm := .branch result "Result" [.int] .end .nil
+
+private def resultEndpoints (received : GroundSort) : Scoped.Async.Endpoints 3 String GroundSort :=
+  fun role => if role = worker then .mu (.branch (.send, consumer) "Result" [.int] .end .nil)
+    else if role = consumer then .mu (.branch (.receive, worker) "Result" [received] .end .nil)
+    else .end
+
+private theorem resultEndpoints_valid (received : GroundSort) (role : Role) :
+    (resultEndpoints received role).guarded ∧ (resultEndpoints received role).distinctLabels ∧
+      Global.peersDistinct role (resultEndpoints received role) := by
+  have roles : ∀ role : Role, role = controller ∨ role = worker ∨ role = consumer := by decide
+  rcases roles role with rfl | rfl | rfl <;>
+    simp [resultEndpoints, controller, worker, consumer, Term.guarded, Term.guardedFrom, Branches.guardedContinuations,
+      Term.distinctLabels, Branches.labels, Branches.distinctAlternatives, Global.peersDistinct, Term.AllGuards, Branches.AllGuards]
+
+private theorem result_receive_observed (received : GroundSort) :
+    Local.observes (resultEndpoints received consumer) (.choice .receive worker ⟨"Result", [received], .end⟩ []) :=
+  ⟨_, .unfold .branch, rfl⟩
+
+/-- The int projection remains safe, deadlock-free and live when the
+consumer accepts the result at real instead. The extra role stays idle. -/
+example :
+    ContextSafe (subsort := Subsort) (observe := Local.observes) (fun role => some ([], resultEndpoints .real role)) ∧
+    ContextDeadlockFree (subsort := Subsort) (observe := Local.observes) (fun role => some ([], resultEndpoints .real role)) ∧
+    ContextLive (subsort := Subsort) (observe := Local.observes) (fun role => some ([], resultEndpoints .real role)) := by
+  have finite : FiniteRuntime (Scoped.Async.initial oneResult) := .ready .end .nil
+  have wellFormed : RuntimeWellFormedWith (PayloadSubsort Subsort) (Scoped.Async.initial oneResult) :=
+    ⟨by decide, by decide, balancedPlusWith_initial_iff.mpr finite.balancedWith⟩
+  have projected : ∀ role, Global.projectFull role oneResult = some (resultEndpoints .int role) := by native_decide
+  refine initial_projection_subtypes_properties reflexive Subsort.trans wellFormed projected ?_
+    (resultEndpoints_valid .real)
+  intro role
+  have valid := resultEndpoints_valid .real role
+  by_cases receives : role = consumer
+  · subst role
+    apply (exact_subtype _ valid.1 valid.2.1).transport_right Subsort Local.observes_functional Subsort.trans
+    apply Local.Async.SyncSubSubsort.of_heads Subsort (result_receive_observed .real) (result_receive_observed .int)
+    apply Local.Async.SyncSubsortHead.receive
+    intro alt present
+    obtain rfl := List.mem_singleton.mp present
+    exact ⟨_, List.mem_cons_self, rfl, .cons (.inr ⟨rfl, rfl⟩) .nil,
+      Local.Async.SyncSubSubsort.of_heads Subsort end_observed end_observed .end⟩
+  · have same : resultEndpoints .int role = resultEndpoints .real role := by simp [resultEndpoints, receives]
+    rw [same]
+    exact exact_subtype _ valid.1 valid.2.1
 
 end Mpst.Examples.AsyncAssociation.PayloadBranching

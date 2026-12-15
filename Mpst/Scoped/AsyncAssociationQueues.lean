@@ -248,6 +248,19 @@ private theorem messagesFor_flatMap_tagQueue (queues : Cfsm.Queues n Message)
 def SenderQueues.ofFifos (queues : Cfsm.Queues n Message) : SenderQueues n Message :=
   fun sender => (List.finRange n).flatMap (tagQueue queues sender)
 
+theorem SenderQueues.ofFifos_map {Message Result : Type} (f : Message → Result)
+    (queues : Cfsm.Queues n Message) :
+    SenderQueues.ofFifos (fun channel => (queues channel).map f) = (SenderQueues.ofFifos queues).map f := by
+  funext role
+  unfold SenderQueues.ofFifos SenderQueues.map
+  rw [List.map_flatMap]
+  apply congrArg (List.flatMap · (List.finRange n))
+  funext receiver
+  change (if h : role ≠ receiver then ((queues ⟨role, receiver, h⟩).map f).map (receiver, ·) else []) =
+    (if h : role ≠ receiver then (queues ⟨role, receiver, h⟩).map (receiver, ·) else []).map
+      (fun message => (message.1, f message.2))
+  by_cases distinct : role ≠ receiver <;> simp [distinct, List.map_map, Function.comp_def]
+
 theorem SenderQueues.ofFifos_valid (queues : Cfsm.Queues n Message) : (ofFifos queues).Valid := by
   intro sender
   rw [ofFifos, messagesFor_flatMap_tagQueue queues sender sender (List.nodup_finRange n)]

@@ -22,6 +22,16 @@ theorem ConfigurationView.ofConfiguration (configuration : Types) :
     ConfigurationView (TypingContext.ofConfiguration configuration) configuration :=
   ⟨fun _ => rfl, SenderQueues.fifos_ofFifos configuration.queues⟩
 
+theorem TypingContext.ofConfiguration_initial (endpoints : Endpoints n Label SortName) :
+    TypingContext.ofConfiguration (Configuration.initial endpoints) = (fun role => some ([], endpoints role)) := by
+  let queues : SenderQueues n (Label × List SortName) := fun _ => []
+  have valid : queues.Valid := fun _ => rfl
+  have congruent := ((SenderQueues.fifos_eq_iff (SenderQueues.ofFifos_valid Cfsm.emptyQueues) valid).mp
+    (SenderQueues.fifos_ofFifos Cfsm.emptyQueues))
+  funext role
+  have empty := (congruent role).eq_nil rfl
+  exact congrArg (fun queue => some (queue, endpoints role)) empty
+
 private theorem ConfigurationView.unique {context : Context} {first last : Types}
     (left : ConfigurationView context first) (right : ConfigurationView context last) : first = last := by
   have endpoints : first.endpoints = last.endpoints :=
