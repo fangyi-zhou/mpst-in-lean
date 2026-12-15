@@ -254,6 +254,24 @@ theorem ContextLive.to_configuration {initial : Types}
     Cfsm.Live Configuration.step Configuration.queues Waiting initial :=
   live.to_configuration_with Local.observes_step_iff
 
+/-- The fair-liveness theorem for pointwise asynchronous replacement
+applies to any validated observed endpoints in a total journal context. -/
+theorem ContextLive.of_observed_async_subtypes
+    {observe : Local.Observe (Fin n) Label SortName Control}
+    (functional : observe.Functional) {candidate expected : Product}
+    (subtypes : ∀ role, Local.Async.AsyncSub observe observe (candidate.endpoints role) (expected.endpoints role))
+    (validCandidate : ∀ role, observe.Validated (candidate.endpoints role) ∧
+      EndpointTransition.PeersDistinct (Local.ObservedStep observe) role (candidate.endpoints role))
+    (validExpected : ∀ role, observe.Validated (expected.endpoints role) ∧
+      EndpointTransition.PeersDistinct (Local.ObservedStep observe) role (expected.endpoints role))
+    (queues : candidate.queues = expected.queues)
+    (live : ContextLive (subsort := Eq) (observe := observe) (TypingContext.ofConfiguration expected)) :
+    ContextLive (subsort := Eq) (observe := observe) (TypingContext.ofConfiguration candidate) := by
+  have steps : observe.StepIff (Local.ObservedStep observe) := fun {_ _ _ _ _ _} => Iff.rfl
+  exact ContextLive.of_configuration_view_with steps (ConfigurationView.ofConfiguration candidate)
+    (Configuration.live_of_async_subtypes_with functional steps subtypes validCandidate validExpected queues
+      (live.to_configuration_with steps))
+
 /-- The scoped configuration replacement theorem gives journal context
 liveness for replacement by an asynchronous subtype at equality payloads. -/
 theorem ContextLive.of_scoped_async_subtype [DecidableEq Label]

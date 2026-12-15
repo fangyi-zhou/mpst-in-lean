@@ -164,6 +164,26 @@ theorem Observe.Unambiguous.step_unique {observe : Observe Role Label SortName A
   obtain rfl := functional other observed
   exact action.deterministic (valid.labels observed) next
 
+/-- A validated unfolding has a head in every reachable control, with
+unique labels at each head. -/
+def Observe.Validated (observe : Observe Role Label SortName A) (initial : A) : Prop :=
+  ∃ invariant : A → Prop, invariant initial ∧
+    ∀ state, invariant state →
+      ∃ head, observe state head ∧ (head.alternatives.map Alternative.label).Nodup ∧
+        ∀ alt ∈ head.alternatives, invariant alt.next
+
+theorem Observe.Validated.unambiguous {observe : Observe Role Label SortName A} (functional : observe.Functional)
+    {state : A} (validated : observe.Validated state) : observe.Unambiguous state := by
+  obtain ⟨invariant, initial, progress⟩ := validated
+  apply Observe.Unambiguous.coinduct observe invariant ?_ state initial
+  intro state holds
+  obtain ⟨_, seen, labels, next⟩ := progress state holds
+  refine ⟨fun _ other => functional seen other ▸ labels, ?_⟩
+  rintro _ _ _ _ _ ⟨_, other, step⟩
+  obtain rfl := functional other seen
+  cases step with
+  | choose present => exact next _ present
+
 section ScopedTypes
 
 local notation "L" => Local Role Label SortName 0

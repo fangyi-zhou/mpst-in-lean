@@ -1,7 +1,7 @@
 import Mpst.Theory.FifoQueueReplay
 import Mpst.Theory.FifoProduct
 import Mpst.Scoped.AsyncRefinement
-import Mpst.Scoped.Guards
+import Mpst.Scoped.LocalPeers
 
 namespace Mpst.Scoped.Async
 
@@ -15,6 +15,20 @@ abbrev EndpointTransition.onAction (step : EndpointTransition n Label SortName C
   step action.direction action.peer action.label action.sorts
 
 local notation "LocalMove" => EndpointTransition.onAction transition
+
+/-- The owner is distinct from the peer of every reachable action. -/
+def EndpointTransition.PeersDistinct (transition : EndpointTransition n Label SortName Control)
+    (owner : Fin n) (initial : Control) : Prop :=
+  ∀ {trace current next direction other label sorts},
+    Run transition.onAction trace initial current → transition direction other label sorts current next → owner ≠ other
+
+theorem _root_.Mpst.Scoped.Global.peersDistinct_transition {role : Fin n} {source : Endpoint n Label SortName}
+    (separate : Global.peersDistinct role source) :
+    EndpointTransition.PeersDistinct (Local.Step (depth := 0)) role source := by
+  intro _ _ _ _ _ _ _ trace action
+  induction trace with
+  | empty => exact (Global.peersDistinct_step separate action).1
+  | cons moved _ ih => exact ih (Global.peersDistinct_step separate moved).2 action
 
 /-- The local action performed by the subject of a FIFO event. -/
 def endpointAction (event : Fifo) : Act :=

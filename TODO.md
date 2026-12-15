@@ -390,9 +390,11 @@
 
 330. Generalise deterministic endpoint traces, fixed peer output policies, and reference path alignment to observed endpoints.
 
+331. Prove realizability of input prunings and fair-liveness preservation under pointwise asynchronous replacement for total journal contexts at equality payloads.
+
 ## To do
 
 267. Establish fair liveness of associated contexts for general journal projections, and combine it with safety and deadlock freedom.
 312. Extend variance-aware liveness preservation under endpoint replacement and queue covariance from scoped syntax to general journal contexts.
-323. Generalise payload-free endpoint replacement to the observed types of the journal semantics.
+323. Extend payload-free endpoint replacement on observed types from total to partial journal contexts.
 268. Extend asynchronous top-down process typing, subject reduction, session fidelity, and liveness to payload variance. Verify representative variance-aware journal examples.

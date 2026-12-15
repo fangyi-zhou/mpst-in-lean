@@ -4,11 +4,18 @@ namespace Mpst.Scoped.Async
 
 open Local.Async (Action AsyncSub Follows Path Prunes Refines Tree)
 
-variable {n : Nat} {Label SortName : Type}
+variable {n : Nat} {Label SortName Control : Type}
+variable {transition : EndpointTransition n Label SortName Control}
+variable {observe : Local.Observe (Fin n) Label SortName Control}
 
 local notation "L" => Endpoint n Label SortName
 local notation "Act" => Action (Fin n) Label SortName
 local notation "Fifo" => FifoEvent n Label SortName
+local notation "Product" => Configuration n Label SortName Control
+local notation "ProductStep" => Configuration.stepWith transition
+local notation "ProductExec" => Cfsm.Execution ProductStep
+local notation "LocalMove" => EndpointTransition.onAction transition
+local notation "ProductWaiting" => Configuration.waitingWith transition
 local notation "Types" => Configuration n Label SortName
 local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := Label) (SortName := SortName))
 local notation "BranchTree" => Tree (Fin n) Label SortName
@@ -24,14 +31,14 @@ private theorem labels_of_menu {A B : Type} {related : A → B → Prop}
   | nil => rfl
   | cons label _ _ _ ih => simp only [List.map_cons, label, ih]
 
-private theorem pruned_steps_unique {before : L} {tree left right : BranchTree} {action : Act}
-    (prunes : Prunes .send Local.observes before tree) (valid : Local.Unambiguous before)
+private theorem pruned_steps_unique {before : Control} {tree left right : BranchTree} {action : Act}
+    (prunes : Prunes .send observe before tree) (valid : observe.Unambiguous before)
     (first : Local.ObservedStep Tree.observes action.direction action.peer action.label action.sorts tree left)
     (second : Local.ObservedStep Tree.observes action.direction action.peer action.label action.sorts tree right) :
     left = right := by
   obtain ⟨head, observed, rule⟩ := prunes.heads
   have unique : (tree.head.alternatives.map Local.Alternative.label).Nodup := by
-    have source := (Local.Unambiguous.eq_1 before ▸ valid).1 head observed
+    have source := valid.labels observed
     generalize tree.head = selected at rule ⊢
     cases rule with
     | «end» => simp [Local.Head.alternatives]
@@ -44,9 +51,9 @@ private theorem pruned_steps_unique {before : L} {tree left right : BranchTree} 
   obtain ⟨_, exposed, follows⟩ := second
   exact (seen.symm ▸ moved : Local.Head.Step _ _ _ _ tree.head _).deterministic unique (exposed.symm ▸ follows)
 
-private theorem pruned_send_actions_eq {before : L} {tree left right : BranchTree} {peer : Fin n}
+private theorem pruned_send_actions_eq {before : Control} {tree left right : BranchTree} {peer : Fin n}
     {first second : Label × List SortName}
-    (prunes : Prunes .send Local.observes before tree)
+    (prunes : Prunes .send observe before tree)
     (step : Local.ObservedStep Tree.observes .send peer first.1 first.2 tree left)
     (other : Local.ObservedStep Tree.observes .send peer second.1 second.2 tree right) :
     first = second := by
@@ -96,16 +103,22 @@ private theorem atIndex_after_prepend (history : List Act) (tail : Path Act) :
   | nil => rfl
   | cons _ _ ih => exact ih
 
-private theorem same_at_hole {run reference : Exec} {hole : Fin n} {chosen remaining : Path Act}
+section Observed
+
+variable (functional : observe.Functional) (steps : observe.StepIff transition)
+
+include functional steps
+
+private theorem same_at_hole_with {run reference : ProductExec} {hole : Fin n} {chosen remaining : Path Act}
     {tree first next : BranchTree} {action : Act} {time : Nat} {event : Fifo}
-    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (fair : reference.Fair) (live : reference.Live Configuration.queues ProductWaiting)
     (copies : CopiesPeerOutputs reference run hole)
     (queues : (run.states 0).queues = (reference.states 0).queues)
     (samePeers : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
-    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (valid : ∀ role, role ≠ hole → observe.Unambiguous ((reference.states 0).endpoints role))
     (related : Refines chosen (endpointPath reference hole 0))
     (exposes : chosen = Path.prepend (endpointTrace hole (run.traceBefore time)) (Path.cons action remaining))
-    (prunes : Prunes .send Local.observes ((run.states time).endpoints hole) tree)
+    (prunes : Prunes .send observe ((run.states time).endpoints hole) tree)
     (active : event.subject = hole) (fired : run.events time = some event)
     (firstMove : Local.ObservedStep Tree.observes event.direction (peer event) event.message.1 event.message.2 tree first)
     (nextMove : Local.ObservedStep Tree.observes action.direction action.peer action.label action.sorts tree next) :
@@ -113,7 +126,7 @@ private theorem same_at_hole {run reference : Exec} {hole : Fin n} {chosen remai
   obtain ⟨_, planned, _⟩ := prunes.back_step nextMove
   have actual := (Cfsm.Execution.event_step fired).1
   rw [active] at actual
-  obtain ⟨direction, other⟩ := actual.direction_peer (Local.observes_step_iff.mp planned)
+  obtain ⟨direction, other⟩ := (steps.mpr actual).direction_peer functional planned
   obtain ⟨sent, channel, label, sorts⟩ := event
   obtain ⟨picked, participant, name, payload⟩ := action
   change sent = picked at direction
@@ -126,30 +139,30 @@ private theorem same_at_hole {run reference : Exec} {hole : Fin n} {chosen remai
     | receive =>
       change channel.receiver = hole at active
       subst hole
-      exact receive_eq_of_refined_prefix fair live copies queues samePeers valid related exposes fired
+      exact receive_eq_of_refined_prefix_with functional steps fair live copies queues samePeers valid related exposes fired
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj messages
   rfl
 
 /-- A selected SISO refinement through the replacement's single-output
 pruning must extend its executed trace when a live reference realizes
 the other side and copies peer outputs. -/
-theorem covers_of_realized_refinement {run reference : Exec} {hole : Fin n} {tree : BranchTree}
+theorem covers_of_realized_refinement_with {run reference : ProductExec} {hole : Fin n} {tree : BranchTree}
     {known chosen : Path Act}
-    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (fair : reference.Fair) (live : reference.Live Configuration.queues ProductWaiting)
     (copies : CopiesPeerOutputs reference run hole)
     (queues : (run.states 0).queues = (reference.states 0).queues)
     (samePeers : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
-    (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
-    (validPeers : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
-    (prunes : Prunes .send Local.observes ((run.states 0).endpoints hole) tree)
+    (valid : ∀ role, observe.Unambiguous ((run.states 0).endpoints role))
+    (validPeers : ∀ role, role ≠ hole → observe.Unambiguous ((reference.states 0).endpoints role))
+    (prunes : Prunes .send observe ((run.states 0).endpoints hole) tree)
     (first : Follows Tree.observes tree known) (follows : Follows Tree.observes tree chosen)
     (covers : known.Extends (endpointPath run hole 0))
     (related : Refines chosen (endpointPath reference hole 0)) :
     chosen.Extends (endpointPath run hole 0) := by
   let history time := endpointTrace hole (run.traceBefore time)
   have shared (time : Nat) : ∃ rest first last,
-      Prunes .send Local.observes ((run.states time).endpoints hole) rest ∧
-      Local.Unambiguous ((run.states time).endpoints hole) ∧
+      Prunes .send observe ((run.states time).endpoints hole) rest ∧
+      observe.Unambiguous ((run.states time).endpoints hole) ∧
       Follows Tree.observes rest first ∧ Follows Tree.observes rest last ∧
       known = Path.prepend (history time) first ∧ chosen = Path.prepend (history time) last := by
     induction time with
@@ -185,16 +198,16 @@ theorem covers_of_realized_refinement {run reference : Exec} {hole : Fin n} {tre
             follows_has_step (action := endpointAction event) lastWalk firstMove
           have exposes : chosen = Path.prepend (history time) (Path.cons action last.tail) :=
             lastPrefix.trans (congrArg (Path.prepend (history time)) (Path.eq_cons nextHead))
-          have sameAction := same_at_hole fair live copies queues samePeers validPeers related exposes
+          have sameAction := same_at_hole_with functional steps fair live copies queues samePeers validPeers related exposes
             remains active fired firstMove nextMove
           have corrected : Local.ObservedStep Tree.observes (endpointAction event).direction
               (endpointAction event).peer (endpointAction event).label (endpointAction event).sorts rest next :=
             sameAction.symm ▸ nextMove
           have afterEq := pruned_steps_unique (action := endpointAction event) remains unambiguous firstMove corrected
           obtain ⟨remainingType, protects, pruned⟩ := remains.back_step firstMove
-          have typeEq := unambiguous.step_unique (Local.observes_step_iff.mp protects) localStep
+          have typeEq := unambiguous.step_unique functional protects (steps.mpr localStep)
           rw [typeEq] at pruned
-          refine ⟨after, first.tail, last.tail, pruned, unambiguous.step localStep,
+          refine ⟨after, first.tail, last.tail, pruned, unambiguous.step (steps.mpr localStep),
             firstTail, afterEq.symm ▸ nextTail, ?_, ?_⟩
           · rw [extended, Path.prepend_append, Path.prepend_cons, Path.prepend_nil, ← Path.eq_cons firstAtHead]
             exact firstPrefix
@@ -208,6 +221,25 @@ theorem covers_of_realized_refinement {run reference : Exec} {hole : Fin n} {tre
   intro time
   obtain ⟨_, _, last, _, _, _, _, _, exactPrefix⟩ := shared time
   exact ⟨last, exactPrefix⟩
+
+end Observed
+
+theorem covers_of_realized_refinement {run reference : Exec} {hole : Fin n} {tree : BranchTree}
+    {known chosen : Path Act}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (copies : CopiesPeerOutputs reference run hole)
+    (queues : (run.states 0).queues = (reference.states 0).queues)
+    (samePeers : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
+    (validPeers : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (prunes : Prunes .send Local.observes ((run.states 0).endpoints hole) tree)
+    (first : Follows Tree.observes tree known) (follows : Follows Tree.observes tree chosen)
+    (covers : known.Extends (endpointPath run hole 0))
+    (related : Refines chosen (endpointPath reference hole 0)) :
+    chosen.Extends (endpointPath run hole 0) :=
+  covers_of_realized_refinement_with Local.observes_functional Local.observes_step_iff
+    fair live copies queues samePeers (fun role => (valid role).observed)
+    (fun role outside => (validPeers role outside).observed) prunes first follows covers related
 
 private theorem endpoint_observations_at_time [DecidableEq Label] {run : Exec} {role : Fin n}
     (guarded : ((run.states 0).endpoints role).guarded)
@@ -235,14 +267,42 @@ private theorem endpoint_observations_at_time [DecidableEq Label] {run : Exec} {
   obtain ⟨head, exposed, _, _⟩ := progress _ active
   exact ⟨⟨head, exposed⟩, peers⟩
 
-private theorem endpointPath_maximal_of_validation [DecidableEq Label] {run : Exec} {role : Fin n}
-    (fair : run.Fair) (live : run.Live Configuration.queues Waiting)
-    (guarded : ((run.states 0).endpoints role).guarded)
-    (distinct : ((run.states 0).endpoints role).distinctLabels)
-    (separate : Global.peersDistinct role ((run.states 0).endpoints role)) :
-    Follows Local.observes ((run.states 0).endpoints role) (endpointPath run role 0) := by
-  have ready := endpoint_observations_at_time guarded distinct separate
-  exact endpointPath_follows_of_live run role fair live (fun time => (ready time).1) (fun time => (ready time).2) 0
+private theorem validation_progress {initial : Control} (valid : observe.Validated initial) :
+    ∃ invariant : Control → Prop, invariant initial ∧
+      ∀ state, invariant state → ∃ head, observe state head ∧ ∀ alt ∈ head.alternatives, invariant alt.next := by
+  obtain ⟨invariant, starts, progress⟩ := valid
+  refine ⟨invariant, starts, ?_⟩
+  intro state holds
+  obtain ⟨head, seen, _, children⟩ := progress state holds
+  exact ⟨head, seen, children⟩
+
+private theorem endpointPath_maximal_of_validation_with
+    (functional : observe.Functional) (steps : observe.StepIff transition) {run : ProductExec} {role : Fin n}
+    (fair : run.Fair) (live : run.Live Configuration.queues ProductWaiting)
+    (validated : observe.Validated ((run.states 0).endpoints role))
+    (separate : transition.PeersDistinct role ((run.states 0).endpoints role)) :
+    Follows observe ((run.states 0).endpoints role) (endpointPath run role 0) := by
+  obtain ⟨invariant, initial, progress⟩ := validation_progress validated
+  have preserve {source target : Control} {actions : List Act}
+      (walk : Run LocalMove actions source target) (valid : invariant source) : invariant target := by
+    induction walk with
+    | empty => exact valid
+    | cons step _ ih =>
+      obtain ⟨_, exposed, moved⟩ := steps.mpr step
+      obtain ⟨_, head, children⟩ := progress _ valid
+      obtain rfl := functional head exposed
+      cases moved with
+      | choose member => exact ih (children _ member)
+  refine endpointPath_follows_of_live_with steps run role fair live ?_ ?_ 0
+  · intro time
+    have reachable := Configuration.endpoint_run_with (run.traceBefore_runs time) role
+    obtain ⟨head, exposed, _⟩ := progress _ (preserve reachable initial)
+    exact ⟨head, exposed⟩
+  · intro time direction other first rest exposed
+    have move : Local.ObservedStep observe direction other first.label first.sorts
+        ((run.states time).endpoints role) first.next :=
+      ⟨_, exposed, .choose (by cases first; exact List.mem_cons_self)⟩
+    exact separate (Configuration.endpoint_run_with (run.traceBefore_runs time) role) (steps.mp move)
 
 /-- A fair run schedules all of a send-only endpoint's actions. Its
 projected path is maximal even before liveness of the full run is known. -/
@@ -279,33 +339,39 @@ theorem endpointPath_maximal_of_sends [DecidableEq Label] {run : Exec} {role : F
       (fun impossible => nomatch impossible)
     exact (no_enabled_of_endpointPath_ended fair ended (Nat.le_refl time) (event := event) rfl enabled).elim
 
+section Observed
+
+variable (functional : observe.Functional) (steps : observe.StepIff transition)
+
+include functional steps
+
 /-- For an individual fair run, refinement of its actual maximal path at
 the hole suffices for liveness. The target path may depend on the reference
 input pruning that fixes the peers' output policy. -/
-theorem Configuration.execution_live_of_endpoint_path_refinement [DecidableEq Label]
-    {run : Exec} {expected : Types} {hole : Fin n} (fair : run.Fair)
-    (valid : ∀ role, (expected.endpoints role).guarded ∧ (expected.endpoints role).distinctLabels ∧
-      Global.peersDistinct role (expected.endpoints role))
-    (validHole : Local.Unambiguous ((run.states 0).endpoints hole))
+theorem Configuration.execution_live_of_endpoint_path_refinement_with
+    {run : ProductExec} {expected : Product} {hole : Fin n} (fair : run.Fair)
+    (valid : ∀ role, observe.Validated (expected.endpoints role) ∧ transition.PeersDistinct role (expected.endpoints role))
+    (validHole : observe.Unambiguous ((run.states 0).endpoints hole))
     (sameTypes : ∀ role, role ≠ hole → (run.states 0).endpoints role = expected.endpoints role)
     (queues : (run.states 0).queues = expected.queues)
-    (live : Cfsm.Live Configuration.step Configuration.queues Waiting expected)
-    (maximal : Follows Local.observes ((run.states 0).endpoints hole) (endpointPath run hole 0))
-    (findMatch : ∀ tree, Prunes .receive Local.observes (expected.endpoints hole) tree →
+    (live : Cfsm.Live ProductStep Configuration.queues ProductWaiting expected)
+    (maximal : Follows observe ((run.states 0).endpoints hole) (endpointPath run hole 0))
+    (findMatch : ∀ tree, Prunes .receive observe (expected.endpoints hole) tree →
       ∃ path, Follows Tree.observes tree path ∧ Refines (endpointPath run hole 0) path) :
-    run.Live Configuration.queues Waiting := by
-  have unique (role : Fin n) := Local.Unambiguous.of_validated (valid role).1 (valid role).2.1
+    run.Live Configuration.queues ProductWaiting := by
+  have unique (role : Fin n) := Local.Observe.Validated.unambiguous functional (valid role).1
+  obtain ⟨invariant, initial, progress⟩ := validation_progress (valid hole).1
   obtain ⟨tree, pruned, realizes⟩ :=
-    exists_realizable_input_pruning expected (fun role => endpointPath run role 0) hole
-      (valid hole).1 (valid hole).2.1 unique (valid hole).2.2 live
+    exists_realizable_input_pruning_with functional steps expected (fun role => endpointPath run role 0) hole
+      progress initial unique (valid hole).2 live
   obtain ⟨path, follows, refined⟩ := findMatch tree pruned
   obtain ⟨reference, begins, referenceFair, uses, referencePath⟩ := realizes path follows
   have referenceLive := live reference begins referenceFair
   have samePeers (role : Fin n) (outside : role ≠ hole) :
       (reference.states 0).endpoints role = (run.states 0).endpoints role := by
     rw [begins, sameTypes role outside]
-  have copies := uses.copiesReplacement samePeers (fun role _ => begins.symm ▸ unique role)
-  apply live_of_refined_path_with_copied_outputs fair referenceFair referenceLive copies
+  have copies := uses.copiesReplacement functional steps samePeers (fun role _ => begins.symm ▸ unique role)
+  apply live_of_refined_path_with_copied_outputs_with functional steps fair referenceFair referenceLive copies
     (begins.symm ▸ queues) (fun role outside => (samePeers role outside).symm)
     maximal (referencePath.symm ▸ refined) (fun _ _ taken => taken)
   · intro role
@@ -313,36 +379,38 @@ theorem Configuration.execution_live_of_endpoint_path_refinement [DecidableEq La
     · exact atHole.symm ▸ validHole
     · exact (sameTypes role atHole).symm ▸ unique role
   · intro role _
-    obtain ⟨guarded, distinct, separate⟩ := valid role
-    exact endpointPath_maximal_of_validation referenceFair referenceLive
-      (begins.symm ▸ guarded) (begins.symm ▸ distinct) (begins.symm ▸ separate)
+    obtain ⟨validated, separate⟩ := valid role
+    exact endpointPath_maximal_of_validation_with functional steps referenceFair referenceLive
+      (begins.symm ▸ validated) (begins.symm ▸ separate)
 
 /-- Asynchronous subtyping preserves FIFO liveness when replacing one
 endpoint in a live typed configuration with identical initial queues. -/
-theorem Configuration.live_of_async_subtype [DecidableEq Label] {candidate expected : Types} {hole : Fin n}
-    (subtype : AsyncSub Local.observes Local.observes (candidate.endpoints hole) (expected.endpoints hole))
-    (guarded : (candidate.endpoints hole).guarded) (distinct : (candidate.endpoints hole).distinctLabels)
-    (valid : ∀ role, (expected.endpoints role).guarded ∧ (expected.endpoints role).distinctLabels ∧
-      Global.peersDistinct role (expected.endpoints role))
+theorem Configuration.live_of_async_subtype_with {candidate expected : Product} {hole : Fin n}
+    (subtype : AsyncSub observe observe (candidate.endpoints hole) (expected.endpoints hole))
+    (validated : observe.Validated (candidate.endpoints hole))
+    (valid : ∀ role, observe.Validated (expected.endpoints role) ∧ transition.PeersDistinct role (expected.endpoints role))
     (sameTypes : ∀ role, role ≠ hole → candidate.endpoints role = expected.endpoints role)
     (queues : candidate.queues = expected.queues)
-    (live : Cfsm.Live Configuration.step Configuration.queues Waiting expected) :
-    Cfsm.Live Configuration.step Configuration.queues Waiting candidate := by
+    (live : Cfsm.Live ProductStep Configuration.queues ProductWaiting expected) :
+    Cfsm.Live ProductStep Configuration.queues ProductWaiting candidate := by
   intro run starts fair
-  have validExpected (role : Fin n) : Local.Unambiguous (expected.endpoints role) :=
-    Local.Unambiguous.of_validated (valid role).1 (valid role).2.1
-  have validRun (role : Fin n) : Local.Unambiguous ((run.states 0).endpoints role) := by
+  have validExpected (role : Fin n) : observe.Unambiguous (expected.endpoints role) :=
+    Local.Observe.Validated.unambiguous functional (valid role).1
+  have validRun (role : Fin n) : observe.Unambiguous ((run.states 0).endpoints role) := by
     rw [starts]
     by_cases isHole : role = hole
     · subst role
-      exact Local.Unambiguous.of_validated guarded distinct
+      exact Local.Observe.Validated.unambiguous functional validated
     · rw [sameTypes role isHole]
       exact validExpected role
+  obtain ⟨candidateInvariant, candidateInitial, candidateProgress⟩ := validation_progress validated
   obtain ⟨outputTree, known, outputPrunes, knownFollows, knownCovers⟩ :=
-    exists_pruning_of_execution run hole .send 0 (starts.symm ▸ guarded) (starts.symm ▸ distinct)
+    exists_pruning_of_execution_with functional (fun move => steps.mpr move) run hole .send 0
+      candidateProgress (starts.symm ▸ candidateInitial)
+  obtain ⟨expectedInvariant, expectedInitial, expectedProgress⟩ := validation_progress (valid hole).1
   obtain ⟨inputTree, inputPrunes, realizes⟩ :=
-    exists_realizable_input_pruning expected (fun role => endpointPath run role 0) hole
-      (valid hole).1 (valid hole).2.1 validExpected (valid hole).2.2 live
+    exists_realizable_input_pruning_with functional steps expected (fun role => endpointPath run role 0) hole
+      expectedProgress expectedInitial validExpected (valid hole).2 live
   obtain ⟨chosen, path, chosenFollows, pathFollows, refines⟩ :=
     subtype outputTree (starts ▸ outputPrunes) inputTree inputPrunes
   obtain ⟨reference, begins, referenceFair, uses, refPath⟩ := realizes path pathFollows
@@ -350,36 +418,34 @@ theorem Configuration.live_of_async_subtype [DecidableEq Label] {candidate expec
   have samePeers (role : Fin n) (outside : role ≠ hole) :
       (reference.states 0).endpoints role = (run.states 0).endpoints role := by
     rw [begins, starts, sameTypes role outside]
-  have validPeers (role : Fin n) (_ : role ≠ hole) : Local.Unambiguous ((reference.states 0).endpoints role) :=
+  have validPeers (role : Fin n) (_ : role ≠ hole) : observe.Unambiguous ((reference.states 0).endpoints role) :=
     begins.symm ▸ validExpected role
   have sameQueues : (run.states 0).queues = (reference.states 0).queues := by
     rw [starts, begins, queues]
-  have copies := uses.copiesReplacement samePeers validPeers
+  have copies := uses.copiesReplacement functional steps samePeers validPeers
   have related : Refines chosen (endpointPath reference hole 0) := refPath.symm ▸ refines
-  have covers := covers_of_realized_refinement referenceFair referenceLive copies sameQueues samePeers
+  have covers := covers_of_realized_refinement_with functional steps referenceFair referenceLive copies sameQueues samePeers
     validRun validPeers outputPrunes knownFollows chosenFollows knownCovers related
-  apply live_of_refined_path_with_copied_outputs fair referenceFair referenceLive copies sameQueues
+  apply live_of_refined_path_with_copied_outputs_with functional steps fair referenceFair referenceLive copies sameQueues
     (fun role outside => (samePeers role outside).symm) (outputPrunes.source_path chosenFollows)
     related covers validRun
   intro role _
-  obtain ⟨guarded, distinct, separate⟩ := valid role
-  exact endpointPath_maximal_of_validation referenceFair referenceLive
-    (begins.symm ▸ guarded) (begins.symm ▸ distinct) (begins.symm ▸ separate)
+  obtain ⟨validated, separate⟩ := valid role
+  exact endpointPath_maximal_of_validation_with functional steps referenceFair referenceLive
+    (begins.symm ▸ validated) (begins.symm ▸ separate)
 
 /-- The one-endpoint theorem extends to pointwise replacement of every
 role, preserving the common initial FIFO queues. -/
-theorem Configuration.live_of_async_subtypes [DecidableEq Label] {candidate expected : Types}
-    (subtypes : ∀ role, AsyncSub Local.observes Local.observes (candidate.endpoints role) (expected.endpoints role))
-    (validCandidate : ∀ role, (candidate.endpoints role).guarded ∧ (candidate.endpoints role).distinctLabels ∧
-      Global.peersDistinct role (candidate.endpoints role))
-    (validExpected : ∀ role, (expected.endpoints role).guarded ∧ (expected.endpoints role).distinctLabels ∧
-      Global.peersDistinct role (expected.endpoints role))
+theorem Configuration.live_of_async_subtypes_with {candidate expected : Product}
+    (subtypes : ∀ role, AsyncSub observe observe (candidate.endpoints role) (expected.endpoints role))
+    (validCandidate : ∀ role, observe.Validated (candidate.endpoints role) ∧ transition.PeersDistinct role (candidate.endpoints role))
+    (validExpected : ∀ role, observe.Validated (expected.endpoints role) ∧ transition.PeersDistinct role (expected.endpoints role))
     (queues : candidate.queues = expected.queues)
-    (live : Cfsm.Live Configuration.step Configuration.queues Waiting expected) :
-    Cfsm.Live Configuration.step Configuration.queues Waiting candidate := by
-  let changeRoles (replaced : List (Fin n)) : Types :=
+    (live : Cfsm.Live ProductStep Configuration.queues ProductWaiting expected) :
+    Cfsm.Live ProductStep Configuration.queues ProductWaiting candidate := by
+  let changeRoles (replaced : List (Fin n)) : Product :=
     ⟨fun role => if role ∈ replaced then candidate.endpoints role else expected.endpoints role, expected.queues⟩
-  have stages : ∀ replaced, Cfsm.Live Configuration.step Configuration.queues Waiting (changeRoles replaced) := by
+  have stages : ∀ replaced, Cfsm.Live ProductStep Configuration.queues ProductWaiting (changeRoles replaced) := by
     intro replaced
     induction replaced with
     | nil =>
@@ -398,13 +464,13 @@ theorem Configuration.live_of_async_subtypes [DecidableEq Label] {candidate expe
             · simp [changeRoles, atAdded]
           exact congrArg (fun endpoints => Configuration.mk endpoints expected.queues) endpoints
         exact same.symm ▸ previous
-      · have subtype : AsyncSub Local.observes Local.observes
+      · have subtype : AsyncSub observe observe
             ((changeRoles (added :: replaced)).endpoints added) ((changeRoles replaced).endpoints added) := by
           simpa [changeRoles, wasReplaced] using subtypes added
         have atAdded : (changeRoles (added :: replaced)).endpoints added = candidate.endpoints added := by
           simp [changeRoles]
-        apply Configuration.live_of_async_subtype subtype
-          (atAdded.symm ▸ (validCandidate added).1) (atAdded.symm ▸ (validCandidate added).2.1) ?_ ?_ rfl previous
+        apply Configuration.live_of_async_subtype_with functional steps subtype
+          (atAdded.symm ▸ (validCandidate added).1) ?_ ?_ rfl previous
         · intro role
           by_cases done : role ∈ replaced
           · simpa [changeRoles, done] using validCandidate role
@@ -421,5 +487,53 @@ theorem Configuration.live_of_async_subtypes [DecidableEq Label] {candidate expe
         Configuration.mk programs buffers
       exact Configuration.mk.injEq _ _ _ _ |>.mpr ⟨endpoints, queues.symm⟩
   exact same ▸ stages (List.finRange n)
+end Observed
+
+theorem Configuration.execution_live_of_endpoint_path_refinement [DecidableEq Label]
+    {run : Exec} {expected : Types} {hole : Fin n} (fair : run.Fair)
+    (valid : ∀ role, (expected.endpoints role).guarded ∧ (expected.endpoints role).distinctLabels ∧
+      Global.peersDistinct role (expected.endpoints role))
+    (validHole : Local.Unambiguous ((run.states 0).endpoints hole))
+    (sameTypes : ∀ role, role ≠ hole → (run.states 0).endpoints role = expected.endpoints role)
+    (queues : (run.states 0).queues = expected.queues)
+    (live : Cfsm.Live Configuration.step Configuration.queues Waiting expected)
+    (maximal : Follows Local.observes ((run.states 0).endpoints hole) (endpointPath run hole 0))
+    (findMatch : ∀ tree, Prunes .receive Local.observes (expected.endpoints hole) tree →
+      ∃ path, Follows Tree.observes tree path ∧ Refines (endpointPath run hole 0) path) :
+    run.Live Configuration.queues Waiting :=
+  Configuration.execution_live_of_endpoint_path_refinement_with Local.observes_functional Local.observes_step_iff
+    fair (fun role => ⟨Local.validated_observations (valid role).1 (valid role).2.1,
+      Global.peersDistinct_transition (valid role).2.2⟩) validHole.observed sameTypes queues live maximal findMatch
+
+theorem Configuration.live_of_async_subtype [DecidableEq Label] {candidate expected : Types} {hole : Fin n}
+    (subtype : AsyncSub Local.observes Local.observes (candidate.endpoints hole) (expected.endpoints hole))
+    (guarded : (candidate.endpoints hole).guarded) (distinct : (candidate.endpoints hole).distinctLabels)
+    (valid : ∀ role, (expected.endpoints role).guarded ∧ (expected.endpoints role).distinctLabels ∧
+      Global.peersDistinct role (expected.endpoints role))
+    (sameTypes : ∀ role, role ≠ hole → candidate.endpoints role = expected.endpoints role)
+    (queues : candidate.queues = expected.queues)
+    (live : Cfsm.Live Configuration.step Configuration.queues Waiting expected) :
+    Cfsm.Live Configuration.step Configuration.queues Waiting candidate :=
+  Configuration.live_of_async_subtype_with Local.observes_functional Local.observes_step_iff
+    subtype (Local.validated_observations guarded distinct)
+    (fun role => ⟨Local.validated_observations (valid role).1 (valid role).2.1,
+      Global.peersDistinct_transition (valid role).2.2⟩) sameTypes queues live
+
+theorem Configuration.live_of_async_subtypes [DecidableEq Label] {candidate expected : Types}
+    (subtypes : ∀ role, AsyncSub Local.observes Local.observes (candidate.endpoints role) (expected.endpoints role))
+    (validCandidate : ∀ role, (candidate.endpoints role).guarded ∧ (candidate.endpoints role).distinctLabels ∧
+      Global.peersDistinct role (candidate.endpoints role))
+    (validExpected : ∀ role, (expected.endpoints role).guarded ∧ (expected.endpoints role).distinctLabels ∧
+      Global.peersDistinct role (expected.endpoints role))
+    (queues : candidate.queues = expected.queues)
+    (live : Cfsm.Live Configuration.step Configuration.queues Waiting expected) :
+    Cfsm.Live Configuration.step Configuration.queues Waiting candidate :=
+  Configuration.live_of_async_subtypes_with Local.observes_functional Local.observes_step_iff
+    subtypes
+    (fun role => ⟨Local.validated_observations (validCandidate role).1 (validCandidate role).2.1,
+      Global.peersDistinct_transition (validCandidate role).2.2⟩)
+    (fun role => ⟨Local.validated_observations (validExpected role).1 (validExpected role).2.1,
+      Global.peersDistinct_transition (validExpected role).2.2⟩) queues live
+
 
 end Mpst.Scoped.Async
