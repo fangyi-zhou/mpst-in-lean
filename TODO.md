@@ -388,6 +388,8 @@
 
 329. Generalise fair rescheduling, finite FIFO replay, and liveness transfer along aligned paths to abstract endpoint transitions.
 
+330. Generalise deterministic endpoint traces, fixed peer output policies, and reference path alignment to observed endpoints.
+
 ## To do
 
 267. Establish fair liveness of associated contexts for general journal projections, and combine it with safety and deadlock freedom.

@@ -415,15 +415,22 @@ theorem live_of_aligned_paths {run reference : Exec} {hole : Fin n}
     run.Live Configuration.queues (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender) :=
   live_of_aligned_paths_with Local.observes_functional Local.observes_step_iff live initial related otherPaths maximal
 
+section Observed
+
+variable {observe : Local.Observe (Fin n) Label SortName Control}
+variable (functional : observe.Functional) (steps : observe.StepIff transition)
+
+include functional steps
+
 /-- Unambiguous endpoints with the same initial type and local trace
 reach the same continuation independently of the interleaving. -/
-theorem endpoint_eq_of_same_trace {run reference : Exec} {role : Fin n} {time tested : Nat}
+theorem endpoint_eq_of_same_trace_with {run reference : ProductExec} {role : Fin n} {time tested : Nat}
     (initial : (run.states 0).endpoints role = (reference.states 0).endpoints role)
-    (valid : Local.Unambiguous ((run.states 0).endpoints role))
+    (valid : observe.Unambiguous ((run.states 0).endpoints role))
     (traceEq : endpointTrace role (run.traceBefore time) = endpointTrace role (reference.traceBefore tested)) :
     (run.states time).endpoints role = (reference.states tested).endpoints role := by
-  have first := Configuration.endpoint_run (run.traceBefore_runs time) role
-  have second := Configuration.endpoint_run (reference.traceBefore_runs tested) role
+  have first := Configuration.endpoint_run_with (run.traceBefore_runs time) role
+  have second := Configuration.endpoint_run_with (reference.traceBefore_runs tested) role
   rw [← initial, ← traceEq] at second
   clear initial traceEq
   generalize endpointTrace role (run.traceBefore time) = actions at first second
@@ -435,14 +442,14 @@ theorem endpoint_eq_of_same_trace {run reference : Exec} {role : Fin n} {time te
   | cons moved _ ih =>
     cases second with
     | cons other rest =>
-      obtain rfl := valid.step_unique moved other
-      exact ih (valid.step moved) checked rest
+      obtain rfl := valid.step_unique functional (steps.mpr moved) (steps.mpr other)
+      exact ih (valid.step (steps.mpr moved)) checked rest
 
-private theorem observed_run_target_unique {actions : List Act}
-    {before observed actual : Endpoint n Label SortName}
-    (guide : Local.Async.FollowTrace Local.observes actions before observed)
-    (valid : Local.Unambiguous before)
-    (run : Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
+private theorem observed_run_target_unique_with {actions : List Act}
+    {before observed actual : Control}
+    (guide : Local.Async.FollowTrace observe actions before observed)
+    (valid : observe.Unambiguous before)
+    (run : Run LocalMove
       actions before actual) : observed = actual := by
   induction guide generalizing actual with
   | empty =>
@@ -451,24 +458,58 @@ private theorem observed_run_target_unique {actions : List Act}
   | cons visible _ ih =>
     cases run with
     | cons moved rest =>
-      have action := Local.observes_step_iff.mp visible
-      obtain rfl := valid.step_unique action moved
-      exact ih (valid.step moved) rest
+      obtain rfl := valid.step_unique functional visible (steps.mpr moved)
+      exact ih (valid.step (steps.mpr moved)) rest
 
 /-- A maximal executed path at the initial state remains maximal at each
 later cut when endpoint transitions are unambiguous. -/
-theorem endpointPath_follows_at_cut (run : Exec) (role : Fin n) (time : Nat)
-    (valid : Local.Unambiguous ((run.states 0).endpoints role))
-    (follows : Follows Local.observes ((run.states 0).endpoints role) (endpointPath run role 0)) :
-    Follows Local.observes ((run.states time).endpoints role) (endpointPath run role time) := by
+theorem endpointPath_follows_at_cut_with (run : ProductExec) (role : Fin n) (time : Nat)
+    (valid : observe.Unambiguous ((run.states 0).endpoints role))
+    (follows : Follows observe ((run.states 0).endpoints role) (endpointPath run role 0)) :
+    Follows observe ((run.states time).endpoints role) (endpointPath run role time) := by
   have projected := endpointPath_prepend_traceBefore run role time
   obtain ⟨_, observed, suffix⟩ := Follows.split_prefix (projected ▸ follows)
-  have same := observed_run_target_unique observed valid (Configuration.endpoint_run (run.traceBefore_runs time) role)
+  have same := observed_run_target_unique_with functional steps observed valid (Configuration.endpoint_run_with (run.traceBefore_runs time) role)
   exact same ▸ suffix
 
 /-- In an aligned replacement the reference supplies maximal paths for
 the unchanged peers. Only the replacement's initial path needs its own
 maximality proof. -/
+theorem live_of_aligned_initial_paths_with {run reference : ProductExec} {hole : Fin n}
+    (live : reference.Live Configuration.queues
+      ProductWaiting)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ hole → (run.states 0).endpoints role = (reference.states 0).endpoints role)
+    (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
+    (otherPaths : ∀ role, role ≠ hole → endpointPath run role 0 = endpointPath reference role 0)
+    (valid : ∀ role, observe.Unambiguous ((run.states 0).endpoints role))
+    (referenceMaximal : ∀ role, role ≠ hole →
+      Follows observe ((reference.states 0).endpoints role) (endpointPath reference role 0))
+    (replacementMaximal : Follows observe ((run.states 0).endpoints hole) (endpointPath run hole 0)) :
+    run.Live Configuration.queues ProductWaiting := by
+  apply live_of_aligned_paths_with functional steps live initial related otherPaths
+  intro time role
+  apply endpointPath_follows_at_cut_with functional steps run role time (valid role)
+  by_cases here : role = hole
+  · subst role
+    exact replacementMaximal
+  · rw [sameTypes role here, otherPaths role here]
+    exact referenceMaximal role here
+end Observed
+
+theorem endpoint_eq_of_same_trace {run reference : Exec} {role : Fin n} {time tested : Nat}
+    (initial : (run.states 0).endpoints role = (reference.states 0).endpoints role)
+    (valid : Local.Unambiguous ((run.states 0).endpoints role))
+    (traceEq : endpointTrace role (run.traceBefore time) = endpointTrace role (reference.traceBefore tested)) :
+    (run.states time).endpoints role = (reference.states tested).endpoints role :=
+  endpoint_eq_of_same_trace_with Local.observes_functional Local.observes_step_iff initial valid.observed traceEq
+
+theorem endpointPath_follows_at_cut (run : Exec) (role : Fin n) (time : Nat)
+    (valid : Local.Unambiguous ((run.states 0).endpoints role))
+    (follows : Follows Local.observes ((run.states 0).endpoints role) (endpointPath run role 0)) :
+    Follows Local.observes ((run.states time).endpoints role) (endpointPath run role time) :=
+  endpointPath_follows_at_cut_with Local.observes_functional Local.observes_step_iff run role time valid.observed follows
+
 theorem live_of_aligned_initial_paths {run reference : Exec} {hole : Fin n}
     (live : reference.Live Configuration.queues
       (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender))
@@ -480,14 +521,8 @@ theorem live_of_aligned_initial_paths {run reference : Exec} {hole : Fin n}
     (referenceMaximal : ∀ role, role ≠ hole →
       Follows Local.observes ((reference.states 0).endpoints role) (endpointPath reference role 0))
     (replacementMaximal : Follows Local.observes ((run.states 0).endpoints hole) (endpointPath run hole 0)) :
-    run.Live Configuration.queues (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender) := by
-  apply live_of_aligned_paths live initial related otherPaths
-  intro time role
-  apply endpointPath_follows_at_cut run role time (valid role)
-  by_cases here : role = hole
-  · subst role
-    exact replacementMaximal
-  · rw [sameTypes role here, otherPaths role here]
-    exact referenceMaximal role here
+    run.Live Configuration.queues (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender) :=
+  live_of_aligned_initial_paths_with Local.observes_functional Local.observes_step_iff live initial sameTypes related
+    otherPaths (fun role => (valid role).observed) referenceMaximal replacementMaximal
 
 end Mpst.Scoped.Async

@@ -5,28 +5,34 @@ namespace Mpst.Scoped.Async
 
 open Local.Async (Action Follows Path Refines)
 
-variable {n : Nat} {Label SortName : Type}
+variable {n : Nat} {Label SortName Control : Type}
+variable {transition : EndpointTransition n Label SortName Control}
+variable {observe : Local.Observe (Fin n) Label SortName Control}
 
 local notation "Act" => Action (Fin n) Label SortName
 local notation "Fifo" => FifoEvent n Label SortName
+local notation "Product" => Configuration n Label SortName Control
+local notation "ProductStep" => Configuration.stepWith transition
+local notation "ProductExec" => Cfsm.Execution ProductStep
+local notation "ProductWaiting" => Configuration.waitingWith transition
 local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := Label) (SortName := SortName))
 local notation "Types" => Configuration n Label SortName
 
 private abbrev Waiting : Types → Cfsm.Channel n → Prop :=
   fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender
 
-private theorem received_message_prefix {run : Exec} {time : Nat}
+private theorem received_message_prefix {run : ProductExec} {time : Nat}
     {channel : Cfsm.Channel n} {message : Label × List SortName}
     (fired : run.events time = some ⟨.receive, channel, message⟩) :
     Cfsm.channelMessages .receive channel (run.traceBefore time) ++ [message] <+:
       (run.states 0).queues channel ++ Cfsm.channelMessages .send channel (run.traceBefore time) := by
-  have before := Configuration.queue_balance (run.traceBefore_runs time) channel
+  have before := Cfsm.queue_balance Configuration.queues (fun moved => moved.2.2) (run.traceBefore_runs time) channel
   have head : (run.states time).queues channel = message :: (run.states (time + 1)).queues channel :=
     (Cfsm.Execution.event_step fired).2.2.1
   rw [head] at before
   exact ⟨_, by rw [before, List.append_assoc, List.singleton_append]⟩
 
-private theorem receive_eq_of_observed_prefix {run reference : Exec}
+private theorem receive_eq_of_observed_prefix {run reference : ProductExec}
     {tested time supply : Nat} {channel : Cfsm.Channel n} {first second : Label × List SortName}
     (fired : run.events tested = some ⟨.receive, channel, first⟩)
     (initial : (run.states 0).queues = (reference.states 0).queues)
@@ -51,7 +57,7 @@ private theorem receive_eq_of_observed_prefix {run reference : Exec}
   simp only [List.length_append, List.length_singleton] at firstList secondList
   exact List.cons.inj (List.append_cancel_left (firstList.trans secondList.symm)) |>.1
 
-private theorem receive_eq_of_common_send_prefix {run reference : Exec}
+private theorem receive_eq_of_common_send_prefix {run reference : ProductExec}
     {tested time supply : Nat} {channel : Cfsm.Channel n} {first second : Label × List SortName}
     (fired : run.events tested = some ⟨.receive, channel, first⟩)
     (copied : reference.events time = some ⟨.receive, channel, second⟩)
@@ -67,28 +73,34 @@ private theorem receive_eq_of_common_send_prefix {run reference : Exec}
     exact congrArg (endpointMessages .receive channel.sender) history
   exact receive_eq_of_observed_prefix fired initial (prior.symm ▸ received_message_prefix copied) sends
 
-private theorem peer_eventually_acts {reference : Exec} {start : Nat}
-    {event : Fifo} {next : Endpoint n Label SortName}
-    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
-    (localMove : EndpointStep event ((reference.states start).endpoints event.subject) next) :
+private theorem peer_eventually_acts {reference : ProductExec} {start : Nat}
+    {event : Fifo} {next : Control}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues ProductWaiting)
+    (localMove : transition.onEvent event ((reference.states start).endpoints event.subject) next) :
     ∃ index, start ≤ index ∧ ∃ other, reference.events index = some other ∧ other.subject = event.subject := by
   obtain ⟨direction, channel, message⟩ := event
   cases direction with
   | send =>
-    obtain ⟨after, enabled⟩ := Configuration.enabled_of_endpoint_step localMove (fun impossible => nomatch impossible)
+    obtain ⟨after, enabled⟩ := Configuration.enabled_of_endpoint_step_with localMove (fun impossible => nomatch impossible)
     obtain ⟨later, bound, actual, fires, served⟩ := fair start _ after enabled
     exact ⟨later, bound, actual, fires, by simp [Cfsm.Event.subject, served.1, served.2.1]⟩
   | receive =>
     obtain ⟨later, bound, carried, fires⟩ := live.2 start channel ⟨_, _, next, localMove⟩
     exact ⟨later, bound, ⟨.receive, channel, carried⟩, fires, rfl⟩
 
-private theorem reference_peer_has_next {run reference : Exec} {hole : Fin n}
+section Observed
+
+variable (functional : observe.Functional) (steps : observe.StepIff transition)
+
+include functional steps
+
+private theorem reference_peer_has_next_with {run reference : ProductExec} {hole : Fin n}
     {actual : Fifo} {tested start : Nat}
-    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (fair : reference.Fair) (live : reference.Live Configuration.queues ProductWaiting)
     (copies : CopiesPeerOutputs reference run hole)
     (initial : (run.states 0).queues = (reference.states 0).queues)
     (sameType : (reference.states 0).endpoints actual.subject = (run.states 0).endpoints actual.subject)
-    (valid : Local.Unambiguous ((reference.states 0).endpoints actual.subject))
+    (valid : observe.Unambiguous ((reference.states 0).endpoints actual.subject))
     (fires : run.events tested = some actual) (outside : actual.subject ≠ hole)
     (history : endpointTrace actual.subject (reference.traceBefore start) =
       endpointTrace actual.subject (run.traceBefore tested))
@@ -96,7 +108,7 @@ private theorem reference_peer_has_next {run reference : Exec} {hole : Fin n}
       Cfsm.channelMessages .send actual.channel (reference.traceBefore supply)) :
     ∃ later, endpointTrace actual.subject (run.traceBefore (tested + 1)) =
       endpointTrace actual.subject (reference.traceBefore later) := by
-  have same := endpoint_eq_of_same_trace sameType valid history
+  have same := endpoint_eq_of_same_trace_with functional steps sameType valid history
   have advances := (Cfsm.Execution.event_step fires).1
   have atStart := same.symm ▸ advances
   obtain ⟨later, bound, other, dispatches, active⟩ := peer_eventually_acts fair live atStart
@@ -106,8 +118,8 @@ private theorem reference_peer_has_next {run reference : Exec} {hole : Fin n}
     obtain ⟨index, event⟩ := picked
     obtain ⟨_, emitted, owner, _⟩ := Cfsm.Execution.nextSelected_spec selection
     have exactHistory := (endpointTrace_before_selected selection).trans history
-    have expected := (endpointPath_step selection).2.1
-    have ⟨direction, otherPeer⟩ := expected.direction_peer atStart
+    have expected := (endpointPath_step_with selection).2.1
+    have ⟨direction, otherPeer⟩ := (steps.mpr expected).direction_peer functional (steps.mpr atStart)
     have key := Cfsm.Event.key_of_subject_peer direction owner otherPeer
     have channel : event.channel = actual.channel := congrArg Prod.snd key
     have sameActions : endpointAction event = endpointAction actual := by
@@ -144,12 +156,12 @@ private theorem reference_peer_has_next {run reference : Exec} {hole : Fin n}
 
 /-- Reproduce the peers' finite histories once the reference supplies the
 outputs sent from the hole up to that point. The hole's schedule may differ. -/
-theorem peer_prefixes_of_copying_outputs {run reference : Exec} {hole : Fin n} (limit : Nat)
-    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+theorem peer_prefixes_of_copying_outputs_with {run reference : ProductExec} {hole : Fin n} (limit : Nat)
+    (fair : reference.Fair) (live : reference.Live Configuration.queues ProductWaiting)
     (copies : CopiesPeerOutputs reference run hole)
     (initial : (run.states 0).queues = (reference.states 0).queues)
     (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
-    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (valid : ∀ role, role ≠ hole → observe.Unambiguous ((reference.states 0).endpoints role))
     (holeSends : ∀ channel : Cfsm.Channel n, channel.sender = hole →
       ∃ later, Cfsm.channelMessages .send channel (run.traceBefore limit) <+:
         Cfsm.channelMessages .send channel (reference.traceBefore later)) :
@@ -189,7 +201,7 @@ theorem peer_prefixes_of_copying_outputs {run reference : Exec} {hole : Fin n} (
               rw [← endpointMessages_endpointTrace .send, ← endpointMessages_endpointTrace .send]
               exact (earlier event.channel.sender sender).filterMap _
           obtain ⟨next, reproduced⟩ :=
-            reference_peer_has_next fair live copies initial (sameTypes event.subject atHole)
+            reference_peer_has_next_with functional steps fair live copies initial (sameTypes event.subject atHole)
               (valid event.subject atHole) fires atHole atStart enough
           refine ⟨max time next, fun role outside => ?_⟩
           by_cases active : role = event.subject
@@ -203,13 +215,13 @@ theorem peer_prefixes_of_copying_outputs {run reference : Exec} {hole : Fin n} (
 /-- A receive at the hole has a unique signature once its local history
 is fixed and the other participants copy output choices. Both executions
 may take different interleavings and make different later hole choices. -/
-theorem receive_at_same_history {run reference : Exec} {hole : Fin n} {channel : Cfsm.Channel n}
+theorem receive_at_same_history_with {run reference : ProductExec} {hole : Fin n} {channel : Cfsm.Channel n}
     {tested time : Nat} {first second : Label × List SortName}
-    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (fair : reference.Fair) (live : reference.Live Configuration.queues ProductWaiting)
     (copies : CopiesPeerOutputs reference run hole)
     (initial : (run.states 0).queues = (reference.states 0).queues)
     (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
-    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (valid : ∀ role, role ≠ hole → observe.Unambiguous ((reference.states 0).endpoints role))
     (atHole : channel.receiver = hole)
     (history : endpointTrace hole (run.traceBefore tested) = endpointTrace hole (reference.traceBefore time))
     (fired : run.events tested = some ⟨.receive, channel, first⟩)
@@ -224,7 +236,7 @@ theorem receive_at_same_history {run reference : Exec} {hole : Fin n} {channel :
     have sameTrace := congrArg (endpointMessages .send other.receiver) (sender.symm ▸ history)
     rw [sameTrace]
     exact List.prefix_refl _
-  obtain ⟨supply, earlier⟩ := peer_prefixes_of_copying_outputs tested fair live copies initial sameTypes valid holeSends
+  obtain ⟨supply, earlier⟩ := peer_prefixes_of_copying_outputs_with functional steps tested fair live copies initial sameTypes valid holeSends
   have sender : channel.sender ≠ hole := fun equal => channel.distinct (equal.trans atHole.symm)
   have sends : Cfsm.channelMessages .send channel (run.traceBefore tested) <+:
       Cfsm.channelMessages .send channel (reference.traceBefore supply) := by
@@ -235,32 +247,32 @@ theorem receive_at_same_history {run reference : Exec} {hole : Fin n} {channel :
 /-- Executions started from the same types and queues agree on the next
 receive signature at any common hole history when they use the same
 peer output policy. -/
-theorem receive_at_same_history_of_common_peer_outputs
-    {run reference : Exec} {hole : Fin n} {channel : Cfsm.Channel n}
+theorem receive_at_same_history_of_common_peer_outputs_with
+    {run reference : ProductExec} {hole : Fin n} {channel : Cfsm.Channel n}
     {paths : Fin n → Path Act} {tested time : Nat} {first second : Label × List SortName}
-    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
-    (usesRun : UsesPeerOutputs paths run hole) (usesReference : UsesPeerOutputs paths reference hole)
+    (fair : reference.Fair) (live : reference.Live Configuration.queues ProductWaiting)
+    (usesRun : UsesPeerOutputsWith paths run hole) (usesReference : UsesPeerOutputsWith paths reference hole)
     (initial : reference.states 0 = run.states 0)
-    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (valid : ∀ role, role ≠ hole → observe.Unambiguous ((reference.states 0).endpoints role))
     (atHole : channel.receiver = hole)
     (history : endpointTrace hole (run.traceBefore tested) = endpointTrace hole (reference.traceBefore time))
     (fired : run.events tested = some ⟨.receive, channel, first⟩)
     (copied : reference.events time = some ⟨.receive, channel, second⟩) : first = second :=
-  have sameTypes role (_ : role ≠ hole) := congrArg (fun config : Types => config.endpoints role) initial
-  receive_at_same_history fair live (usesReference.copies usesRun sameTypes valid)
+  have sameTypes role (_ : role ≠ hole) := congrArg (fun config : Product => config.endpoints role) initial
+  receive_at_same_history_with functional steps fair live (usesReference.copies functional steps usesRun sameTypes valid)
     (congrArg Configuration.queues initial.symm) sameTypes valid atHole history fired copied
 
 /-- At a common replacement prefix, a reference that copies the other
 participants' outputs and realizes the refinement must supply the same
 next receive signature. Receives on other channels may be reordered. -/
-theorem receive_eq_of_refined_prefix {run reference : Exec} {path tail : Path Act}
+theorem receive_eq_of_refined_prefix_with {run reference : ProductExec} {path tail : Path Act}
     {channel : Cfsm.Channel n} {tested : Nat} {first second : Label × List SortName}
-    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (fair : reference.Fair) (live : reference.Live Configuration.queues ProductWaiting)
     (copies : CopiesPeerOutputs reference run channel.receiver)
     (initial : (run.states 0).queues = (reference.states 0).queues)
     (sameTypes : ∀ role, role ≠ channel.receiver →
       (reference.states 0).endpoints role = (run.states 0).endpoints role)
-    (valid : ∀ role, role ≠ channel.receiver → Local.Unambiguous ((reference.states 0).endpoints role))
+    (valid : ∀ role, role ≠ channel.receiver → observe.Unambiguous ((reference.states 0).endpoints role))
     (related : Refines path (endpointPath reference channel.receiver 0))
     (earlier : path = Path.prepend (endpointTrace channel.receiver (run.traceBefore tested))
       (Path.cons ⟨.receive, channel.sender, second.1, second.2⟩ tail))
@@ -279,7 +291,7 @@ theorem receive_eq_of_refined_prefix {run reference : Exec} {path tail : Path Ac
       endpointMessages .send other.receiver trace
     rw [atHole]
     exact List.prefix_refl _
-  obtain ⟨supply, peers⟩ := peer_prefixes_of_copying_outputs tested fair live copies initial sameTypes valid holeSends
+  obtain ⟨supply, peers⟩ := peer_prefixes_of_copying_outputs_with functional steps tested fair live copies initial sameTypes valid holeSends
   have sends : Cfsm.channelMessages .send channel (run.traceBefore tested) <+:
       Cfsm.channelMessages .send channel (reference.traceBefore supply) := by
     rw [← endpointMessages_endpointTrace .send, ← endpointMessages_endpointTrace .send]
@@ -296,17 +308,17 @@ theorem receive_eq_of_refined_prefix {run reference : Exec} {path tail : Path Ac
   have receives : Cfsm.channelMessages .receive channel (run.traceBefore tested) ++ [second] =
       Cfsm.channelMessages .receive channel (reference.traceBefore time) := prior.symm.trans matchesPrefix
   apply receive_eq_of_observed_prefix fired initial (time := time) (supply := supply) ?_ sends
-  rw [receives, Configuration.queue_balance (reference.traceBefore_runs time) channel]
+  rw [receives, Cfsm.queue_balance Configuration.queues (fun moved => moved.2.2) (reference.traceBefore_runs time) channel]
   exact List.prefix_append _ _
 
 /-- Peer output copying and a compatible refined path at the hole force
 the reference to include every action already performed by the peers. -/
-theorem peer_paths_extend_of_copying_outputs {run reference : Exec} {hole : Fin n} {path : Path Act}
-    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+theorem peer_paths_extend_of_copying_outputs_with {run reference : ProductExec} {hole : Fin n} {path : Path Act}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues ProductWaiting)
     (copies : CopiesPeerOutputs reference run hole)
     (initial : (run.states 0).queues = (reference.states 0).queues)
     (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
-    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (valid : ∀ role, role ≠ hole → observe.Unambiguous ((reference.states 0).endpoints role))
     (covers : path.Extends (endpointPath run hole 0))
     (related : Refines path (endpointPath reference hole 0)) :
     ∀ role, role ≠ hole → (endpointPath reference role 0).Extends (endpointPath run role 0) := by
@@ -320,11 +332,101 @@ theorem peer_paths_extend_of_copying_outputs {run reference : Exec} {hole : Fin 
     have relatedSender : Refines path (endpointPath reference channel.sender 0) := sender.symm ▸ related
     obtain ⟨later, sendsEq⟩ := sends_at_extended_refinement channel extendsSender relatedSender limit
     exact ⟨later, sendsEq ▸ List.prefix_refl _⟩
-  obtain ⟨later, observed⟩ := peer_prefixes_of_copying_outputs limit fair live copies initial sameTypes valid sent
+  obtain ⟨later, observed⟩ := peer_prefixes_of_copying_outputs_with functional steps limit fair live copies initial sameTypes valid sent
   exact ⟨later, observed role outside⟩
 
 /-- Once a live reference copies peer outputs, soundness for the paired
 executions reduces to a single compatible refinement at the hole. -/
+theorem live_of_refined_path_with_copied_outputs_with {run reference : ProductExec} {hole : Fin n} {path : Path Act}
+    (fair : run.Fair) (referenceFair : reference.Fair)
+    (live : reference.Live Configuration.queues ProductWaiting)
+    (copies : CopiesPeerOutputs reference run hole)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ hole → (run.states 0).endpoints role = (reference.states 0).endpoints role)
+    (maximal : Follows observe ((run.states 0).endpoints hole) path)
+    (related : Refines path (endpointPath reference hole 0)) (covers : path.Extends (endpointPath run hole 0))
+    (valid : ∀ role, observe.Unambiguous ((run.states 0).endpoints role))
+    (referenceMaximal : ∀ role, role ≠ hole →
+      Follows observe ((reference.states 0).endpoints role) (endpointPath reference role 0)) :
+    run.Live Configuration.queues ProductWaiting := by
+  have coversPeers := peer_paths_extend_of_copying_outputs_with functional steps referenceFair live copies initial
+    (fun role outside => (sameTypes role outside).symm)
+    (fun role outside => (sameTypes role outside) ▸ valid role) covers related
+  exact live_of_compatible_reference_with functional steps fair live initial sameTypes maximal related covers coversPeers valid referenceMaximal
+
+end Observed
+
+theorem peer_prefixes_of_copying_outputs {run reference : Exec} {hole : Fin n} (limit : Nat)
+    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (copies : CopiesPeerOutputs reference run hole)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (holeSends : ∀ channel : Cfsm.Channel n, channel.sender = hole →
+      ∃ later, Cfsm.channelMessages .send channel (run.traceBefore limit) <+:
+        Cfsm.channelMessages .send channel (reference.traceBefore later)) :
+    ∃ time, ∀ role, role ≠ hole →
+      endpointTrace role (run.traceBefore limit) <+: endpointTrace role (reference.traceBefore time) :=
+  peer_prefixes_of_copying_outputs_with Local.observes_functional Local.observes_step_iff
+    limit fair live copies initial sameTypes (fun role outside => (valid role outside).observed) holeSends
+
+theorem receive_at_same_history_of_common_peer_outputs
+    {run reference : Exec} {hole : Fin n} {channel : Cfsm.Channel n}
+    {paths : Fin n → Path Act} {tested time : Nat} {first second : Label × List SortName}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (usesRun : UsesPeerOutputs paths run hole) (usesReference : UsesPeerOutputs paths reference hole)
+    (initial : reference.states 0 = run.states 0)
+    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (atHole : channel.receiver = hole)
+    (history : endpointTrace hole (run.traceBefore tested) = endpointTrace hole (reference.traceBefore time))
+    (fired : run.events tested = some ⟨.receive, channel, first⟩)
+    (copied : reference.events time = some ⟨.receive, channel, second⟩) : first = second :=
+  receive_at_same_history_of_common_peer_outputs_with Local.observes_functional Local.observes_step_iff
+    fair live usesRun usesReference initial (fun role outside => (valid role outside).observed)
+    atHole history fired copied
+
+theorem receive_at_same_history {run reference : Exec} {hole : Fin n} {channel : Cfsm.Channel n}
+    {tested time : Nat} {first second : Label × List SortName}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (copies : CopiesPeerOutputs reference run hole)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (atHole : channel.receiver = hole)
+    (history : endpointTrace hole (run.traceBefore tested) = endpointTrace hole (reference.traceBefore time))
+    (fired : run.events tested = some ⟨.receive, channel, first⟩)
+    (copied : reference.events time = some ⟨.receive, channel, second⟩) : first = second :=
+  receive_at_same_history_with Local.observes_functional Local.observes_step_iff
+    fair live copies initial sameTypes (fun role outside => (valid role outside).observed) atHole history fired copied
+
+theorem receive_eq_of_refined_prefix {run reference : Exec} {path tail : Path Act}
+    {channel : Cfsm.Channel n} {tested : Nat} {first second : Label × List SortName}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (copies : CopiesPeerOutputs reference run channel.receiver)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ channel.receiver →
+      (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, role ≠ channel.receiver → Local.Unambiguous ((reference.states 0).endpoints role))
+    (related : Refines path (endpointPath reference channel.receiver 0))
+    (earlier : path = Path.prepend (endpointTrace channel.receiver (run.traceBefore tested))
+      (Path.cons ⟨.receive, channel.sender, second.1, second.2⟩ tail))
+    (fired : run.events tested = some ⟨.receive, channel, first⟩) :
+    first = second :=
+  receive_eq_of_refined_prefix_with Local.observes_functional Local.observes_step_iff
+    fair live copies initial sameTypes (fun role outside => (valid role outside).observed) related earlier fired
+
+theorem peer_paths_extend_of_copying_outputs {run reference : Exec} {hole : Fin n} {path : Path Act}
+    (fair : reference.Fair) (live : reference.Live Configuration.queues Waiting)
+    (copies : CopiesPeerOutputs reference run hole)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, role ≠ hole → Local.Unambiguous ((reference.states 0).endpoints role))
+    (covers : path.Extends (endpointPath run hole 0))
+    (related : Refines path (endpointPath reference hole 0)) :
+    ∀ role, role ≠ hole → (endpointPath reference role 0).Extends (endpointPath run role 0) :=
+  peer_paths_extend_of_copying_outputs_with Local.observes_functional Local.observes_step_iff
+    fair live copies initial sameTypes (fun role outside => (valid role outside).observed) covers related
+
 theorem live_of_refined_path_with_copied_outputs {run reference : Exec} {hole : Fin n} {path : Path Act}
     (fair : run.Fair) (referenceFair : reference.Fair)
     (live : reference.Live Configuration.queues Waiting)
@@ -336,10 +438,9 @@ theorem live_of_refined_path_with_copied_outputs {run reference : Exec} {hole : 
     (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
     (referenceMaximal : ∀ role, role ≠ hole →
       Follows Local.observes ((reference.states 0).endpoints role) (endpointPath reference role 0)) :
-    run.Live Configuration.queues Waiting := by
-  have coversPeers := peer_paths_extend_of_copying_outputs referenceFair live copies initial
-    (fun role outside => (sameTypes role outside).symm)
-    (fun role outside => (sameTypes role outside) ▸ valid role) covers related
-  exact live_of_compatible_reference fair live initial sameTypes maximal related covers coversPeers valid referenceMaximal
+    run.Live Configuration.queues Waiting :=
+  live_of_refined_path_with_copied_outputs_with Local.observes_functional Local.observes_step_iff
+    fair referenceFair live copies initial sameTypes maximal related covers (fun role => (valid role).observed)
+    referenceMaximal
 
 end Mpst.Scoped.Async

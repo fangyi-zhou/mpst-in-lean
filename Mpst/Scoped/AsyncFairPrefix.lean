@@ -4,10 +4,17 @@ namespace Mpst.Scoped.Async
 
 open Local.Async (Action Path)
 
-variable {n : Nat} {Label SortName : Type}
+variable {n : Nat} {Label SortName State Control : Type}
+variable {step : FifoEvent n Label SortName → State → State → Prop}
+variable {transition : EndpointTransition n Label SortName Control}
+variable {observe : Local.Observe (Fin n) Label SortName Control}
 
 local notation "Act" => Action (Fin n) Label SortName
 local notation "Fifo" => FifoEvent n Label SortName
+local notation "Product" => Configuration n Label SortName Control
+local notation "ProductStep" => Configuration.stepWith transition
+local notation "ProductExec" => Cfsm.Execution ProductStep
+local notation "LocalMove" => EndpointTransition.onAction transition
 local notation "Types" => Configuration n Label SortName
 local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := Label) (SortName := SortName))
 
@@ -23,46 +30,55 @@ private theorem same_event_of_service {actual expected : Fifo} (serves : actual.
   cases payload
   rfl
 
-private theorem unambiguous_after_step {before after : Types} {event : Fifo}
-    (valid : ∀ role, Local.Unambiguous (before.endpoints role))
-    (moved : Configuration.step event before after) :
-    ∀ role, Local.Unambiguous (after.endpoints role) := by
+section Observed
+
+variable (functional : observe.Functional) (steps : observe.StepIff transition)
+
+include steps
+
+private theorem unambiguous_after_step_with {before after : Product} {event : Fifo}
+    (valid : ∀ role, observe.Unambiguous (before.endpoints role))
+    (moved : ProductStep event before after) :
+    ∀ role, observe.Unambiguous (after.endpoints role) := by
   intro role
   by_cases active : role = event.subject
   · subst role
-    exact (valid event.subject).step moved.1
+    exact (valid event.subject).step (steps.mpr moved.1)
   · rw [moved.2.1 role active]
     exact valid role
 
-private theorem fair_front_of_prescribed_path {run : Exec} {event : Fifo} {after : Types}
+include functional
+
+private theorem fair_front_of_prescribed_path_with {run : ProductExec} {event : Fifo} {after : Product}
     {paths : Fin n → Path Act}
-    (fair : run.Fair) (move : Configuration.step event (run.states 0) after)
-    (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
+    (fair : run.Fair) (move : ProductStep event (run.states 0) after)
+    (valid : ∀ role, observe.Unambiguous ((run.states 0).endpoints role))
     (covers : ∀ role, (paths role).Extends (endpointPath run role 0))
     (prescribed : (paths event.subject).atIndex 0 = some (endpointAction event)) :
-    ∃ ordered : Exec, ordered.states 0 = run.states 0 ∧
+    ∃ ordered : ProductExec, ordered.states 0 = run.states 0 ∧
       ordered.states 1 = after ∧ ordered.events 0 = some event ∧ ordered.Fair ∧ Reschedules ordered run := by
   obtain ⟨ordered, actual, starts, fires, serves, fairOrdered, schedules⟩ :=
-    fair_start_with_service fair move
-      (fun {performed} {_ _} _ left right => (valid performed.subject).step_unique left right)
+    fair_start_with_product_service (transition := transition) (Local.Observe.StepIff.single_guard steps functional) fair move
+      (fun {performed} {_ _} _ left right => (valid performed.subject).step_unique functional (steps.mpr left) (steps.mpr right))
   have role : actual.subject = event.subject := by simp [Cfsm.Event.subject, serves.1, serves.2.1]
   have appeared := endpointPath_head_of_fired fires role
   rw [schedules.endpointPath_eq] at appeared
   have saw := covers _ _ _ appeared
   have exactEvent := same_event_of_service serves (Option.some.inj (saw.symm.trans prescribed))
   subst actual
-  have step : Configuration.step event (run.states 0) (ordered.states 1) :=
+  have step : ProductStep event (run.states 0) (ordered.states 1) :=
     starts ▸ Cfsm.Execution.event_step fires
-  exact ⟨ordered, starts, Configuration.step_unique_of (valid event.subject).step_unique step move,
-    fires, fairOrdered, schedules⟩
+  have next := Configuration.stepWith_unique_of
+    (fun left right => (valid event.subject).step_unique functional (steps.mpr left) (steps.mpr right)) step move
+  exact ⟨ordered, starts, next, fires, fairOrdered, schedules⟩
 
 /-- If a finite run follows the same prescribed per-role paths as a fair
 execution, the fair execution eventually contains every local prefix of
 that finite run. The two interleavings may differ. -/
-theorem fair_contains_compatible_prefixes {run : Exec} {before after : Types} {trace : List Fifo}
+theorem fair_contains_compatible_prefixes_with {run : ProductExec} {before after : Product} {trace : List Fifo}
     {paths : Fin n → Path Act}
-    (fair : run.Fair) (starts : run.states 0 = before) (trial : Run Configuration.step trace before after)
-    (valid : ∀ role, Local.Unambiguous (before.endpoints role))
+    (fair : run.Fair) (starts : run.states 0 = before) (trial : Run ProductStep trace before after)
+    (valid : ∀ role, observe.Unambiguous (before.endpoints role))
     (covers : ∀ role, (paths role).Extends (endpointPath run role 0))
     (compatible : ∀ role, ∃ tail, paths role = Path.prepend (endpointTrace role trace) tail) :
     ∃ time, ∀ role, endpointTrace role trace <+: endpointTrace role (run.traceBefore time) := by
@@ -74,7 +90,7 @@ theorem fair_contains_compatible_prefixes {run : Exec} {before after : Types} {t
       rw [shape]
       simp [endpointTrace]
     obtain ⟨ordered, _, continues, fired, stillFair, same⟩ :=
-      fair_front_of_prescribed_path fair (starts.symm ▸ move)
+      fair_front_of_prescribed_path_with functional steps fair (starts.symm ▸ move)
         (fun role => starts.symm ▸ valid role) covers first
     let later := ordered.suffix 1
     let residual (role : Fin n) := if role = event.subject then (paths role).tail else paths role
@@ -115,7 +131,7 @@ theorem fair_contains_compatible_prefixes {run : Exec} {before after : Types} {t
       · simpa only [residual, ite_eq_right active, endpointTrace, List.filterMap_cons, List.filterMap_nil,
           ite_eq_right (Ne.symm active), Path.prepend_nil] using equation
     obtain ⟨cut, atCut⟩ :=
-      ih (stillFair.suffix 1) continues (unambiguous_after_step valid move) extendsLater compatibleLater
+      ih (stillFair.suffix 1) continues (unambiguous_after_step_with steps valid move) extendsLater compatibleLater
     have included (role : Fin n) : endpointTrace role (event :: remaining) <+:
         endpointTrace role (ordered.traceBefore (1 + cut)) := by
       change endpointTrace role ([event] ++ remaining) <+: _
@@ -128,6 +144,18 @@ theorem fair_contains_compatible_prefixes {run : Exec} {before after : Types} {t
     refine ⟨time, fun role => ?_⟩
     rw [← atTime role]
     exact (included role).trans ((ordered.traceBefore_prefix (Nat.le_max_right _ _)).filterMap _)
+
+end Observed
+
+theorem fair_contains_compatible_prefixes {run : Exec} {before after : Types} {trace : List Fifo}
+    {paths : Fin n → Path Act}
+    (fair : run.Fair) (starts : run.states 0 = before) (trial : Run Configuration.step trace before after)
+    (valid : ∀ role, Local.Unambiguous (before.endpoints role))
+    (covers : ∀ role, (paths role).Extends (endpointPath run role 0))
+    (compatible : ∀ role, ∃ tail, paths role = Path.prepend (endpointTrace role trace) tail) :
+    ∃ time, ∀ role, endpointTrace role trace <+: endpointTrace role (run.traceBefore time) :=
+  fair_contains_compatible_prefixes_with Local.observes_functional Local.observes_step_iff
+    fair starts trial (fun role => (valid role).observed) covers compatible
 
 private theorem prefix_through {A : Type} {path : Path A} {index : Nat} {action : A}
     (observed : path.atIndex index = some action) :
@@ -149,23 +177,31 @@ private theorem path_at_end_of_prefix {A : Type} (front : List A) (action : A) (
   | nil => rfl
   | cons _ _ ih => exact ih
 
-private theorem local_run_of_observations {trace : List Act} {before after : Endpoint n Label SortName}
-    (observed : Local.Async.FollowTrace Local.observes trace before after) :
-    Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
+section Observed
+
+variable (functional : observe.Functional) (steps : observe.StepIff transition)
+
+include steps
+
+private theorem local_run_of_observations_with {trace : List Act} {before after : Control}
+    (observed : Local.Async.FollowTrace observe trace before after) :
+    Run LocalMove
       trace before after := by
   induction observed with
   | empty => exact .empty
-  | cons moved _ ih => exact .cons (Local.observes_step_iff.mp moved) ih
+  | cons moved _ ih => exact .cons (steps.mp moved) ih
+
+include functional
 
 /-- A fair replacement that agrees so far with a prescribed refined path
 executes that full path when the reference execution supplies compatible
 peer paths. Each prescribed action is justified by a finite FIFO replay. -/
-theorem endpointPath_eq_of_refined_extension {run reference : Exec} {hole : Fin n}
+theorem endpointPath_eq_of_refined_extension_with {run reference : ProductExec} {hole : Fin n}
     {path : Path Act} (fair : run.Fair)
     (queues : (run.states 0).queues = (reference.states 0).queues)
     (samePeers : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
-    (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
-    (follows : Local.Async.Follows Local.observes ((run.states 0).endpoints hole) path)
+    (valid : ∀ role, observe.Unambiguous ((run.states 0).endpoints role))
+    (follows : Local.Async.Follows observe ((run.states 0).endpoints hole) path)
     (related : Local.Async.Refines path (endpointPath reference hole 0))
     (coversHole : path.Extends (endpointPath run hole 0))
     (coversPeers : ∀ role, role ≠ hole → (endpointPath reference role 0).Extends (endpointPath run role 0)) :
@@ -193,7 +229,7 @@ theorem endpointPath_eq_of_refined_extension {run reference : Exec} {hole : Fin 
       rfl
     obtain ⟨after, observed, _⟩ := Local.Async.Follows.split_prefix (split ▸ follows)
     obtain ⟨time, first, remaining, cut, reached, _, traceEq, _, _, peerOrder, _⟩ :=
-      exists_replay_cut_of_refined_execution queues samePeers (local_run_of_observations observed) (split ▸ related)
+      exists_replay_cut_of_refined_execution_with queues samePeers (local_run_of_observations_with steps observed) (split ▸ related)
     have compatible (role : Fin n) : ∃ suffix, paths role = Path.prepend (endpointTrace role first) suffix := by
       by_cases atHole : role = hole
       · subst role
@@ -202,7 +238,7 @@ theorem endpointPath_eq_of_refined_extension {run reference : Exec} {hole : Fin 
         rw [← peerOrder role atHole, endpointTrace_append, Path.prepend_append] at referencePath
         exact ⟨_, by simpa only [paths, ite_eq_right atHole] using referencePath⟩
     obtain ⟨afterTime, localPrefix⟩ :=
-      fair_contains_compatible_prefixes fair rfl reached valid covered compatible
+      fair_contains_compatible_prefixes_with functional steps fair rfl reached valid covered compatible
     obtain ⟨extra, comesBefore⟩ := localPrefix hole
     rw [traceEq] at comesBefore
     have eqPath := endpointPath_prepend_traceBefore run hole afterTime
@@ -210,9 +246,24 @@ theorem endpointPath_eq_of_refined_extension {run reference : Exec} {hole : Fin 
     rw [← length, eqPath]
     exact path_at_end_of_prefix _ _ _
 
+end Observed
+
+theorem endpointPath_eq_of_refined_extension {run reference : Exec} {hole : Fin n}
+    {path : Path Act} (fair : run.Fair)
+    (queues : (run.states 0).queues = (reference.states 0).queues)
+    (samePeers : ∀ role, role ≠ hole → (reference.states 0).endpoints role = (run.states 0).endpoints role)
+    (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
+    (follows : Local.Async.Follows Local.observes ((run.states 0).endpoints hole) path)
+    (related : Local.Async.Refines path (endpointPath reference hole 0))
+    (coversHole : path.Extends (endpointPath run hole 0))
+    (coversPeers : ∀ role, role ≠ hole → (endpointPath reference role 0).Extends (endpointPath run role 0)) :
+    endpointPath run hole 0 = path :=
+  endpointPath_eq_of_refined_extension_with Local.observes_functional Local.observes_step_iff
+    fair queues samePeers (fun role => (valid role).observed) follows related coversHole coversPeers
+
 /-- A path that contains every finite local execution trace extends the
 participant's whole executed path. -/
-theorem endpointPath_extends_of_prefixes {run : Exec} {role : Fin n} {path : Path Act}
+theorem endpointPath_extends_of_prefixes {run : Cfsm.Execution step} {role : Fin n} {path : Path Act}
     (prefixes : ∀ time, ∃ tail, path = Path.prepend (endpointTrace role (run.traceBefore time)) tail) :
     path.Extends (endpointPath run role 0) := by
   intro index action seen
@@ -228,7 +279,7 @@ theorem endpointPath_extends_of_prefixes {run : Exec} {role : Fin n} {path : Pat
 
 /-- If the finite endpoint traces of one execution occur cofinally in
 another, its whole endpoint path is a prefix of the other path. -/
-theorem endpointPath_extends_of_cofinal_traces {run reference : Exec} {role : Fin n}
+theorem endpointPath_extends_of_cofinal_traces {run reference : Cfsm.Execution step} {role : Fin n}
     (cofinal : ∀ time, ∃ later, endpointTrace role (reference.traceBefore time) <+:
       endpointTrace role (run.traceBefore later)) :
     (endpointPath run role 0).Extends (endpointPath reference role 0) := by

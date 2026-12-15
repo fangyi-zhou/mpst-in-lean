@@ -123,6 +123,47 @@ theorem SyncSub.receive {left : Observe Role Label SortName A} {right : Observe 
 abbrev SyncSubtype (left right : Local Role Label SortName 0) : Prop :=
   SyncSub observes observes left right
 
+/-- The transition relation agrees with the actions of observed heads. -/
+abbrev Observe.StepIff (observe : Observe Role Label SortName A)
+    (transition : Direction → Role → Label → List SortName → A → A → Prop) : Prop :=
+  ∀ {direction peer label sorts before after},
+    ObservedStep observe direction peer label sorts before after ↔ transition direction peer label sorts before after
+
+theorem Observe.StepIff.single_guard {n : Nat} {observe : Observe (Fin n) Label SortName A}
+    {transition : Async.EndpointTransition n Label SortName A}
+    (steps : observe.StepIff transition) (functional : observe.Functional) :
+    transition.SingleGuard :=
+  fun first second => (steps.mpr first).direction_peer functional (steps.mpr second)
+
+/-- Every reachable observed head has unique labels, including along
+continuations of extra input branches. -/
+def Observe.Unambiguous (observe : Observe Role Label SortName A) (state : A) : Prop :=
+  (∀ head, observe state head → (head.alternatives.map Alternative.label).Nodup) ∧
+    ∀ dir peer label sorts next, ObservedStep observe dir peer label sorts state next → observe.Unambiguous next
+coinductive_fixpoint monotonicity by
+  intro first second preserves state valid
+  exact ⟨valid.1, fun _ _ _ _ next step => preserves _ (valid.2 _ _ _ _ next step)⟩
+
+theorem Observe.Unambiguous.labels {observe : Observe Role Label SortName A} {state : A}
+    (valid : observe.Unambiguous state) {head} (seen : observe state head) :
+    (head.alternatives.map Alternative.label).Nodup :=
+  (Observe.Unambiguous.eq_1 observe state ▸ valid).1 head seen
+
+theorem Observe.Unambiguous.step {observe : Observe Role Label SortName A} {state next : A}
+    {direction : Direction} {peer : Role} {label : Label} {sorts : List SortName}
+    (valid : observe.Unambiguous state) (move : ObservedStep observe direction peer label sorts state next) :
+    observe.Unambiguous next :=
+  (Observe.Unambiguous.eq_1 observe state ▸ valid).2 _ _ _ _ _ move
+
+theorem Observe.Unambiguous.step_unique {observe : Observe Role Label SortName A} (functional : observe.Functional)
+    {state first second : A} {direction : Direction} {peer : Role} {label : Label} {sorts : List SortName}
+    (valid : observe.Unambiguous state) (left : ObservedStep observe direction peer label sorts state first)
+    (right : ObservedStep observe direction peer label sorts state second) : first = second := by
+  obtain ⟨_, observed, action⟩ := left
+  obtain ⟨_, other, next⟩ := right
+  obtain rfl := functional other observed
+  exact action.deterministic (valid.labels observed) next
+
 section ScopedTypes
 
 local notation "L" => Local Role Label SortName 0
@@ -214,6 +255,15 @@ theorem Unambiguous.step_unique {type first second : L} {dir : Direction} {peer 
   obtain ⟨_, other, next⟩ := observes_step_iff.mpr right
   obtain rfl := observes_functional other observed
   exact action.deterministic ((Unambiguous.eq_1 type ▸ valid).1 _ observed) next
+
+/-- The scoped uniqueness invariant also holds on its observed transitions. -/
+theorem Unambiguous.observed {type : L} (initial : Unambiguous type) : Observe.Unambiguous observes type := by
+  apply Observe.Unambiguous.coinduct observes Unambiguous ?_ type initial
+  intro source valid
+  refine ⟨(Unambiguous.eq_1 source ▸ valid).1, ?_⟩
+  intro _ _ _ _ _ action
+  exact valid.step (observes_step_iff.mp action)
+
 
 end ScopedTypes
 

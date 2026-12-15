@@ -5,10 +5,17 @@ namespace Mpst.Scoped.Async
 
 open Local.Async (Action Follows Path Refines)
 
-variable {n : Nat} {Label SortName : Type}
+variable {n : Nat} {Label SortName State Control : Type}
+variable {step : FifoEvent n Label SortName → State → State → Prop}
+variable {transition : EndpointTransition n Label SortName Control}
+variable {observe : Local.Observe (Fin n) Label SortName Control}
 
 local notation "Act" => Action (Fin n) Label SortName
 local notation "Fifo" => FifoEvent n Label SortName
+local notation "Product" => Configuration n Label SortName Control
+local notation "ProductStep" => Configuration.stepWith transition
+local notation "ProductExec" => Cfsm.Execution ProductStep
+local notation "LocalMove" => EndpointTransition.onAction transition
 local notation "Exec" => Cfsm.Execution (Configuration.step (n := n) (Label := Label) (SortName := SortName))
 
 private theorem list_prefix_of_path_extension {first second : List Act} {firstTail secondTail : Path Act}
@@ -27,7 +34,7 @@ private theorem list_prefix_of_path_extension {first second : List Act} {firstTa
       obtain ⟨rest, equal⟩ := ih follows (Nat.le_of_succ_le_succ length)
       exact ⟨rest, congrArg (a :: ·) equal⟩
 
-private theorem endpoint_prefix_of_count {run reference : Exec} {role : Fin n} {tested performed : Nat}
+private theorem endpoint_prefix_of_count {run reference : Cfsm.Execution step} {role : Fin n} {tested performed : Nat}
     (covers : (endpointPath reference role 0).Extends (endpointPath run role 0))
     (count : (endpointTrace role (reference.traceBefore tested)).length ≤
       (endpointTrace role (run.traceBefore performed)).length) :
@@ -35,7 +42,7 @@ private theorem endpoint_prefix_of_count {run reference : Exec} {role : Fin n} {
   rw [endpointPath_prepend_traceBefore reference role tested, endpointPath_prepend_traceBefore run role performed] at covers
   exact list_prefix_of_path_extension covers count
 
-private theorem queue_head_of_common_prefixes {run reference : Exec} {channel : Cfsm.Channel n}
+private theorem queue_head_of_common_prefixes {run reference : ProductExec} {channel : Cfsm.Channel n}
     {tested performed : Nat} {message : Label × List SortName} {rest : List (Label × List SortName)}
     (initial : (run.states 0).queues = (reference.states 0).queues)
     (sends : Cfsm.channelMessages .send channel (reference.traceBefore tested) <+:
@@ -45,13 +52,13 @@ private theorem queue_head_of_common_prefixes {run reference : Exec} {channel : 
     (head : (reference.states tested).queues channel = message :: rest) :
     ∃ remaining, (run.states performed).queues channel = message :: remaining := by
   obtain ⟨extra, sendsEq⟩ := sends
-  have expected := Configuration.queue_balance (reference.traceBefore_runs tested) channel
-  have actual := Configuration.queue_balance (run.traceBefore_runs performed) channel
+  have expected := Cfsm.queue_balance Configuration.queues (fun moved => moved.2.2) (reference.traceBefore_runs tested) channel
+  have actual := Cfsm.queue_balance Configuration.queues (fun moved => moved.2.2) (run.traceBefore_runs performed) channel
   rw [head] at expected
   rw [initial, ← sendsEq, ← List.append_assoc, expected, List.append_assoc, receives] at actual
   exact ⟨rest ++ extra, (List.append_cancel_left actual).symm⟩
 
-private theorem endpoint_trace_grows_of_event {run : Exec} {event : Fifo} {time later : Nat} {role : Fin n}
+private theorem endpoint_trace_grows_of_event {run : Cfsm.Execution step} {event : Fifo} {time later : Nat} {role : Fin n}
     (laterThan : time ≤ later) (fired : run.events later = some event) (owned : event.subject = role) :
     (endpointTrace role (run.traceBefore time)).length + 1 ≤
       (endpointTrace role (run.traceBefore (later + 1))).length := by
@@ -64,11 +71,17 @@ private theorem endpoint_trace_grows_of_event {run : Exec} {event : Fifo} {time 
   rw [visits, List.length_append]
   exact Nat.add_le_add_right prefixAt 1
 
-private theorem reference_peer_step_occurs {run reference : Exec} {event : Fifo} {tested time : Nat}
+section Observed
+
+variable (functional : observe.Functional) (steps : observe.StepIff transition)
+
+include functional steps
+
+private theorem reference_peer_step_occurs_with {run reference : ProductExec} {event : Fifo} {tested time : Nat}
     (fair : run.Fair) (fired : reference.events tested = some event)
     (initial : (run.states 0).queues = (reference.states 0).queues)
     (sameType : (run.states 0).endpoints event.subject = (reference.states 0).endpoints event.subject)
-    (valid : Local.Unambiguous ((run.states 0).endpoints event.subject))
+    (valid : observe.Unambiguous ((run.states 0).endpoints event.subject))
     (covers : (endpointPath reference event.subject 0).Extends (endpointPath run event.subject 0))
     (earlier : endpointTrace event.subject (reference.traceBefore tested) <+:
       endpointTrace event.subject (run.traceBefore time))
@@ -88,7 +101,7 @@ private theorem reference_peer_step_occurs {run reference : Exec} {event : Fifo}
     have before := earlier.length_le
     omega
   have sameTrace := List.IsPrefix.eq_of_length earlier count
-  have now := endpoint_eq_of_same_trace sameType valid sameTrace.symm
+  have now := endpoint_eq_of_same_trace_with functional steps sameType valid sameTrace.symm
   have checked := Cfsm.Execution.event_step fired
   have localMove := checked.1
   rw [← now] at localMove
@@ -105,7 +118,7 @@ private theorem reference_peer_step_occurs {run reference : Exec} {event : Fifo}
         event.message :: (reference.states (tested + 1)).queues event.channel := by
       simpa only [direction] using checked.2.2.1
     exact queue_head_of_common_prefixes initial sent sameReceives head
-  obtain ⟨next, enabled⟩ := Configuration.enabled_of_endpoint_step localMove receives
+  obtain ⟨next, enabled⟩ := Configuration.enabled_of_endpoint_step_with localMove receives
   obtain ⟨stepTime, bound, actual, fires, serves⟩ := fair time event next enabled
   have own : actual.subject = event.subject := by simp [Cfsm.Event.subject, serves.1, serves.2.1]
   have increase := endpoint_trace_grows_of_event bound fires own
@@ -117,12 +130,12 @@ private theorem reference_peer_step_occurs {run reference : Exec} {event : Fifo}
 replacement cannot stop short of a compatible reference execution.
 The proof follows reference events in order, using FIFO accounting to
 enable each peer's next missing action. -/
-theorem peer_paths_eq_of_reference_extensions {run reference : Exec} {hole : Fin n}
+theorem peer_paths_eq_of_reference_extensions_with {run reference : ProductExec} {hole : Fin n}
     (fair : run.Fair)
     (initial : (run.states 0).queues = (reference.states 0).queues)
     (sameTypes : ∀ role, role ≠ hole → (run.states 0).endpoints role = (reference.states 0).endpoints role)
     (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
-    (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
+    (valid : ∀ role, observe.Unambiguous ((run.states 0).endpoints role))
     (covers : ∀ role, role ≠ hole → (endpointPath reference role 0).Extends (endpointPath run role 0)) :
     ∀ role, role ≠ hole → endpointPath run role 0 = endpointPath reference role 0 := by
   have compatible (tested : Nat) :
@@ -160,7 +173,7 @@ theorem peer_paths_eq_of_reference_extensions {run reference : Exec} {hole : Fin
           obtain ⟨supply, grows, enough⟩ := sendAhead
           have current := (prior event.subject atHole).trans ((run.traceBefore_prefix grows).filterMap _)
           obtain ⟨later, continues, aligned⟩ :=
-            reference_peer_step_occurs fair fires initial (sameTypes event.subject atHole)
+            reference_peer_step_occurs_with functional steps fair fires initial (sameTypes event.subject atHole)
               (valid event.subject) (covers event.subject atHole) current enough
           refine ⟨later, fun role outside => ?_⟩
           by_cases acted : role = event.subject
@@ -188,6 +201,38 @@ theorem peer_paths_eq_of_reference_extensions {run reference : Exec} {hole : Fin
 /-- A compatible live reference supplies liveness to a fair replacement.
 The reference peer paths need only extend the observed replacement run.
 Fairness forces full alignment, including at the refined endpoint. -/
+theorem live_of_compatible_reference_with {run reference : ProductExec} {hole : Fin n} {path : Path Act}
+    (fair : run.Fair)
+    (live : reference.Live Configuration.queues
+      (Configuration.waitingWith transition))
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ hole → (run.states 0).endpoints role = (reference.states 0).endpoints role)
+    (follows : Follows observe ((run.states 0).endpoints hole) path)
+    (related : Refines path (endpointPath reference hole 0))
+    (coversHole : path.Extends (endpointPath run hole 0))
+    (coversPeers : ∀ role, role ≠ hole → (endpointPath reference role 0).Extends (endpointPath run role 0))
+    (valid : ∀ role, observe.Unambiguous ((run.states 0).endpoints role))
+    (referenceMaximal : ∀ role, role ≠ hole →
+      Follows observe ((reference.states 0).endpoints role) (endpointPath reference role 0)) :
+    run.Live Configuration.queues (Configuration.waitingWith transition) := by
+  have atHole := endpointPath_eq_of_refined_extension_with functional steps fair initial (fun role outside => (sameTypes role outside).symm)
+    valid follows related coversHole coversPeers
+  have actual : Refines (endpointPath run hole 0) (endpointPath reference hole 0) := atHole.symm ▸ related
+  have atPeers := peer_paths_eq_of_reference_extensions_with functional steps fair initial sameTypes actual valid coversPeers
+  exact live_of_aligned_initial_paths_with functional steps live initial sameTypes actual atPeers valid referenceMaximal (atHole.symm ▸ follows)
+end Observed
+
+theorem peer_paths_eq_of_reference_extensions {run reference : Exec} {hole : Fin n}
+    (fair : run.Fair)
+    (initial : (run.states 0).queues = (reference.states 0).queues)
+    (sameTypes : ∀ role, role ≠ hole → (run.states 0).endpoints role = (reference.states 0).endpoints role)
+    (related : Refines (endpointPath run hole 0) (endpointPath reference hole 0))
+    (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
+    (covers : ∀ role, role ≠ hole → (endpointPath reference role 0).Extends (endpointPath run role 0)) :
+    ∀ role, role ≠ hole → endpointPath run role 0 = endpointPath reference role 0 :=
+  peer_paths_eq_of_reference_extensions_with Local.observes_functional Local.observes_step_iff
+    fair initial sameTypes related (fun role => (valid role).observed) covers
+
 theorem live_of_compatible_reference {run reference : Exec} {hole : Fin n} {path : Path Act}
     (fair : run.Fair)
     (live : reference.Live Configuration.queues
@@ -201,11 +246,10 @@ theorem live_of_compatible_reference {run reference : Exec} {hole : Fin n} {path
     (valid : ∀ role, Local.Unambiguous ((run.states 0).endpoints role))
     (referenceMaximal : ∀ role, role ≠ hole →
       Follows Local.observes ((reference.states 0).endpoints role) (endpointPath reference role 0)) :
-    run.Live Configuration.queues (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender) := by
-  have atHole := endpointPath_eq_of_refined_extension fair initial (fun role outside => (sameTypes role outside).symm)
-    valid follows related coversHole coversPeers
-  have actual : Refines (endpointPath run hole 0) (endpointPath reference hole 0) := atHole.symm ▸ related
-  have atPeers := peer_paths_eq_of_reference_extensions fair initial sameTypes actual valid coversPeers
-  exact live_of_aligned_initial_paths live initial sameTypes actual atPeers valid referenceMaximal (atHole.symm ▸ follows)
+    run.Live Configuration.queues (fun state channel => Local.Ready (state.endpoints channel.receiver) .receive channel.sender) :=
+  live_of_compatible_reference_with Local.observes_functional Local.observes_step_iff
+    fair live initial sameTypes follows related coversHole coversPeers
+    (fun role => (valid role).observed) referenceMaximal
+
 
 end Mpst.Scoped.Async

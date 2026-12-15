@@ -237,8 +237,8 @@
   [Lean FIFO liveness](Mpst/Theory/FifoLiveness.lean) ·
   [Lean queued-message progress under cofinal channel counts](Mpst/Theory/FifoLivenessTransfer.lean) ·
   [Lean FIFO liveness transfer along aligned SISO paths for abstract endpoint transitions](Mpst/Scoped/AsyncExecutionLiveness.lean) ·
-  [Lean fair alignment from compatible reference paths](Mpst/Scoped/AsyncPeerAlignment.lean) ·
-  [Lean fair scheduling with a common deterministic peer output policy](Mpst/Scoped/AsyncOutputPolicy.lean) ·
+  [Lean fair alignment from compatible reference paths of observed endpoints](Mpst/Scoped/AsyncPeerAlignment.lean) ·
+  [Lean fair scheduling of observed endpoints with a common deterministic peer output policy](Mpst/Scoped/AsyncOutputPolicy.lean) ·
   [Lean finite peer replay, input determinacy under refinement, and peer alignment](Mpst/Scoped/AsyncPeerExtension.lean) ·
   [Lean single-input pruning and fair realization of its maximal paths](Mpst/Scoped/AsyncInputPruning.lean) ·
   [Lean FIFO liveness transfer between process executions and their typed erasures](Mpst/Process/AsyncExecution.lean) ·
