@@ -356,7 +356,7 @@
   [Lean typed replay and preservation of liveness by erasure](Mpst/Scoped/AsyncAssociationErasureReplay.lean) ·
   [Lean erasure of payloads from scoped syntax and its subtyping judgements](Mpst/Scoped/PayloadErasure.lean) ·
   [Lean fair-liveness transport across endpoint representations](Mpst/Scoped/AsyncAssociationEndpointMap.lean) ·
-  [Lean reuse of FIFO liveness and endpoint replacement for scoped journal contexts](Mpst/Scoped/AsyncAssociationConfiguration.lean) ·
+  [Lean fair execution and liveness correspondence between total journal contexts and FIFO products](Mpst/Scoped/AsyncAssociationConfiguration.lean) ·
   [Lean safety, deadlock freedom, and liveness of executable projections refined by payload-variant subtypes](Mpst/Scoped/AsyncAssociationScopedVariance.lean) ·
   [Lean top-down process typing at equality payloads](Mpst/Process/AsyncTopDown.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·

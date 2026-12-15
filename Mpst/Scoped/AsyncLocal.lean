@@ -1,5 +1,5 @@
 import Mpst.Scoped.Async
-import Mpst.Theory.AsyncCfsm
+import Mpst.Theory.FifoProduct
 
 namespace Mpst.Scoped.Local
 
@@ -63,16 +63,52 @@ def EndpointStep (event : FifoEvent n Label SortName)
 
 abbrev Endpoints (n : Nat) (Label SortName : Type) := Fin n → Endpoint n Label SortName
 
-structure Configuration (n : Nat) (Label SortName : Type) where
-  endpoints : Endpoints n Label SortName
+/-- The transition of one local control, indexed by its local action. -/
+abbrev EndpointTransition (n : Nat) (Label SortName Control : Type) :=
+  Direction → Fin n → Label → List SortName → Control → Control → Prop
+
+structure Configuration (n : Nat) (Label SortName : Type) (Control : Type := Endpoint n Label SortName) where
+  endpoints : Fin n → Control
   queues : Cfsm.Queues n (Label × List SortName)
 
 def Configuration.initial (endpoints : Endpoints n Label SortName) :
     Configuration n Label SortName :=
   ⟨endpoints, Cfsm.emptyQueues⟩
 
-/-- Pairwise distinct endpoints communicate through the same directed FIFO
-queues as the CFSM system. An event advances only its subject's local type. -/
+variable {Control : Type}
+variable {transition : EndpointTransition n Label SortName Control}
+
+/-- In a FIFO product, an event advances only its subject's local control. -/
+def Configuration.stepWith (transition : EndpointTransition n Label SortName Control)
+    (event : FifoEvent n Label SortName) (before after : Configuration n Label SortName Control) : Prop :=
+  transition event.direction (peer event) event.message.1 event.message.2
+    (before.endpoints event.subject) (after.endpoints event.subject) ∧
+    (∀ role, role ≠ event.subject → after.endpoints role = before.endpoints role) ∧
+    Cfsm.QueueStep event before.queues after.queues
+
+/-- The receiving control is waiting for input from the channel's sender. -/
+def Configuration.waitingWith (transition : EndpointTransition n Label SortName Control)
+    (configuration : Configuration n Label SortName Control) (channel : Cfsm.Channel n) : Prop :=
+  ∃ label sorts next, transition .receive channel.sender label sorts (configuration.endpoints channel.receiver) next
+
+/-- Product scheduling depends only on a control's next direction and peer. -/
+theorem Configuration.persistent_with
+    (singlePeer : ∀ {source left right firstDir secondDir firstPeer secondPeer firstLabel secondLabel firstSorts secondSorts},
+      transition firstDir firstPeer firstLabel firstSorts source left →
+      transition secondDir secondPeer secondLabel secondSorts source right → firstDir = secondDir ∧ firstPeer = secondPeer) :
+    Cfsm.Persistent (Configuration.stepWith transition) := by
+  apply Cfsm.persistent_of_product Configuration.endpoints Configuration.queues
+    (fun event => transition event.direction (peer event) event.message.1 event.message.2)
+    (fun endpoints queues => ⟨⟨endpoints, queues⟩, rfl, rfl⟩) (fun {_ _ _} => Iff.rfl)
+  intro first second _ _ _ subject left right
+  obtain ⟨direction, other⟩ := singlePeer left right
+  exact Cfsm.Event.key_of_subject_peer direction subject other
+
+theorem Configuration.receiveUnique_with :
+    Cfsm.ReceiveUnique (Configuration.stepWith transition) :=
+  Cfsm.receiveUnique_of_queueSteps Configuration.queues (fun move => move.2.2)
+
+/-- Pairwise distinct scoped endpoints communicate through directed FIFO queues. -/
 def Configuration.step (event : FifoEvent n Label SortName)
     (before after : Configuration n Label SortName) : Prop :=
   EndpointStep event (before.endpoints event.subject) (after.endpoints event.subject) ∧
@@ -81,11 +117,13 @@ def Configuration.step (event : FifoEvent n Label SortName)
 
 /-- Endpoint determinism and FIFO determinism determine the whole residual
 configuration for a given event. -/
-theorem Configuration.step_unique_of {event : FifoEvent n Label SortName}
-    {source first second : Configuration n Label SortName}
-    (deterministic : ∀ {a b}, EndpointStep event (source.endpoints event.subject) a →
-      EndpointStep event (source.endpoints event.subject) b → a = b)
-    (left : Configuration.step event source first) (right : Configuration.step event source second) :
+theorem Configuration.stepWith_unique_of {event : FifoEvent n Label SortName}
+    {source first second : Configuration n Label SortName Control}
+    (deterministic : ∀ {a b},
+      transition event.direction (peer event) event.message.1 event.message.2 (source.endpoints event.subject) a →
+      transition event.direction (peer event) event.message.1 event.message.2 (source.endpoints event.subject) b → a = b)
+    (left : Configuration.stepWith transition event source first)
+    (right : Configuration.stepWith transition event source second) :
     first = second := by
   obtain ⟨leftMove, leftIdle, leftQueue⟩ := left
   obtain ⟨rightMove, rightIdle, rightQueue⟩ := right
@@ -99,6 +137,14 @@ theorem Configuration.step_unique_of {event : FifoEvent n Label SortName}
   cases first
   cases second
   congr
+
+theorem Configuration.step_unique_of {event : FifoEvent n Label SortName}
+    {source first second : Configuration n Label SortName}
+    (deterministic : ∀ {a b}, EndpointStep event (source.endpoints event.subject) a →
+      EndpointStep event (source.endpoints event.subject) b → a = b)
+    (left : Configuration.step event source first) (right : Configuration.step event source second) :
+    first = second :=
+  Configuration.stepWith_unique_of deterministic left right
 
 def Configuration.traces (initial : Configuration n Label SortName)
     (trace : List (FifoEvent n Label SortName)) : Prop :=

@@ -28,15 +28,11 @@ variable {n : Nat} {Label SortName : Type}
 
 theorem Configuration.receiveUnique :
     Cfsm.ReceiveUnique (Configuration.step (n := n) (Label := Label) (SortName := SortName)) :=
-  Cfsm.receiveUnique_of_queueSteps Configuration.queues (fun move => move.2.2)
+  Configuration.receiveUnique_with
 
 theorem Configuration.persistent :
-    Cfsm.Persistent (Configuration.step (n := n) (Label := Label) (SortName := SortName)) := by
-  apply Cfsm.persistent_of_product Configuration.endpoints Configuration.queues EndpointStep
-    (fun endpoints queues => ⟨⟨endpoints, queues⟩, rfl, rfl⟩) (fun {_ _ _} => Iff.rfl)
-  intro first second _ _ _ subject left right
-  obtain ⟨direction, peer⟩ := Local.Step.direction_peer left right
-  exact Cfsm.Event.key_of_subject_peer direction subject peer
+    Cfsm.Persistent (Configuration.step (n := n) (Label := Label) (SortName := SortName)) :=
+  Configuration.persistent_with (fun first second => Local.Step.direction_peer first second)
 
 theorem Configuration.exists_fair (state : Configuration n Label SortName) :
     ∃ execution : Cfsm.Execution Configuration.step,

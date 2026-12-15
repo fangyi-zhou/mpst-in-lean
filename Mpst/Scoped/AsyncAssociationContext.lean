@@ -22,14 +22,14 @@ def queues : SenderQueues n (Label × List SortName) :=
 
 def endpoint (role : Fin n) : Option Endpoint := (context role).map Prod.snd
 
-def ofConfiguration (configuration : Configuration n Label SortName) :
-    TypingContext n Label SortName (Async.Endpoint n Label SortName) :=
+def ofConfiguration (configuration : Configuration n Label SortName Endpoint) :
+    TypingContext n Label SortName Endpoint :=
   fun role => some (SenderQueues.ofFifos configuration.queues role, configuration.endpoints role)
 
-@[simp] theorem ofConfiguration_queues (configuration : Configuration n Label SortName) :
+@[simp] theorem ofConfiguration_queues (configuration : Configuration n Label SortName Endpoint) :
     (ofConfiguration configuration).queues = SenderQueues.ofFifos configuration.queues := rfl
 
-@[simp] theorem ofConfiguration_endpoint (configuration : Configuration n Label SortName) (role : Fin n) :
+@[simp] theorem ofConfiguration_endpoint (configuration : Configuration n Label SortName Endpoint) (role : Fin n) :
     (ofConfiguration configuration).endpoint role = some (configuration.endpoints role) := rfl
 
 end TypingContext
@@ -222,10 +222,15 @@ theorem ContextStep.fifo_step_eq {event : FifoEvent n Label SortName}
 
 /-- On total scoped contexts and equality payloads, the journal transitions
 coincide with the existing asynchronous configuration transitions. -/
-theorem contextStep_ofConfiguration_iff {event : FifoEvent n Label SortName}
-    {before after : Configuration n Label SortName} :
-    ContextStep Eq Local.observes event (TypingContext.ofConfiguration before) (TypingContext.ofConfiguration after)
-      ↔ Configuration.step event before after := by
+theorem contextStep_ofConfiguration_with_iff
+    {observe : Local.Observe (Fin n) Label SortName Endpoint}
+    {transition : EndpointTransition n Label SortName Endpoint}
+    (steps : ∀ {direction other label sorts start finish},
+      Local.ObservedStep observe direction other label sorts start finish ↔ transition direction other label sorts start finish)
+    {event : FifoEvent n Label SortName}
+    {before after : Configuration n Label SortName Endpoint} :
+    ContextStep Eq observe event (TypingContext.ofConfiguration before) (TypingContext.ofConfiguration after)
+      ↔ Configuration.stepWith transition event before after := by
   have queues := SenderQueues.step_iff_fifo_step event (SenderQueues.ofFifos_valid before.queues)
     (SenderQueues.ofFifos_valid after.queues)
   rw [SenderQueues.fifos_ofFifos, SenderQueues.fifos_ofFifos] at queues
@@ -235,12 +240,12 @@ theorem contextStep_ofConfiguration_iff {event : FifoEvent n Label SortName}
     simp only [TypingContext.ofConfiguration_endpoint, Option.some.injEq] at first last
     subst source
     subst next
-    refine ⟨Local.observes_step_iff.mp step, ?_, ?_⟩
+    refine ⟨steps.mp step, ?_, ?_⟩
     · intro role different
       simpa only [TypingContext.ofConfiguration_endpoint, Option.some.injEq] using moved.unchanged role different
     · simpa only [TypingContext.ofConfiguration_queues, SenderQueues.fifos_ofFifos] using moved.fifo_step_eq
   · rintro ⟨step, same, fifo⟩
-    refine ⟨⟨_, _, rfl, rfl, Local.observes_step_iff.mpr step⟩, ?_, ?_⟩
+    refine ⟨⟨_, _, rfl, rfl, steps.mpr step⟩, ?_, ?_⟩
     · intro role different
       simpa only [TypingContext.ofConfiguration_endpoint, Option.some.injEq] using same role different
     · refine ⟨event.message.2, ?_, ?_⟩
@@ -249,5 +254,11 @@ theorem contextStep_ofConfiguration_iff {event : FifoEvent n Label SortName}
         | receive => exact ⟨rfl, ListRelated.refl (fun _ => rfl) _⟩
       · have rebuilt : { event with message := (event.message.1, event.message.2) } = event := by cases event; rfl
         exact rebuilt.symm ▸ queues.mpr fifo
+
+theorem contextStep_ofConfiguration_iff {event : FifoEvent n Label SortName}
+    {before after : Configuration n Label SortName} :
+    ContextStep Eq Local.observes event (TypingContext.ofConfiguration before) (TypingContext.ofConfiguration after)
+      ↔ Configuration.step event before after :=
+  contextStep_ofConfiguration_with_iff Local.observes_step_iff
 
 end Mpst.Scoped.Async.Association

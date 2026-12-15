@@ -385,6 +385,22 @@ def ObservedStep (observe : Observe Role Label SortName A)
     (dir : Direction) (peer : Role) (label : Label) (sorts : List SortName) (before after : A) : Prop :=
   ∃ head, observe before head ∧ Head.Step dir peer label sorts head after
 
+/-- A functional head observation fixes the direction and peer of any
+available action at that control. -/
+theorem ObservedStep.direction_peer {observe : Observe Role Label SortName A}
+    (functional : observe.Functional) {before firstAfter secondAfter : A}
+    {firstDir secondDir : Direction} {firstPeer secondPeer : Role}
+    {firstLabel secondLabel : Label} {firstSorts secondSorts : List SortName}
+    (first : ObservedStep observe firstDir firstPeer firstLabel firstSorts before firstAfter)
+    (second : ObservedStep observe secondDir secondPeer secondLabel secondSorts before secondAfter) :
+    firstDir = secondDir ∧ firstPeer = secondPeer := by
+  obtain ⟨_, firstHead, firstStep⟩ := first
+  obtain ⟨_, secondHead, secondStep⟩ := second
+  obtain rfl := functional firstHead secondHead
+  cases firstStep
+  cases secondStep
+  exact ⟨rfl, rfl⟩
+
 theorem HalfSub.cover_step {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}
     {a : A} {b next : B} {dir : Direction} {peer : Role} {label : Label} {sorts : List SortName}
     (functional : right.Functional) (related : HalfSub left right a b)

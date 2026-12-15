@@ -5,9 +5,16 @@ import Mpst.Scoped.Guards
 
 namespace Mpst.Scoped.Async
 
-variable {n : Nat} {Label SortName : Type}
+variable {n : Nat} {Label SortName Control : Type}
+variable {transition : EndpointTransition n Label SortName Control}
 local notation "Act" => Local.Async.Action (Fin n) Label SortName
 local notation "Fifo" => FifoEvent n Label SortName
+local notation "Product" => Configuration n Label SortName Control
+private abbrev localActionStep (step : EndpointTransition n Label SortName Control) (action : Act) :
+    Control → Control → Prop :=
+  step action.direction action.peer action.label action.sorts
+
+local notation "LocalMove" => localActionStep transition
 
 /-- The local action performed by the subject of a FIFO event. -/
 def endpointAction (event : Fifo) : Act :=
@@ -36,10 +43,9 @@ theorem endpointTrace_filter_of_constant (trace : List Fifo) (role : Fin n) (kee
           ite_false, ite_true, List.filterMap_cons, ite_eq_right active] using ih
 
 /-- The endpoint trace is a valid local run for that participant. -/
-theorem Configuration.endpoint_run {before after : Configuration n Label SortName}
-    {trace : List Fifo} (run : Run Configuration.step trace before after) (role : Fin n) :
-    Run (fun (action : Act) =>
-      Local.Step action.direction action.peer action.label action.sorts)
+theorem Configuration.endpoint_run_with {before after : Product}
+    {trace : List Fifo} (run : Run (Configuration.stepWith transition) trace before after) (role : Fin n) :
+    Run LocalMove
       (endpointTrace role trace) (before.endpoints role) (after.endpoints role) := by
   induction run with
   | empty => exact .empty
@@ -47,10 +53,18 @@ theorem Configuration.endpoint_run {before after : Configuration n Label SortNam
     by_cases active : event.subject = role
     · subst role
       have original := Run.cons (event := endpointAction event)
-        (step := fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts) move.1 ih
+        (step := LocalMove) move.1 ih
       simpa [endpointTrace] using original
     · have idle := move.2.1 role (Ne.symm active)
       simpa [endpointTrace, active, idle] using ih
+
+/-- The endpoint trace is a valid local run for that participant. -/
+theorem Configuration.endpoint_run {before after : Configuration n Label SortName}
+    {trace : List Fifo} (run : Run Configuration.step trace before after) (role : Fin n) :
+    Run (fun (action : Act) =>
+      Local.Step action.direction action.peer action.label action.sorts)
+      (endpointTrace role trace) (before.endpoints role) (after.endpoints role) :=
+  Configuration.endpoint_run_with run role
 
 /-- A run preserves label determinacy of any endpoint that had it initially. -/
 theorem Configuration.unambiguous_after_run {before after : Configuration n Label SortName}
@@ -85,20 +99,26 @@ theorem Configuration.endpointTrace_allGuards {before after : Configuration n La
     · exact ih preserved action later
 
 /-- Erasing endpoint control leaves the queue transitions of the same run. -/
-theorem Configuration.queue_run {before after : Configuration n Label SortName}
-    {trace : List Fifo} (run : Run Configuration.step trace before after) :
+theorem Configuration.queue_run_with {before after : Product}
+    {trace : List Fifo} (run : Run (Configuration.stepWith transition) trace before after) :
     Run Cfsm.QueueStep trace before.queues after.queues := by
   induction run with
   | empty => exact .empty
   | cons move _ ih => exact .cons move.2.2 ih
 
+/-- Erasing endpoint control leaves the queue transitions of the same run. -/
+theorem Configuration.queue_run {before after : Configuration n Label SortName}
+    {trace : List Fifo} (run : Run Configuration.step trace before after) :
+    Run Cfsm.QueueStep trace before.queues after.queues :=
+  Configuration.queue_run_with run
+
 /-- An interleaving is feasible when each role can perform its part and the
 same interleaving respects the FIFO queues. -/
-theorem Configuration.run_of_endpoint_runs {before after : Configuration n Label SortName} {trace : List Fifo}
+theorem Configuration.run_of_endpoint_runs_with {before after : Product} {trace : List Fifo}
     (queues : Run Cfsm.QueueStep trace before.queues after.queues)
-    (endpoints : ∀ role, Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
+    (endpoints : ∀ role, Run LocalMove
       (endpointTrace role trace) (before.endpoints role) (after.endpoints role)) :
-    Run Configuration.step trace before after := by
+    Run (Configuration.stepWith transition) trace before after := by
   obtain ⟨source, beforeQueues⟩ := before
   obtain ⟨target, afterQueues⟩ := after
   change Run Cfsm.QueueStep trace beforeQueues afterQueues at queues
@@ -119,10 +139,10 @@ theorem Configuration.run_of_endpoint_runs {before after : Configuration n Label
     cases performed with
     | @cons _ _ next _ _ action remaining =>
       let controls (role : Fin n) := if role = event.subject then next else source role
-      let state : Configuration n Label SortName := ⟨controls, middle⟩
-      have moved : Configuration.step event ⟨source, first⟩ state := by
+      let state : Product := ⟨controls, middle⟩
+      have moved : (Configuration.stepWith transition) event ⟨source, first⟩ state := by
         refine ⟨?_, fun role idle => by simp [state, controls, idle], queue⟩
-        simpa [state, controls, EndpointStep, endpointAction] using action
+        simpa [state, controls, endpointAction] using action
       refine .cons moved (ih (source := controls) (target := target) ?_)
       intro role
       by_cases active : role = event.subject
@@ -131,6 +151,43 @@ theorem Configuration.run_of_endpoint_runs {before after : Configuration n Label
       · have idle := endpoints role
         simp only [endpointTrace, List.filterMap_cons, ite_eq_right (Ne.symm active)] at idle
         simpa [controls, active, endpointTrace] using idle
+
+/-- An interleaving is feasible when each role can perform its part and the
+same interleaving respects the FIFO queues. -/
+theorem Configuration.run_of_endpoint_runs {before after : Configuration n Label SortName} {trace : List Fifo}
+    (queues : Run Cfsm.QueueStep trace before.queues after.queues)
+    (endpoints : ∀ role, Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
+      (endpointTrace role trace) (before.endpoints role) (after.endpoints role)) :
+    Run Configuration.step trace before after :=
+  Configuration.run_of_endpoint_runs_with queues endpoints
+
+/-- Moving an action ahead of events on other channels changes only its
+subject's local trace. If a replacement has that local trace, the whole
+reordered execution is feasible and retains the original final buffers. -/
+theorem Configuration.move_earlier_with_local_run
+    {before after replacement residual : Product}
+    {segment suffix : List Fifo} {event : Fifo}
+    (run : Run (Configuration.stepWith transition) (segment ++ event :: suffix) before after)
+    (untouched : ∀ other ∈ segment, other.channel ≠ event.channel)
+    (initialQueues : replacement.queues = before.queues) (finalQueues : residual.queues = after.queues)
+    (otherEndpoints : ∀ role, role ≠ event.subject →
+      replacement.endpoints role = before.endpoints role ∧ residual.endpoints role = after.endpoints role)
+    (localRun : Run LocalMove
+      (endpointTrace event.subject (event :: segment ++ suffix))
+      (replacement.endpoints event.subject) (residual.endpoints event.subject)) :
+    Run (Configuration.stepWith transition) (event :: segment ++ suffix) replacement residual := by
+  apply Configuration.run_of_endpoint_runs_with
+  · rw [initialQueues, finalQueues]
+    exact Cfsm.QueueStep.move_earlier (Configuration.queue_run_with run) untouched
+  · intro role
+    by_cases active : role = event.subject
+    · subst role
+      exact localRun
+    · obtain ⟨initial, final⟩ := otherEndpoints role active
+      rw [initial, final]
+      have old := Configuration.endpoint_run_with run role
+      simpa only [List.cons_append, endpointTrace, List.filterMap_cons, List.filterMap_append,
+        ite_eq_right (Ne.symm active)] using old
 
 /-- Moving an action ahead of events on other channels changes only its
 subject's local trace. If a replacement has that local trace, the whole
@@ -146,19 +203,8 @@ theorem Configuration.move_earlier_with_endpoint_run
     (localRun : Run (fun (action : Act) => Local.Step action.direction action.peer action.label action.sorts)
       (endpointTrace event.subject (event :: segment ++ suffix))
       (replacement.endpoints event.subject) (residual.endpoints event.subject)) :
-    Run Configuration.step (event :: segment ++ suffix) replacement residual := by
-  apply Configuration.run_of_endpoint_runs
-  · rw [initialQueues, finalQueues]
-    exact Cfsm.QueueStep.move_earlier (Configuration.queue_run run) untouched
-  · intro role
-    by_cases active : role = event.subject
-    · subst role
-      exact localRun
-    · obtain ⟨initial, final⟩ := otherEndpoints role active
-      rw [initial, final]
-      have old := Configuration.endpoint_run run role
-      simpa only [List.cons_append, endpointTrace, List.filterMap_cons, List.filterMap_append,
-        ite_eq_right (Ne.symm active)] using old
+    Run Configuration.step (event :: segment ++ suffix) replacement residual :=
+  Configuration.move_earlier_with_local_run run untouched initialQueues finalQueues otherEndpoints localRun
 
 /-- Read a peer-specific subsequence of an endpoint trace. -/
 def endpointMessages (direction : Direction) (other : Fin n) (trace : List Act) :

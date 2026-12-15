@@ -384,6 +384,8 @@
 
 327. Compose payload erasure and scoped FIFO replacement to prove liveness under payload-variant subtyping and initial queue covariance. Prove safety, deadlock freedom, and liveness for refined executable projections and check a widened input.
 
+328. Generalise FIFO products, execution paths, pruning and the equality-payload journal execution bridge to abstract endpoint transitions. Reuse these proofs for the scoped instances.
+
 ## To do
 
 267. Establish fair liveness of associated contexts for general journal projections, and combine it with safety and deadlock freedom.
