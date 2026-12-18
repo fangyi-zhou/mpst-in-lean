@@ -35,6 +35,7 @@ import Mpst.Scoped.AsyncAssociationScopedVariance
 import Mpst.Scoped.AsyncAssociationSendOther
 import Mpst.Scoped.AsyncAssociationReceiverSend
 import Mpst.Scribble.Surface
+import Mpst.Scribble.Indexed
 import Mpst.Scribble.ScopedDesugaring
 import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility

@@ -436,6 +436,9 @@ private def normalize (size : Nat) (r : Resolved ρ 0) :
     let c ← Graph.visit pos (size+1) (size+1) Fin.elim0 r.source
     return ⟨c.val, .inr c.property.sound⟩
 
+def normalizeResolved (p : Protocol) (s : Resolved ρ 0) :=
+  normalize (blockCount p.body) s
+
 /-- Normalise directed choices only after resolving the source program. -/
 def normalizeProtocol (protocol : Protocol) : Except Diagnostic (ScopedControl String 0) := do
   let resolved ← resolveProtocol protocol
@@ -490,14 +493,18 @@ theorem lowerProtocol_surface_trace_iff {protocol : Protocol} {lowered : Lowered
   rw [← related.traces_iff]
   simp [Protocol.Traces, found]
 
-/-- Lower a self-contained Scribble document. Payload sorts remain opaque names. -/
-def lower (document : Document) : Except Diagnostic (List LoweredProtocol) := do
+/-- Validate document-level declarations before either lowering path. -/
+def checkDocument (document : Document) : Except Diagnostic Unit := do
   if let first :: _ := document.imports then
     throw ⟨first.target.pos, "import resolution is not supported by desugaring"⟩
   if let some decl := document.externals.find? (·.isSignature) then
     throw ⟨decl.alias.pos, "signature resolution is not supported by desugaring"⟩
   checkDistinct (document.externals.map (·.alias)) "external alias"
   checkDistinct (document.protocols.map (·.name)) "protocol"
+
+/-- Lower to named global types for inspection. -/
+def lower (document : Document) : Except Diagnostic (List LoweredProtocol) := do
+  checkDocument document
   document.protocols.mapM lowerProtocol
 
 end Mpst.Scribble

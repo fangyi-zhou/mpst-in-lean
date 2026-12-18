@@ -442,6 +442,8 @@
 
 360. Generalise scoped Scribble control, normalisation and synchronous correspondence over the role type.
 
+361. Index resolved roles and choosers in declaration order and certify the connection to named source steps.
+
 ## To do
 
 See the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) for the target theorem, rules, dependencies and verification steps.
@@ -461,8 +463,6 @@ See the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) for the target the
 352. Prove backward simulation of asynchronous global events by Scribble steps.
 
 353. Lift both simulations to finite traces, prove lowerProtocol_surface_async_trace_iff and document the checked scope and comparison with Featherweight Scribble.
-
-361. Index resolved roles and choosers in declaration order and certify the connection to named source steps.
 
 362. Project indexed globals and compile an owner-indexed network with evidence for plain and full FIFO trace correspondence.
 
