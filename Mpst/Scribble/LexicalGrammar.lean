@@ -13,6 +13,7 @@ namespace LexicalGrammar
 inductive CommentStyle where
   | slash
   | parenthesis
+  deriving DecidableEq
 
 def CommentStyle.opener : CommentStyle → Char
   | .slash => '/'
@@ -23,20 +24,24 @@ def CommentStyle.closer : CommentStyle → Char
   | .parenthesis => ')'
 
 /-- The number of extra unclosed openers after the initial `/*` or `(*`.
-A comment closes at the first matching delimiter at depth zero. -/
+Only ML comments nest. Inside them, `(*)` consumes three characters
+without changing depth. C comments end at the first `*/`. -/
 inductive CommentTail (style : CommentStyle) :
     Nat → List Char → Position → List Char → Position → Prop where
   | close :
       CommentTail style 0 ('*' :: style.closer :: remaining) pos remaining
         ((pos.advance '*').advance style.closer)
-  | openNested :
+  | marker : style = .parenthesis →
+      CommentTail style depth chars (((pos.advance '(').advance '*').advance ')') left next →
+      CommentTail style depth ('(' :: '*' :: ')' :: chars) pos left next
+  | openNested : style = .parenthesis → chars.head? ≠ some ')' →
       CommentTail style (depth + 1) chars ((pos.advance style.opener).advance '*') left next →
       CommentTail style depth (style.opener :: '*' :: chars) pos left next
   | closeNested :
       CommentTail style depth chars ((pos.advance '*').advance style.closer) left next →
       CommentTail style (depth + 1) ('*' :: style.closer :: chars) pos left next
   | char :
-      (first ≠ style.opener ∨ second ≠ '*') →
+      ¬ (style = .parenthesis ∧ first = '(' ∧ second = '*') →
       (first ≠ '*' ∨ second ≠ style.closer) →
       CommentTail style depth (second :: chars) (pos.advance first) left next →
       CommentTail style depth (first :: second :: chars) pos left next
@@ -81,7 +86,12 @@ inductive Item : List Char → Position → Option Token → List Char → Posit
       AtBoundary (· != '\n') remaining →
       Item ('/' :: '/' :: (body ++ remaining)) pos none remaining
         (((pos.advance '/').advance '/').advanceAll body)
-  | blockComment :
+  | mlLineComment :
+      body.all (· != '\n') = true →
+      AtBoundary (· != '\n') remaining →
+      Item ('(' :: '*' :: ')' :: (body ++ remaining)) pos none remaining
+        ((((pos.advance '(').advance '*').advance ')').advanceAll body)
+  | blockComment : (style = .parenthesis → chars.head? ≠ some ')') →
       CommentTail style 0 chars ((pos.advance style.opener).advance '*') remaining next →
       Item (style.opener :: '*' :: chars) pos none remaining next
 
@@ -96,7 +106,7 @@ theorem Item.wordsWellFormed {chars remaining : List Char} {pos next : Position}
     Token.WordsWellFormed token.toList := by
   intro text atPos membership
   cases item with
-  | whitespace | lineComment | blockComment => simp at membership
+  | whitespace | lineComment | mlLineComment | blockComment => simp at membership
   | symbol | quoted => simp at membership
   | @word first tail _ _ initial continues _ =>
     simp only [Option.toList_some, List.mem_singleton] at membership

@@ -9,8 +9,10 @@ private def skipComment (style : CommentStyle) (start : Position) :
   | [], _, _ => .error ⟨start, "unterminated block comment"⟩
   | c :: d :: rest, pos, depth =>
       let next := (pos.advance c).advance d
-      if c == style.opener && d == '*' then
-        skipComment style start rest next (depth + 1)
+      if style = .parenthesis ∧ c = '(' ∧ d = '*' then
+        match rest with
+        | ')' :: tail => skipComment style start tail (next.advance ')') depth
+        | body => skipComment style start body next (depth + 1)
       else if c == '*' && d == style.closer then
         match depth with
         | 0 => .ok (rest, next)
@@ -57,7 +59,11 @@ private def scanItem (c : Char) (rest : List Char) (pos : Position) : Except Dia
         blockComment .slash body pos
       else .error ⟨pos, "unexpected character '/'"⟩
   else if c == '(' && rest.head? == some '*' then
-    blockComment .parenthesis (rest.drop 1) pos
+    match rest.drop 1 with
+    | ')' :: body =>
+      let (comment, remaining) := body.span (· != '\n')
+      .ok (none, remaining, (((pos.advance '(').advance '*').advance ')').advanceAll comment)
+    | body => blockComment .parenthesis body pos
   else if c == '"' then
     match readQuoted pos rest (pos.advance '"') [] with
     | .error err => .error err
@@ -100,13 +106,17 @@ private theorem skipComment_sound (style : CommentStyle) (start : Position) :
   | [_], _, _, _, _, run => by simp [skipComment] at run
   | c :: d :: rest, pos, depth, remaining, next, run => by
     rw [skipComment.eq_def] at run
-    by_cases opens : c = style.opener ∧ d = '*'
-    · obtain ⟨rfl, rfl⟩ := opens
-      simp at run
-      exact .openNested (skipComment_sound style start rest _ (depth + 1) remaining next run)
+    by_cases opens : style = .parenthesis ∧ c = '(' ∧ d = '*'
+    · obtain ⟨rfl, rfl, rfl⟩ := opens
+      simp only [and_self, ↓reduceIte] at run
+      split at run
+      · exact .marker rfl (skipComment_sound _ start _ _ depth remaining next run)
+      · apply CommentTail.openNested rfl
+        · cases rest <;> simp_all
+        · exact skipComment_sound _ start rest _ (depth + 1) remaining next run
     by_cases closes : c = '*' ∧ d = style.closer
     · obtain ⟨rfl, rfl⟩ := closes
-      simp [opens] at run
+      simp at run
       cases depth with
       | zero =>
         obtain ⟨rfl, rfl⟩ : rest = remaining ∧ (pos.advance '*').advance style.closer = next := by simpa using run
@@ -117,9 +127,10 @@ private theorem skipComment_sound (style : CommentStyle) (start : Position) :
       · exact .inr fun second => different ⟨first, second⟩
       · exact .inl first
     simp [opens, closes] at run
-    exact .char (notPair _ _ opens) (notPair _ _ closes)
+    exact .char opens (notPair _ _ closes)
       (skipComment_sound style start (d :: rest) _ depth remaining next run)
-termination_by structural chars => chars
+termination_by chars => chars.length
+decreasing_by all_goals simp_all <;> omega
 
 private theorem readQuoted_sound (start : Position) :
     ∀ (chars : List Char) (pos : Position) (acc : List Char)
@@ -175,6 +186,7 @@ private theorem span_spec (p : Char → Bool) (chars : List Char) :
 
 private theorem blockComment_sound (style : CommentStyle) (body : List Char) (pos : Position)
     {token : Option Token} {remaining : List Char} {next : Position}
+    (valid : style = .parenthesis → body.head? ≠ some ')')
     (run : blockComment style body pos = .ok (token, remaining, next)) :
     Item (style.opener :: '*' :: body) pos token remaining next := by
   unfold blockComment at run
@@ -184,7 +196,7 @@ private theorem blockComment_sound (style : CommentStyle) (body : List Char) (po
     obtain ⟨rest, newPos⟩ := pair
     simp [parsed] at run
     obtain ⟨rfl, rfl, rfl⟩ := run
-    exact .blockComment (skipComment_sound style pos body _ 0 rest newPos parsed)
+    exact .blockComment valid (skipComment_sound style pos body _ 0 rest newPos parsed)
 
 private theorem scanItem_sound (c : Char) (rest : List Char) (pos : Position)
     {token : Option Token} {remaining : List Char} {next : Position}
@@ -207,7 +219,7 @@ private theorem scanItem_sound (c : Char) (rest : List Char) (pos : Position)
           exact .lineComment line boundary
       by_cases block : marker = '*'
       · subst marker
-        exact blockComment_sound .slash body pos (by simpa [scanItem] using run)
+        exact blockComment_sound .slash body pos (by simp) (by simpa [scanItem] using run)
       · simp [scanItem, line, block] at run
   by_cases paren : c = '(' ∧ rest.head? = some '*'
   · obtain ⟨rfl, head⟩ := paren
@@ -215,7 +227,19 @@ private theorem scanItem_sound (c : Char) (rest : List Char) (pos : Position)
     | nil => simp at head
     | cons marker body =>
       obtain rfl : marker = '*' := by simpa using head
-      exact blockComment_sound .parenthesis body pos (by simpa [scanItem] using run)
+      simp only [scanItem, List.head?_cons, List.drop_succ_cons, List.drop_zero,
+        beq_self_eq_true, Bool.and_self, ↓reduceIte, Char.reduceBEq, Bool.false_eq_true] at run
+      split at run
+      · rename_i tail
+        have spec := span_spec (· != '\n') tail
+        cases span : tail.span (· != '\n') with
+        | mk comment left =>
+          rw [span] at spec
+          simp [span] at run
+          obtain ⟨rfl, rfl, rfl⟩ := run
+          obtain ⟨rfl, line, boundary⟩ := spec
+          exact .mlLineComment line boundary
+      · exact blockComment_sound .parenthesis body pos (by cases body <;> simp_all) run
   by_cases quote : c = '"'
   · subst c
     cases read : readQuoted pos rest (pos.advance '"') [] with

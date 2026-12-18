@@ -277,11 +277,16 @@ private def lowerBinders : IO Unit := do
   check (inner.val == 0 && outer.val == 1) "expected distinct inner and outer binders"
 
 private def lexSource : IO Unit := do
-  let (tokens, eof) ← checked (tokenize "/* outer /* inner */ */\n\"a\\\"b\\\\c\"")
+  let (tokens, eof) ← checked (tokenize "(* outer (* inner *) (*) *)\n\"a\\\"b\\\\c\"")
   let [⟨.quoted decoded, pos⟩] := tokens.toList
     | throw (IO.userError "expected one quoted token")
   check (decoded == "a\"b\\c") "decoded quote and backslash"
   check (pos == ⟨2, 1⟩ && eof == ⟨2, 10⟩) "quoted token and end positions"
+  let (words, finish) ← checked (tokenize "/* /* //*/A(*) ignore *)\nB(*) eof")
+  let [⟨.word "A", a⟩, ⟨.word "B", b⟩] := words.toList
+    | throw (IO.userError "C blocks must close at the first */ and (*) must skip to newline or EOF")
+  check (a == ⟨1, 11⟩ && b == ⟨2, 1⟩ && finish == ⟨2, 9⟩) "comment positions"
+  expectError (tokenize "(* outer (*)") "unterminated block comment"
   expectError (tokenize "\"a") "unterminated quoted string"
   expectError (tokenize "\"a\\n\"") "expected an escaped quote or backslash"
 
