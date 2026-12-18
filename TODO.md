@@ -448,22 +448,36 @@
 
 363. Prove named endpoint round trips and machine lookup, check the compiled Test2 example, and document the indexed API.
 
+364. Revise the asynchronous Scribble proof plan for graph normalisation, indexed roles and the compiled network theorem.
+
 ## To do
 
-See the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) for the target theorem, rules, dependencies and verification steps.
+Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
 
-346. Define the scoped asynchronous Scribble runtime, initial embedding and independent source transitions.
+346. Define a role-polymorphic asynchronous Scribble runtime, initial embedding and independent source transitions.
 
 347. Check source examples for FIFO order, subject independence, choice commitment, tail selection and recursion.
 
-348. Prove source initialisation commutes with renaming, substitution and unfolding. Generalise the corresponding target lemmas to string roles as needed.
+348. Prove initialisation commutes with renaming, substitution and unfolding on both sides for arbitrary role types.
 
-349. Define the asynchronous residual relation, prove substitution closure and lift Surface.Translates to related initial states.
+349. Define the closed residual relation for ready transfers, pending selections and unresolved choices. Specify its inversion lemmas.
+
+365. Lift direct Surface.Translates witnesses through initialisation and prove the paired-binder and leading-expansion cases.
+
+366. Lift Surface.Corresponds via finite frontiers and independent target unfolding. Check relocated and nested loops in ChoiceRec.
 
 350. Prove positional selection, whole-menu stepping and selected-continuation stepping lemmas for concatenated menus.
 
-351. Prove forward simulation of asynchronous Scribble events by global steps.
+351. Prove source-to-global simulation, preserving the residual relation after each send or receive.
 
-352. Prove backward simulation of asynchronous global events by Scribble steps.
+352. Prove global-to-source simulation by mutual induction on Step, StepAll and StepAt.
 
-353. Lift both simulations to finite traces, prove lowerProtocol_surface_async_trace_iff and document the checked scope and comparison with Featherweight Scribble.
+353. Lift both simulations to finite traces for generic Translation and derive lowerProtocol_surface_async_trace_iff for named lowering.
+
+367. Extend RoleTable.Numbers to asynchronous residuals and prove both step directions, including pending messages.
+
+368. Lift asynchronous numbering to traces and prove IndexedProtocol.From.async_traces_iff for the actual indexed global.
+
+369. Compose the indexed result with CompiledProtocol.traces_iff for plain and full projection. Check the public Protocol.compile path on recursive examples.
+
+370. Audit theorem dependencies, run the complete regression suite and document the verified scope and comparison with Featherweight Scribble.
