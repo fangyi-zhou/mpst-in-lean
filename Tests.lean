@@ -559,6 +559,24 @@ private def checkFullProjection : IO Unit := do
   check ((Mpst.Scoped.Global.projectFull "C" prunable).isNone)
     "full projection pruned the incompatible continuation of a shared send"
 
+/-- The long loop in νScr's test100NoAss reaches through 88 reified binders.
+Check the entire graph without relying on a wall-clock threshold. -/
+private def checkDeepProjection : IO Unit := do
+  let pair := "hello(int) from C to S; hello(int) from S to C; "
+  let source := "protocol P(role S, role C) { " ++ pair ++ "rec Loop { " ++
+    String.join (List.replicate 44 pair) ++ "continue Loop; } }"
+  let .ok [full] := compileSource source .full
+    | throw (IO.userError "full projection failed on a long loop")
+  let .ok [plain] := compileSource source .plain
+    | throw (IO.userError "plain projection failed on a long loop")
+  for name in ["C", "S"] do
+    let some actual := full.machine? name | throw (IO.userError "missing full endpoint")
+    let some expected := plain.machine? name | throw (IO.userError "missing plain endpoint")
+    check (actual.machine.size == 90 && actual.machine.start.val == 0 &&
+      actual.transitions.length == 90 && actual.transitions == expected.transitions &&
+      actual.transitions.any (fun edge => edge.source == 89 && edge.target == 2))
+      s!"incorrect deep back edge or transitions for {name}"
+
 private def compileRecursiveEndpoint : IO Unit := do
   let localType : Mpst.Scoped.Local (Fin 2) String String 0 :=
     .mu (.branch (.send, 1) "start" []
@@ -674,6 +692,7 @@ def main : IO Unit := do
   checkHeadFrontiers
   checkFullProjection
   checkScribblePipeline
+  checkDeepProjection
   compileRecursiveEndpoint
   checkGraphMerge
   expectLowerError "msg() from A to B, C;" "single receiver"

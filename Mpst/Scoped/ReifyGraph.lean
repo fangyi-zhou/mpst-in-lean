@@ -1,6 +1,9 @@
+import Mpst.Scoped.BinderLookup
 import Mpst.Scoped.RegularLocal
 import Mpst.Scoped.RecursiveProjection
 import Mpst.Scoped.LocalPeers
+
+attribute [local csimp] Mpst.Scoped.casesDirect_eq
 
 namespace Mpst.Scoped.Local
 

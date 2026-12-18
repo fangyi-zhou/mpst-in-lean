@@ -1,6 +1,9 @@
+import Mpst.Scoped.BinderLookup
 import Mpst.Theory.AsyncCfsm
 import Mpst.Scoped.LocalHead
 import Mpst.Scoped.FifoBisimulation
+
+attribute [local csimp] Mpst.Scoped.casesDirect_eq
 
 namespace Mpst.Cfsm
 

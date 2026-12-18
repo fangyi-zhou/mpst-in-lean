@@ -14,7 +14,7 @@ private def Command.render (command : Command) (source : String) : Except String
   | .lower =>
       ((Mpst.Scribble.parse source).bind Mpst.Scribble.lower).map (toString ∘ repr)
         |>.mapError toString
-  | .project mode => (projectSource source mode).map (fun result => (Lean.toJson result).pretty)
+  | .project mode => (projectSource source mode).map (fun result => (Lean.toJson result).compress)
       |>.mapError toString
   | .cfsm mode => (compileSource source mode).map (fun result => (Lean.toJson result).pretty)
       |>.mapError toString

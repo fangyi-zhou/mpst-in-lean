@@ -26,7 +26,8 @@ lake exe mpst cfsm examples/Quote.scr
 
 Both commands use full merge by default and accept `--plain` before the filename.
 They return an array of protocols in source order, with one endpoint or machine
-per declared role. The projection includes the local type tree. Its `var` nodes
+per declared role. The projection uses compact JSON to avoid excessive indentation of deeply nested
+local type trees. Its `var` nodes
 use zero-based de Bruijn indices. The `lower` command prints the scoped Lean
 constructors directly. Each machine includes its state count, initial
 state, and transitions with source, target, direction, peer, label, and payload

@@ -438,6 +438,8 @@
 
 358. Match νScr line comments, nested ML blocks and non-nesting C blocks in the lexer and lexical grammar.
 
+359. Replace repeated binder lookups in reification and CFSM compilation with a proved compiler rewrite. Check all edges of a 90-state loop against plain projection and avoid expensive indentation of nested projected types.
+
 ## To do
 
 See the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) for the target theorem, rules, dependencies and verification steps.
@@ -457,5 +459,3 @@ See the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) for the target the
 352. Prove backward simulation of asynchronous global events by Scribble steps.
 
 353. Lift both simulations to finite traces, prove lowerProtocol_surface_async_trace_iff and document the checked scope and comparison with Featherweight Scribble.
-
-359. Profile and improve full projection on long recursive protocols and check the generated machines.
