@@ -41,6 +41,7 @@ import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility
 import Mpst.Process.Conformance
 import Mpst.Scribble.Pipeline
+import Mpst.Scribble.PipelineProofs
 import Mpst.Process.SyncFailure
 import Mpst.Process.AsyncFiniteReceive
 import Mpst.Process.AsyncFiniteLinear

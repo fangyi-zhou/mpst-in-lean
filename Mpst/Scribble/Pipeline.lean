@@ -1,5 +1,6 @@
 import Mpst.Scribble.Parser
-import Mpst.Scribble.Lower
+import Mpst.Scribble.Indexed
+import Mpst.Scoped.BinderLookup
 import Mpst.Scoped.Projection
 import Mpst.Scoped.FullProjection
 import Mpst.Theory.CompileCfsm
@@ -32,7 +33,7 @@ instance : ToString PipelineError where
     | .projection protocol role mode =>
         s!"protocol '{protocol}', role '{role}': {mode} projection failed"
     | .undeclaredPeer protocol role =>
-        s!"protocol '{protocol}', role '{role}': projected type refers to an undeclared role"
+        s!"protocol '{protocol}', role '{role}': undeclared role in global type"
     | .compilation protocol role reason =>
         let detail := match reason with
           | .unguardedVariable index => s!"unguarded recursion variable {index}"
@@ -43,35 +44,96 @@ instance : ToString PipelineError where
 
 abbrev NamedLocal := Scoped.Local String String String 0
 
-/-- Endpoints are indexed in declaration order. The local types retain named peers
-and intrinsically scoped recursion. -/
-structure ProjectedProtocol where
+/-- Evaluate each role exactly once, preserving its index in the result type. -/
+private def forRoles : {n : Nat} → {β : Fin n → Type} →
+    ((i : Fin n) → Except PipelineError (β i)) → Except PipelineError ((i : Fin n) → β i)
+  | 0, _, _ => pure (fun i => Fin.elim0 i)
+  | _+1, _, f => do
+    let first ← f 0
+    let rest ← forRoles (fun i => f i.succ)
+    return Scoped.casesDirect first rest
+
+def ProjectionMode.apply (mode : ProjectionMode) {n : Nat} (owner : Fin n)
+    (g : GlobalOf (Fin n) 0) : Option (Scoped.Local (Fin n) String String 0) :=
+  match mode with
+  | .plain => Scoped.Global.project owner g
+  | .full => Scoped.Global.projectFull owner g
+
+abbrev IndexedProtocol.roles (p : IndexedProtocol) := p.table.names
+
+structure ProjectedProtocol extends IndexedProtocol where
   private mk ::
-  name : String
-  roles : Array String
-  locals : Vector NamedLocal roles.size
+  mode : ProjectionMode
+  locals : Vector (Scoped.Local table.Role String String 0) table.names.size
+  projected : ∀ i : table.Role, mode.apply i type = some locals[i]
   deriving Repr
 
-def ProjectedProtocol.endpoints (protocol : ProjectedProtocol) : List (String × NamedLocal) :=
-  List.ofFn (n := protocol.roles.size) fun role => (protocol.roles[role], protocol.locals[role])
+mutual
+  private def namedLocal (t : RoleTable) : {d : Nat} → Scoped.Local t.Role String String d →
+      Scoped.Local String String String d
+    | _, .end => .end
+    | _, .var i => .var i
+    | _, .mu body => .mu (namedLocal t body)
+    | _, .branch (dir, peer) l ps k rest =>
+      .branch (dir, t.name peer) l ps (namedLocal t k) (namedBranches t rest)
 
-def ProjectedProtocol.endpoint? (protocol : ProjectedProtocol) (role : String) : Option NamedLocal :=
-  (protocol.roles.finIdxOf? role).map fun index => protocol.locals[index]
+  private def namedBranches (t : RoleTable) : {d : Nat} →
+      Scoped.Branches (Direction × t.Role) String String d →
+      Scoped.Branches (Direction × String) String String d
+    | _, .nil => .nil
+    | _, .cons l ps k rest => .cons l ps (namedLocal t k) (namedBranches t rest)
+end
 
-/-- Project every declared role, including unused roles, with full merge by default. -/
-def LoweredProtocol.project (protocol : LoweredProtocol) (mode : ProjectionMode := .full) :
+def ProjectedProtocol.endpoints (p : ProjectedProtocol) : List (String × NamedLocal) :=
+  List.ofFn (n := p.roles.size) fun i => (p.roles[i], namedLocal p.table p.locals[i])
+
+def ProjectedProtocol.endpoint? (p : ProjectedProtocol) (role : String) : Option NamedLocal :=
+  (p.roles.finIdxOf? role).map fun i => namedLocal p.table p.locals[i]
+
+private def projectChecked (g : IndexedProtocol) (mode : ProjectionMode) :
+    Except PipelineError {p : ProjectedProtocol // p.toIndexedProtocol = g ∧ p.mode = mode} := do
+  let get (i : g.table.Role) : Except PipelineError
+      {l // mode.apply i g.type = some l} :=
+    match mode.apply i g.type with
+    | none => .error (.projection g.name (g.table.name i) mode)
+    | some l => .ok ⟨l, rfl⟩
+  let all ← forRoles get
+  return ⟨⟨g, mode, Vector.ofFn (fun i => (all i).val), by
+    intro i
+    simpa using (all i).property⟩, rfl, rfl⟩
+
+def IndexedProtocol.project (g : IndexedProtocol) (mode : ProjectionMode := .full) :
+    Except PipelineError ProjectedProtocol :=
+  (projectChecked g mode).map Subtype.val
+
+/- Compatibility for callers that already hold a named global type.
+Source compilation instead numbers the resolved program before normalisation. -/
+mutual
+  private def indexGlobal (t : RoleTable) (protocol : String) :
+      {d : Nat} → ScopedGlobalType d → Except PipelineError (GlobalOf t.Role d)
+    | _, .end => pure .end
+    | _, .var i => pure (.var i)
+    | _, .mu body => .mu <$> indexGlobal t protocol body
+    | _, .branch channel l ps k rest => do
+      let a : Action := ⟨channel.sender, channel.receiver, channel.distinct, l, ps⟩
+      let some i := t.indexAction a
+        | throw (.undeclaredPeer protocol
+            (if (t.index channel.sender).isNone then channel.sender else channel.receiver))
+      return .branch (Scoped.Global.channel i.val) l ps (← indexGlobal t protocol k)
+        (← indexBranches t protocol rest)
+
+  private def indexBranches (t : RoleTable) (protocol : String) :
+      {d : Nat} → Surface.Menu String d → Except PipelineError (Surface.Menu t.Role d)
+    | _, .nil => pure .nil
+    | _, .cons l ps k rest => do
+      return .cons l ps (← indexGlobal t protocol k) (← indexBranches t protocol rest)
+end
+
+def LoweredProtocol.project (p : LoweredProtocol) (mode : ProjectionMode := .full) :
     Except PipelineError ProjectedProtocol := do
-  unless protocol.roles.Nodup do
-    throw (.duplicateRoles protocol.name)
-  let roles := protocol.roles.toArray
-  let locals ← Vector.ofFnM fun role => do
-    let name := roles[role]
-    let endpoint := match mode with
-      | .plain => Scoped.Global.project name protocol.type
-      | .full => Scoped.Global.projectFull name protocol.type
-    let some endpoint := endpoint | throw (.projection protocol.name name mode)
-    return endpoint
-  return ⟨protocol.name, roles, locals⟩
+  let some ⟨t, _⟩ := RoleTable.ofArray p.roles.toArray | throw (.duplicateRoles p.name)
+  let g ← indexGlobal t p.name p.type
+  IndexedProtocol.project ⟨p.name, t, g⟩ mode
 
 /-- A machine with its original bounded states and ownership proof. Role indices
 refer to the protocol's declaration order. -/
@@ -79,11 +141,13 @@ structure CompiledEndpoint (roles : Array String) where
   owner : Fin roles.size
   machine : Cfsm.Machine roles.size (Cfsm.Message String String) owner
 
-structure CompiledProtocol where
+structure CompiledProtocol extends ProjectedProtocol where
   private mk ::
-  name : String
-  roles : Array String
-  machines : List (CompiledEndpoint roles)
+  network : Cfsm.Network table.names.size (Cfsm.Message String String)
+  compiled : ∀ i : table.Role, Cfsm.compileLocal i locals[i] = .ok (network i)
+
+def CompiledProtocol.machines (p : CompiledProtocol) : List (CompiledEndpoint p.roles) :=
+  List.ofFn fun i => ⟨i, p.network i⟩
 
 structure NamedTransition where
   source : Nat
@@ -105,30 +169,50 @@ def CompiledEndpoint.transitions {roles : Array String} (endpoint : CompiledEndp
     ⟨source.val, target.val, event.direction, roles[Scoped.Async.peer event],
       event.message.1, event.message.2⟩
 
-def CompiledProtocol.machine? (protocol : CompiledProtocol) (role : String) :
-    Option (CompiledEndpoint protocol.roles) :=
-  protocol.machines.find? (·.role == role)
+def CompiledProtocol.machine? (p : CompiledProtocol) (role : String) :
+    Option (CompiledEndpoint p.roles) :=
+  (p.roles.finIdxOf? role).map fun i => ⟨i, p.network i⟩
 
-/-- Compile the projected types using a shared role numbering for all machines. -/
-def ProjectedProtocol.compile (protocol : ProjectedProtocol) : Except PipelineError CompiledProtocol := do
-  let machines ← List.ofFnM fun owner => do
-    let role := protocol.roles[owner]
-    let some indexed := protocol.locals[owner].mapRole protocol.roles.finIdxOf?
-      | throw (.undeclaredPeer protocol.name role)
-    let machine ← (Cfsm.compileLocal owner indexed).mapError (.compilation protocol.name role)
-    return ⟨owner, machine⟩
-  return ⟨protocol.name, protocol.roles, machines⟩
+private def compileChecked (p : ProjectedProtocol) :
+    Except PipelineError {c : CompiledProtocol // c.toProjectedProtocol = p} := do
+  let get (i : p.table.Role) : Except PipelineError
+      {m // Cfsm.compileLocal i p.locals[i] = .ok m} :=
+    match Cfsm.compileLocal i p.locals[i] with
+    | .error err => .error (.compilation p.name (p.table.name i) err)
+    | .ok m => .ok ⟨m, rfl⟩
+  let all ← forRoles get
+  return ⟨⟨p, fun i => (all i).val, fun i => (all i).property⟩, rfl⟩
 
-/-- Parse and lower an entire document, then project its protocols in source order. -/
-def projectSource (source : String) (mode : ProjectionMode := .full) :
-    Except PipelineError (List ProjectedProtocol) := do
+def ProjectedProtocol.compile (p : ProjectedProtocol) : Except PipelineError CompiledProtocol :=
+  (compileChecked p).map Subtype.val
+
+def Protocol.project (p : Protocol) (mode : ProjectionMode := .full) :
+    Except PipelineError {out : ProjectedProtocol // out.toIndexedProtocol.From p ∧ out.mode = mode} := do
+  let g ← (indexProtocol p).mapError .lower
+  let out ← projectChecked g.val mode
+  return ⟨out.val, by rw [out.property.1]; exact g.property, out.property.2⟩
+
+def Protocol.compile (p : Protocol) (mode : ProjectionMode := .full) :
+    Except PipelineError {out : CompiledProtocol // out.toIndexedProtocol.From p ∧ out.mode = mode} := do
+  let projected ← p.project mode
+  let out ← compileChecked projected.val
+  return ⟨out.val, by
+    change out.val.toProjectedProtocol.toIndexedProtocol.From p ∧ out.val.toProjectedProtocol.mode = mode
+    rw [out.property]
+    exact projected.property⟩
+
+private def processSource {α : Type} (source : String) (process : Protocol → Except PipelineError α) :
+    Except PipelineError (List α) := do
   let document ← (parse source).mapError .parse
-  let protocols ← (lower document).mapError .lower
-  protocols.mapM (·.project mode)
+  let _ ← (checkDocument document).mapError .lower
+  document.protocols.mapM process
 
-/-- Compile every protocol in a Scribble document. -/
+def projectSource (source : String) (mode : ProjectionMode := .full) :
+    Except PipelineError (List ProjectedProtocol) :=
+  processSource source fun p => (p.project mode).map Subtype.val
+
 def compileSource (source : String) (mode : ProjectionMode := .full) :
-    Except PipelineError (List CompiledProtocol) := do
-  (← projectSource source mode).mapM ProjectedProtocol.compile
+    Except PipelineError (List CompiledProtocol) :=
+  processSource source fun p => (p.compile mode).map Subtype.val
 
 end Mpst.Scribble
