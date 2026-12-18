@@ -446,6 +446,8 @@
 
 362. Project indexed globals and compile an owner-indexed network with evidence for plain and full FIFO trace correspondence.
 
+363. Prove named endpoint round trips and machine lookup, check the compiled Test2 example, and document the indexed API.
+
 ## To do
 
 See the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) for the target theorem, rules, dependencies and verification steps.
@@ -465,5 +467,3 @@ See the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) for the target the
 352. Prove backward simulation of asynchronous global events by Scribble steps.
 
 353. Lift both simulations to finite traces, prove lowerProtocol_surface_async_trace_iff and document the checked scope and comparison with Featherweight Scribble.
-
-363. Exercise indexed lowering, role lookup and compiled traces, and document the API boundary.

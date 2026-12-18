@@ -114,10 +114,12 @@ The compiler rejects the duplicate label.
 [Output compatibility](OutputCompatibility.lean) applies
 [`typeSafe_of_projectFull`](../../Mpst/Process/SyncProjection.lean) to
 indexed roles. After any synchronous run, a receiver ready on the channel
-accepts every output offered there. The concrete example numbers C and S
-manually and uses `native_decide` to check projection succeeds for each.
-The general theorem is independent of that computation. This example does
-not verify the API's string-to-index conversion.
+accepts every output offered there. The concrete example parses `Test2` from
+[ChoiceRec.scr](ChoiceRec.scr) and calls `Protocol.compile`. It uses
+`native_decide` only to check that the example is present and compiles.
+The source trace comparison, output compatibility and FIFO network theorem
+use the resulting certificates. The first comparison is synchronous.
+The FIFO theorem starts at the indexed global type.
 
 The traversal uses source-size bounds. Completeness of those bounds and
 correspondence for separate send and receive events remain open.

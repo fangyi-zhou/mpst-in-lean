@@ -30,6 +30,8 @@
   [Publisher](https://doi.org/10.1007/978-3-030-86593-1_2) ·
   [Author copy](https://mrg.cs.ox.ac.uk/publications/communicating-finite-state-machines-and-an-extensible-toolchain-for-multiparty-session-types/main.pdf) ·
   [Scribble projection and compilation API](Mpst/Scribble/Pipeline.lean) ·
+  [Role numbering](Mpst/Scribble/Indexed.lean) ·
+  [Indexed network correspondence](Mpst/Scribble/PipelineProofs.lean) ·
   [Local type and compiled CFSM bisimulation](Mpst/Theory/CompileCfsm.lean)
 
 ## Projection and mechanisation

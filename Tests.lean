@@ -645,6 +645,21 @@ private def checkScribblePipeline : IO Unit := do
     | throw (IO.userError "unused role did not project to end")
   check (loop.endpoint? "Missing").isNone "pipeline returned an endpoint for an unknown role"
 
+  let some z := loop.roles.finIdxOf? "Z" | throw (IO.userError "missing role Z")
+  let .mu (.branch (.send, peer) "request" ["Int"] _ .nil) := loop.locals[z]
+    | throw (IO.userError "indexed endpoint lost the request")
+  check (z.val == 0 && peer.val == 1) "indices must follow declaration order"
+  let some named := loop.endpoint? "Z" | throw (IO.userError "missing named endpoint")
+  check (named.mapRole loop.roles.finIdxOf? == some loop.locals[z]) "named view changed the endpoint"
+  let .error (.lower bad) := projectSource "
+    protocol Bad(role Sender, role Receiver) {
+      choice at Sender { wrong() from Receiver to Sender; }
+    }" | throw (IO.userError "indexed lowering lost the chooser check")
+  check (bad.message.contains "'Sender'") "indexed diagnostics must retain the chooser name"
+  let .error (.lower _) := compileSource "protocol Bad(role A, role A) {}"
+    | throw (IO.userError "duplicate role table accepted")
+  let .error (.lower _) := compileSource "protocol Bad(role A) { x() from A to B; }"
+    | throw (IO.userError "undeclared role accepted")
   let .ok compiled := loop.compile
     | throw (IO.userError "pipeline failed to compile the projected loop")
   check (compiled.machines.map (·.role) == ["Z", "A", "Idle"]) "compiler changed the role numbering"

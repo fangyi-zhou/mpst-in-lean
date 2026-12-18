@@ -1,38 +1,36 @@
-import Mpst.Process.SyncProjection
+import Mpst.Scribble.PipelineProofs
 
 namespace ScribbleChoices
 
-open Mpst Mpst.Process.Sync
+open Mpst Mpst.Scribble Mpst.Process.Sync
 
-/-- Full projection checks the dual of every offered output at a ready
-rendezvous, even after an arbitrary synchronous execution. This statement
-uses indexed roles and does not assume a source-level decision event. -/
-theorem offers_accepted {n : Nat} {global : Scoped.Global (Fin n) String String 0}
-    {types after : Scoped.Async.Endpoints n String String}
-    (projected : ∀ role, Scoped.Global.projectFull role global = some (types role))
-    {trace} (run : Run typeStep trace types after) :
+/-- Select Test2 from the same input used by the CLI. -/
+private def test2? : Option Protocol := do
+  let doc ← (Scribble.parse (include_str "ChoiceRec.scr")).toOption
+  doc.protocols.find? (·.name.text == "Test2")
+
+private def test2 : Protocol := test2?.get (by native_decide)
+
+private def result := (test2.compile .full).toOption
+private opaque checked : {out : CompiledProtocol // out.toIndexedProtocol.From test2 ∧ out.mode = .full} :=
+  result.get (by native_decide)
+private abbrev system := checked.val
+
+/-- The source comparison uses names recovered from the actual role table. -/
+example (trace : List (ActionOf system.table.Role)) :
+    test2.Traces (trace.map system.table.action) ↔ ∃ after, Run Scoped.Global.Step trace system.type after :=
+  checked.property.1.traces_iff trace
+
+/-- Full projection covers every output at a ready rendezvous. -/
+example {after trace}
+    (run : Run typeStep trace (fun i : system.table.Role => system.locals[i]) after) :
     OutputCompatible after :=
-  (typeSafe_of_projectFull projected trace after run).1
+  (system.typeSafe checked.property.2 trace after run).1
 
-/-- Test2 after lowering, with C numbered 0 and S numbered 1. -/
-private def test2Global : Scoped.Global (Fin 2) String String 0 :=
-  let cs : Scoped.Channel (Fin 2) := ⟨0, 1, by decide⟩
-  .mu (.branch cs "m" [] (.mu (.branch cs "m" [] (.var 0)
-    (.cons "fin" [] .end .nil))) .nil)
-
-private def test2Endpoints : Scoped.Async.Endpoints 2 String String :=
-  fun role => (Scoped.Global.projectFull role test2Global).getD .end
-
-example {after trace} (run : Run typeStep trace test2Endpoints after) : OutputCompatible after := by
-  apply offers_accepted (global := test2Global) _ run
-  intro role
-  have bound := role.isLt
-  have cases : role = 0 ∨ role = 1 := by omega
-  have ok : (Scoped.Global.projectFull role test2Global).isSome := by
-    rcases cases with rfl | rfl <;> native_decide
-  unfold test2Endpoints
-  cases h : Scoped.Global.projectFull role test2Global with
-  | some => rfl
-  | none => rw [h] at ok; cases ok
+/-- The very same indexed global and generated network admit the same FIFO traces. -/
+example (events : List (Scoped.Async.Event system.table.Role String String)) :
+    Scoped.Async.Traces system.type events ↔
+      ∃ after, Run Cfsm.Step (events.map Scoped.Async.Event.toCfsm) (Cfsm.initial system.network) after :=
+  system.traces_iff events
 
 end ScribbleChoices

@@ -90,6 +90,35 @@ def ProjectedProtocol.endpoints (p : ProjectedProtocol) : List (String × NamedL
 def ProjectedProtocol.endpoint? (p : ProjectedProtocol) (role : String) : Option NamedLocal :=
   (p.roles.finIdxOf? role).map fun i => namedLocal p.table p.locals[i]
 
+mutual
+  private theorem namedLocal_roundtrip (t : RoleTable) :
+      ∀ {d : Nat} (l : Scoped.Local t.Role String String d),
+        (namedLocal t l).mapRole t.names.finIdxOf? = some l
+    | _, .end => rfl
+    | _, .var _ => rfl
+    | _, .mu body => by simp [namedLocal, Scoped.Local.mapRole, namedLocal_roundtrip t body]
+    | _, .branch (dir, peer) l ps k rest => by
+      simp only [namedLocal, Scoped.Local.mapRole, RoleTable.name, t.lookup peer,
+        namedLocal_roundtrip t k, namedBranches_roundtrip t rest]
+      rfl
+
+  private theorem namedBranches_roundtrip (t : RoleTable) :
+      ∀ {d : Nat} (xs : Scoped.Branches (Direction × t.Role) String String d),
+        Scoped.Local.mapRoleBranches t.names.finIdxOf? (namedBranches t xs) = some xs
+    | _, .nil => rfl
+    | _, .cons l ps k rest => by
+      simp [namedBranches, Scoped.Local.mapRoleBranches,
+        namedLocal_roundtrip t k, namedBranches_roundtrip t rest]
+end
+
+/-- Re-indexing a named API result recovers the exact projected local type. -/
+theorem ProjectedProtocol.endpoint_roundtrip (p : ProjectedProtocol) (i : p.table.Role) :
+    (p.endpoint? (p.table.name i)).bind (Scoped.Local.mapRole p.roles.finIdxOf?) =
+      some p.locals[i] := by
+  unfold endpoint? IndexedProtocol.roles RoleTable.name
+  rw [p.table.lookup]
+  exact namedLocal_roundtrip p.table _
+
 private def projectChecked (g : IndexedProtocol) (mode : ProjectionMode) :
     Except PipelineError {p : ProjectedProtocol // p.toIndexedProtocol = g ∧ p.mode = mode} := do
   let get (i : g.table.Role) : Except PipelineError
@@ -172,6 +201,12 @@ def CompiledEndpoint.transitions {roles : Array String} (endpoint : CompiledEndp
 def CompiledProtocol.machine? (p : CompiledProtocol) (role : String) :
     Option (CompiledEndpoint p.roles) :=
   (p.roles.finIdxOf? role).map fun i => ⟨i, p.network i⟩
+
+theorem CompiledProtocol.machine_lookup (p : CompiledProtocol) (i : p.table.Role) :
+    p.machine? (p.table.name i) = some ⟨i, p.network i⟩ := by
+  unfold machine? IndexedProtocol.roles RoleTable.name
+  rw [p.table.lookup]
+  rfl
 
 private def compileChecked (p : ProjectedProtocol) :
     Except PipelineError {c : CompiledProtocol // c.toProjectedProtocol = p} := do

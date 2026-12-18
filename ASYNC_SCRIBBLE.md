@@ -36,11 +36,12 @@ unfolding. The synchronous bisimulation alone cannot justify this step.
 
 The reference target is [Scoped.Async.Step](Mpst/Scoped/Async.lean).
 The scope is the existing directed unicast fragment. Normalisation completeness,
-nested protocol
-declarations, payload subsorting, infinite traces and fairness are separate
-questions. A later CFSM corollary would need a verified transport from string
-role names to `Fin n` and the projection and compilation hypotheses in
-[CompiledTraces.lean](Mpst/Scoped/CompiledTraces.lean).
+nested protocol declarations, payload subsorting, infinite traces and fairness
+are separate questions. The [numbering proof](Mpst/Scribble/Indexed.lean)
+already relates synchronous source steps across role alphabets. For the
+asynchronous extension, generalise the source rules over the role type and
+extend this relation to pending messages. [CompiledProtocol.traces_iff](Mpst/Scribble/PipelineProofs.lean)
+already covers the indexed global and the generated FIFO network in both modes.
 
 ## 346 · Define the runtime and rules
 
