@@ -13,10 +13,16 @@ structure Token where
   pos : Position
 
 def identifierStart (c : Char) : Bool :=
-  c.isAlpha || c == '_'
+  c.isAlphanum || c == '_'
 
 def identifierRest (c : Char) : Bool :=
-  identifierStart c || c.isDigit || c == '\''
+  identifierStart c || c == '\''
+
+/-- νScr reads decimal names as integers. Keep mixed identifiers verbatim. -/
+def identifierText (raw : String) : String :=
+  match raw.toNat? with
+  | some value => toString value
+  | none => raw
 
 def IsWord (text : String) : Prop :=
   ∃ first rest, text.toList = first :: rest ∧

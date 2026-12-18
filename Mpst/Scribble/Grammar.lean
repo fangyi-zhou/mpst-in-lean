@@ -37,8 +37,8 @@ def parens (inner : Grammar α) : Grammar α :=
   symbol "(" *> (inner <* symbol ")")
 
 def simpleName : Grammar Identifier := fun tokens name =>
-  tokens = [⟨.word name.text, name.pos⟩] ∧
-  name.text ∉ reservedWords ∧ IsWord name.text
+  ∃ raw, tokens = [⟨.word raw, name.pos⟩] ∧ raw ∉ reservedWords ∧
+    IsWord raw ∧ name.text = identifierText raw
 
 def qualifiedTail (first : Identifier) : Grammar Identifier := do
   let rest ← Many (symbol "." *> simpleName)

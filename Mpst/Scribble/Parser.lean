@@ -42,7 +42,7 @@ private def identifier : Parser Identifier := do
   if let some ⟨.word text, pos⟩ := ← peek then
     unless reservedWords.contains text do
       consume
-      return ⟨text, pos⟩
+      return ⟨identifierText text, pos⟩
   reject "expected an identifier"
 
 private def quoted : Parser String := do
@@ -340,11 +340,11 @@ private theorem identifier_sound : identifier.Sound Grammar.simpleName := by
     | word text =>
       by_cases reserved : text ∈ reservedWords
       · simp [identifier, current, reserved] at run
-      · have eq : (⟨text, pos⟩ : Identifier) = result ∧ before.advance = after := by
+      · have eq : (⟨identifierText text, pos⟩ : Identifier) = result ∧ before.advance = after := by
           simpa [identifier, current, reserved] using run
         obtain ⟨rfl, rfl⟩ := eq
         have split := before.unread_advance current
-        refine ⟨[⟨.word text, pos⟩], split, rfl, reserved, words text pos ?_⟩
+        refine ⟨[⟨.word text, pos⟩], split, text, rfl, reserved, words text pos ?_, rfl⟩
         rw [split]
         simp
 

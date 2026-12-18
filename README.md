@@ -38,7 +38,9 @@ with a nonzero exit status.
 1. **Parse.** The parser accepts module headers, simple imports, external type
    and signature declarations, global protocols, transfers, choices, recursion,
    and simple subprotocol calls. It accepts the `protocol` and `global` header
-   shorthands from νScr and reports syntax errors with line and column.
+   shorthands from νScr, numeric labels such as `1()`, and names starting
+   with digits. Decimal names lose leading zeros, so `01` and `1` denote
+   the same label. Syntax errors include line and column.
    [Parser](Mpst/Scribble/Parser.lean)
 2. **Lower.** Desugaring resolves names and threads continuations before producing
    a closed `Mpst.Scoped.Global … 0`. The core uses labelled choices

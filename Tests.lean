@@ -17,7 +17,7 @@ example :
       [.recursion ⟨"X", ⟨1, 7⟩⟩ []] :=
   .braced (.cons (.recursion
     (show Grammar.simpleName [⟨.word "X", ⟨1, 7⟩⟩] ⟨"X", ⟨1, 7⟩⟩ from
-      ⟨rfl, by decide, 'X', [], rfl, rfl, rfl⟩)
+      ⟨"X", rfl, by decide, ⟨'X', [], rfl, rfl, rfl⟩, by native_decide⟩)
     (.braced .nil)) .nil)
 
 example : ¬ Grammar.simpleName [⟨.word "choice", {}⟩] ⟨"choice", {}⟩ := by
@@ -540,7 +540,23 @@ private def checkScribblePipeline : IO Unit := do
   check (responder.transitions.map (·.peer) == ["Z", "Z"]) "responder's peer name was lost"
   check (idle.machine.size == 1 && idle.transitions.isEmpty) "unused role should have no transitions"
 
+private def checkNumericLabels : IO Unit := do
+  let .ok [compiled] := compileSource "
+    protocol 2Party(role 0, role B) {
+      001(Int) from 0 to B;
+      2nd() from B to 0;
+    }"
+    | throw (IO.userError "numeric and digit-initial names failed to compile")
+  let some machine := compiled.machine? "0"
+    | throw (IO.userError "numeric role missing")
+  check (machine.transitions.any (fun edge => edge.direction == .send && edge.label == "1") &&
+    machine.transitions.any (fun edge => edge.direction == .receive && edge.label == "2nd"))
+    "numeric labels should normalize decimal digits and preserve mixed names"
+  expectLowerError "choice at A { 1() from A to B; } or { 01() from A to B; }"
+    "duplicate choice label"
+
 def main : IO Unit := do
+  checkNumericLabels
   lexSource
   parseDocument
   lowerSuffix

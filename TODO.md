@@ -414,6 +414,8 @@
 
 338. Check bibliography code references against their Lean declarations and examples, consolidate duplicate links and align descriptions with the retained results.
 
+339. Accept νScr numeric and digit-initial names, normalize decimal labels, and check duplicate detection and CFSM transitions.
+
 ## To do
 
 None.
