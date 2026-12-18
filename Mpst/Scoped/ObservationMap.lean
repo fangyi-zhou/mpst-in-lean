@@ -88,11 +88,18 @@ theorem Prunes.before_translation {source : Observe Role Label SortName A} {targ
   exact ⟨original, visible, rule.before_map⟩
 
 /-- Translations of either observer preserve asynchronous subtyping. -/
+theorem AsyncSubBy.translate {refines : Path (Action Role Label SortName) → Path (Action Role Label SortName) → Prop}
+    {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}
+    {leftTarget : Observe Role Label SortName C} {rightTarget : Observe Role Label SortName D}
+    {f : A → C} {g : B → D} (mapsLeft : left.Translates leftTarget f) (mapsRight : right.Translates rightTarget g)
+    {a b} (related : AsyncSubBy refines left right a b) : AsyncSubBy refines leftTarget rightTarget (f a) (g b) :=
+  fun first out last in_ => related first (out.before_translation mapsLeft) last (in_.before_translation mapsRight)
+
 theorem AsyncSub.translate {left : Observe Role Label SortName A} {right : Observe Role Label SortName B}
     {leftTarget : Observe Role Label SortName C} {rightTarget : Observe Role Label SortName D}
     {f : A → C} {g : B → D} (mapsLeft : left.Translates leftTarget f) (mapsRight : right.Translates rightTarget g)
     {a b} (related : AsyncSub left right a b) : AsyncSub leftTarget rightTarget (f a) (g b) :=
-  fun first out last in_ => related first (out.before_translation mapsLeft) last (in_.before_translation mapsRight)
+  AsyncSubBy.translate mapsLeft mapsRight related
 
 end Async
 end Mpst.Scoped.Local
