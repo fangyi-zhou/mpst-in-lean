@@ -34,6 +34,7 @@ import Mpst.Scoped.AsyncAssociationObservedLiveness
 import Mpst.Scoped.AsyncAssociationScopedVariance
 import Mpst.Scoped.AsyncAssociationSendOther
 import Mpst.Scoped.AsyncAssociationReceiverSend
+import Mpst.Scribble.Surface
 import Mpst.Scribble.ScopedDesugaring
 import Mpst.Theory.Cfsm
 import Mpst.Theory.Compatibility
