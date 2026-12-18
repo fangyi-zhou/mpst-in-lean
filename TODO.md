@@ -404,6 +404,8 @@
 
 334. Define variance-aware process receives using componentwise value coercions. Prove preservation against journal context transitions, enabled-step realization, and coincidence with existing process semantics at equality payloads.
 
+335. Transfer maximal executions and fairness from variance-aware processes to safe payload-erased contexts. Derive concrete FIFO and waiting-input liveness, including the equality-payload equivalence.
+
 ## To do
 
 268. Extend asynchronous top-down process typing, subject reduction, session fidelity, and liveness to payload variance. Verify representative variance-aware journal examples.
