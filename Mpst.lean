@@ -44,3 +44,4 @@ import Mpst.Process.AsyncFiniteReceive
 import Mpst.Process.AsyncFiniteLinear
 import Mpst.Process.AsyncRecursiveRefutation
 import Mpst.Process.AsyncTopDown
+import Mpst.Process.AsyncVariance

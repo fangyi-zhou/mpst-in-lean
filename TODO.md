@@ -402,6 +402,8 @@
 
 267. Establish safety, deadlock freedom and fair liveness of validated associated contexts for general journal projections, including partial contexts and payload variance. Check the widened-input example with an omitted role.
 
+334. Define variance-aware process receives using componentwise value coercions. Prove preservation against journal context transitions, enabled-step realization, and coincidence with existing process semantics at equality payloads.
+
 ## To do
 
 268. Extend asynchronous top-down process typing, subject reduction, session fidelity, and liveness to payload variance. Verify representative variance-aware journal examples.

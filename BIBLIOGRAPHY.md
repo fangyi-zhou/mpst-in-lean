@@ -363,6 +363,7 @@
   [Lean safety, deadlock freedom, and fair liveness of asynchronously associated journal contexts](Mpst/Scoped/AsyncAssociationObservedLiveness.lean) ·
   [Lean safety, deadlock freedom, and liveness of executable projections refined by payload-variant subtypes](Mpst/Scoped/AsyncAssociationScopedVariance.lean) ·
   [Lean top-down process typing at equality payloads](Mpst/Process/AsyncTopDown.lean) ·
+  [Lean value-level payload subsorting and process-to-context transitions](Mpst/Process/AsyncVariance.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
   [Lean send correspondence from a finite cancellation and its rejection witnesses](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
