@@ -64,7 +64,7 @@ private theorem rename_append (xs ys : Menu d) (f : Fin d → Fin e) :
   | nil => rfl
   | cons _ _ _ rest => simp only [append, Branches.rename, rename_append rest]
 
-private theorem substitute_append (xs ys : Menu d) (f : Fin d → ScopedGlobalType e) :
+theorem substitute_append (xs ys : Menu d) (f : Fin d → ScopedGlobalType e) :
     (append xs ys).substitute f = append (xs.substitute f) (ys.substitute f) := by
   cases xs with
   | nil => rfl
@@ -126,7 +126,7 @@ end Translates
 variable {a : Action} {p : Channel String} {x y : ScopedGlobalType d}
   {l k : String} {ps qs : List String} {xs ys : Menu d}
 
-private theorem selects_append {xs : Menu d} {z : ScopedGlobalType d} :
+theorem selects_append {xs : Menu d} {z : ScopedGlobalType d} :
     Branches.Selects l ps z (append xs ys) ↔
       Branches.Selects l ps z xs ∨ Branches.Selects l ps z ys := by
   cases xs with
@@ -148,7 +148,7 @@ private theorem selects_append {xs : Menu d} {z : ScopedGlobalType d} :
       · exact .there ((selects_append (xs := rest)).mpr (.inr selected))
 termination_by xs
 
-private theorem select_iff (same : a.sender = p.sender) :
+theorem select_iff (same : a.sender = p.sender) :
     Global.Step a (.branch p l ps x xs) y ↔
       Global.channel a = p ∧ Branches.Selects a.label a.payloads y (.cons l ps x xs) := by
   constructor
@@ -162,7 +162,7 @@ private theorem select_iff (same : a.sender = p.sender) :
     | here => exact .selectHead
     | there tail => exact .selectTail tail
 
-private theorem pass_inv {z : ScopedGlobalType d} (other : a.sender ≠ p.sender)
+theorem pass_inv {z : ScopedGlobalType d} (other : a.sender ≠ p.sender)
     (step : Global.Step a (.branch p l ps x xs) z) :
     ∃ next rest, z = .branch p l ps next rest ∧ a.Disjoint p.sender p.receiver ∧
       Global.Step a x next ∧ Global.StepAlternatives a xs rest := by
@@ -170,7 +170,7 @@ private theorem pass_inv {z : ScopedGlobalType d} (other : a.sender ≠ p.sender
   | selectHead | selectTail => exact (other rfl).elim
   | commute disjoint first tail => exact ⟨_, _, rfl, disjoint, first, tail⟩
 
-private theorem append_steps {xs : Menu d} {us vs : Menu d}
+theorem append_steps {xs : Menu d} {us vs : Menu d}
     (first : Global.StepAlternatives a xs us) (last : Global.StepAlternatives a ys vs) :
     Global.StepAlternatives a (append xs ys) (append us vs) := by
   cases first with
