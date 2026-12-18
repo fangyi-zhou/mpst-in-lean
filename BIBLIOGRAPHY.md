@@ -9,6 +9,7 @@
   [Publisher](https://doi.org/10.1007/978-3-030-21485-2_14) ·
   [Author copy](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf) ·
   [Grammar](Mpst/Scribble/Grammar.lean) ·
+  [Directed choice flattening and head unfolding (§4.1)](Mpst/Scribble/Lower.lean) ·
   [Desugaring](Mpst/Scribble/ScopedDesugaring.lean)
 - Pierre-Malo Deniélou and Nobuko Yoshida. **Multiparty Compatibility in Communicating
   Automata: Characterisation and Synthesis of Global Session Types.** ICALP 2013, LNCS

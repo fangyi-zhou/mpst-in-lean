@@ -60,7 +60,10 @@ with a nonzero exit status.
    [CFSM compiler](Mpst/Theory/CompileCfsm.lean)
 
 The desugaring fragment supports single-receiver transfers and choices whose
-branches immediately send distinct labels from the chooser to the same receiver.
+branches expose distinct labels from the chooser to the same receiver.
+Lowering flattens nested choices and unfolds leading recursion binders until a
+message or choice is visible. A bare `continue` to an enclosing binder cannot
+supply a branch head.
 Branches that reach the end of a choice share its following continuation.
 Recursive blocks must be in tail position, and `continue` must end its block
 and refer to a guarded binder. Payload sorts are opaque names. Imports, external

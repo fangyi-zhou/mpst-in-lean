@@ -156,6 +156,43 @@ private def lowerSuffix : IO Unit := do
     | throw (IO.userError s!"unexpected lowered choice {repr type}")
   check (index.val == 0) "expected the recursion binder"
 
+private def lowerDirectedChoices : IO Unit := do
+  let nested ← lowerOne "
+    protocol P(role A, role B) {
+      choice at A { Foo() from A to B; } or {
+        choice at A { Bar(Int) from A to B; } or { Baz() from A to B; }
+        inner() from B to A;
+      }
+      done() from A to B;
+    }"
+  let .branch _ "Foo" [] done (.cons "Bar" ["Int"] left (.cons "Baz" [] right .nil)) := nested
+    | throw (IO.userError "nested choice lost branch order or payloads")
+  let .branch _ "inner" [] suffix .nil := left
+    | throw (IO.userError "missing inner choice continuation")
+  let .branch _ "done" [] .end .nil := done
+    | throw (IO.userError "missing outer choice continuation")
+  check (left == right && suffix == done) "choice suffixes were attached incorrectly"
+
+  let recursive ← lowerOne "
+    protocol P(role A, role B) {
+      choice at A { Foo() from A to B; } or {
+        rec X { Bar() from A to B; continue X; }
+      }
+    }"
+  let .branch _ "Foo" [] .end (.cons "Bar" [] (.mu (.branch _ "Bar" [] (.var index) .nil)) .nil) := recursive
+    | throw (IO.userError "recursive choice did not expose exactly one message")
+  check (index.val == 0) "exposed recursive branch lost its back edge"
+
+  expectLowerError "choice at A { m() from A to B; } or {
+    choice at A { n() from A to B; } or { m(Int) from A to B; }
+  }" "duplicate choice label"
+  expectLowerError "choice at A { m() from A to B; } or {
+    rec X { n() from A to C; continue X; }
+  }" "same receiver"
+  expectLowerError "choice at A { choice at B { m() from B to A; } }" "message from"
+  expectLowerError "choice at A { rec X { continue X; } }" "unguarded"
+  expectLowerError "choice at A {} or { n() from A to B; } m() from A to B;" "start with a message"
+
 private def lowerBinders : IO Unit := do
   let type ← lowerOne "
     protocol P(role A, role B) {
@@ -560,6 +597,7 @@ def main : IO Unit := do
   lexSource
   parseDocument
   lowerSuffix
+  lowerDirectedChoices
   lowerBinders
   projectChoices
   projectRecursion

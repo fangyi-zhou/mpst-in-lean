@@ -416,6 +416,10 @@
 
 339. Accept νScr numeric and digit-initial names, normalize decimal labels, and check duplicate detection and CFSM transitions.
 
+340. Flatten nested directed choices and unfold leading recursive branches using scoped substitution. Check shared suffixes, direction, labels and guardedness.
+
+341. Prove selection through flattened menus and step correspondence for exposed directed heads.
+
 ## To do
 
 None.

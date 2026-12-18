@@ -1,4 +1,4 @@
-import Mpst.Scribble.ScopedControl
+import Mpst.Scribble.ScopedSubstitution
 import Mpst.Scribble.Syntax
 
 namespace Mpst.Scribble
@@ -45,18 +45,56 @@ private def unicast (label : Identifier) (receivers : List Identifier) :
   | [receiver] => .ok receiver
   | _ => .error ⟨label.pos, "expected a single receiver when lowering to MPST"⟩
 
-private structure BranchHead where
-  label : Identifier
-  sorts : List String
-  receiver : Identifier
-  tail : List Interaction
+/-- Inspect only leading binders. Each unfolding substitutes the original
+loop in its own continuations, leaving enclosing binders in scope. -/
+def ScopedControl.expose : Nat → ScopedControl depth →
+    Option (Scoped.Channel String × ScopedControlBranches depth)
+  | _, .transfer action next =>
+    some (⟨action.sender, action.receiver, action.distinct⟩, .cons action.label action.payloads next .nil)
+  | _, .choice channel label sorts next rest => some (channel, .cons label sorts next rest)
+  | fuel + 1, .recursion body => body.unfold.expose fuel
+  | _, _ => none
 
-private def branchHead (chooser : Identifier) : List Interaction → Except Diagnostic BranchHead
-  | .transfer label payloads sender receivers :: tail => do
-      if sender.text != chooser.text then
-        throw ⟨sender.pos, s!"choice branch must start with a message from '{chooser.text}'"⟩
-      return ⟨label, payloads.map (·.sort.text), ← unicast label receivers, tail⟩
-  | _ => .error ⟨chooser.pos, "each choice branch must start with a message"⟩
+def ScopedControlBranches.append (left right : ScopedControlBranches depth) : ScopedControlBranches depth :=
+  match left with
+  | .nil => right
+  | .cons label sorts next rest => .cons label sorts next (rest.append right)
+
+def ScopedControlBranches.flatten (menus : List (ScopedControlBranches depth)) : ScopedControlBranches depth :=
+  menus.foldr append .nil
+
+private def checkLabels (pos : Position) (seen : List String) :
+    ScopedControlBranches depth → Except Diagnostic (List String)
+  | .nil => pure seen
+  | .cons label _ _ rest => do
+    ensureFresh seen ⟨label, pos⟩ "choice label"
+    checkLabels pos (label :: seen) rest
+
+private structure BranchHead (depth : Nat) where
+  channel : Scoped.Channel String
+  menu : ScopedControlBranches depth
+  senderPos : Position
+  receiverPos : Position
+  labelPos : Position
+
+private def buildChoice {depth : Nat} (pos : Position) (channel : Scoped.Channel String) :
+    ScopedControlBranches depth → Except Diagnostic (ScopedControl depth)
+  | .nil => .error ⟨pos, "expected a nonempty choice"⟩
+  | .cons label sorts next rest => .ok (.choice channel label sorts next rest)
+
+private def directedChoice {depth : Nat} (chooser : Identifier) (heads : List (BranchHead depth)) :
+    Except Diagnostic (ScopedControl depth) := do
+  let first :: _ := heads
+    | throw ⟨chooser.pos, "expected at least one choice branch"⟩
+  let channel := first.channel
+  let mut seen := []
+  for head in heads do
+    if head.channel.sender != chooser.text then
+      throw ⟨head.senderPos, s!"choice branch must start with a message from '{chooser.text}'"⟩
+    if head.channel.receiver != channel.receiver then
+      throw ⟨head.receiverPos, "choice branches must start with the same receiver"⟩
+    seen ← checkLabels head.labelPos seen head.menu
+  buildChoice chooser.pos channel (ScopedControlBranches.flatten (heads.map (·.menu)))
 
 private def lowerBlock (roles : List String) (protocolPos : Position) :
     Nat → {depth : Nat} → Scope depth → Option (ScopedControl depth) → List Interaction →
@@ -76,27 +114,21 @@ private def lowerBlock (roles : List String) (protocolPos : Position) :
           throw ⟨receiver.pos, "sender and receiver must be distinct"⟩
     | .choice chooser branches =>
         checkRole roles chooser
-        let first :: others ← branches.mapM (branchHead chooser)
-          | throw ⟨chooser.pos, "expected at least one choice branch"⟩
-        checkRole roles first.receiver
-        for branch in others do
-          if branch.receiver.text != first.receiver.text then
-            throw ⟨branch.receiver.pos, "choice branches must start with the same receiver"⟩
-        checkDistinct ((first :: others).map (·.label)) "choice label"
-        -- A branch's initial message guards recursion before that branch can reach the suffix.
-        let scope := guard scope
-        let after ← if rest.isEmpty then pure after
-          else some <$> lowerBlock roles protocolPos fuel scope after rest
-        let lowerBranch := fun (b : BranchHead) => do
-          let body ← lowerBlock roles protocolPos fuel scope after b.tail
-          pure (b.label.text, b.sorts, body)
-        if h : chooser.text ≠ first.receiver.text then
-          let (label, sorts, next) ← lowerBranch first
-          let rest ← others.mapM lowerBranch
-          let rest := rest.foldr (fun (label, sorts, next) rest => .cons label sorts next rest) .nil
-          return .choice ⟨chooser.text, first.receiver.text, h⟩ label sorts next rest
-        else
-          throw ⟨first.receiver.pos, "sender and receiver must be distinct"⟩
+        -- Only fall-through paths reach this suffix, after a visible guard.
+        let suffix ← if rest.isEmpty then pure after
+          else some <$> lowerBlock roles protocolPos fuel (guard scope) after rest
+        let heads : List (BranchHead _) ← branches.mapM fun branch => do
+          let (senderPos, receiverPos, labelPos) ← match branch with
+            | [] => throw ⟨chooser.pos, "each choice branch must start with a message"⟩
+            | .transfer label _ sender [receiver] :: _ => pure (sender.pos, receiver.pos, label.pos)
+            | .choice name _ :: _ | .recursion name _ :: _ | .continue name :: _ =>
+              pure (name.pos, name.pos, name.pos)
+            | _ => pure (chooser.pos, chooser.pos, chooser.pos)
+          let source ← lowerBlock roles protocolPos fuel scope suffix branch
+          let some (channel, menu) := source.expose fuel
+            | throw ⟨labelPos, "each choice branch must start with a message after unfolding"⟩
+          return ⟨channel, menu, senderPos, receiverPos, labelPos⟩
+        directedChoice chooser heads
     | .recursion binder body =>
         if !rest.isEmpty || after.isSome then
           throw ⟨binder.pos, "recursion with a following continuation is not supported"⟩

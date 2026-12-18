@@ -1,5 +1,4 @@
 import Mpst.Scribble.Lower
-import Mpst.Scribble.ScopedSubstitution
 import Mpst.Scoped.Reduction
 
 namespace Mpst.Scribble
@@ -12,6 +11,40 @@ inductive Selects (label : String) (sorts : List String) (next : ScopedControl d
     ScopedControlBranches depth → Prop where
   | here : Selects label sorts next (.cons label sorts next rest)
   | there : Selects label sorts next rest → Selects label sorts next (.cons other payload continuation rest)
+
+variable {label : String} {sorts : List String} {next : ScopedControl depth}
+
+theorem selects_cons {other : String} {payload : List String} {first : ScopedControl depth}
+    {rest : ScopedControlBranches depth} :
+    Selects label sorts next (.cons other payload first rest) ↔
+      (label = other ∧ sorts = payload ∧ next = first) ∨ Selects label sorts next rest := by
+  constructor
+  · intro selected
+    cases selected with
+    | here => exact .inl ⟨rfl, rfl, rfl⟩
+    | there tail => exact .inr tail
+  · rintro (⟨rfl, rfl, rfl⟩ | tail)
+    · exact .here
+    · exact .there tail
+
+theorem selects_append (left right : ScopedControlBranches depth) :
+    Selects label sorts next (left.append right) ↔
+      Selects label sorts next left ∨ Selects label sorts next right := by
+  cases left with
+  | nil => exact ⟨Or.inr, fun h => h.elim (fun impossible => nomatch impossible) id⟩
+  | cons _ _ _ rest =>
+    rw [append, selects_cons, selects_cons, selects_append rest right, or_assoc]
+
+theorem selects_flatten (menus : List (ScopedControlBranches depth)) :
+    Selects label sorts next (flatten menus) ↔ ∃ menu ∈ menus, Selects label sorts next menu := by
+  induction menus with
+  | nil =>
+    simp only [flatten, List.foldr_nil, List.not_mem_nil, false_and, exists_false, iff_false]
+    intro impossible
+    cases impossible
+  | cons menu menus ih =>
+    change Selects label sorts next (menu.append (flatten menus)) ↔ _
+    simp only [selects_append, ih, List.mem_cons, or_and_right, exists_or, exists_eq_left]
 
 theorem Selects.encode {label : String} {sorts : List String} {next : ScopedControl depth}
     {rest : ScopedControlBranches depth} (selected : Selects label sorts next rest) :
@@ -64,6 +97,72 @@ mutual
         Step action before after → BranchSteps action rest nextRest →
         BranchSteps action (.cons label sorts before rest) (.cons label sorts after nextRest)
 end
+
+/-- On the directed channel, exposing a branch preserves exactly its
+selectable messages, payloads and residual controls. -/
+theorem expose_step_iff {fuel : Nat} {source next : ScopedControl depth}
+    {action : Action} {menu : ScopedControlBranches depth}
+    (shown : source.expose fuel = some (Scoped.Global.channel action, menu)) :
+    Step action source next ↔ menu.Selects action.label action.payloads next := by
+  cases source with
+  | stop | jump => simp [expose] at shown
+  | recursion body =>
+    cases fuel with
+    | zero => cases shown
+    | succ fuel =>
+      rw [expose] at shown
+      rw [← expose_step_iff (fuel := fuel) shown]
+      exact ⟨fun step => by cases step; assumption, Step.unfold⟩
+  | transfer guard after =>
+    rcases action with ⟨s, r, distinct, label, sorts⟩
+    rcases guard with ⟨s', r', distinct', tag, payload⟩
+    simp only [expose, Scoped.Global.channel, Option.some.injEq, Prod.mk.injEq,
+      Scoped.Channel.mk.injEq] at shown
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := shown
+    constructor
+    · intro step
+      cases step with
+      | transfer => exact .here
+      | passTransfer disjoint _ => exact (disjoint.1 rfl).elim
+    · intro selected
+      cases selected with
+      | here => exact .transfer
+      | there tail => cases tail
+  | choice channel label sorts first rest =>
+    simp only [expose, Option.some.injEq, Prod.mk.injEq] at shown
+    obtain ⟨rfl, rfl⟩ := shown
+    constructor
+    · intro step
+      cases step with
+      | chooseHead => exact .here
+      | chooseTail tail => exact .there tail
+      | passChoice disjoint _ _ => exact (disjoint.1 rfl).elim
+    · intro selected
+      cases selected with
+      | here => exact .chooseHead
+      | there tail => exact .chooseTail tail
+termination_by fuel
+
+/-- A selection of the flattened directed choice comes from exactly the
+same action and continuation in one of the original resolved branches. -/
+theorem flatten_step_iff {fuel : Nat} {action : Action} {next : ScopedControl depth}
+    {sources : List (ScopedControl depth)} {menus : List (ScopedControlBranches depth)}
+    (exposed : sources.map (expose fuel) =
+      menus.map (fun menu => some (Scoped.Global.channel action, menu))) :
+    (ScopedControlBranches.flatten menus).Selects action.label action.payloads next ↔
+      ∃ source ∈ sources, Step action source next := by
+  rw [ScopedControlBranches.selects_flatten]
+  constructor
+  · rintro ⟨menu, member, selected⟩
+    have found := List.mem_map_of_mem (f := fun m => some (Scoped.Global.channel action, m)) member
+    rw [← exposed] at found
+    obtain ⟨source, present, shown⟩ := List.mem_map.mp found
+    exact ⟨source, present, (expose_step_iff shown).mpr selected⟩
+  · rintro ⟨source, member, step⟩
+    have found := List.mem_map_of_mem (f := expose fuel) member
+    rw [exposed] at found
+    obtain ⟨menu, present, shown⟩ := List.mem_map.mp found
+    exact ⟨menu, present, (expose_step_iff shown.symm).mp step⟩
 
 theorem step_encode {action : Action} {before after : ScopedControl depth}
     (step : Step action before after) : Scoped.Global.Step action before.encode after.encode := by
