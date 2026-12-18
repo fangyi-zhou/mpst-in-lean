@@ -426,6 +426,24 @@
 
 344. Exercise independent actions and recursive choice translation and document the semantic boundary with Featherweight Scribble.
 
+345. Write the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) and split the work into independently checkable tasks.
+
 ## To do
 
-None.
+See the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) for the target theorem, rules, dependencies and verification steps.
+
+346. Define the scoped asynchronous Scribble runtime, initial embedding and independent source transitions.
+
+347. Check source examples for FIFO order, subject independence, choice commitment, tail selection and recursion.
+
+348. Prove source initialisation commutes with renaming, substitution and unfolding. Generalise the corresponding target lemmas to string roles as needed.
+
+349. Define the asynchronous residual relation, prove substitution closure and lift Surface.Translates to related initial states.
+
+350. Prove positional selection, whole-menu stepping and selected-continuation stepping lemmas for concatenated menus.
+
+351. Prove forward simulation of asynchronous Scribble events by global steps.
+
+352. Prove backward simulation of asynchronous global events by Scribble steps.
+
+353. Lift both simulations to finite traces, prove lowerProtocol_surface_async_trace_iff and document the checked scope and comparison with Featherweight Scribble.
