@@ -658,19 +658,19 @@ private theorem result_receive_observed (received : GroundSort) :
     Local.observes (resultEndpoints received consumer) (.choice .receive worker ⟨"Result", [received], .end⟩ []) :=
   ⟨_, .unfold .branch, rfl⟩
 
-/-- The int projection remains safe, deadlock-free and live when the
-consumer accepts the result at real instead. The extra role stays idle. -/
-example :
-    ContextSafe (subsort := Subsort) (observe := Local.observes) (fun role => some ([], resultEndpoints .real role)) ∧
-    ContextDeadlockFree (subsort := Subsort) (observe := Local.observes) (fun role => some ([], resultEndpoints .real role)) ∧
-    ContextLive (subsort := Subsort) (observe := Local.observes) (fun role => some ([], resultEndpoints .real role)) := by
+private theorem one_result_wellFormed :
+    RuntimeWellFormedWith (PayloadSubsort Subsort) (Scoped.Async.initial oneResult) := by
   have finite : FiniteRuntime (Scoped.Async.initial oneResult) := .ready .end .nil
-  have wellFormed : RuntimeWellFormedWith (PayloadSubsort Subsort) (Scoped.Async.initial oneResult) :=
-    ⟨by decide, by decide, balancedPlusWith_initial_iff.mpr finite.balancedWith⟩
-  have projected : ∀ role, Global.projectFull role oneResult = some (resultEndpoints .int role) := by native_decide
-  refine initial_projection_subtypes_properties reflexive Subsort.trans wellFormed projected ?_
-    (resultEndpoints_valid .real)
-  intro role
+  exact ⟨by decide, by decide, balancedPlusWith_initial_iff.mpr finite.balancedWith⟩
+
+private theorem one_result_projected (role : Role) :
+    Global.projectFull role oneResult = some (resultEndpoints .int role) := by
+  have all : ∀ role, Global.projectFull role oneResult = some (resultEndpoints .int role) := by native_decide
+  exact all role
+
+private theorem result_subtypes (role : Role) :
+    Local.Async.AsyncSubSubsort Subsort Local.observes Local.observes (resultEndpoints .real role)
+      (resultEndpoints .int role) := by
   have valid := resultEndpoints_valid .real role
   by_cases receives : role = consumer
   · subst role
@@ -684,5 +684,53 @@ example :
   · have same : resultEndpoints .int role = resultEndpoints .real role := by simp [resultEndpoints, receives]
     rw [same]
     exact exact_subtype _ valid.1 valid.2.1
+
+/-- The int projection remains safe, deadlock-free and live when the
+consumer accepts the result at real instead. The extra role stays idle. -/
+example :
+    ContextSafe (subsort := Subsort) (observe := Local.observes) (fun role => some ([], resultEndpoints .real role)) ∧
+    ContextDeadlockFree (subsort := Subsort) (observe := Local.observes) (fun role => some ([], resultEndpoints .real role)) ∧
+    ContextLive (subsort := Subsort) (observe := Local.observes) (fun role => some ([], resultEndpoints .real role)) :=
+  initial_projection_subtypes_properties reflexive Subsort.trans one_result_wellFormed
+    one_result_projected result_subtypes (resultEndpoints_valid .real)
+
+private def partialResultContext : Context :=
+  fun role => if role = controller then none else some ([], resultEndpoints .real role)
+
+/-- The journal association theorem also covers the widened receiver
+when the inactive controller is omitted entirely. -/
+example : ContextSafe (subsort := Subsort) (observe := Local.observes) partialResultContext ∧
+    ContextDeadlockFree (subsort := Subsort) (observe := Local.observes) partialResultContext ∧
+    ContextLive (subsort := Subsort) (observe := Local.observes) partialResultContext := by
+  have domain (role : Role) : hasParticipant role (Scoped.Async.initial oneResult) = true ↔ role ≠ controller := by
+    have all : ∀ role : Role, hasParticipant role (Scoped.Async.initial oneResult) = true ↔ role ≠ controller := by decide
+    exact all role
+  have associated : AssociatedContext Subsort Local.observes Tree.observes
+      (Scoped.Async.initial oneResult) partialResultContext := by
+    constructor
+    · intro role active
+      obtain ⟨tree, projection, same⟩ := Global.projectFull_initial_projects (one_result_projected role)
+      exact ⟨([], resultEndpoints .real role), [], tree, by simp [partialResultContext, (domain role).mp active],
+        projection, SenderQueueSubtype.refl Subsort reflexive [],
+        (result_subtypes role).transport_right Subsort Tree.observes_functional Subsort.trans
+          (Local.Async.SyncSubSubsort.of_sync Subsort reflexive same.half.sync)⟩
+    · intro role idle entry found
+      have absent : role = controller := Classical.byContradiction (fun present =>
+        Bool.noConfusion (idle.symm.trans ((domain role).mpr present)))
+      simp [partialResultContext, absent] at found
+  have validated : partialResultContext.Valid Local.observes := by
+    constructor
+    · intro role
+      by_cases omitted : role = controller <;> simp [partialResultContext, TypingContext.queues, omitted, messagesFor]
+    · intro role source present
+      by_cases omitted : role = controller
+      · simp [TypingContext.endpoint, partialResultContext, omitted] at present
+      · have same : resultEndpoints .real role = source := by
+          simpa [TypingContext.endpoint, partialResultContext, omitted] using present
+        rw [← same]
+        exact scoped_validated (resultEndpoints_valid .real role).1 (resultEndpoints_valid .real role).2.1
+          (resultEndpoints_valid .real role).2.2
+  exact associated.properties reflexive Subsort.trans Local.observes_functional validated one_result_wellFormed.distinct
+    one_result_wellFormed.balanced.1 (Scoped.Async.initial_projects_queues oneResult)
 
 end Mpst.Examples.AsyncAssociation.PayloadBranching

@@ -1,5 +1,4 @@
-import Mpst.Scoped.AsyncAssociationVariance
-import Mpst.Scoped.AsyncAssociationProjectionLiveness
+import Mpst.Scoped.AsyncAssociationObservedLiveness
 import Mpst.Scoped.AsyncAssociationSubtypingTransport
 
 namespace Mpst.Scoped.Async.Association
@@ -15,6 +14,21 @@ local notation "Context" => TypingContext n Label SortName Endpoint
 local notation "TypedLive" => ContextLive (subsort := subsort) (observe := Local.observes)
 local notation "Safe" => ContextSafe (subsort := subsort) (observe := Local.observes)
 
+/-- The scoped endpoint validators establish the observed-control
+hypotheses used by general journal contexts. -/
+theorem scoped_validated {role : Fin n} {endpoint : Endpoint}
+    (guarded : endpoint.guarded) (labels : endpoint.distinctLabels)
+    (peers : Global.peersDistinct role endpoint) :
+    Observe.Validated Local.observes endpoint ∧
+      EndpointTransition.PeersDistinct (Local.ObservedStep Local.observes) role endpoint := by
+  have observedSteps : Local.ObservedStep (Local.observes (Role := Fin n) (Label := Label) (SortName := SortName)) =
+      Local.Step (depth := 0) := by
+    funext direction other label sorts start finish
+    exact propext Local.observes_step_iff
+  refine ⟨Local.validated_observations guarded labels, ?_⟩
+  rw [observedSteps]
+  exact Global.peersDistinct_transition peers
+
 /-- In safe scoped contexts, pointwise asynchronous replacement and
 covariant narrowing of initial FIFO payloads preserve fair liveness. -/
 theorem ContextLive.of_scoped_async_subsorts {candidate expected : Types}
@@ -29,20 +43,12 @@ theorem ContextLive.of_scoped_async_subsorts {candidate expected : Types}
     (safeExpected : Safe (TypingContext.ofConfiguration expected))
     (live : TypedLive (TypingContext.ofConfiguration expected)) :
     TypedLive (TypingContext.ofConfiguration candidate) := by
-  have observedSteps : Local.ObservedStep (Local.observes (Role := Fin n) (Label := Label) (SortName := SortName)) =
-      Local.Step (depth := 0) := by
-    funext direction other label sorts start finish
-    exact propext Local.observes_step_iff
   have observedValid {types : Types}
       (valid : ∀ role, (types.endpoints role).guarded ∧ (types.endpoints role).distinctLabels ∧
         Global.peersDistinct role (types.endpoints role)) :
       ∀ role, Observe.Validated Local.observes (types.endpoints role) ∧
-        EndpointTransition.PeersDistinct (Local.ObservedStep Local.observes) role (types.endpoints role) := by
-    intro role
-    obtain ⟨guarded, labels, peers⟩ := valid role
-    refine ⟨Local.validated_observations guarded labels, ?_⟩
-    rw [observedSteps]
-    exact Global.peersDistinct_transition peers
+        EndpointTransition.PeersDistinct (Local.ObservedStep Local.observes) role (types.endpoints role) :=
+    fun role => scoped_validated (valid role).1 (valid role).2.1 (valid role).2.2
   exact ContextLive.of_observed_async_subsorts Local.observes_functional subtypes
     (observedValid validCandidate) (observedValid validExpected) queues safeCandidate safeExpected live
 
@@ -60,26 +66,6 @@ theorem initial_projection_subtypes_properties [DecidableEq SortName]
     Safe (fun role => some ([], candidate role)) ∧
       ContextDeadlockFree (subsort := subsort) (observe := Local.observes) (fun role => some ([], candidate role)) ∧
       TypedLive (fun role => some ([], candidate role)) := by
-  have validExpected (role : Fin n) :
-      (expected role).guarded ∧ (expected role).distinctLabels ∧ Global.peersDistinct role (expected role) := by
-    have guarded := Global.projectFull_guarded (projected role)
-    have unique := Global.projectFull_distinctLabels (projected role)
-    refine ⟨guarded, unique, Local.Async.allGuards_of_maximal_paths guarded unique ?_⟩
-    intro path follows index action present self
-    obtain ⟨tree, projection, same⟩ := Global.projectFull_initial_projects (projected role)
-    have treePath := follows.of_bisimilar Local.observes_functional same
-    have avoiding := projection.avoids_self (ListRelated.refl reflexive) wellFormed.balanced.1
-    exact treePath.avoids avoiding ⟨index, action, present, self.symm⟩
-  obtain ⟨valid, candidates, progress⟩ :=
-    validated_endpoints_observations (endpoints := candidate)
-      (fun role => ⟨(validCandidate role).1, (validCandidate role).2.1⟩)
-  have visible source (holds : valid source) :
-      ∃ head, Local.observes source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
-  have candidateValid {role : Fin n} {source : Endpoint}
-      (present : TypingContext.endpoint (fun role => some ([], candidate role) : Context) role = some source) : valid source :=
-    (Option.some.inj present) ▸ candidates role
   have hasProjection := associated_initial_projections reflexive projected
   have assoc : AssociatedContext subsort Local.observes Local.Async.Tree.observes (initial protocol)
       (fun role => some ([], candidate role)) := by
@@ -91,33 +77,22 @@ theorem initial_projection_subtypes_properties [DecidableEq SortName]
           (Local.Async.SyncSubSubsort.of_sync subsort reflexive same.half.sync)⟩
     · intro role idle entry present
       cases Option.some.inj present
-      obtain ⟨pruned, selected⟩ := Local.Async.Prunes.exists_of_progress visible .send (candidates role)
+      obtain ⟨invariant, initial, progress⟩ :=
+        Local.validated_observations (validCandidate role).1 (validCandidate role).2.1
+      have visible source (holds : invariant source) :
+          ∃ head, Local.observes source head ∧ ∀ alt ∈ head.alternatives, invariant alt.next := by
+        obtain ⟨head, seen, _, children⟩ := progress source holds
+        exact ⟨head, seen, children⟩
+      obtain ⟨_, selected⟩ := Local.Async.Prunes.exists_of_progress visible .send initial
       have referenceEnd := (hasProjection.idleOutside role idle ([], expected role) rfl).2
       exact ⟨rfl, (subtypes role).observes_end subsort selected referenceEnd⟩
-  let queues := initial_projects_queues protocol
-  have candidateSafe : Safe (fun role => some ([], candidate role)) :=
-    assoc.safe reflexive transitive Local.observes_functional progress candidateValid
-      wellFormed.distinct wellFormed.balanced.1 queues
-  have candidateDeadlockFree : ContextDeadlockFree (subsort := subsort) (observe := Local.observes)
-      (fun role => some ([], candidate role)) :=
-    assoc.deadlock_free reflexive transitive Local.observes_functional progress candidateValid
-      wellFormed.distinct wellFormed.balanced.1 queues
-  obtain ⟨validRef, refs, progressRef⟩ :=
-    validated_endpoints_observations (endpoints := expected)
-      (fun role => ⟨(validExpected role).1, (validExpected role).2.1⟩)
-  have referenceValid {role : Fin n} {source : Endpoint}
-      (present : TypingContext.endpoint (fun role => some ([], expected role) : Context) role = some source) : validRef source :=
-    (Option.some.inj present) ▸ refs role
-  have referenceSafe : Safe (fun role => some ([], expected role)) :=
-    hasProjection.safe reflexive transitive Local.observes_functional progressRef referenceValid
-      wellFormed.distinct wellFormed.balanced.1 queues
-  have referenceLive := initial_projections_live reflexive transitive wellFormed projected
-  refine ⟨candidateSafe, candidateDeadlockFree, ?_⟩
-  rw [← TypingContext.ofConfiguration_initial candidate]
-  exact ContextLive.of_scoped_async_subsorts
-    (candidate := Configuration.initial candidate) (expected := Configuration.initial expected)
-    subtypes validCandidate validExpected (QueueSubtype.refl subsort reflexive Cfsm.emptyQueues)
-    ((TypingContext.ofConfiguration_initial candidate).symm ▸ candidateSafe) ((TypingContext.ofConfiguration_initial expected).symm ▸ referenceSafe)
-    ((TypingContext.ofConfiguration_initial expected).symm ▸ referenceLive)
+  have valid : TypingContext.Valid (fun role => some ([], candidate role)) Local.observes := by
+    refine ⟨fun _ => rfl, ?_⟩
+    intro role source present
+    have same : candidate role = source := Option.some.inj present
+    rw [← same]
+    exact scoped_validated (validCandidate role).1 (validCandidate role).2.1 (validCandidate role).2.2
+  exact assoc.properties reflexive transitive Local.observes_functional valid
+    wellFormed.distinct wellFormed.balanced.1 (initial_projects_queues protocol)
 
 end Mpst.Scoped.Async.Association

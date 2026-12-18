@@ -400,7 +400,8 @@
 
 312. Extend variance-aware liveness preservation under endpoint replacement and queue covariance to safe partial journal contexts.
 
+267. Establish safety, deadlock freedom and fair liveness of validated associated contexts for general journal projections, including partial contexts and payload variance. Check the widened-input example with an omitted role.
+
 ## To do
 
-267. Establish fair liveness of associated contexts for general journal projections, and combine it with safety and deadlock freedom.
 268. Extend asynchronous top-down process typing, subject reduction, session fidelity, and liveness to payload variance. Verify representative variance-aware journal examples.

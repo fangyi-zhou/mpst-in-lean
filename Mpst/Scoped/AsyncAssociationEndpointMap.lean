@@ -1,4 +1,5 @@
 import Mpst.Scoped.AsyncAssociationLiveness
+import Mpst.Scoped.AsyncAssociationContextProperties
 import Mpst.Scoped.ObservationMap
 
 namespace Mpst.Scoped.Async.Association
@@ -72,6 +73,35 @@ private theorem ContextStep.before_mapEndpoints {translate : A → B} (translati
       (TypingContext.mapEndpoints_queues _ _).symm.trans (congrArg TypingContext.queues mapped)
     refine ⟨payloads, ?_, by simpa only [TypingContext.mapEndpoints_queues, queueEq] using queues⟩
     cases decision : event.direction <;> simpa [decision] using accepts
+
+private theorem run_before_translation {translate : A → B} (translation : source.Translates target translate)
+    {before : Source} {after : Target} {trace}
+    (run : Run (ContextStep subsort target) trace (before.mapEndpoints translate) after) :
+    ∃ residual, Run (ContextStep subsort source) trace before residual ∧ residual.mapEndpoints translate = after := by
+  generalize starts : before.mapEndpoints translate = initial at run
+  induction run generalizing before with
+  | empty => exact ⟨before, .empty, starts⟩
+  | cons moved _ ih =>
+    obtain ⟨next, step, reached⟩ := ContextStep.before_mapEndpoints translation (starts.symm ▸ moved)
+    obtain ⟨residual, finishes, same⟩ := ih reached
+    exact ⟨residual, .cons step finishes, same⟩
+
+/-- Translating controls preserves safety when it preserves and reflects
+observations with exactly the translated continuations. -/
+theorem ContextSafe.mapEndpoints {translate : A → B} (translation : source.Translates target translate)
+    {before : Source} (safe : ContextSafe (subsort := subsort) (observe := source) before) :
+    ContextSafe (subsort := subsort) (observe := target) (before.mapEndpoints translate) := by
+  intro trace after run channel endpoint first rest label payload tail present seen queued
+  obtain ⟨residual, lifted, rfl⟩ := run_before_translation translation run
+  rw [TypingContext.mapEndpoints_endpoint] at present
+  obtain ⟨original, found, rfl⟩ := Option.map_eq_some_iff.mp present
+  obtain ⟨head, exposed, equal⟩ := (translation original _).mp seen
+  cases head with
+  | «end» => cases equal
+  | choice direction other oldFirst oldRest =>
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := Head.choice.inj equal
+    obtain ⟨alt, offered, same, accepts⟩ := safe lifted found exposed (by simpa using queued)
+    exact ⟨alt.map translate, List.mem_map_of_mem offered, same, accepts⟩
 
 private theorem translate_execution {translate : A → B} (translation : source.Translates target translate)
     (run : Cfsm.Execution (ContextStep subsort source)) :

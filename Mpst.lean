@@ -30,6 +30,7 @@ import Mpst.Scoped.AsyncAssociationConfiguration
 import Mpst.Scoped.AsyncAssociationCompletion
 import Mpst.Scoped.AsyncAssociationVariance
 import Mpst.Scoped.AsyncAssociationPartialVariance
+import Mpst.Scoped.AsyncAssociationObservedLiveness
 import Mpst.Scoped.AsyncAssociationScopedVariance
 import Mpst.Scoped.AsyncAssociationSendOther
 import Mpst.Scoped.AsyncAssociationReceiverSend

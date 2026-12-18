@@ -360,6 +360,7 @@
   [Lean termination of omitted roles and fair-liveness correspondence for completed journal contexts](Mpst/Scoped/AsyncAssociationCompletion.lean) ·
   [Lean replacement with payload variance and queue covariance in observed journal contexts](Mpst/Scoped/AsyncAssociationVariance.lean) ·
   [Lean fair-liveness preservation under asynchronous replacement in partial journal contexts](Mpst/Scoped/AsyncAssociationPartialVariance.lean) ·
+  [Lean safety, deadlock freedom, and fair liveness of asynchronously associated journal contexts](Mpst/Scoped/AsyncAssociationObservedLiveness.lean) ·
   [Lean safety, deadlock freedom, and liveness of executable projections refined by payload-variant subtypes](Mpst/Scoped/AsyncAssociationScopedVariance.lean) ·
   [Lean top-down process typing at equality payloads](Mpst/Process/AsyncTopDown.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·

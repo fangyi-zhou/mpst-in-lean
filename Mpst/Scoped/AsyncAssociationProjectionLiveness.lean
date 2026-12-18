@@ -1,5 +1,6 @@
 import Mpst.Scoped.AsyncAssociationInitial
 import Mpst.Scoped.AsyncAssociationLiveness
+import Mpst.Scoped.AsyncAssociationContextProperties
 import Mpst.Scoped.SyncRefutation
 
 namespace Mpst.Scoped.Async.Association
@@ -15,9 +16,9 @@ local notation "T" => Tree (Fin n) Label SortName
 local notation "Context" => TypingContext n Label SortName T
 local notation "Msg" => Label × List SortName
 
-/-- Journal projection gives a live context. Each participating role
+/-- Journal projection gives a safe and live context. Each participating role
 has its projected tree and sender queue, and any extra entries are idle. -/
-theorem projected_context_live {subsort : SortName → SortName → Prop}
+theorem projected_context_safe_live {subsort : SortName → SortName → Prop}
     (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
     {global : R} {context : Context} {queues : Cfsm.Queues n Msg}
     (projected : ∀ role, hasParticipant role global = true →
@@ -25,7 +26,8 @@ theorem projected_context_live {subsort : SortName → SortName → Prop}
     (idle : IdleOutside Tree.observes global context)
     (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
     (fifo : QueueProjection global queues) :
-    ContextLive (subsort := subsort) (observe := Tree.observes) context := by
+    ContextSafe (subsort := subsort) (observe := Tree.observes) context ∧
+      ContextLive (subsort := subsort) (observe := Tree.observes) context := by
   have validAt {role : Fin n} {source : T}
       (present : context.endpoint role = some source) : source.DistinctLabels := by
     by_cases active : hasParticipant role global = true
@@ -57,7 +59,19 @@ theorem projected_context_live {subsort : SortName → SortName → Prop}
     exact ⟨(queue, tree), queue, tree, found, projection, SenderQueueSubtype.refl subsort reflexive queue,
       AsyncSubSubsort.of_existing subsort reflexive
         ((reflexiveTree tree).async Tree.observes_functional Tree.observes_functional)⟩
-  exact structural.context_live reflexive transitive Tree.observes_functional progress validAt associated distinct balanced fifo
+  exact ⟨associated.safe reflexive transitive Tree.observes_functional progress validAt distinct balanced fifo,
+    structural.context_live reflexive transitive Tree.observes_functional progress validAt associated distinct balanced fifo⟩
+
+theorem projected_context_live {subsort : SortName → SortName → Prop}
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    {global : R} {context : Context} {queues : Cfsm.Queues n Msg}
+    (projected : ∀ role, hasParticipant role global = true →
+      ∃ queue tree, context role = some (queue, tree) ∧ Projects Tree.observes role global queue tree)
+    (idle : IdleOutside Tree.observes global context)
+    (distinct : global.distinctLabels) (balanced : BalancedWith (PayloadSubsort subsort) global)
+    (fifo : QueueProjection global queues) :
+    ContextLive (subsort := subsort) (observe := Tree.observes) context :=
+  (projected_context_safe_live reflexive transitive projected idle distinct balanced fifo).2
 
 /-- Collect validated endpoints into a single invariant closed under observations. -/
 theorem validated_endpoints_observations {endpoints : Endpoints n Label SortName}
