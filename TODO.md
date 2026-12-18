@@ -412,6 +412,8 @@
 
 337. Pass bounded cancellations directly to send lifting, factor out shared endpoint progress and simplify equality-payload inversion. Check that parser simplification lemmas are necessary.
 
+338. Check bibliography code references against their Lean declarations and examples, consolidate duplicate links and align descriptions with the retained results.
+
 ## To do
 
-338. Check bibliography code references against their Lean declarations and examples.
+None.

@@ -24,7 +24,9 @@
   12867, pp. 18–35. Describes the νScr pipeline from Scribble to global types, projected
   local types, and CFSMs. The same stage boundaries organize the Lean toolchain.
   [Publisher](https://doi.org/10.1007/978-3-030-86593-1_2) ·
-  [Author copy](https://mrg.cs.ox.ac.uk/publications/communicating-finite-state-machines-and-an-extensible-toolchain-for-multiparty-session-types/main.pdf)
+  [Author copy](https://mrg.cs.ox.ac.uk/publications/communicating-finite-state-machines-and-an-extensible-toolchain-for-multiparty-session-types/main.pdf) ·
+  [Scribble projection and compilation API](Mpst/Scribble/Pipeline.lean) ·
+  [Local type and compiled CFSM bisimulation](Mpst/Theory/CompileCfsm.lean)
 
 ## Projection and mechanisation
 
@@ -43,7 +45,8 @@
   [Publisher](https://doi.org/10.1145/3453483.3454041) ·
   [Full version](https://arxiv.org/abs/2103.10269) ·
   [Async semantics](Mpst/Scoped/Async.lean) ·
-  [Queue projection](Mpst/Scoped/AsyncQueueProjection.lean)
+  [Queue projection](Mpst/Scoped/AsyncQueueProjection.lean) ·
+  [Global and local FIFO trace correspondence](Mpst/Scoped/AsyncCompleteness.lean)
 - Alceste Scalas and Nobuko Yoshida. **Less Is More: Multiparty Session Types
   Revisited.** *Proceedings of the ACM on Programming Languages* 3 (POPL), article 30,
   2019. Background on the limits of classic subject reduction and on checking safety and
@@ -84,7 +87,8 @@
   manuscript, 2026. The derived half merge preserves output labels and recursively
   merges their continuations. The greatest-lower-bound specification and the
   finite-graph construction are direct references for Lean's half-merge solver.
-  [Lean solver](Mpst/Scoped/RegularMerge.lean)
+  [Half subtyping](Mpst/Scoped/HalfSubtyping.lean) ·
+  [Half-merge solver and greatest-lower-bound proof](Mpst/Scoped/RegularMerge.lean)
 - Pierre-Malo Deniélou, Nobuko Yoshida, Andi Bejleri, and Raymond Hu. **Parameterised
   Multiparty Session Types.** *Logical Methods in Computer Science* 8(4), article 6,
   2012. Definition 3.1 is a reference for the conservative inductive full merge used as
@@ -111,8 +115,9 @@
   participants are currently awaiting. This covers the output barrier after
   deferred inputs from other peers in the proof of Proposition C.23.
   The checked witness also permits buffered sends anticipated from later rounds.
-  Lean uses equal payload signatures when matching actions. Proposition B.6
-  motivates the soundness argument. Lean constructs a single-input pruning
+  The Lean path relation `Refines` matches equal payload signatures.
+  The journal association development below extends it to `RefinesSubsort`.
+  Proposition B.6 motivates the soundness argument. Lean constructs a single-input pruning
   from fair reference runs with fixed peer output choices. FIFO replay then
   shows that the selected refinement covers the replacement trace and transfers
   liveness to the replacement. Every well-typed replacement by a subtype
@@ -200,14 +205,13 @@
   [Lean finite anticipation and send-only refinement from FIFO channel projections](Mpst/Scoped/AsyncChannelOrder.lean) ·
   [Lean action streams of fair runs](Mpst/Scoped/AsyncExecutionTrace.lean) ·
   [Lean fair rescheduling of FIFO products with observed endpoints](Mpst/Scoped/AsyncFairReplay.lean) ·
-  [Lean fair FIFO liveness from refinement of paths actually executed by typed senders](Mpst/Process/AsyncSafety.lean) ·
   [Lean fair rendezvous with unrelated buffered channels](Mpst/Scoped/AsyncFairRendezvous.lean) ·
   [Lean FIFO reordering, receive deferral, and first-message cancellation](Mpst/Theory/FifoQueueReplay.lean) ·
   [Lean matched prefixes, finite refinement, and receive-only obstructions](Mpst/Scoped/AsyncMatchedPrefix.lean) ·
   [Lean finite receive-only operational preciseness](Mpst/Process/AsyncFiniteReceive.lean) ·
   [Lean finite linear corollary of recursion-free preciseness](Mpst/Process/AsyncFiniteLinear.lean) ·
   [Lean fair-liveness preciseness for recursion-free branching expected endpoints](Mpst/Process/AsyncFiniteBranching.lean) ·
-  [Lean fair-liveness preciseness for finite path families or singleton resolved menus](Mpst/Process/AsyncRecursiveRefutation.lean) ·
+  [Lean separating testers, output policies, and preciseness for finite path families or singleton resolved menus](Mpst/Process/AsyncRecursiveRefutation.lean) ·
   [Lean FIFO replay of finite SISO prefixes](Mpst/Scoped/AsyncFiniteReplay.lean) ·
   [Lean buffered replay of prefixes of FIFO executions](Mpst/Scoped/AsyncExecutionReplay.lean) ·
   [Lean cofinality of compatible prefixes and maximal replacement paths in fair runs](Mpst/Scoped/AsyncFairPrefix.lean) ·
@@ -216,16 +220,14 @@
   [Lean reflection of peer steps to tester branches](Mpst/Scoped/CharacteristicBoundary.lean) ·
   [Lean fair relay normalization and common continuation after peer contact](Mpst/Scoped/CharacteristicRelayReplay.lean) ·
   [Lean characteristic round extraction from a live replacement execution](Mpst/Scoped/CharacteristicContactReplay.lean) ·
-  [Lean coherent recursive tester rounds, their common maximal contact path, and coverage of peer actions and hole sends](Mpst/Scoped/CharacteristicPrefixReplay.lean) ·
+  [Lean recursive tester rounds, common maximal contact path, complete peer traces and coverage of hole sends](Mpst/Scoped/CharacteristicPrefixReplay.lean) ·
   [Lean causal receive enabling and coverage of the complete hole trace, including receive-only suffixes](Mpst/Scoped/CharacteristicHoleReplay.lean) ·
   [Lean assembly of recursive rounds into an infinite FIFO execution preserving each role’s path and queued-message delivery](Mpst/Scoped/CharacteristicInfiniteReplay.lean) ·
   [Lean equal send and receive prefixes and pair cancellation in infinite FIFO executions](Mpst/Theory/FifoQueueExecution.lean) ·
   [Lean path projections of FIFO executions and exact decomposition at finite cuts](Mpst/Scoped/FifoExecutionPath.lean) ·
   [Lean common branch sequence, exact peer FIFO traces, and terminal drainage for a recursion-free branching tester](Mpst/Scoped/CharacteristicFiniteReplay.lean) ·
-  [Lean common maximal branch sequence for the complete FIFO traces of recursive tester peers](Mpst/Scoped/CharacteristicPrefixReplay.lean) ·
   [Lean SISO refinement from finite drained traces and infinite FIFO executions with eventual delivery](Mpst/Scoped/CharacteristicContactMatching.lean) ·
   [Lean SISO refinement for live recursive characteristic tests with finite or infinite paths](Mpst/Scoped/CharacteristicTestRefinement.lean) ·
-  [Lean process liveness counterexamples from separating recursive testers, typed output policies, and finite cut restrictions](Mpst/Process/AsyncRecursiveRefutation.lean) ·
   [Lean distinguishing contexts for termination, FIFO head mismatches, and pending-output deadlock](Mpst/Process/AsyncCharacteristicFailure.lean) ·
   [Lean peer replay to starvation or an orphan after replacement termination](Mpst/Process/AsyncTerminatedReplay.lean) ·
   [Lean channel-action absence in characteristic peers](Mpst/Scoped/CharacteristicAbsence.lean) ·
@@ -244,7 +246,7 @@
   [Lean FIFO liveness transfer between process executions and their typed erasures](Mpst/Process/AsyncExecution.lean) ·
   [Lean replacement and errors](Mpst/Process/AsyncPreciseness.lean) ·
   [Lean fair-liveness preservation under asynchronous subtyping for observed endpoints](Mpst/Scoped/AsyncSubtypingSoundness.lean) ·
-  [Lean asynchronous replacement soundness for safety and fair liveness](Mpst/Process/AsyncSafety.lean) ·
+  [Lean safe and live replacement by subtypes and liveness from executed send paths](Mpst/Process/AsyncSafety.lean) ·
   [Lean FIFO liveness under synchronous refinement](Mpst/Process/AsyncSynchronousRefinement.lean) ·
   [Lean realization of finite FIFO errors and buffer drainage failures](Mpst/Process/AsyncRealization.lean) ·
   [Lean typed implementations of selected output prunings](Mpst/Process/Characteristic.lean) ·
@@ -252,8 +254,7 @@
   [Lean typed continuations that preserve action absence at the cuts of an unfolded output pruning](Mpst/Process/OutputPruningCut.lean) ·
   [Lean recovery of maximal process paths from erased FIFO executions](Mpst/Process/AsyncExecutionPath.lean) ·
   [Lean extraction of typed output policies preserving action absence](Mpst/Process/AvoidingOutputPolicy.lean) ·
-  [Lean lost-action refutation, finite-error counterexample, and fair liveness witness](examples/AsyncPreciseness/BranchAbsence.lean) ·
-  [Half subtyping](Mpst/Scoped/HalfSubtyping.lean)
+  [Lean lost-action refutation, finite-error counterexample, and fair liveness witness](examples/AsyncPreciseness/BranchAbsence.lean)
 - Elaine Li, Felix Stutz, and Thomas Wies. **Deciding Subtyping for Asynchronous
   Multiparty Sessions.** ESOP 2024, LNCS 14576, pp. 176–205. Gives an automata-based
   account of safe substitution and subprotocol fidelity to compare with the exact
@@ -309,7 +310,7 @@
   [Lean participant depths, transition bounds, and balancedness](Mpst/Scoped/AsyncAssociationBalanced.lean) ·
   [Lean coinductive full merge](Mpst/Scoped/CoinductiveMerge.lean) ·
   [Lean correspondence with executable graph merge](Mpst/Scoped/CoinductiveGraphMerge.lean) ·
-  [Lean journal endpoint and queue projection](Mpst/Scoped/AsyncAssociationProjection.lean) ·
+  [Lean journal endpoint and queue projection, including sender FIFO transport](Mpst/Scoped/AsyncAssociationProjection.lean) ·
   [Lean distinct-label invariant for projected trees](Mpst/Scoped/AsyncAssociationProjectionLabels.lean) ·
   [Lean correspondence with executable source projection and initial association](Mpst/Scoped/AsyncAssociationInitial.lean) ·
   [Lean projection examples](examples/AsyncAssociation/Projection.lean) ·
@@ -321,12 +322,12 @@
   [Lean receive removal through coinductive full merge](Mpst/Scoped/AsyncAssociationReceiveMerge.lean) ·
   [Lean finite input contexts from subtyping](Mpst/Scoped/AsyncAssociationInputContext.lean) ·
   [Lean matching global receives](Mpst/Scoped/AsyncAssociationReceive.lean) ·
+  [Lean receiver projection after a global receive](Mpst/Scoped/AsyncAssociationReceiverProjection.lean) ·
   [Lean association completeness for receives](Mpst/Scoped/AsyncAssociationReceivePreservation.lean) ·
   [Lean projection and queue preservation for other roles during a receive](Mpst/Scoped/AsyncAssociationReceiveProjection.lean) ·
   [Lean finite contexts for selected outputs](Mpst/Scoped/AsyncAssociationOutputContext.lean) ·
   [Lean matching global sends with the actual payload](Mpst/Scoped/AsyncAssociationSend.lean) ·
   [Lean structural widening of asynchronous subtyping](Mpst/Scoped/AsyncAssociationSubtypingTransport.lean) ·
-  [Lean sender FIFO transport across anticipated sends](Mpst/Scoped/AsyncAssociationProjection.lean) ·
   [Lean sender projection through pending messages and association preservation given the residual sender](Mpst/Scoped/AsyncAssociationSendProjection.lean) ·
   [Lean projection and association for roles outside an anticipated send](Mpst/Scoped/AsyncAssociationSendOther.lean) ·
   [Lean receiver projection and association across anticipated sends](Mpst/Scoped/AsyncAssociationReceiverSend.lean) ·
@@ -338,7 +339,7 @@
   [Lean stability of selected-output matches under bounded pruning agreement](Mpst/Scoped/AsyncAssociationMatchReplay.lean) ·
   [Lean compactness of finite pruning prefixes](Mpst/Scoped/AsyncPruningCompact.lean) ·
   [Lean uniform bound on selected-output matches from subtyping](Mpst/Scoped/AsyncAssociationSendBounds.lean) ·
-  [Lean association completeness with idle extra entries and payload subsorting](Mpst/Scoped/AsyncAssociationCompleteness.lean) ·
+  [Lean send and general association completeness with idle extra entries and payload subsorting](Mpst/Scoped/AsyncAssociationCompleteness.lean) ·
   [Lean leading pending prefixes and projected FIFO heads](Mpst/Scoped/AsyncAssociationFrontier.lean) ·
   [Lean initial actions of subtypes at a pending prefix](Mpst/Scoped/AsyncAssociationEnabled.lean) ·
   [Lean proof that projected endpoint actions address distinct peers](Mpst/Scoped/AsyncAssociationProjectionPeers.lean) ·
@@ -350,6 +351,7 @@
   [Lean preservation of structural subtyping across matched sends and receives](Mpst/Scoped/AsyncAssociationStructuralPreservation.lean) ·
   [Lean liveness of journal and executable full projections](Mpst/Scoped/AsyncAssociationProjectionLiveness.lean) ·
   [Lean safety and deadlock-freedom of asynchronously associated contexts](Mpst/Scoped/AsyncAssociationContextProperties.lean) ·
+  [Lean safety and liveness under sender-queue congruence](Mpst/Scoped/AsyncAssociationContextCongruence.lean) ·
   [Lean liveness transfer for covariantly narrowed initial FIFO payloads](Mpst/Scoped/AsyncAssociationQueueLiveness.lean) ·
   [Lean erasure of payloads from asynchronous subtyping](Mpst/Scoped/AsyncAssociationPayloadErasure.lean) ·
   [Lean fair execution and liveness transfer through payload erasure](Mpst/Scoped/AsyncAssociationContextErasure.lean) ·
