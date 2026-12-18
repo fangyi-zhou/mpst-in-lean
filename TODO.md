@@ -424,6 +424,8 @@
 
 343. Separate name resolution from choice normalisation and certify executable lowering against the surface semantics.
 
+344. Exercise independent actions and recursive choice translation and document the semantic boundary with Featherweight Scribble.
+
 ## To do
 
-344. Exercise independent actions and recursive choice translation and document the semantic boundary with Featherweight Scribble.
+None.

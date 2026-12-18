@@ -193,6 +193,20 @@ private def lowerDirectedChoices : IO Unit := do
   expectLowerError "choice at A { rec X { continue X; } }" "unguarded"
   expectLowerError "choice at A {} or { n() from A to B; } m() from A to B;" "start with a message"
 
+  let doc ← checked (Mpst.Scribble.parse "
+    protocol Test2(role C, role S) {
+      rec X {
+        m() from C to S;
+        choice at C { continue X; } or { fin() from C to S; }
+      }
+    }")
+  let [test2] := doc.protocols | throw (IO.userError "expected Test2")
+  let .recursion (.transfer _ (.choice _ (.cons _ (.jump index) (.last _ (.transfer _ .stop))))) ←
+      checked (resolveProtocol test2)
+    | throw (IO.userError "resolution changed a branch headed by a guarded jump")
+  check (index.val == 0) "Test2 lost the enclosing binder"
+  expectError (normalizeProtocol test2) "after unfolding"
+
 private def lowerBinders : IO Unit := do
   let type ← lowerOne "
     protocol P(role A, role B) {

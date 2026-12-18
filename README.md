@@ -42,8 +42,9 @@ with a nonzero exit status.
    with digits. Decimal names lose leading zeros, so `01` and `1` denote
    the same label. Syntax errors include line and column.
    [Parser](Mpst/Scribble/Parser.lean)
-2. **Lower.** Desugaring resolves names and threads continuations before producing
-   a closed `Mpst.Scoped.Global … 0`. The core uses labelled choices
+2. **Lower.** `resolveProtocol` scopes names and attaches shared continuations.
+   The resulting Scribble program has its own synchronous semantics.
+   `normalizeProtocol` exposes and flattens directed choices before encoding a closed `Mpst.Scoped.Global … 0`. The core uses labelled choices
    `p → q : { ℓᵢ(Sᵢ).Gᵢ }`, termination, and recursion with intrinsically
    scoped de Bruijn variables of type `Fin depth`.
    [Desugaring](Mpst/Scribble/ScopedDesugaring.lean) · [Core syntax](Mpst/Scoped.lean)
@@ -89,7 +90,7 @@ to serialize either result with `Lean.toJson`.
 
 | Layer | Lean result |
 | --- | --- |
-| Scribble frontend | `parse_sound` connects successful source parsing to the lexical and syntactic grammars. `lowerProtocol_scoped_trace_iff` gives exact finite synchronous trace correspondence between scoped Scribble control and the core. [Parser](Mpst/Scribble/Parser.lean) · [Desugaring](Mpst/Scribble/ScopedDesugaring.lean) |
+| Scribble frontend | `parse_sound` connects successful source parsing to the lexical and syntactic grammars. `lowerProtocol_translates` gives a synchronous bisimulation between resolved Scribble before choice normalisation and the generated global type. `lowerProtocol_surface_trace_iff` gives equality of finite traces whenever lowering succeeds. [Surface semantics and proof](Mpst/Scribble/Surface.lean) · [Lowering](Mpst/Scribble/Lower.lean) · [Parser](Mpst/Scribble/Parser.lean) · [Desugaring](Mpst/Scribble/ScopedDesugaring.lean) |
 | Synchronous core | Renaming and substitution preserve scoped steps. On recursion-free types, `projection_step_iff` matches atomic global steps with local rendezvous and relates their residuals. [Scoped reduction](Mpst/Scoped/Reduction.lean) · [Projection](Mpst/Scoped/Projection.lean) |
 | Asynchronous core | Send and receive are distinct events. The global semantics records pending selections, and runtime projection relates them to local types with directed FIFO queues. Forward and backward simulation preserve the relation on residual configurations. [Global semantics](Mpst/Scoped/Async.lean) · [Queue projection](Mpst/Scoped/AsyncQueueProjection.lean) · [Trace correspondence](Mpst/Scoped/AsyncCompleteness.lean) |
 | CFSM compilation | `compileLocal_bisimulation` matches a compiled machine to its local type, including recursive back edges. `compiled_traces_iff` and `full_compiled_traces_iff` give exact finite send/receive trace correspondence between a closed global type and its successfully projected and compiled machines, starting with empty, unbounded FIFO queues. [Compiler proof](Mpst/Theory/CompileCfsm.lean) · [Network theorems](Mpst/Scoped/CompiledTraces.lean) |
@@ -119,6 +120,7 @@ derivation. [Process syntax](Mpst/Process/Syntax.lean) · [Typing](Mpst/Process/
 | Example | What it shows |
 | --- | --- |
 | [Two Buyer](examples/TwoBuyer/README.md) | Scribble, surface AST, global type, local projections, and three compiled endpoint machines. |
+| [Scribble choices](examples/ScribbleChoices/README.md) | Independent actions across choices and a guarded jump that resists head normalisation. |
 | [Recursive Quote](examples/RecursiveQuote/README.md) | A request/reply loop, an exit branch, and the resulting CFSM back edges. |
 | [Independent loops](examples/IndependentLoops/Proof.lean) | Two disjoint communication pairs can interleave under a shared recursion binder, subject to per-channel FIFO order. |
 | [Full merge](examples/FullMerge/README.md) | Checked counterexamples for pruning outputs and for a wider coinductive projection that admits an extra finite prefix. |

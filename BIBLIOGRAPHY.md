@@ -10,7 +10,9 @@
   [Author copy](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf) ·
   [Grammar](Mpst/Scribble/Grammar.lean) ·
   [Directed choice flattening and head unfolding (§4.1)](Mpst/Scribble/Lower.lean) ·
-  [Desugaring](Mpst/Scribble/ScopedDesugaring.lean)
+  [Synchronous source semantics and bisimulation](Mpst/Scribble/Surface.lean) ·
+  [Normalised control and core correspondence](Mpst/Scribble/ScopedDesugaring.lean) ·
+  [Guarded jump and the translation domain in Definitions 4.4 and 4.7](examples/ScribbleChoices/README.md)
 - Pierre-Malo Deniélou and Nobuko Yoshida. **Multiparty Compatibility in Communicating
   Automata: Characterisation and Synthesis of Global Session Types.** ICALP 2013, LNCS
   7966, pp. 174–186. Definition 3.2 is a reference for multiparty compatibility. The
