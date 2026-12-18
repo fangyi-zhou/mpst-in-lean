@@ -3,19 +3,19 @@ import Mpst.Scoped.Reduction
 
 namespace Mpst.Scribble
 
-variable {depth : Nat}
+variable {ρ : Type} {depth : Nat}
 
 namespace ScopedControlBranches
 
-inductive Selects (label : String) (sorts : List String) (next : ScopedControl depth) :
-    ScopedControlBranches depth → Prop where
+inductive Selects (label : String) (sorts : List String) (next : ScopedControl ρ depth) :
+    ScopedControlBranches ρ depth → Prop where
   | here : Selects label sorts next (.cons label sorts next rest)
   | there : Selects label sorts next rest → Selects label sorts next (.cons other payload continuation rest)
 
-variable {label : String} {sorts : List String} {next : ScopedControl depth}
+variable {label : String} {sorts : List String} {next : ScopedControl ρ depth}
 
-theorem selects_cons {other : String} {payload : List String} {first : ScopedControl depth}
-    {rest : ScopedControlBranches depth} :
+theorem selects_cons {other : String} {payload : List String} {first : ScopedControl ρ depth}
+    {rest : ScopedControlBranches ρ depth} :
     Selects label sorts next (.cons other payload first rest) ↔
       (label = other ∧ sorts = payload ∧ next = first) ∨ Selects label sorts next rest := by
   constructor
@@ -27,7 +27,7 @@ theorem selects_cons {other : String} {payload : List String} {first : ScopedCon
     · exact .here
     · exact .there tail
 
-theorem selects_append (left right : ScopedControlBranches depth) :
+theorem selects_append (left right : ScopedControlBranches ρ depth) :
     Selects label sorts next (left.append right) ↔
       Selects label sorts next left ∨ Selects label sorts next right := by
   cases left with
@@ -35,7 +35,7 @@ theorem selects_append (left right : ScopedControlBranches depth) :
   | cons _ _ _ rest =>
     rw [append, selects_cons, selects_cons, selects_append rest right, or_assoc]
 
-theorem selects_flatten (menus : List (ScopedControlBranches depth)) :
+theorem selects_flatten (menus : List (ScopedControlBranches ρ depth)) :
     Selects label sorts next (flatten menus) ↔ ∃ menu ∈ menus, Selects label sorts next menu := by
   induction menus with
   | nil =>
@@ -46,15 +46,15 @@ theorem selects_flatten (menus : List (ScopedControlBranches depth)) :
     change Selects label sorts next (menu.append (flatten menus)) ↔ _
     simp only [selects_append, ih, List.mem_cons, or_and_right, exists_or, exists_eq_left]
 
-theorem Selects.encode {label : String} {sorts : List String} {next : ScopedControl depth}
-    {rest : ScopedControlBranches depth} (selected : Selects label sorts next rest) :
+theorem Selects.encode {label : String} {sorts : List String} {next : ScopedControl ρ depth}
+    {rest : ScopedControlBranches ρ depth} (selected : Selects label sorts next rest) :
     Scoped.Branches.Selects label sorts next.encode rest.encode := by
   induction selected with
   | here => exact .here
   | there _ ih => exact .there ih
 
 theorem reflect_selection {label : String} {sorts : List String} :
-    ∀ (rest : ScopedControlBranches depth) {next : ScopedGlobalType depth},
+    ∀ (rest : ScopedControlBranches ρ depth) {next : GlobalOf ρ depth},
       Scoped.Branches.Selects label sorts next rest.encode →
         ∃ source, Selects label sorts source rest ∧ source.encode = next
   | .nil, _, selected => by cases selected
@@ -70,13 +70,13 @@ end ScopedControlBranches
 
 namespace ScopedControl
 
-local notation "CoreBranches" => Scoped.Branches (Scoped.Channel String) String String
+local notation "CoreBranches" => Scoped.Branches (Scoped.Channel ρ) String String
 
 mutual
   /-- Synchronous reduction of the resolved source in its binder context. -/
-  inductive Step (action : Action) : ScopedControl depth → ScopedControl depth → Prop where
+  inductive Step (action : (ActionOf ρ)) : ScopedControl ρ depth → ScopedControl ρ depth → Prop where
     | transfer : Step action (.transfer action next) next
-    | passTransfer {guard : Action} :
+    | passTransfer {guard : (ActionOf ρ)} :
         action.Disjoint guard.sender guard.receiver → Step action before after →
         Step action (.transfer guard before) (.transfer guard after)
     | chooseHead :
@@ -84,14 +84,14 @@ mutual
     | chooseTail :
         ScopedControlBranches.Selects action.label action.payloads next rest →
         Step action (.choice (Scoped.Global.channel action) label sorts first rest) next
-    | passChoice {guard : Scoped.Channel String} :
+    | passChoice {guard : Scoped.Channel ρ} :
         action.Disjoint guard.sender guard.receiver → Step action first nextFirst →
         BranchSteps action rest nextRest →
         Step action (.choice guard label sorts first rest) (.choice guard label sorts nextFirst nextRest)
     | unfold : Step action body.unfold after → Step action (.recursion body) after
 
-  inductive BranchSteps (action : Action) :
-      ScopedControlBranches depth → ScopedControlBranches depth → Prop where
+  inductive BranchSteps (action : (ActionOf ρ)) :
+      ScopedControlBranches ρ depth → ScopedControlBranches ρ depth → Prop where
     | nil : BranchSteps action .nil .nil
     | cons :
         Step action before after → BranchSteps action rest nextRest →
@@ -100,8 +100,8 @@ end
 
 /-- On the directed channel, exposing a branch preserves exactly its
 selectable messages, payloads and residual controls. -/
-theorem expose_step_iff {fuel : Nat} {source next : ScopedControl depth}
-    {action : Action} {menu : ScopedControlBranches depth}
+theorem expose_step_iff {fuel : Nat} {source next : ScopedControl ρ depth}
+    {action : (ActionOf ρ)} {menu : ScopedControlBranches ρ depth}
     (shown : source.expose fuel = some (Scoped.Global.channel action, menu)) :
     Step action source next ↔ menu.Selects action.label action.payloads next := by
   cases source with
@@ -145,8 +145,8 @@ termination_by fuel
 
 /-- A selection of the flattened directed choice comes from exactly the
 same action and continuation in one of the original resolved branches. -/
-theorem flatten_step_iff {fuel : Nat} {action : Action} {next : ScopedControl depth}
-    {sources : List (ScopedControl depth)} {menus : List (ScopedControlBranches depth)}
+theorem flatten_step_iff {fuel : Nat} {action : (ActionOf ρ)} {next : ScopedControl ρ depth}
+    {sources : List (ScopedControl ρ depth)} {menus : List (ScopedControlBranches ρ depth)}
     (exposed : sources.map (expose fuel) =
       menus.map (fun menu => some (Scoped.Global.channel action, menu))) :
     (ScopedControlBranches.flatten menus).Selects action.label action.payloads next ↔
@@ -164,7 +164,7 @@ theorem flatten_step_iff {fuel : Nat} {action : Action} {next : ScopedControl de
     obtain ⟨menu, present, shown⟩ := List.mem_map.mp found
     exact ⟨menu, present, (expose_step_iff shown.symm).mp step⟩
 
-theorem step_encode {action : Action} {before after : ScopedControl depth}
+theorem step_encode {action : (ActionOf ρ)} {before after : ScopedControl ρ depth}
     (step : Step action before after) : Scoped.Global.Step action before.encode after.encode := by
   refine Step.rec
     (motive_1 := fun before after _ => Scoped.Global.Step action before.encode after.encode)
@@ -187,8 +187,8 @@ theorem step_encode {action : Action} {before after : ScopedControl depth}
   · intro _ _ _ _ _ _ _ _ head rest
     exact .cons head rest
 
-private theorem reflect_head {action : Action} {next : ScopedGlobalType depth}
-    {rest : CoreBranches depth} (source : ScopedControl depth)
+private theorem reflect_head {action : (ActionOf ρ)} {next : GlobalOf ρ depth}
+    {rest : CoreBranches depth} (source : ScopedControl ρ depth)
     (encoded : source.encode = .branch (Scoped.Global.channel action) action.label action.payloads next rest) :
     ∃ result, Step action source result ∧ result.encode = next := by
   cases source with
@@ -207,10 +207,10 @@ private theorem reflect_head {action : Action} {next : ScopedGlobalType depth}
     obtain ⟨rfl, rfl, rfl, headShape, _⟩ := encoded
     exact ⟨first, .chooseHead, headShape⟩
 
-private theorem reflect_tail {action : Action} {next first : ScopedGlobalType depth}
+private theorem reflect_tail {action : (ActionOf ρ)} {next first : GlobalOf ρ depth}
     {label : String} {sorts : List String} {rest : CoreBranches depth}
     (selected : Scoped.Branches.Selects action.label action.payloads next rest)
-    (source : ScopedControl depth)
+    (source : ScopedControl ρ depth)
     (encoded : source.encode = .branch (Scoped.Global.channel action) label sorts first rest) :
     ∃ result, Step action source result ∧ result.encode = next := by
   cases source with
@@ -228,15 +228,15 @@ private theorem reflect_tail {action : Action} {next first : ScopedGlobalType de
     obtain ⟨result, found, same⟩ := arms.reflect_selection selected
     exact ⟨result, .chooseTail found, same⟩
 
-private theorem reflect_commute {action : Action} {guard : Scoped.Channel String}
-    {first nextFirst : ScopedGlobalType depth} {rest nextRest : CoreBranches depth}
+private theorem reflect_commute {action : (ActionOf ρ)} {guard : Scoped.Channel ρ}
+    {first nextFirst : GlobalOf ρ depth} {rest nextRest : CoreBranches depth}
     {label : String} {sorts : List String}
     (disjoint : action.Disjoint guard.sender guard.receiver)
-    (head : ∀ original : ScopedControl depth, original.encode = first →
+    (head : ∀ original : ScopedControl ρ depth, original.encode = first →
       ∃ result, Step action original result ∧ result.encode = nextFirst)
-    (tail : ∀ original : ScopedControlBranches depth, original.encode = rest →
+    (tail : ∀ original : ScopedControlBranches ρ depth, original.encode = rest →
       ∃ result, BranchSteps action original result ∧ result.encode = nextRest)
-    (source : ScopedControl depth)
+    (source : ScopedControl ρ depth)
     (encoded : source.encode = .branch guard label sorts first rest) :
     ∃ result, Step action source result ∧ result.encode = .branch guard label sorts nextFirst nextRest := by
   cases source with
@@ -260,15 +260,15 @@ private theorem reflect_commute {action : Action} {guard : Scoped.Channel String
     exact ⟨.choice original label sorts next rest', .passChoice disjoint stepped restStep,
       by simp only [ScopedControl.encode, nextShape, restShape]⟩
 
-private theorem reflect_step {action : Action} {before after : ScopedGlobalType depth}
+private theorem reflect_step {action : (ActionOf ρ)} {before after : GlobalOf ρ depth}
     (step : Scoped.Global.Step action before after)
-    (source : ScopedControl depth) (encoded : source.encode = before) :
+    (source : ScopedControl ρ depth) (encoded : source.encode = before) :
     ∃ result, Step action source result ∧ result.encode = after := by
   revert source
   refine Scoped.Global.Step.rec
-    (motive_1 := fun before after _ => ∀ source : ScopedControl depth, source.encode = before →
+    (motive_1 := fun before after _ => ∀ source : ScopedControl ρ depth, source.encode = before →
       ∃ result, Step action source result ∧ result.encode = after)
-    (motive_2 := fun before after _ => ∀ source : ScopedControlBranches depth, source.encode = before →
+    (motive_2 := fun before after _ => ∀ source : ScopedControlBranches ρ depth, source.encode = before →
       ∃ result, BranchSteps action source result ∧ result.encode = after)
     ?_ ?_ ?_ ?_ ?_ ?_ step
   · intro _ _
@@ -304,7 +304,7 @@ private theorem reflect_step {action : Action} {before after : ScopedGlobalType 
         by simp only [ScopedControlBranches.encode, nextShape, restShape]⟩
 
 /-- The scoped encoding preserves and reflects one synchronous step. -/
-theorem step_encode_iff {action : Action} {before : ScopedControl depth} {after : ScopedGlobalType depth} :
+theorem step_encode_iff {action : (ActionOf ρ)} {before : ScopedControl ρ depth} {after : GlobalOf ρ depth} :
     Scoped.Global.Step action before.encode after ↔
       ∃ result, Step action before result ∧ result.encode = after := by
   constructor
@@ -313,14 +313,14 @@ theorem step_encode_iff {action : Action} {before : ScopedControl depth} {after 
   · rintro ⟨result, step, rfl⟩
     exact step_encode step
 
-private theorem trace_encode {actions : List Action} {before after : ScopedControl depth}
+private theorem trace_encode {actions : List (ActionOf ρ)} {before after : ScopedControl ρ depth}
     (path : Run Step actions before after) : Run Scoped.Global.Step actions before.encode after.encode := by
   induction path with
   | empty => exact .empty
   | cons head _ ih => exact .cons (step_encode head) ih
 
-private theorem reflect_trace {actions : List Action} {before after : ScopedGlobalType depth}
-    (path : Run Scoped.Global.Step actions before after) (source : ScopedControl depth)
+private theorem reflect_trace {actions : List (ActionOf ρ)} {before after : GlobalOf ρ depth}
+    (path : Run Scoped.Global.Step actions before after) (source : ScopedControl ρ depth)
     (encoded : source.encode = before) :
     ∃ result, Run Step actions source result ∧ result.encode = after := by
   induction path generalizing source with
@@ -331,8 +331,8 @@ private theorem reflect_trace {actions : List Action} {before after : ScopedGlob
     exact ⟨result, .cons first rest, resultShape⟩
 
 /-- Encoding preserves and reflects finite runs in the same scope. -/
-theorem trace_encode_iff {actions : List Action} {before : ScopedControl depth}
-    {after : ScopedGlobalType depth} :
+theorem trace_encode_iff {actions : List (ActionOf ρ)} {before : ScopedControl ρ depth}
+    {after : GlobalOf ρ depth} :
     Run Scoped.Global.Step actions before.encode after ↔
       ∃ result, Run Step actions before result ∧ result.encode = after := by
   constructor

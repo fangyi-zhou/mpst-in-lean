@@ -5,23 +5,25 @@ namespace Mpst.Scribble.Surface
 
 open Scoped
 
+variable {ρ : Type}
+
 variable {d e : Nat}
 
 /-- One communication frontier. Recursive hypotheses can only be used
 after a transfer. Every fork records and checks its own chooser. -/
-inductive Frontier (R : Source 0 → ScopedGlobalType d → Prop) :
-    Source 0 → ScopedGlobalType d → Prop where
+inductive Frontier (R : SourceOf ρ 0 → GlobalOf ρ d → Prop) :
+    SourceOf ρ 0 → GlobalOf ρ d → Prop where
   | stop : Frontier R .end .end
-  | send (a : Action) : R s g → Frontier R (Surface.send a s) (Global.message a g)
+  | send (a : ActionOf ρ) : R s g → Frontier R (Surface.send a s) (Global.message a g)
   | expand : Frontier R body.unfold g → Frontier R (.mu body) g
-  | join {p : Channel String} {l k : String} {ps qs : List String} {x y : ScopedGlobalType d} {xs ys : Menu d} :
+  | join {p : Channel ρ} {l k : String} {ps qs : List String} {x y : GlobalOf ρ d} {xs ys : Menu ρ d} :
       Frontier R s (.branch p l ps x xs) → Frontier R r (.branch p k qs y ys) →
       Frontier R (choice p.sender s r) (.branch p l ps x (append xs (.cons k qs y ys)))
 
 namespace Frontier
 
-theorem map {R : Source 0 → ScopedGlobalType d → Prop} {T : Source 0 → ScopedGlobalType e → Prop}
-    {s g} (h : Frontier R s g) (σ : Fin d → ScopedGlobalType e)
+theorem map {R : SourceOf ρ 0 → GlobalOf ρ d → Prop} {T : SourceOf ρ 0 → GlobalOf ρ e → Prop}
+    {s g} (h : Frontier R s g) (σ : Fin d → GlobalOf ρ e)
     (f : ∀ s g, R s g → T s (g.substitute σ)) : Frontier T s (g.substitute σ) := by
   induction h with
   | stop => exact .stop
@@ -33,17 +35,17 @@ theorem map {R : Source 0 → ScopedGlobalType d → Prop} {T : Source 0 → Sco
 
 end Frontier
 
-abbrev Relation := Source 0 → ScopedGlobalType 0 → Prop
+abbrev Relation (ρ : Type) := SourceOf ρ 0 → GlobalOf ρ 0 → Prop
 
-def Presents (R : Relation) (s : Source 0) (g : ScopedGlobalType 0) : Prop :=
+def Presents (R : Relation ρ) (s : SourceOf ρ 0) (g : GlobalOf ρ 0) : Prop :=
   ∃ h, Term.Exposes g h ∧ Frontier R s h
 
-def Corresponds (s : Source 0) (g : ScopedGlobalType 0) : Prop :=
-  ∃ R : Relation, R s g ∧ ∀ u v, R u v → Presents R u v
+def Corresponds (s : SourceOf ρ 0) (g : GlobalOf ρ 0) : Prop :=
+  ∃ R : Relation ρ, R s g ∧ ∀ u v, R u v → Presents R u v
 
 namespace Corresponds
 
-variable {s t : Source 0} {g h : ScopedGlobalType 0} {R T : Relation}
+variable {s t : SourceOf ρ 0} {g h : GlobalOf ρ 0} {R T : Relation ρ}
 
 private theorem mono (present : Presents R s g) (f : ∀ u v, R u v → T u v) :
     Presents T s g := by
@@ -79,16 +81,16 @@ theorem expose {b} (rel : Corresponds s (.mu b)) : Corresponds s b.unfold := by
   cases exposed with
   | unfold e => exact intro ⟨_, e, front⟩
 
-private theorem liftStep {a : Action} (seen : Term.Exposes g h) (step : Global.Step a h target) :
+private theorem liftStep {a : ActionOf ρ} (seen : Term.Exposes g h) (step : Global.Step a h target) :
     Global.Step a g target := by
   induction seen with
   | unfold _ ih => exact .unfold (ih step)
   | _ => exact step
 
-variable {a : Action} {p : Channel String} {x y : ScopedGlobalType 0}
-  {l k : String} {ps qs : List String} {xs ys : Menu 0}
+variable {a : ActionOf ρ} {p : Channel ρ} {x y : GlobalOf ρ 0}
+  {l k : String} {ps qs : List String} {xs ys : Menu ρ 0}
 
-theorem forward {s t : Source 0} {g : ScopedGlobalType 0}
+theorem forward {s t : SourceOf ρ 0} {g : GlobalOf ρ 0}
     (related : Corresponds s g) (step : Step a s t) :
     ∃ target, Global.Step a g target ∧ Corresponds t target := by
   obtain ⟨h, seen, front⟩ := related.view
@@ -134,16 +136,16 @@ theorem forward {s t : Source 0} {g : ScopedGlobalType 0}
     cases front with
     | expand inner => exact ih _ inner
 
-private def Mirrors (a : Action) (before after : ScopedGlobalType 0) : Prop :=
+private def Mirrors (a : ActionOf ρ) (before after : GlobalOf ρ 0) : Prop :=
   ∀ {s}, Corresponds s before → ∃ t, Step a s t ∧ Corresponds t after
 
-private inductive AllMoves (a : Action) : Menu 0 → Menu 0 → Prop where
+private inductive AllMoves (a : ActionOf ρ) : Menu ρ 0 → Menu ρ 0 → Prop where
   | nil : AllMoves a .nil .nil
-  | cons {x y : ScopedGlobalType 0} {l : String} {ps : List String} {xs ys : Menu 0} :
+  | cons {x y : GlobalOf ρ 0} {l : String} {ps : List String} {xs ys : Menu ρ 0} :
       Mirrors a x y → AllMoves a xs ys →
       AllMoves a (.cons l ps x xs) (.cons l ps y ys)
 
-private theorem AllMoves.split {xs ys zs : Menu 0} (moved : AllMoves a (append xs ys) zs) :
+private theorem AllMoves.split {xs ys zs : Menu ρ 0} (moved : AllMoves a (append xs ys) zs) :
     ∃ us vs, zs = append us vs ∧ AllMoves a xs us ∧ AllMoves a ys vs := by
   cases xs with
   | nil => exact ⟨_, _, rfl, .nil, moved⟩
@@ -155,7 +157,7 @@ private theorem AllMoves.split {xs ys zs : Menu 0} (moved : AllMoves a (append x
       exact ⟨_, _, rfl, .cons first left, right⟩
 termination_by xs
 
-private theorem matchSelect {s : Source 0} {g : ScopedGlobalType 0} (related : Frontier Corresponds s g)
+private theorem matchSelect {s : SourceOf ρ 0} {g : GlobalOf ρ 0} (related : Frontier Corresponds s g)
     (shape : g = .branch (Global.channel a) l ps x xs)
     (selected : Branches.Selects a.label a.payloads y (.cons l ps x xs)) :
     ∃ t, Step a s t ∧ Corresponds t y := by
@@ -185,7 +187,7 @@ private theorem matchSelect {s : Source 0} {g : ScopedGlobalType 0} (related : F
       · obtain ⟨_, step, next⟩ := right rfl last
         exact ⟨_, .right rfl step, next⟩
 
-private theorem matchPass {s : Source 0} {g : ScopedGlobalType 0} (related : Frontier Corresponds s g)
+private theorem matchPass {s : SourceOf ρ 0} {g : GlobalOf ρ 0} (related : Frontier Corresponds s g)
     (shape : g = .branch p l ps x xs) (disjoint : a.Disjoint p.sender p.receiver)
     (first : Mirrors a x y) (tail : AllMoves a xs ys) :
     ∃ t, Step a s t ∧ Corresponds t (.branch p l ps y ys) := by
@@ -208,7 +210,7 @@ private theorem matchPass {s : Source 0} {g : ScopedGlobalType 0} (related : Fro
       obtain ⟨_, step', next'⟩ := right rfl head more
       exact ⟨_, .both disjoint.1 disjoint.2.2.1 step step', ofFront (.join next.head next'.head)⟩
 
-theorem backward {s : Source 0} {g target : ScopedGlobalType 0}
+theorem backward {s : SourceOf ρ 0} {g target : GlobalOf ρ 0}
     (related : Corresponds s g) (step : Global.Step a g target) :
     ∃ t, Step a s t ∧ Corresponds t target := by
   suffices Mirrors a g target from this related
@@ -228,7 +230,7 @@ theorem backward {s : Source 0} {g target : ScopedGlobalType 0}
 
 
 
-variable {s t : Source 0} {g target : ScopedGlobalType 0} {trace : List Action}
+variable {s t : SourceOf ρ 0} {g target : GlobalOf ρ 0} {trace : List (ActionOf ρ)}
 
 theorem run_forward (related : Corresponds s g) (run : Run Step trace s t) :
     ∃ target, Run Global.Step trace g target ∧ Corresponds t target := by
@@ -248,7 +250,7 @@ theorem run_backward (related : Corresponds s g) (run : Run Global.Step trace g 
     obtain ⟨_, rest, final⟩ := ih next
     exact ⟨_, .cons moved rest, final⟩
 
-theorem traces_iff (related : Corresponds s g) (actions : List Action) :
+theorem traces_iff (related : Corresponds s g) (actions : List (ActionOf ρ)) :
     (∃ t, Run Step actions s t) ↔ ∃ target, Run Global.Step actions g target := by
   constructor
   · rintro ⟨_, run⟩
@@ -263,24 +265,24 @@ end Corresponds
 
 /-- A finite proof tree for a graph traversal. A jump identifies the
 entire closed source state saved at that binder, including its chooser. -/
-inductive Models : {d : Nat} → (Fin d → Source 0) → Source 0 → ScopedGlobalType d → Prop where
-  | jump {d : Nat} {env : Fin d → Source 0} (i : Fin d) : Models env (env i) (.var i)
-  | stop {d : Nat} {env : Fin d → Source 0} : Models env .end .end
-  | bind {d : Nat} {env : Fin d → Source 0} {s body} :
-      {children : Source 0 → ScopedGlobalType (d+1) → Prop} →
+inductive Models : {d : Nat} → (Fin d → SourceOf ρ 0) → SourceOf ρ 0 → GlobalOf ρ d → Prop where
+  | jump {d : Nat} {env : Fin d → SourceOf ρ 0} (i : Fin d) : Models env (env i) (.var i)
+  | stop {d : Nat} {env : Fin d → SourceOf ρ 0} : Models env .end .end
+  | bind {d : Nat} {env : Fin d → SourceOf ρ 0} {s body} :
+      {children : SourceOf ρ 0 → GlobalOf ρ (d+1) → Prop} →
       Frontier children s body → (∀ u v, children u v → Models (Fin.cases s env) u v) →
       Models env s (.mu body)
 
 namespace Models
 
-private inductive Saved : Source 0 → ScopedGlobalType 0 → Prop where
+private inductive Saved : SourceOf ρ 0 → GlobalOf ρ 0 → Prop where
   | stop : Saved .end .end
-  | bind {d : Nat} {env : Fin d → Source 0} {s body} {σ : Fin d → ScopedGlobalType 0} :
+  | bind {d : Nat} {env : Fin d → SourceOf ρ 0} {s body} {σ : Fin d → GlobalOf ρ 0} :
       (∀ i, Saved (env i) (σ i)) → Frontier (Models (Fin.cases s env)) s body →
       Saved s (.mu (body.substitute (liftSubstitution σ)))
 
-private theorem close {env : Fin d → Source 0} {s g} (cert : Models env s g)
-    {σ : Fin d → ScopedGlobalType 0} (ok : ∀ i, Saved (env i) (σ i)) :
+private theorem close {env : Fin d → SourceOf ρ 0} {s g} (cert : Models env s g)
+    {σ : Fin d → GlobalOf ρ 0} (ok : ∀ i, Saved (env i) (σ i)) :
     Saved s (g.substitute σ) := by
   cases cert with
   | jump i => exact ok i
@@ -289,15 +291,15 @@ private theorem close {env : Fin d → Source 0} {s g} (cert : Models env s g)
     apply Saved.bind ok
     simpa using front.map Term.var (T := Models (Fin.cases s env)) (by simpa using ih)
 
-private theorem exposed {R : Source 0 → ScopedGlobalType d → Prop} {s g}
-    (front : Frontier R s g) (σ : Fin d → ScopedGlobalType 0) :
+private theorem exposed {R : SourceOf ρ 0 → GlobalOf ρ d → Prop} {s g}
+    (front : Frontier R s g) (σ : Fin d → GlobalOf ρ 0) :
     Term.Exposes (g.substitute σ) (g.substitute σ) := by
   induction front with
   | stop => exact .end
   | expand _ ih => exact ih
   | _ => exact .branch
 
-theorem sound {s g} (cert : Models Fin.elim0 s g) : Corresponds s g := by
+theorem sound {s : SourceOf ρ 0} {g} (cert : Models Fin.elim0 s g) : Corresponds s g := by
   refine ⟨Saved, by simpa using close cert (σ := Term.var) (fun i => Fin.elim0 i), ?_⟩
   intro u v pair
   cases pair with

@@ -5,29 +5,32 @@ namespace Mpst.Scribble.Surface
 
 open Scoped
 
+variable {ρ : Type}
+
 /-- The surface language has separate transfer and internal choice nodes.
 Use the generic scoped binder machinery, with unit edge names and no sorts
 on the structural edges. All message data lives on the transfer itself. -/
-inductive Node where
-  | send (action : Action)
-  | choice (chooser : String)
+inductive Node (ρ : Type) where
+  | send (action : ActionOf ρ)
+  | choice (chooser : ρ)
 
-abbrev Source := Term Node Unit Empty
+abbrev SourceOf (ρ : Type) := Term (Node ρ) Unit Empty
+abbrev Source := SourceOf String
 
 variable {d e : Nat}
 
-def send (a : Action) (next : Source d) : Source d :=
+def send (a : ActionOf ρ) (next : SourceOf ρ d) : SourceOf ρ d :=
   .branch (.send a) () [] next .nil
 
-def choice (p : String) (left right : Source d) : Source d :=
+def choice (p : ρ) (left right : SourceOf ρ d) : SourceOf ρ d :=
   .branch (.choice p) () [] left (.cons () [] right .nil)
 
 /-- A synchronous transfer commits a choice only when its sender is the
 chooser. A step independent of the chooser must be possible on both sides
 and preserves the choice. Recursion is transparent to visible actions. -/
-inductive Step (a : Action) : Source d → Source d → Prop where
+inductive Step (a : ActionOf ρ) : SourceOf ρ d → SourceOf ρ d → Prop where
   | transfer : Step a (send a next) next
-  | pass {b : Action} : a.Disjoint b.sender b.receiver → Step a s t →
+  | pass {b : ActionOf ρ} : a.Disjoint b.sender b.receiver → Step a s t →
       Step a (send b s) (send b t)
   | left : a.sender = p → Step a s t → Step a (choice p s r) t
   | right : a.sender = p → Step a r t → Step a (choice p s r) t
@@ -35,36 +38,36 @@ inductive Step (a : Action) : Source d → Source d → Prop where
       Step a (choice p s r) (choice p t u)
   | unfold : Step a body.unfold t → Step a (.mu body) t
 
-abbrev Menu := Branches (Channel String) String String
+abbrev Menu (ρ : Type) := Branches (Channel ρ) String String
 
-def append (xs ys : Menu d) : Menu d :=
+def append (xs ys : Menu ρ d) : Menu ρ d :=
   match xs with
   | .nil => ys
   | .cons l sorts t rest => .cons l sorts t (append rest ys)
 
 /-- Structural translation. Expanding a leading binder and joining two
 menus are separate rules. Neither rule inspects the transition relation. -/
-inductive Translates : {d : Nat} → Source d → ScopedGlobalType d → Prop where
+inductive Translates : {d : Nat} → SourceOf ρ d → GlobalOf ρ d → Prop where
   | stop {d : Nat} : Translates (d := d) .end .end
   | jump {d : Nat} (i : Fin d) : Translates (.var i) (.var i)
-  | send {d : Nat} {s : Source d} {g : ScopedGlobalType d} (a : Action) :
+  | send {d : Nat} {s : SourceOf ρ d} {g : GlobalOf ρ d} (a : ActionOf ρ) :
       Translates s g → Translates (Surface.send a s) (Global.message a g)
-  | loop {d : Nat} {s : Source (d+1)} {g : ScopedGlobalType (d+1)} :
+  | loop {d : Nat} {s : SourceOf ρ (d+1)} {g : GlobalOf ρ (d+1)} :
       Translates s g → Translates (.mu s) (.mu g)
-  | expand {d : Nat} {s : Source (d+1)} {g : ScopedGlobalType d} :
+  | expand {d : Nat} {s : SourceOf ρ (d+1)} {g : GlobalOf ρ d} :
       Translates s.unfold g → Translates (.mu s) g
-  | join {d : Nat} {p : Channel String} {s r : Source d} {x y : ScopedGlobalType d}
-      {l k : String} {ps qs : List String} {xs ys : Menu d} :
+  | join {d : Nat} {p : Channel ρ} {s r : SourceOf ρ d} {x y : GlobalOf ρ d}
+      {l k : String} {ps qs : List String} {xs ys : Menu ρ d} :
       Translates s (.branch p l ps x xs) → Translates r (.branch p k qs y ys) →
       Translates (choice p.sender s r) (.branch p l ps x (append xs (.cons k qs y ys)))
 
-private theorem rename_append (xs ys : Menu d) (f : Fin d → Fin e) :
+private theorem rename_append (xs ys : Menu ρ d) (f : Fin d → Fin e) :
     (append xs ys).rename f = append (xs.rename f) (ys.rename f) := by
   cases xs with
   | nil => rfl
   | cons _ _ _ rest => simp only [append, Branches.rename, rename_append rest]
 
-theorem substitute_append (xs ys : Menu d) (f : Fin d → ScopedGlobalType e) :
+theorem substitute_append (xs ys : Menu ρ d) (f : Fin d → GlobalOf ρ e) :
     (append xs ys).substitute f = append (xs.substitute f) (ys.substitute f) := by
   cases xs with
   | nil => rfl
@@ -72,7 +75,7 @@ theorem substitute_append (xs ys : Menu d) (f : Fin d → ScopedGlobalType e) :
 
 namespace Translates
 
-variable {s : Source d} {g : ScopedGlobalType d}
+variable {s : SourceOf ρ d} {g : GlobalOf ρ d}
 
 theorem rename (related : Translates s g) (f : Fin d → Fin e) :
     Translates (s.rename f) (g.rename f) := by
@@ -86,7 +89,7 @@ theorem rename (related : Translates s g) (f : Fin d → Fin e) :
     simp only [choice, Term.rename, Branches.rename, rename_append]
     exact .join (left f) (right f)
 
-theorem substitute (related : Translates s g) {f : Fin d → Source e} {h : Fin d → ScopedGlobalType e}
+theorem substitute (related : Translates s g) {f : Fin d → SourceOf ρ e} {h : Fin d → GlobalOf ρ e}
     (aligned : ∀ i, Translates (f i) (h i)) :
     Translates (s.substitute f) (g.substitute h) := by
   induction related generalizing e with
@@ -105,7 +108,7 @@ theorem substitute (related : Translates s g) {f : Fin d → Source e} {h : Fin 
     simp only [choice, Term.substitute, Branches.substitute, substitute_append]
     exact .join (left aligned) (right aligned)
 
-theorem unfold {body : Source (d+1)} {target : ScopedGlobalType (d+1)}
+theorem unfold {body : SourceOf ρ (d+1)} {target : GlobalOf ρ (d+1)}
     (related : Translates body target) : Translates body.unfold target.unfold := by
   apply related.substitute
   intro i
@@ -113,7 +116,7 @@ theorem unfold {body : Source (d+1)} {target : ScopedGlobalType (d+1)}
   · exact .loop related
   · exact .jump j
 
-theorem expose {body : ScopedGlobalType (d+1)} (related : Translates s (.mu body)) :
+theorem expose {body : GlobalOf ρ (d+1)} (related : Translates s (.mu body)) :
     Translates s body.unfold := by
   generalize eq : Term.mu body = target at related
   induction related with
@@ -123,10 +126,10 @@ theorem expose {body : ScopedGlobalType (d+1)} (related : Translates s (.mu body
 
 end Translates
 
-variable {a : Action} {p : Channel String} {x y : ScopedGlobalType d}
-  {l k : String} {ps qs : List String} {xs ys : Menu d}
+variable {a : ActionOf ρ} {p : Channel ρ} {x y : GlobalOf ρ d}
+  {l k : String} {ps qs : List String} {xs ys : Menu ρ d}
 
-theorem selects_append {xs : Menu d} {z : ScopedGlobalType d} :
+theorem selects_append {xs : Menu ρ d} {z : GlobalOf ρ d} :
     Branches.Selects l ps z (append xs ys) ↔
       Branches.Selects l ps z xs ∨ Branches.Selects l ps z ys := by
   cases xs with
@@ -162,7 +165,7 @@ theorem select_iff (same : a.sender = p.sender) :
     | here => exact .selectHead
     | there tail => exact .selectTail tail
 
-theorem pass_inv {z : ScopedGlobalType d} (other : a.sender ≠ p.sender)
+theorem pass_inv {z : GlobalOf ρ d} (other : a.sender ≠ p.sender)
     (step : Global.Step a (.branch p l ps x xs) z) :
     ∃ next rest, z = .branch p l ps next rest ∧ a.Disjoint p.sender p.receiver ∧
       Global.Step a x next ∧ Global.StepAlternatives a xs rest := by
@@ -170,7 +173,7 @@ theorem pass_inv {z : ScopedGlobalType d} (other : a.sender ≠ p.sender)
   | selectHead | selectTail => exact (other rfl).elim
   | commute disjoint first tail => exact ⟨_, _, rfl, disjoint, first, tail⟩
 
-theorem append_steps {xs : Menu d} {us vs : Menu d}
+theorem append_steps {xs : Menu ρ d} {us vs : Menu ρ d}
     (first : Global.StepAlternatives a xs us) (last : Global.StepAlternatives a ys vs) :
     Global.StepAlternatives a (append xs ys) (append us vs) := by
   cases first with
@@ -178,7 +181,7 @@ theorem append_steps {xs : Menu d} {us vs : Menu d}
   | cons head tail => exact .cons head (append_steps tail last)
 termination_by xs
 
-theorem Translates.forward {s t : Source d} {g : ScopedGlobalType d}
+theorem Translates.forward {s t : SourceOf ρ d} {g : GlobalOf ρ d}
     (related : Translates s g) (step : Step a s t) :
     ∃ target, Global.Step a g target ∧ Translates t target := by
   induction step generalizing g with
@@ -220,16 +223,16 @@ theorem Translates.forward {s t : Source d} {g : ScopedGlobalType d}
       obtain ⟨_, moved, rest⟩ := ih inner.unfold
       exact ⟨_, .unfold moved, rest⟩
 
-private def Reflects (a : Action) (before after : ScopedGlobalType d) : Prop :=
+private def Reflects (a : ActionOf ρ) (before after : GlobalOf ρ d) : Prop :=
   ∀ {s}, Translates s before → ∃ t, Step a s t ∧ Translates t after
 
-private inductive Across (a : Action) : Menu d → Menu d → Prop where
+private inductive Across (a : ActionOf ρ) : Menu ρ d → Menu ρ d → Prop where
   | nil : Across a .nil .nil
-  | cons {x y : ScopedGlobalType d} {l : String} {ps : List String} {xs ys : Menu d} :
+  | cons {x y : GlobalOf ρ d} {l : String} {ps : List String} {xs ys : Menu ρ d} :
       Reflects a x y → Across a xs ys →
       Across a (.cons l ps x xs) (.cons l ps y ys)
 
-private theorem Across.split {xs ys zs : Menu d} (moved : Across a (append xs ys) zs) :
+private theorem Across.split {xs ys zs : Menu ρ d} (moved : Across a (append xs ys) zs) :
     ∃ us vs, zs = append us vs ∧ Across a xs us ∧ Across a ys vs := by
   cases xs with
   | nil => exact ⟨_, _, rfl, .nil, moved⟩
@@ -241,7 +244,7 @@ private theorem Across.split {xs ys zs : Menu d} (moved : Across a (append xs ys
       exact ⟨_, _, rfl, .cons first left, right⟩
 termination_by xs
 
-private theorem reflect_select {s : Source d} {g : ScopedGlobalType d} (related : Translates s g)
+private theorem reflect_select {s : SourceOf ρ d} {g : GlobalOf ρ d} (related : Translates s g)
     (shape : g = .branch (Global.channel a) l ps x xs)
     (selected : Branches.Selects a.label a.payloads y (.cons l ps x xs)) :
     ∃ t, Step a s t ∧ Translates t y := by
@@ -271,7 +274,7 @@ private theorem reflect_select {s : Source d} {g : ScopedGlobalType d} (related 
       · obtain ⟨_, step, next⟩ := right rfl last
         exact ⟨_, .right rfl step, next⟩
 
-private theorem reflect_pass {s : Source d} {g : ScopedGlobalType d} (related : Translates s g)
+private theorem reflect_pass {s : SourceOf ρ d} {g : GlobalOf ρ d} (related : Translates s g)
     (shape : g = .branch p l ps x xs) (disjoint : a.Disjoint p.sender p.receiver)
     (first : Reflects a x y) (tail : Across a xs ys) :
     ∃ t, Step a s t ∧ Translates t (.branch p l ps y ys) := by
@@ -294,7 +297,7 @@ private theorem reflect_pass {s : Source d} {g : ScopedGlobalType d} (related : 
       obtain ⟨_, step', next'⟩ := right rfl head more
       exact ⟨_, .both disjoint.1 disjoint.2.2.1 step step', .join next next'⟩
 
-theorem Translates.backward {s : Source d} {g target : ScopedGlobalType d}
+theorem Translates.backward {s : SourceOf ρ d} {g target : GlobalOf ρ d}
     (related : Translates s g) (step : Global.Step a g target) :
     ∃ t, Step a s t ∧ Translates t target := by
   suffices Reflects a g target from this related
@@ -314,7 +317,7 @@ theorem Translates.backward {s : Source d} {g target : ScopedGlobalType d}
 
 namespace Translates
 
-variable {s t : Source d} {g target : ScopedGlobalType d} {trace : List Action}
+variable {s t : SourceOf ρ d} {g target : GlobalOf ρ d} {trace : List (ActionOf ρ)}
 
 theorem run_forward (related : Translates s g) (run : Run Step trace s t) :
     ∃ target, Run Global.Step trace g target ∧ Translates t target := by
@@ -334,7 +337,7 @@ theorem run_backward (related : Translates s g) (run : Run Global.Step trace g t
     obtain ⟨_, rest, final⟩ := ih next
     exact ⟨_, .cons moved rest, final⟩
 
-theorem traces_iff (related : Translates s g) (actions : List Action) :
+theorem traces_iff (related : Translates s g) (actions : List (ActionOf ρ)) :
     (∃ t, Run Step actions s t) ↔ ∃ target, Run Global.Step actions g target := by
   constructor
   · rintro ⟨_, run⟩

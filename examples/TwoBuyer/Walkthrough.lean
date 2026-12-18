@@ -2,7 +2,7 @@ import Mpst
 
 open Mpst Mpst.Scribble
 
-private def summarizeControl : ScopedControl depth → List String
+private def summarizeControl : ScopedControl String depth → List String
   | .transfer action next =>
       s!"{action.sender} → {action.receiver}: {action.label}({String.intercalate ", " action.payloads})" ::
         summarizeControl next

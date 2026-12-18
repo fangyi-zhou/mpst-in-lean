@@ -47,26 +47,28 @@ private def unicast (label : Identifier) (receivers : List Identifier) :
   | [receiver] => .ok receiver
   | _ => .error ⟨label.pos, "expected a single receiver when lowering to MPST"⟩
 
+variable {ρ : Type}
+
 /-- Inspect only leading binders. Each unfolding substitutes the original
 loop in its own continuations, leaving enclosing binders in scope. -/
-def ScopedControl.expose : Nat → ScopedControl depth →
-    Option (Scoped.Channel String × ScopedControlBranches depth)
+def ScopedControl.expose : Nat → ScopedControl ρ depth →
+    Option (Scoped.Channel ρ × ScopedControlBranches ρ depth)
   | _, .transfer action next =>
     some (⟨action.sender, action.receiver, action.distinct⟩, .cons action.label action.payloads next .nil)
   | _, .choice channel label sorts next rest => some (channel, .cons label sorts next rest)
   | fuel + 1, .recursion body => body.unfold.expose fuel
   | _, _ => none
 
-def ScopedControlBranches.append (left right : ScopedControlBranches depth) : ScopedControlBranches depth :=
+def ScopedControlBranches.append (left right : ScopedControlBranches ρ depth) : ScopedControlBranches ρ depth :=
   match left with
   | .nil => right
   | .cons label sorts next rest => .cons label sorts next (rest.append right)
 
-def ScopedControlBranches.flatten (menus : List (ScopedControlBranches depth)) : ScopedControlBranches depth :=
+def ScopedControlBranches.flatten (menus : List (ScopedControlBranches ρ depth)) : ScopedControlBranches ρ depth :=
   menus.foldr append .nil
 
 private def checkLabels (pos : Position) (seen : List String) :
-    ScopedControlBranches depth → Except Diagnostic (List String)
+    ScopedControlBranches ρ depth → Except Diagnostic (List String)
   | .nil => pure seen
   | .cons label _ _ rest => do
     ensureFresh seen ⟨label, pos⟩ "choice label"
@@ -79,49 +81,49 @@ structure BranchPosition where
 
 /- Resolve binders and sequencing before inspecting any choice heads. -/
 mutual
-  inductive Resolved : Nat → Type where
-    | stop {d : Nat} : Resolved d
-    | transfer {d : Nat} (action : Action) (next : Resolved d) : Resolved d
-    | choice {d : Nat} (chooser : Identifier) (arms : Arms d) : Resolved d
-    | recursion {d : Nat} (body : Resolved (d + 1)) : Resolved d
-    | jump {d : Nat} (index : Fin d) : Resolved d
+  inductive Resolved (ρ : Type) : Nat → Type where
+    | stop {d : Nat} : Resolved ρ d
+    | transfer {d : Nat} (action : ActionOf ρ) (next : Resolved ρ d) : Resolved ρ d
+    | choice {d : Nat} (chooser : ρ) (arms : Arms ρ d) : Resolved ρ d
+    | recursion {d : Nat} (body : Resolved ρ (d + 1)) : Resolved ρ d
+    | jump {d : Nat} (index : Fin d) : Resolved ρ d
 
-  inductive Arms : Nat → Type where
-    | last {d : Nat} (pos : BranchPosition) (branch : Resolved d) : Arms d
-    | cons {d : Nat} (pos : BranchPosition) (branch : Resolved d) (rest : Arms d) : Arms d
+  inductive Arms (ρ : Type) : Nat → Type where
+    | last {d : Nat} (pos : BranchPosition) (branch : Resolved ρ d) : Arms ρ d
+    | cons {d : Nat} (pos : BranchPosition) (branch : Resolved ρ d) (rest : Arms ρ d) : Arms ρ d
 end
 
 mutual
-  def Resolved.source : {d : Nat} → Resolved d → Surface.Source d
+  def Resolved.source : {d : Nat} → Resolved ρ d → Surface.SourceOf ρ d
     | _, .stop => .end
     | _, .jump index => .var index
     | _, .transfer action next => Surface.send action next.source
     | _, .recursion body => .mu body.source
-    | _, .choice chooser arms => arms.source chooser.text
+    | _, .choice chooser arms => arms.source chooser
 
   /-- A singleton is grouping. Larger choices associate to the right. -/
-  def Arms.source (chooser : String) : {d : Nat} → Arms d → Surface.Source d
+  def Arms.source (chooser : ρ) : {d : Nat} → Arms ρ d → Surface.SourceOf ρ d
     | _, .last _ branch => branch.source
     | _, .cons _ branch rest => Surface.choice chooser branch.source (rest.source chooser)
 end
 
-private def makeArms {d : Nat} (pos : BranchPosition) (first : Resolved d) :
-    List (BranchPosition × Resolved d) → Arms d
+private def makeArms {d : Nat} (pos : BranchPosition) (first : Resolved ρ d) :
+    List (BranchPosition × Resolved ρ d) → Arms ρ d
   | [] => .last pos first
   | (nextPos, next) :: rest => .cons pos first (makeArms nextPos next rest)
 
 open Surface (Translates)
 
-private theorem encode_append {d : Nat} (xs ys : ScopedControlBranches d) :
+private theorem encode_append {d : Nat} (xs ys : ScopedControlBranches ρ d) :
     (xs.append ys).encode = Surface.append xs.encode ys.encode := by
   cases xs with
   | nil => rfl
   | cons _ _ _ rest =>
     simp only [ScopedControlBranches.append, ScopedControlBranches.encode, Surface.append, encode_append rest]
 
-private theorem expose_translates {d fuel : Nat} {s : Surface.Source d} {c : ScopedControl d}
-    {p : Scoped.Channel String} {l : String} {sorts : List String}
-    {t : ScopedControl d} {rest : ScopedControlBranches d}
+private theorem expose_translates {d fuel : Nat} {s : Surface.SourceOf ρ d} {c : ScopedControl ρ d}
+    {p : Scoped.Channel ρ} {l : String} {sorts : List String}
+    {t : ScopedControl ρ d} {rest : ScopedControlBranches ρ d}
     (translated : Translates s c.encode) (seen : c.expose fuel = some (p, .cons l sorts t rest)) :
     Translates s (.branch p l sorts t.encode rest.encode) := by
   cases c with
@@ -140,25 +142,27 @@ private theorem expose_translates {d fuel : Nat} {s : Surface.Source d} {c : Sco
       exact translated.expose
 termination_by fuel
 
-private abbrev Checked {d : Nat} (s : Surface.Source d) :=
-  {c : ScopedControl d // Translates s c.encode}
+private abbrev Checked {d : Nat} (s : Surface.SourceOf ρ d) :=
+  {c : ScopedControl ρ d // Translates s c.encode}
 
-private structure Head {d : Nat} (chooser : String) (s : Surface.Source d) where
+private structure Head {d : Nat} (chooser : ρ) (s : Surface.SourceOf ρ d) where
   receiverPos : Position
-  channel : Scoped.Channel String
+  channel : Scoped.Channel ρ
   sender : channel.sender = chooser
   label : String
   sorts : List String
-  next : ScopedControl d
-  rest : ScopedControlBranches d
+  next : ScopedControl ρ d
+  rest : ScopedControlBranches ρ d
   translated : Translates s (.branch channel label sorts next.encode rest.encode)
 
 private inductive DirectError where
   | invalid (diagnostic : Diagnostic)
   | blocked (pos : Position)
 
-private def exposeBranch {d : Nat} {s : Surface.Source d} (fuel : Nat) (pos : BranchPosition)
-    (chooser : String) (seen : List String) (checked : Checked s) :
+variable [DecidableEq ρ] [ToString ρ]
+
+private def exposeBranch {d : Nat} {s : Surface.SourceOf ρ d} (fuel : Nat) (pos : BranchPosition)
+    (chooser : ρ) (seen : List String) (checked : Checked s) :
     Except DirectError (Head chooser s × List String) := do
   match h : checked.val.expose fuel with
   | some (channel, .cons label sorts next rest) =>
@@ -168,7 +172,7 @@ private def exposeBranch {d : Nat} {s : Surface.Source d} (fuel : Nat) (pos : Br
     else throw (.invalid ⟨pos.sender, s!"choice branch must start with a message from '{chooser}'"⟩)
   | _ => throw (.blocked pos.label)
 
-private def Head.join {d : Nat} {s t : Surface.Source d} {chooser : String}
+private def Head.join {d : Nat} {s t : Surface.SourceOf ρ d} {chooser : ρ}
     (left : Head chooser s) (right : Head chooser t) :
     Except DirectError (Head chooser (Surface.choice chooser s t)) := do
   if same : right.channel = left.channel then
@@ -184,7 +188,7 @@ private def Head.join {d : Nat} {s t : Surface.Source d} {chooser : String}
 
 mutual
   private def Resolved.compile (fuel : Nat) :
-      {d : Nat} → (s : Resolved d) → Except DirectError (Checked s.source)
+      {d : Nat} → (s : Resolved ρ d) → Except DirectError (Checked s.source)
     | _, .stop => .ok ⟨.stop, .stop⟩
     | _, .jump i => .ok ⟨.jump i, .jump i⟩
     | _, .transfer a next => do
@@ -194,11 +198,11 @@ mutual
       let inner ← body.compile fuel
       return ⟨.recursion inner.val, .loop inner.property⟩
     | _, .choice chooser arms => do
-      let head ← arms.compile fuel chooser.text []
+      let head ← arms.compile fuel chooser []
       return ⟨.choice head.channel head.label head.sorts head.next head.rest, head.translated⟩
 
-  private def Arms.compile (fuel : Nat) (chooser : String) (seen : List String) :
-      {d : Nat} → (arms : Arms d) → Except DirectError (Head chooser (arms.source chooser))
+  private def Arms.compile (fuel : Nat) (chooser : ρ) (seen : List String) :
+      {d : Nat} → (arms : Arms ρ d) → Except DirectError (Head chooser (arms.source chooser))
     | _, .last pos branch => do
       let (head, _) ← exposeBranch fuel pos chooser seen (← branch.compile fuel)
       return head
@@ -213,7 +217,7 @@ namespace Graph
 
 open Surface Scoped
 
-local instance : DecidableEq Action := by
+local instance : DecidableEq (ActionOf ρ) := by
   intro a b
   cases a; cases b
   simp only [Communication.mk.injEq]
@@ -221,17 +225,17 @@ local instance : DecidableEq Action := by
 
 deriving instance DecidableEq for Node
 
-private structure MenuHead {d : Nat} (env : Fin d → Source 0) (s : Source 0) where
-  channel : Channel String
+private structure MenuHead {d : Nat} (env : Fin d → SourceOf ρ 0) (s : SourceOf ρ 0) where
+  channel : Channel ρ
   label : String
   sorts : List String
-  next : ScopedControl d
-  rest : ScopedControlBranches d
+  next : ScopedControl ρ d
+  rest : ScopedControlBranches ρ d
   proof : Frontier (Models env) s (.branch channel label sorts next.encode rest.encode)
 
-variable {d : Nat} {env : Fin d → Source 0} {s t : Source 0}
+variable {d : Nat} {env : Fin d → SourceOf ρ 0} {s t : SourceOf ρ 0}
 
-private def join (pos : Position) (p : String) (x : MenuHead env s) (y : MenuHead env t) :
+private def join (pos : Position) (p : ρ) (x : MenuHead env s) (y : MenuHead env t) :
     Except Diagnostic (MenuHead env (choice p s t)) := do
   if sender : x.channel.sender = p ∧ y.channel.sender = p then
     if same : y.channel = x.channel then
@@ -246,14 +250,14 @@ private def join (pos : Position) (p : String) (x : MenuHead env s) (y : MenuHea
     else throw ⟨pos, "choice branches must start with the same receiver"⟩
   else throw ⟨pos, s!"choice branch must start with a message from '{p}'"⟩
 
-private abbrev Result (env : Fin d → Source 0) (s : Source 0) :=
-  {c : ScopedControl d // Models env s c.encode}
+private abbrev Result (env : Fin d → SourceOf ρ 0) (s : SourceOf ρ 0) :=
+  {c : ScopedControl ρ d // Models env s c.encode}
 
 /-- Follow structural edges without allocating a binder. Only a transfer
 can call the continuation compiler, so every generated back edge is guarded. -/
-private def expose (pos : Position) (env : Fin d → Source 0)
-    (visit : (s : Source 0) → Except Diagnostic (Result env s)) :
-    Nat → (s : Source 0) → Except Diagnostic (MenuHead env s)
+private def expose (pos : Position) (env : Fin d → SourceOf ρ 0)
+    (visit : (s : SourceOf ρ 0) → Except Diagnostic (Result env s)) :
+    Nat → (s : SourceOf ρ 0) → Except Diagnostic (MenuHead env s)
   | 0, _ => .error ⟨pos, "unguarded cycle while exposing a choice"⟩
   | n+1, .mu body => do
     let h ← expose pos env visit n body.unfold
@@ -265,8 +269,8 @@ private def expose (pos : Position) (env : Fin d → Source 0)
     join pos p (← expose pos env visit n left) (← expose pos env visit n right)
   | _+1, _ => .error ⟨pos, "each choice branch must start with a message after unfolding"⟩
 
-private def lookup (s : Source 0) :
-    {d : Nat} → (env : Fin d → Source 0) → Option {i // env i = s}
+private def lookup (s : SourceOf ρ 0) :
+    {d : Nat} → (env : Fin d → SourceOf ρ 0) → Option {i // env i = s}
   | 0, _ => none
   | _+1, env =>
     if h : env 0 = s then some ⟨0, h⟩
@@ -275,7 +279,7 @@ private def lookup (s : Source 0) :
 /-- Closed residuals are graph vertices. The path to the current vertex
 is exactly the de Bruijn context of the generated type. -/
 private def visit (pos : Position) (bound : Nat) :
-    Nat → {d : Nat} → (env : Fin d → Source 0) → (s : Source 0) →
+    Nat → {d : Nat} → (env : Fin d → SourceOf ρ 0) → (s : SourceOf ρ 0) →
       Except Diagnostic (Result env s)
   | _, _, _, .end => .ok ⟨.stop, .stop⟩
   | 0, _, _, _ => .error ⟨pos, "recursive choice traversal exceeded the source size"⟩
@@ -289,25 +293,25 @@ private def visit (pos : Position) (bound : Nat) :
 
 /-- A singleton choice is erased by Arms.source. Check its annotation
 before erasure too, including when a jump exposes another choice. -/
-private def owner : {d : Nat} → (Fin d → Option String) → Resolved d → Option String
+private def owner : {d : Nat} → (Fin d → Option ρ) → Resolved ρ d → Option ρ
   | _, _, .stop => none
   | _, _, .transfer a _ => some a.sender
-  | _, _, .choice p _ => some p.text
+  | _, _, .choice p _ => some p
   | _, env, .jump i => env i
   | _, env, .recursion b => owner (Fin.cases none env) b
 
 mutual
-  private def validate : {d : Nat} → (Fin d → Option String) → Resolved d → Except Diagnostic Unit
+  private def validate : {d : Nat} → (Fin d → Option ρ) → Resolved ρ d → Except Diagnostic Unit
     | _, _, .stop | _, _, .jump _ => pure ()
     | _, env, .transfer _ next => validate env next
     | _, env, .recursion b => validate (Fin.cases (owner env (.recursion b)) env) b
     | _, env, .choice p arms => validateArms env p arms
 
-  private def validateArms : {d : Nat} → (Fin d → Option String) → Identifier → Arms d →
+  private def validateArms : {d : Nat} → (Fin d → Option ρ) → ρ → Arms ρ d →
       Except Diagnostic Unit
     | _, env, p, .last pos b => do
-      unless owner env b == some p.text do
-        throw ⟨pos.sender, s!"choice branch must start with a message from '{p.text}'"⟩
+      unless owner env b == some p do
+        throw ⟨pos.sender, s!"choice branch must start with a message from '{p}'"⟩
       validate env b
     | _, env, p, .cons _ b rest => do
       validate env b
@@ -317,8 +321,8 @@ end
 end Graph
 
 private def resolveBlock (roles : List String) (protocolPos : Position) :
-    Nat → {depth : Nat} → Scope depth → Option (Resolved depth) → List Interaction →
-      Except Diagnostic (Resolved depth)
+    Nat → {depth : Nat} → Scope depth → Option (Resolved String depth) → List Interaction →
+      Except Diagnostic (Resolved String depth)
   | _, _, _, after, [] => .ok (after.getD .stop)
   | 0, _, _, _, _ :: _ => .error ⟨protocolPos, "desugaring ran out of input budget"⟩
   | fuel + 1, _, scope, after, interaction :: rest => do
@@ -347,7 +351,7 @@ private def resolveBlock (roles : List String) (protocolPos : Position) :
           return (pos, ← resolveBlock roles protocolPos fuel scope suffix branch)
         let (pos, first) :: others := arms
           | throw ⟨chooser.pos, "expected at least one choice branch"⟩
-        return .choice chooser (makeArms pos first others)
+        return .choice chooser.text (makeArms pos first others)
     | .recursion binder body =>
         if !rest.isEmpty || after.isSome then
           throw ⟨binder.pos, "recursion with a following continuation is not supported"⟩
@@ -381,7 +385,7 @@ end
 
 /-- Resolve role and recursion names and attach the shared sequence suffix
 to each branch that falls through. A jump ends its own block. -/
-def resolveProtocol (protocol : Protocol) : Except Diagnostic (Resolved 0) := do
+def resolveProtocol (protocol : Protocol) : Except Diagnostic (Resolved String 0) := do
   checkDistinct protocol.roles "role"
   let roles := protocol.roles.map (·.text)
   -- The size includes every interaction nested in a block or branch.
@@ -390,12 +394,14 @@ def resolveProtocol (protocol : Protocol) : Except Diagnostic (Resolved 0) := do
 
 /-- The direct translation keeps the original binder layout. Graph
 reification may instead place a loop at a different communication. -/
-def Translation (s : Surface.Source 0) (g : ScopedGlobalType 0) : Prop :=
+def Translation (s : Surface.SourceOf ρ 0) (g : GlobalOf ρ 0) : Prop :=
   Translates s g ∨ Surface.Corresponds s g
 
+section
+omit [DecidableEq ρ] [ToString ρ]
 namespace Translation
 
-variable {s t : Surface.Source 0} {g target : ScopedGlobalType 0} {a : Action}
+variable {s t : Surface.SourceOf ρ 0} {g target : GlobalOf ρ 0} {a : ActionOf ρ}
 
 theorem forward (rel : Translation s g) (step : Surface.Step a s t) :
     ∃ next, Scoped.Global.Step a g next ∧ Translation t next := by
@@ -413,14 +419,15 @@ theorem backward (rel : Translation s g) (step : Scoped.Global.Step a g target) 
   · obtain ⟨_, moved, next⟩ := graph.backward step
     exact ⟨_, moved, .inr next⟩
 
-theorem traces_iff (rel : Translation s g) (actions : List Action) :
+theorem traces_iff (rel : Translation s g) (actions : List (ActionOf ρ)) :
     (∃ t, Run Surface.Step actions s t) ↔ ∃ target, Run Scoped.Global.Step actions g target :=
   rel.elim (·.traces_iff actions) (·.traces_iff actions)
 
 end Translation
+end
 
-private def normalize (size : Nat) (r : Resolved 0) :
-    Except Diagnostic {c : ScopedControl 0 // Translation r.source c.encode} := do
+private def normalize (size : Nat) (r : Resolved ρ 0) :
+    Except Diagnostic {c : ScopedControl ρ 0 // Translation r.source c.encode} := do
   match r.compile size with
   | .ok c => return ⟨c.val, .inl c.property⟩
   | .error (.invalid err) => throw err
@@ -430,12 +437,12 @@ private def normalize (size : Nat) (r : Resolved 0) :
     return ⟨c.val, .inr c.property.sound⟩
 
 /-- Normalise directed choices only after resolving the source program. -/
-def normalizeProtocol (protocol : Protocol) : Except Diagnostic (ScopedControl 0) := do
+def normalizeProtocol (protocol : Protocol) : Except Diagnostic (ScopedControl String 0) := do
   let resolved ← resolveProtocol protocol
   let checked ← normalize (blockCount protocol.body) resolved
   return checked.val
 
-theorem normalizeProtocol_translates {protocol : Protocol} {control : ScopedControl 0}
+theorem normalizeProtocol_translates {protocol : Protocol} {control : ScopedControl String 0}
     (success : normalizeProtocol protocol = .ok control) :
     ∃ resolved, resolveProtocol protocol = .ok resolved ∧ Translation resolved.source control.encode := by
   unfold normalizeProtocol at success
