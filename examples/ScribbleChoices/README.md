@@ -46,8 +46,10 @@ rec X {
 ```
 
 Write `P = μX. m.(X + fin.end)`. The initial `m` guards the jump. The
-source can perform `m, m, fin`. Resolving this protocol succeeds even though
-our current normaliser cannot expose the jump while compiling the body of X.
+source can perform `m, m, fin`. After the initial transfer the decision
+state is `P + fin.end`. Following the jump exposes `m` with that same
+decision as its continuation. The resulting type, omitting a vacuous outer
+binder, is `m.μY.{m.Y, fin.end}`.
 
 There is a syntactic gap in applying the printed rules of *Featherweight
 Scribble* here. Under the top-level unfolding described in §4.1, the body
@@ -61,11 +63,61 @@ printed translation. Trace preservation on its domain is a separate question.
 
 [Featherweight Scribble, §§4.1–4.2](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf)
 
+## From guarded jumps to machines
+
+Run these commands from the repository root for [all three examples](ChoiceRec.scr).
+
+```sh
+lake exe mpst lower examples/ScribbleChoices/ChoiceRec.scr
+lake exe mpst project examples/ScribbleChoices/ChoiceRec.scr
+lake exe mpst cfsm examples/ScribbleChoices/ChoiceRec.scr
+lake env lean examples/ScribbleChoices/OutputCompatibility.lean
+```
+
+The direct compiler keeps the binder layout when possible, as in `Test`.
+When a head is blocked, the graph traversal uses closed source residuals as
+vertices. It unfolds binders and combines alternatives until it reaches a
+transfer on each path. Each fork checks its declared sender, one common
+receiver and disjoint labels. Singleton annotations are checked separately.
+A repeated vertex on the current path becomes a de Bruijn variable.
+The traversal can duplicate a vertex reached along separate paths.
+
+For `Test3`, write A for the outer decision, B for the inner loop and D for
+the decision after `end`. Every edge goes from X to Y. A dash means the
+label is unavailable.
+
+| State | m1 | m2 | end |
+| --- | --- | --- | --- |
+| A | A | B | — |
+| B | — | — | D |
+| D | A | B | D |
+
+In D the two jumps expose A and B, so all three labels are available.
+The sender chooses and the receiver offers the dual menu. The tests check
+all six edges in both machines for both projection modes.
+
 ## What Lean proves
 
-For each successful `lowerProtocol`, `lowerProtocol_translates` relates the
-resolved source to the generated global type. `Translates.forward` and
-`Translates.backward` match every synchronous step and preserve that relation.
-Consequently `lowerProtocol_surface_trace_iff` gives equality of finite traces.
-The result is conditional on successful lowering. Completeness of normalisation
-and correspondence for the paper's separate send and receive events remain open.
+For each successful `lowerProtocol`, `lowerProtocol_translates` gives a
+`Translation` witness. Its `forward` and `backward` theorems match each
+synchronous step and relate the resulting states. The direct case uses
+`Surface.Translates`. The [graph case](../../Mpst/Scribble/Graph.lean) uses
+`Models.sound` to close the back edges. A finite `Frontier` permits a recursive
+hypothesis only after a transfer. Consequently a cycle of structural steps
+alone cannot certify a communication.
+
+The observable events are communications. The semantics has no separate
+decision event. Factoring `m.x + m.y` into `m.(x + y)` would change the
+available actions after `m` when x and y are distinct actions by the chooser.
+The compiler rejects the duplicate label.
+
+[Output compatibility](OutputCompatibility.lean) applies
+[`typeSafe_of_projectFull`](../../Mpst/Process/SyncProjection.lean) to
+indexed roles. After any synchronous run, a receiver ready on the channel
+accepts every output offered there. The concrete example numbers C and S
+manually and uses `native_decide` to check projection succeeds for each.
+The general theorem is independent of that computation. This example does
+not verify the API's string-to-index conversion.
+
+The traversal uses source-size bounds. Completeness of those bounds and
+correspondence for separate send and receive events remain open.

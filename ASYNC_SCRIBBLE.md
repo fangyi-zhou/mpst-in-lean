@@ -5,7 +5,7 @@ exactly the finite send and receive traces of its generated global type.
 Construct a step correspondence that relates residual states after every event,
 including traces that end with outstanding messages.
 
-Start at commit `fc10cc4`. Tasks 346–353 in [TODO.md](TODO.md) track the work.
+Tasks 346–353 in [TODO.md](TODO.md) track the work.
 This is a proposed proof strategy. The current checked result is synchronous.
 
 ## Public contract
@@ -27,11 +27,16 @@ Keep the source semantics independent of lowering, normalisation, projection
 and target transitions. Reuse the event vocabulary. Match direction, sender,
 receiver, label and payload sorts exactly. Resolve once at the start.
 Use [lowerProtocol_translates](Mpst/Scribble/Lower.lean) to obtain the
-structural witness from successful lowering.
+translation witness from successful lowering. It now has two cases.
+The direct path provides `Surface.Translates`. For the graph path, extend the
+residual relation to include `Surface.Corresponds` at initial states. Use
+`Corresponds.view` to expose a finite `Frontier` and appeal to the relation
+again behind transfers. Account for target unfolding independently of source
+unfolding. The synchronous bisimulation alone cannot justify this step.
 
 The reference target is [Scoped.Async.Step](Mpst/Scoped/Async.lean).
 The scope is the existing directed unicast fragment. Normalisation completeness,
-accepting new syntax such as the bare jump in `ChoiceRec.Test2`, nested protocol
+nested protocol
 declarations, payload subsorting, infinite traces and fairness are separate
 questions. A later CFSM corollary would need a verified transport from string
 role names to `Fin n` and the projection and compilation hypotheses in
@@ -100,7 +105,7 @@ related continuation. The other entries are inert. Preserve the selected
 position even when the continuation advances.
 
 Prove closure under related substitutions and unfolding. Prove the initial
-bridge for every `Surface.Translates s g` by induction on that witness.
+bridge for every `Surface.Translates s g` by induction on that witness. Prove the graph case above as well, using `ChoiceRec.Test2` and `Test3` as regression cases.
 The join case needs initialisation to distribute over menu concatenation.
 For expansion use the unfolding laws from 348. This bridge lets the existing
 executable proof supply all initial hypotheses.

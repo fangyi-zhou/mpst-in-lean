@@ -211,6 +211,50 @@ private def lowerDirectedChoices : IO Unit := do
     | throw (IO.userError "expected an initial m followed by the recursive m/fin menu")
   check (again.val == 0) "repeating m must return to the decision, not the initial transfer"
 
+private def checkChoiceRec : IO Unit := do
+  let source := include_str "examples/ScribbleChoices/ChoiceRec.scr"
+  for mode in [ProjectionMode.plain, .full] do
+    let .ok [first, second, third] := compileSource source mode
+      | throw (IO.userError s!"ChoiceRec failed {mode} compilation")
+    check (first.machines.length == 3) "Test lost a role"
+    let some client := second.machine? "C" | throw (IO.userError "missing Test2 client")
+    let some initial := client.transitions.find? (·.source == client.machine.start.val)
+      | throw (IO.userError "missing initial m")
+    let loop := initial.target
+    check (initial.label == "m" && initial.source != loop &&
+      client.transitions.length == 3 &&
+      client.transitions.contains ⟨loop, loop, .send, "S", "m", []⟩ &&
+      client.transitions.any (fun e => e.source == loop && e.label == "fin" &&
+        !client.transitions.any (·.source == e.target))) "wrong Test2 loop or exit"
+    let some x := third.machine? "X" | throw (IO.userError "missing Test3 sender")
+    let some y := third.machine? "Y" | throw (IO.userError "missing Test3 receiver")
+    let start := x.machine.start.val
+    let some edge := x.transitions.find? (·.label == "m2")
+      | throw (IO.userError "missing m2")
+    let some back := x.transitions.find? (·.label == "end")
+      | throw (IO.userError "missing end")
+    let inner := edge.target
+    let decision := back.target
+    let expected := [(start, "m1", start), (start, "m2", inner), (inner, "end", decision),
+      (decision, "m1", start), (decision, "m2", inner), (decision, "end", decision)]
+    check (x.machine.size == 3 && y.machine.size == 3 &&
+        x.transitions.length == 6 && y.transitions.length == 6 &&
+        expected.all fun (i, l, j) =>
+          x.transitions.contains ⟨i, j, .send, "Y", l, []⟩ &&
+          y.transitions.contains ⟨i, j, .receive, "X", l, []⟩) "wrong Test3 menu or back edge"
+  expectLowerError "rec X { m() from A to B;
+    choice at A { continue X; } or { m() from A to B; n() from A to B; }
+  }" "duplicate choice label"
+  expectLowerError "rec X { m() from A to B;
+    choice at A { continue X; } or { n() from A to C; }
+  }" "same receiver"
+  expectLowerError "rec X { m() from B to A;
+    choice at A { continue X; } or { n() from A to B; }
+  }" "message from"
+  expectLowerError "rec X { m() from A to B;
+    choice at A { choice at B { continue X; } } or { n() from A to B; }
+  }" "message from"
+
 private def lowerBinders : IO Unit := do
   let type ← lowerOne "
     protocol P(role A, role B) {
@@ -616,6 +660,7 @@ def main : IO Unit := do
   parseDocument
   lowerSuffix
   lowerDirectedChoices
+  checkChoiceRec
   lowerBinders
   projectChoices
   projectRecursion

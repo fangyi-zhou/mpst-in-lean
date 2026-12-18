@@ -11,6 +11,7 @@
   [Grammar](Mpst/Scribble/Grammar.lean) ·
   [Directed choice flattening and head unfolding (§4.1)](Mpst/Scribble/Lower.lean) ·
   [Synchronous source semantics and bisimulation](Mpst/Scribble/Surface.lean) ·
+  [Guarded graph certificates and synchronous correspondence beyond the immediate-message clause](Mpst/Scribble/Graph.lean) ·
   [Normalised control and core correspondence](Mpst/Scribble/ScopedDesugaring.lean) ·
   [Guarded jump and the translation domain in Definitions 4.4 and 4.7](examples/ScribbleChoices/README.md)
 - Pierre-Malo Deniélou and Nobuko Yoshida. **Multiparty Compatibility in Communicating
