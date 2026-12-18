@@ -79,10 +79,7 @@ theorem lift_erased_execution
       (∀ i {role source head}, (typed.states i).endpoint role = some source → observe source head →
         (head.alternatives.map Alternative.label).Nodup) := by
   classical
-  have observes (source : Endpoint) (holds : valid source) :
-      ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
+  have observes := progress_of_distinct_labels progress
   let Cut (i : Nat) :=
     { cut : TypedCut (subsort := subsort) (observe := observe) (erased.states i) //
       ∀ {role source}, cut.context.endpoint role = some source → valid source }

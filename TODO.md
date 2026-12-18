@@ -410,8 +410,8 @@
 
 336. Remove intermediate head-only and pending-only association proofs and unused cancellation wrappers superseded by general send completeness.
 
-## To do
+337. Pass bounded cancellations directly to send lifting, factor out shared endpoint progress and simplify equality-payload inversion. Check that parser simplification lemmas are necessary.
 
-337. Simplify duplicated proof arguments and remove redundant parser lemmas.
+## To do
 
 338. Check bibliography code references against their Lean declarations and examples.

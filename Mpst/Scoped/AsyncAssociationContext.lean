@@ -80,6 +80,15 @@ section
 
 variable {subsort observe}
 
+/-- Forget label uniqueness when only observation and closure are needed. -/
+theorem progress_of_distinct_labels {valid : Endpoint → Prop}
+    (progress : ∀ source, valid source → ∃ head, observe source head ∧
+      (head.alternatives.map Local.Alternative.label).Nodup ∧ ∀ alt ∈ head.alternatives, valid alt.next)
+    (source : Endpoint) (holds : valid source) :
+    ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
+  obtain ⟨head, seen, _, children⟩ := progress source holds
+  exact ⟨head, seen, children⟩
+
 theorem ContextStep.valid_endpoints
     (functional : observe.Functional) {valid : Endpoint → Prop}
     (progress : ∀ source, valid source → ∃ head, observe source head ∧

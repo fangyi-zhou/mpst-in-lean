@@ -283,10 +283,7 @@ theorem StructurallyAssociated.complete
       | mk direction channel message =>
         cases direction
         · rfl
-    have observes (source : Endpoint) (holds : valid source) :
-        ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-      obtain ⟨head, seen, _, children⟩ := progress source holds
-      exact ⟨head, seen, children⟩
+    have observes := progress_of_distinct_labels progress
     obtain ⟨after, step, structuralAfter, associatedAfter⟩ :=
       structural.send_complete reflexive transitive functional observes initial associated
         (same.symm ▸ moved) distinct balanced fifo

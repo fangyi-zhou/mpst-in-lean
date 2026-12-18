@@ -31,22 +31,16 @@ omit [DecidableEq Label] in
 
 private theorem eq_of_event_subtype {actual projected : Scoped.Async.FifoEvent n Label SortName}
     (compared : EventSubtype Eq actual projected) : actual = projected := by
-  obtain ⟨direction, channel, label, payload⟩ := compared
-  cases side : actual.direction with
-  | send =>
-    have sorts : actual.message.2 = projected.message.2 := ListRelated.eq_iff.mp (by simpa only [side] using payload)
-    cases actual
-    cases projected
-    cases direction
-    cases channel
-    exact congrArg (Cfsm.Event.mk _ _) (Prod.ext label sorts)
-  | receive =>
-    have sorts : projected.message.2 = actual.message.2 := ListRelated.eq_iff.mp (by simpa only [side] using payload)
-    cases actual
-    cases projected
-    cases direction
-    cases channel
-    exact congrArg (Cfsm.Event.mk _ _) (Prod.ext label sorts.symm)
+  rcases actual with ⟨direction, channel, label, sorts⟩
+  rcases projected with ⟨other, peer, tag, declared⟩
+  obtain ⟨rfl, rfl, rfl, payload⟩ := compared
+  cases direction <;> simp only [PayloadSubsort, ListRelated.eq_iff] at payload <;> cases payload <;> rfl
+
+theorem TopDownTyped.valid_endpoint {valid : LocalType → Prop}
+    {network : Network} {types : Types} {global : Runtime}
+    (typed : TopDownTyped valid network types global) {role : Fin n} {source : LocalType}
+    (present : (TypingContext.ofConfiguration types).endpoint role = some source) : valid source :=
+  Option.some.inj present ▸ typed.endpoints role
 
 /-- A concrete process step preserves top-down typing and is matched by
 the global step carrying exactly its erased event. -/
@@ -61,17 +55,11 @@ theorem TopDownTyped.subject_reduction {valid : LocalType → Prop}
       GlobalFifoStep Eq event.erase global target ∧ TopDownTyped valid after residual target := by
   obtain ⟨residual, typeStep, implements⟩ := Configuration.step_preservation moved typed.implements
   let contextStep := contextStep_ofConfiguration_iff.mpr typeStep
-  have endpointValid {role : Fin n} {source : LocalType}
-      (present : (TypingContext.ofConfiguration types).endpoint role = some source) : valid source :=
-    Option.some.inj present ▸ typed.endpoints role
   obtain ⟨fifos, projection⟩ := typed.queues
   obtain ⟨globalEvent, target, matched, compared, associated⟩ := typed.associated.complete
     (fun _ => rfl) (fun first second => first.trans second) Scoped.Local.observes_functional progress
-    endpointValid contextStep typed.distinct typed.balanced projection
-  have observes (source : LocalType) (holds : valid source) :
-      ∃ head, Scoped.Local.observes source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
+    typed.valid_endpoint contextStep typed.distinct typed.balanced projection
+  have observes := progress_of_distinct_labels progress
   have exactEvent := eq_of_event_subtype compared
   have globalStep : GlobalFifoStep Eq event.erase global target := by
     rw [exactEvent]
@@ -80,7 +68,7 @@ theorem TopDownTyped.subject_reduction {valid : LocalType → Prop}
   refine ⟨residual, target, typeStep, globalStep, implements, associated, ?_,
     matched.preserves_distinctLabels typed.distinct, BalancedWith.step typed.balanced matched, ⟨_, afterQueues⟩⟩
   intro role
-  exact contextStep.valid_endpoints Scoped.Local.observes_functional observes endpointValid
+  exact contextStep.valid_endpoints Scoped.Local.observes_functional observes typed.valid_endpoint
     (TypingContext.ofConfiguration_endpoint residual role)
 
 /-- If the associated global state can step, the process network has a
@@ -95,16 +83,10 @@ theorem TopDownTyped.session_fidelity {valid : LocalType → Prop}
     ∃ event : ProcEvent, ∃ after residual target,
       Configuration.step event network after ∧ GlobalFifoStep Eq event.erase global target ∧
         TopDownTyped valid after residual target := by
-  have observes (source : LocalType) (holds : valid source) :
-      ∃ head, Scoped.Local.observes source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
-  have endpointValid {role : Fin n} {source : LocalType}
-      (present : (TypingContext.ofConfiguration types).endpoint role = some source) : valid source :=
-    Option.some.inj present ▸ typed.endpoints role
+  have observes := progress_of_distinct_labels progress
   obtain ⟨_, projection⟩ := typed.queues
   obtain ⟨_, _, enabled⟩ := typed.associated.has_step (fun _ => rfl) (fun first second => first.trans second)
-    Scoped.Local.observes_functional observes endpointValid proposedStep typed.balanced projection
+    Scoped.Local.observes_functional observes typed.valid_endpoint proposedStep typed.balanced projection
   obtain ⟨_, typeStep⟩ := (ConfigurationView.ofConfiguration types).can_step enabled
   obtain ⟨event, after, moved, _⟩ := Configuration.canServe typed.implements typeStep
   obtain ⟨residual, target, _, matched, preserved⟩ := typed.subject_reduction progress moved

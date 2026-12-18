@@ -368,7 +368,7 @@
   [Lean variance-aware top-down process typing, subject reduction and session fidelity](Mpst/Process/AsyncTopDownVariance.lean) ·
   [Lean concrete value coercion and anticipated process send examples](examples/AsyncAssociation/PayloadBranching.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
-  [Lean send correspondence from finite cancellation and residual subtyping](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
+  [Lean lifting finite send cancellation to a global step and residual sender projection](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
   [Counterexample to completeness with branch-dependent payload sorts](examples/AsyncAssociation/PayloadBranching.md) ·
   [Lean queue and action subtyping](Mpst/Scoped/AsyncAssociationSubsort.lean) ·

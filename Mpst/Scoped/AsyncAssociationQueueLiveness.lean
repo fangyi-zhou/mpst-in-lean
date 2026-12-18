@@ -156,10 +156,7 @@ theorem replay_with_wider_queues
       (∀ i, QueueSubtype subsort (localRun.states i).queues.fifos (replay.states i).queues.fifos) ∧
       (localRun.Fair → replay.Fair) := by
   classical
-  have observes (source : Endpoint) (holds : valid source) :
-      ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
+  have observes := progress_of_distinct_labels progress
   have validAt (i : Nat) : ∀ {role source}, (localRun.states i).endpoint role = some source → valid source := by
     induction i with
     | zero => exact initial

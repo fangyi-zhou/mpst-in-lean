@@ -75,10 +75,7 @@ theorem AssociatedContext.receive_complete
     (distinctGlobal : global.distinctLabels) :
     ∃ globalEvent residual, SubsortedStep subsort globalEvent global residual ∧
       EventSubtype subsort event globalEvent.toCfsm ∧ AssociatedContext subsort observe Tree.observes residual after := by
-  have canObserve (source : Endpoint) (holds : valid source) :
-      ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, observed, _, next⟩ := progress source holds
-    exact ⟨head, observed, next⟩
+  have canObserve := progress_of_distinct_labels progress
   have distinct {source head} (holds : valid source) (seen : observe source head) :
       (head.alternatives.map Alternative.label).Nodup := by
     obtain ⟨other, before, unique, _⟩ := progress source holds

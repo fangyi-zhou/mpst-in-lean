@@ -5,7 +5,7 @@ import Mpst.Scoped.AsyncAssociationSendLifting
 namespace Mpst.Scoped.Async.Association
 
 open Local (Alternative Observe)
-open Local.Async (Prunes Tree)
+open Local.Async (Prunes SyncSubSubsort Tree)
 
 variable {n : Nat} {Label SortName Endpoint : Type} [DecidableEq Label]
 variable {subsort : SortName → SortName → Prop}
@@ -31,10 +31,7 @@ theorem AssociatedContext.send_complete
     (fifo : QueueProjection global queues) :
     ∃ residual, SubsortedStep subsort ⟨.send, message⟩ global residual ∧
       AssociatedContext subsort observe Tree.observes residual after := by
-  have observeValid (source : Endpoint) (holds : valid source) :
-      ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
+  have observeValid := progress_of_distinct_labels progress
   have deterministic {source head} (holds : valid source) (seen : observe source head) :
       (head.alternatives.map Alternative.label).Nodup ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
     obtain ⟨other, displayed, labels, children⟩ := progress source holds
@@ -44,9 +41,14 @@ theorem AssociatedContext.send_complete
   have afterPrunes {role : Fin n} {entry : ContextEntry n Label SortName Endpoint}
       (present : after role = some entry) : ∃ tree, Prunes .send observe entry.2 tree :=
     Prunes.exists_of_progress observeValid .send (afterValid (role := role) (by simp [TypingContext.endpoint, present]))
-  apply associated.send_complete_of_cancellation_subtype reflexive transitive functional moved
-    distinct balanced fifo afterPrunes
-  intro _ _ _ _ projected typed sends atNext
+  have subject : hasParticipant message.sender global = true :=
+    IdleOutside.subject_participates subsort observe functional associated.idleOutside moved
+  obtain ⟨entry, queue, endpoint, atEntry, projected, queueSubtype, typed⟩ := associated.associated message.sender subject
+  obtain ⟨source, continuation, atSource, atNext, sends⟩ := moved.endpoints
+  change before.endpoint message.sender = some source at atSource
+  change after.endpoint message.sender = some continuation at atNext
+  have current : source = entry.2 := by simpa [TypingContext.endpoint, atEntry] using atSource.symm
+  subst source
   have nextValid := afterValid atNext
   have endpointValid := projected.distinct_labels (ListRelated.refl reflexive) distinct balanced
   obtain ⟨_, bounded⟩ := typed.bounded_selected_outputs functional Tree.observes_functional sends
@@ -54,7 +56,12 @@ theorem AssociatedContext.send_complete
     (fun pruned => pruned.distinct_labels_of endpointValid (fun holds seen => holds.heads seen))
   obtain ⟨candidate, cut, valid, refined⟩ := Local.Async.cancellation_of_bounded_matches endpointValid
     (Prunes.exists_of_progress observeValid .send nextValid) bounded
-  exact ⟨candidate, _, cut.unbounded, valid, refined⟩
+  obtain ⟨residual, updated, step, projectedAfter, _, compared⟩ :=
+    projected.send_of_cancellation_within reflexive cut valid distinct balanced (fifo _)
+  have widened := refined.transport_right subsort Tree.observes_functional transitive
+    (SyncSubSubsort.of_sync subsort reflexive compared.sync)
+  have sender := RoleAssociated.of_send reflexive moved atEntry atNext queueSubtype projectedAfter .refl widened
+  exact ⟨residual, step, associated.send_preserves_of_sender reflexive transitive moved step distinct balanced fifo afterPrunes sender⟩
 
 /-- Operational completeness of association for the variance-aware
 global semantics. Each context event has a comparable global event,

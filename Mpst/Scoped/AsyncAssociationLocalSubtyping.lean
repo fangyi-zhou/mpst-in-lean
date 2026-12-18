@@ -42,13 +42,7 @@ theorem Action.subsort_eq_iff {first last : Act} : Action.Subsort Eq first last 
   rcases first with ⟨direction, peer, label, sorts⟩
   rcases last with ⟨direction', peer', label', sorts'⟩
   rintro ⟨rfl, rfl, rfl, compared⟩
-  cases direction
-  · have same : sorts = sorts' := ListRelated.eq_iff.mp compared
-    cases same
-    rfl
-  · have same : sorts' = sorts := ListRelated.eq_iff.mp compared
-    cases same
-    rfl
+  cases direction <;> simp only [PayloadSubsort, ListRelated.eq_iff] at compared <;> cases compared <;> rfl
 
 namespace Refinement
 

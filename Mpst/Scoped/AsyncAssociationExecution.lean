@@ -76,10 +76,7 @@ theorem AssociatedContext.replay_execution_with
       (∀ i, invariant (globalRun.states i) (localRun.states i)) ∧
       ∃ replay : ExecutionCorrespondence subsort observe localRun globalRun, replay.queues 0 = queues := by
   classical
-  have observeValid (source : Endpoint) (holds : valid source) :
-      ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
+  have observeValid := progress_of_distinct_labels progress
   have validAt (i : Nat) : ∀ {role state}, (localRun.states i).endpoint role = some state → valid state := by
     induction i with
     | zero => exact initial

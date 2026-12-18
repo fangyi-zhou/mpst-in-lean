@@ -51,10 +51,7 @@ theorem AssociatedContext.replay_run
       AssociatedContext subsort observe Tree.observes residual after ∧
       residual.distinctLabels ∧ BalancedWith (PayloadSubsort subsort) residual ∧
       QueueProjection residual fifos ∧ ∀ {role source}, after.endpoint role = some source → valid source := by
-  have observes (source : Endpoint) (holds : valid source) :
-      ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
+  have observes := progress_of_distinct_labels progress
   induction run generalizing global queues with
   | empty => exact ⟨global, queues, associated, distinct, balanced, projection, @initial⟩
   | cons moved path ih =>
@@ -119,10 +116,7 @@ theorem AssociatedContext.safe
   intro _ after run channel source first rest label payload tail present visible queued
   obtain ⟨residual, _, related, _, _, fifo, validAfter⟩ :=
     associated.replay_run reflexive transitive functional progress initial distinct balanced projected run
-  have observes (source : Endpoint) (holds : valid source) :
-      ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
+  have observes := progress_of_distinct_labels progress
   exact related.accepts_fifo_head (subsort := subsort) transitive functional fifo present visible queued
     (Prunes.exists_of_progress observes .send (validAfter present))
 
@@ -188,10 +182,7 @@ theorem AssociatedContext.deadlock_free
   intro _ after run stuck
   obtain ⟨_, _, related, _, balancedAfter, fifo, validAfter⟩ :=
     associated.replay_run reflexive transitive functional progress initial distinct balanced projected run
-  have observes (source : Endpoint) (holds : valid source) :
-      ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
+  have observes := progress_of_distinct_labels progress
   exact related.terminated_of_stuck reflexive transitive functional observes validAfter balancedAfter fifo stuck
 
 end Mpst.Scoped.Async.Association

@@ -155,10 +155,7 @@ theorem AssociatedContext.sound
     ∃ localEvent after globalEvent next,
       ContextStep subsort observe localEvent before after ∧ SubsortedStep subsort globalEvent global next ∧
       EventSubtype subsort localEvent globalEvent.toCfsm ∧ AssociatedContext subsort observe Tree.observes next after := by
-  have observeValid (source : Endpoint) (holds : valid source) :
-      ∃ head, observe source head ∧ ∀ alt ∈ head.alternatives, valid alt.next := by
-    obtain ⟨head, seen, _, children⟩ := progress source holds
-    exact ⟨head, seen, children⟩
+  have observeValid := progress_of_distinct_labels progress
   obtain ⟨localEvent, after, localStep⟩ :=
     associated.has_step reflexive transitive functional observeValid initial globalStep balanced fifo
   obtain ⟨globalEvent, next, step, compared, associatedAfter⟩ :=
