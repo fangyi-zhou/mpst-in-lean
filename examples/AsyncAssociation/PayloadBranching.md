@@ -60,12 +60,12 @@ widened structurally with payload variance.
 [Variance-aware step](../../Mpst/Scoped/AsyncAssociationStep.lean) ·
 [Checked matching step and residual](PayloadBranching.lean)
 
-The general send-matching theorem also derives a global transition for
-this example directly from the optimized endpoint's subtype proof and
-the sender's projection. It establishes existence of a matching global
-step. The residual association above is checked separately for this
-protocol.
+The general completeness theorem derives a matching global transition
+from a context step and preserves residual association. The send proof
+uses the selected output of the optimized endpoint, its subtype witness
+and the projections of the global protocol.
 [Lean send matching](../../Mpst/Scoped/AsyncAssociationSend.lean) ·
+[Lean completeness of association](../../Mpst/Scoped/AsyncAssociationCompleteness.lean) ·
 [Instantiation with both payload sorts](PayloadBranching.lean)
 
 The general receiver projection theorem also applies directly to the
@@ -85,3 +85,20 @@ The sender queue of every residual projection has `Result(real)` before
 [Checked examples](PayloadBranching.lean) ·
 [Receiver projection through a pending prefix](../../Mpst/Scoped/AsyncAssociationReceiverSend.lean) ·
 [Sender FIFO transport](../../Mpst/Scoped/AsyncAssociationProjection.lean)
+
+## Concrete processes and value coercion
+
+The process examples interpret `int` as Lean `Int` and `real` as Lean
+`Rat`. The receiving process uses a supplied ground coercion to convert
+an integer into a rational value. The concrete FIFO removes the integer
+message, and the continuation receives the rational value. Lean checks
+that sending and receiving the value 7 preserves top-down typing.
+
+The branching example also has a typed process network, with the worker
+implementing `workerImpl` and the controller committing to `R`. The
+anticipated integer send is matched by a global transition that preserves
+association. Session fidelity gives a process step whenever the global
+state can step. Both example networks satisfy fair process liveness.
+[Checked processes](PayloadBranching.lean) ·
+[Variance-aware process semantics](../../Mpst/Process/AsyncVariance.lean) ·
+[Top-down process proofs](../../Mpst/Process/AsyncTopDownVariance.lean)

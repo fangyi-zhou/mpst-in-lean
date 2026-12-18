@@ -406,6 +406,8 @@
 
 335. Transfer maximal executions and fairness from variance-aware processes to safe payload-erased contexts. Derive concrete FIFO and waiting-input liveness, including the equality-payload equivalence.
 
+268. Extend asynchronous top-down process typing, subject reduction, session fidelity, and liveness to payload variance. Check the wider receive of a concrete integer value and the anticipated send across branches declaring different payload sorts.
+
 ## To do
 
-268. Extend asynchronous top-down process typing, subject reduction, session fidelity, and liveness to payload variance. Verify representative variance-aware journal examples.
+None.

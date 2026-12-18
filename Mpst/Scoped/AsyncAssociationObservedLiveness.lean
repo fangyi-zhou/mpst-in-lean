@@ -41,6 +41,15 @@ theorem Observe.Validated.translate {source : Observe Role Label SortName A} {ta
   obtain ⟨original, offered, rfl⟩ := List.mem_map.mp belongs
   exact ⟨original.next, rfl, next original offered⟩
 
+/-- Validated controls themselves form an invariant closed under observed
+branch continuations. -/
+theorem Observe.Validated.progress {observe : Observe Role Label SortName A} {source : A}
+    (valid : observe.Validated source) : ∃ head, observe source head ∧
+      (head.alternatives.map Alternative.label).Nodup ∧ ∀ alt ∈ head.alternatives, observe.Validated alt.next := by
+  obtain ⟨invariant, starts, progress⟩ := valid
+  obtain ⟨head, seen, labels, children⟩ := progress source starts
+  exact ⟨head, seen, labels, fun alt offered => ⟨invariant, children alt offered, progress⟩⟩
+
 end Mpst.Scoped.Local
 
 namespace Mpst.Scoped.Async.Association
@@ -81,6 +90,27 @@ theorem TypingContext.Valid.mapEndpoints {target : Observe (Fin n) Label SortNam
   obtain ⟨original, found, rfl⟩ := Option.map_eq_some_iff.mp present
   obtain ⟨validated, separate⟩ := valid.2 found
   exact ⟨validated.translate translation, peers_distinct_translate translation separate⟩
+
+/-- A canonical total context preserves validation and distinct peers after
+one communication. The canonical sender queues remain valid. -/
+theorem ContextStep.valid_ofConfiguration (functional : observe.Functional)
+    {event : FifoEvent n Label SortName} {before after : Configuration n Label SortName A}
+    (moved : ContextStep subsort observe event (TypingContext.ofConfiguration before) (TypingContext.ofConfiguration after))
+    (valid : (TypingContext.ofConfiguration before).Valid observe) : (TypingContext.ofConfiguration after).Valid observe := by
+  refine ⟨SenderQueues.ofFifos_valid after.queues, ?_⟩
+  intro role source present
+  have progress state (holds : observe.Validated state) :
+      ∃ head, observe state head ∧ ∀ alt ∈ head.alternatives, observe.Validated alt.next := by
+    obtain ⟨head, seen, _, children⟩ := holds.progress
+    exact ⟨head, seen, children⟩
+  refine ⟨moved.valid_endpoints functional progress (fun found => (valid.2 found).1) present, ?_⟩
+  by_cases active : role = event.subject
+  · subst role
+    obtain ⟨previous, next, first, last, action⟩ := moved.endpoints
+    obtain rfl := Option.some.inj (last.symm.trans present)
+    intro walked step
+    exact (valid.2 first).2 (.cons (event := endpointAction event) action walked) step
+  · exact (valid.2 ((moved.unchanged role active).symm.trans present)).2
 
 /-- Replacement can compare different control representations when
 both observers are functional. -/
@@ -256,17 +286,9 @@ theorem AssociatedContext.properties
     ContextSafe (subsort := subsort) (observe := observe) before ∧
       ContextDeadlockFree (subsort := subsort) (observe := observe) before ∧
       ContextLive (subsort := subsort) (observe := observe) before := by
-  let validation (entry : {control : A // ∃ role, before.endpoint role = some control}) :=
-    (valid.2 entry.property.choose_spec).1
-  let invariant (control : A) := ∃ initial, (validation initial).choose control
-  have initial {role : Fin n} {control : A} (present : before.endpoint role = some control) : invariant control :=
-    ⟨⟨control, role, present⟩, (validation _).choose_spec.1⟩
-  have progress (control : A) (accepted : invariant control) :
-      ∃ head, observe control head ∧ (head.alternatives.map Alternative.label).Nodup ∧
-        ∀ alt ∈ head.alternatives, invariant alt.next := by
-    obtain ⟨seed, inSeed⟩ := accepted
-    obtain ⟨head, seen, labels, children⟩ := (validation seed).choose_spec.2 control inSeed
-    exact ⟨head, seen, labels, fun alt offered => ⟨seed, children alt offered⟩⟩
+  have initial {role : Fin n} {control : A} (present : before.endpoint role = some control) : observe.Validated control :=
+    (valid.2 present).1
+  have progress (control : A) (accepted : observe.Validated control) := accepted.progress
   have safe : ContextSafe (subsort := subsort) (observe := observe) before :=
     associated.safe reflexive transitive functional progress initial distinct balanced fifo
   have deadlockFree : ContextDeadlockFree (subsort := subsort) (observe := observe) before :=

@@ -52,6 +52,35 @@ theorem ContextLive.of_scoped_async_subsorts {candidate expected : Types}
   exact ContextLive.of_observed_async_subsorts Local.observes_functional subtypes
     (observedValid validCandidate) (observedValid validExpected) queues safeCandidate safeExpected live
 
+/-- Successful executable projections remain associated when replaced by
+validated asynchronous subtypes, with idle entries outside the protocol. -/
+theorem initial_projection_subtypes_associated [DecidableEq SortName]
+    (reflexive : ∀ sort, subsort sort sort) (transitive : ∀ {a b c}, subsort a b → subsort b c → subsort a c)
+    {protocol : Global (Fin n) Label SortName 0} {candidate expected : Endpoints n Label SortName}
+    (projected : ∀ role, Global.projectFull role protocol = some (expected role))
+    (subtypes : ∀ role, Local.Async.AsyncSubSubsort subsort Local.observes Local.observes (candidate role) (expected role))
+    (validCandidate : ∀ role, (candidate role).guarded ∧ (candidate role).distinctLabels) :
+    AssociatedContext subsort Local.observes Local.Async.Tree.observes (initial protocol)
+      (fun role => some ([], candidate role)) := by
+  have hasProjection := associated_initial_projections reflexive projected
+  constructor
+  · intro role _
+    obtain ⟨tree, projection, same⟩ := Global.projectFull_initial_projects (projected role)
+    exact ⟨([], candidate role), [], tree, rfl, projection, SenderQueueSubtype.refl subsort reflexive [],
+      (subtypes role).transport_right subsort Local.Async.Tree.observes_functional transitive
+        (Local.Async.SyncSubSubsort.of_sync subsort reflexive same.half.sync)⟩
+  · intro role idle entry present
+    cases Option.some.inj present
+    obtain ⟨invariant, initial, progress⟩ :=
+      Local.validated_observations (validCandidate role).1 (validCandidate role).2
+    have visible source (holds : invariant source) :
+        ∃ head, Local.observes source head ∧ ∀ alt ∈ head.alternatives, invariant alt.next := by
+      obtain ⟨head, seen, _, children⟩ := progress source holds
+      exact ⟨head, seen, children⟩
+    obtain ⟨_, selected⟩ := Local.Async.Prunes.exists_of_progress visible .send initial
+    have referenceEnd := (hasProjection.idleOutside role idle ([], expected role) rfl).2
+    exact ⟨rfl, (subtypes role).observes_end subsort selected referenceEnd⟩
+
 /-- Replacing the computed projections of a well-formed source by
 validated asynchronous subtypes preserves safety, deadlock freedom, and
 fair liveness from empty queues. -/
@@ -66,26 +95,8 @@ theorem initial_projection_subtypes_properties [DecidableEq SortName]
     Safe (fun role => some ([], candidate role)) ∧
       ContextDeadlockFree (subsort := subsort) (observe := Local.observes) (fun role => some ([], candidate role)) ∧
       TypedLive (fun role => some ([], candidate role)) := by
-  have hasProjection := associated_initial_projections reflexive projected
-  have assoc : AssociatedContext subsort Local.observes Local.Async.Tree.observes (initial protocol)
-      (fun role => some ([], candidate role)) := by
-    constructor
-    · intro role _
-      obtain ⟨tree, projection, same⟩ := Global.projectFull_initial_projects (projected role)
-      exact ⟨([], candidate role), [], tree, rfl, projection, SenderQueueSubtype.refl subsort reflexive [],
-        (subtypes role).transport_right subsort Local.Async.Tree.observes_functional transitive
-          (Local.Async.SyncSubSubsort.of_sync subsort reflexive same.half.sync)⟩
-    · intro role idle entry present
-      cases Option.some.inj present
-      obtain ⟨invariant, initial, progress⟩ :=
-        Local.validated_observations (validCandidate role).1 (validCandidate role).2.1
-      have visible source (holds : invariant source) :
-          ∃ head, Local.observes source head ∧ ∀ alt ∈ head.alternatives, invariant alt.next := by
-        obtain ⟨head, seen, _, children⟩ := progress source holds
-        exact ⟨head, seen, children⟩
-      obtain ⟨_, selected⟩ := Local.Async.Prunes.exists_of_progress visible .send initial
-      have referenceEnd := (hasProjection.idleOutside role idle ([], expected role) rfl).2
-      exact ⟨rfl, (subtypes role).observes_end subsort selected referenceEnd⟩
+  have assoc := initial_projection_subtypes_associated reflexive transitive projected subtypes
+    (fun role => ⟨(validCandidate role).1, (validCandidate role).2.1⟩)
   have valid : TypingContext.Valid (fun role => some ([], candidate role)) Local.observes := by
     refine ⟨fun _ => rfl, ?_⟩
     intro role source present

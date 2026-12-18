@@ -1,3 +1,4 @@
+import Mpst.Process.AsyncTopDownVariance
 import Mpst.Scoped.AsyncAssociationScopedVariance
 import Mpst.Scoped.AsyncAssociationInitial
 import Mpst.Scoped.AsyncAssociationReceive
@@ -732,5 +733,267 @@ example : ContextSafe (subsort := Subsort) (observe := Local.observes) partialRe
           (resultEndpoints_valid .real role).2.2
   exact associated.properties reflexive Subsort.trans Local.observes_functional validated one_result_wellFormed.distinct
     one_result_wellFormed.balanced.1 (Scoped.Async.initial_projects_queues oneResult)
+
+
+section Processes
+
+open Mpst.Process (Proc Inputs Typed Message PayloadCast StepWith)
+open Mpst.Process.Async (TopDownTypedWith ProcessLiveWith)
+
+private abbrev Value : GroundSort → Type
+  | .int => Int
+  | .real => Rat
+
+private abbrev Program := Proc Role String Value 0
+private abbrev Network := Mpst.Process.Configuration 3 String Value
+
+private def coerce : PayloadCast Subsort Value
+  | .int, .int, _, value => value
+  | .int, .real, _, value => Rat.ofInt value
+  | .real, .real, _, value => value
+  | .real, .int, impossible, _ => False.elim (by rcases impossible with eq | ⟨eq, _⟩ <;> cases eq)
+
+private def intMessage (label : String) (value : Int) : Message String Value :=
+  ⟨label, [.int], (value, ())⟩
+
+private def resultMessage : Message String Value := intMessage "Result" 7
+
+private def checkedResult (payload : Mpst.Process.Payload Value [.real]) : Program :=
+  .cond (payload.1 == Rat.ofInt 7) .stop .stop
+
+private def realReceiver : Program := .recv worker (.cons "Result" [.real] checkedResult .nil)
+
+private def resultPrograms : Mpst.Process.Programs 3 String Value :=
+  fun role => if role = worker then .roll (.send consumer resultMessage .stop)
+    else if role = consumer then .roll realReceiver else .stop
+
+private theorem resultPrograms_typed (role : Role) : Typed (resultPrograms role) (resultEndpoints .real role) := by
+  have roles : ∀ role : Role, role = controller ∨ role = worker ∨ role = consumer := by decide
+  rcases roles role with rfl | rfl | rfl
+  · exact .stop
+  · exact .roll (.send .here .stop)
+  · exact .roll (.recv (.cons (fun _ => .cond .stop .stop) .nil))
+
+private theorem result_topDown : TopDownTypedWith Subsort (Mpst.Process.Configuration.initial resultPrograms)
+    (Scoped.Async.Configuration.initial (resultEndpoints .real)) (Scoped.Async.initial oneResult) :=
+  TopDownTypedWith.initial_of_projections reflexive Subsort.trans one_result_wellFormed
+    one_result_projected result_subtypes (resultEndpoints_valid .real) resultPrograms_typed
+
+/-- The process that accepts a real-valued result is live with the integer
+sender. The inactive controller stays stopped. -/
+example : ProcessLiveWith coerce (Mpst.Process.Configuration.initial resultPrograms) :=
+  result_topDown.process_live reflexive Subsort.trans coerce
+
+private def resultWire (direction : Direction) : Mpst.Process.Event 3 String Value :=
+  ⟨direction, ⟨worker, consumer, by decide⟩, resultMessage⟩
+
+private def sentOneResult : Network :=
+  ⟨fun role => if role = consumer then .roll realReceiver else .stop,
+    fun channel => if channel = (resultWire .send).channel then [resultMessage] else []⟩
+
+private def consumedOneResult : Network :=
+  ⟨fun role => if role = consumer then .cond true .stop .stop else .stop, Cfsm.emptyQueues⟩
+
+private theorem send_one_result : Mpst.Process.Configuration.stepWith coerce (resultWire .send)
+    (Mpst.Process.Configuration.initial resultPrograms) sentOneResult := by
+  refine ⟨⟨resultMessage, .send, .roll .send⟩, ?_, ?_⟩
+  · intro role idle
+    have roles : ∀ role : Role, role = controller ∨ role = worker ∨ role = consumer := by decide
+    rcases roles role with rfl | rfl | rfl
+    · rfl
+    · exact (idle rfl).elim
+    · rfl
+  · constructor
+    · simp [sentOneResult, resultWire, Cfsm.emptyQueues, Mpst.Process.Configuration.initial]
+    · intro channel different
+      simp [sentOneResult, Mpst.Process.Configuration.initial, Cfsm.emptyQueues, different]
+
+private theorem receive_one_result : Mpst.Process.Configuration.stepWith coerce (resultWire .receive)
+    sentOneResult consumedOneResult := by
+  let fits : PayloadSubsort Subsort resultMessage.sorts [.real] := .cons (.inr ⟨rfl, rfl⟩) .nil
+  refine ⟨⟨resultMessage.upcast coerce fits, .receive fits, ?_⟩, ?_, ?_⟩
+  · apply Mpst.Process.Step.roll
+    apply Mpst.Process.Step.recv
+    change Inputs.Selects ⟨"Result", [.real], (Rat.ofInt 7, ())⟩
+      (checkedResult (Rat.ofInt 7, ())) (.cons "Result" [.real] checkedResult .nil)
+    exact .here
+  · intro role idle
+    have roles : ∀ role : Role, role = controller ∨ role = worker ∨ role = consumer := by decide
+    rcases roles role with rfl | rfl | rfl
+    · rfl
+    · rfl
+    · exact (idle rfl).elim
+  · constructor
+    · simp [sentOneResult, consumedOneResult, resultWire, Cfsm.emptyQueues]
+    · intro channel different
+      change channel ≠ (resultWire .send).channel at different
+      simp [sentOneResult, consumedOneResult, Cfsm.emptyQueues, different]
+
+/-- The wire event consumes the integer message, and its continuation
+observes the converted rational value. Subject reduction applies to both steps. -/
+example : ∃ residual target, TopDownTypedWith Subsort consumedOneResult residual target := by
+  obtain ⟨afterSend, globalAfterSend, _, _, _, _, _, _, _, preserved⟩ :=
+    result_topDown.subject_reduction reflexive Subsort.trans send_one_result
+  obtain ⟨residual, target, _, _, _, _, _, _, _, final⟩ :=
+    preserved.subject_reduction reflexive Subsort.trans receive_one_result
+  exact ⟨residual, target, final⟩
+
+private def wrappedSingle {depth : Nat} (direction : Direction) (peer : Role) (label : String)
+    (sort : GroundSort) : Local Role String GroundSort depth :=
+  .mu (.branch (direction, peer) label [sort] .end .nil)
+
+private def wrappedPair (direction : Direction) (peer : Role) (nextDirection : Direction) (nextPeer : Role)
+    (leftLabel rightLabel : String) (leftSort rightSort : GroundSort) : Endpoint :=
+  .mu (.branch (direction, peer) "L" [.int] (wrappedSingle nextDirection nextPeer leftLabel leftSort)
+    (.cons "R" [.int] (wrappedSingle nextDirection nextPeer rightLabel rightSort) .nil))
+
+private theorem single_refines_wrapped (direction : Direction) (peer : Role) (label : String) (sort : GroundSort) :
+    Local.Async.SyncSubSubsort Subsort Local.observes Local.observes
+      (single direction peer label [sort] .end) (wrappedSingle direction peer label sort) := by
+  have first : Local.observes (single direction peer label [sort] .end)
+      (.choice direction peer ⟨label, [sort], .end⟩ []) := ⟨_, .branch, rfl⟩
+  have last : Local.observes (wrappedSingle direction peer label sort : Endpoint)
+      (.choice direction peer ⟨label, [sort], .end⟩ []) := ⟨_, .unfold .branch, rfl⟩
+  apply Local.Async.SyncSubSubsort.of_heads Subsort first last
+  cases direction
+  · apply Local.Async.SyncSubsortHead.send
+    intro alt offered
+    obtain rfl := List.mem_singleton.mp offered
+    exact ⟨_, List.mem_cons_self, rfl, .cons (reflexive sort) .nil,
+      Local.Async.SyncSubSubsort.of_heads Subsort end_observed end_observed .end⟩
+  · apply Local.Async.SyncSubsortHead.receive
+    intro alt offered
+    obtain rfl := List.mem_singleton.mp offered
+    exact ⟨_, List.mem_cons_self, rfl, .cons (reflexive sort) .nil,
+      Local.Async.SyncSubSubsort.of_heads Subsort end_observed end_observed .end⟩
+
+private theorem pair_refines_wrapped (direction : Direction) (peer : Role) (nextDirection : Direction) (nextPeer : Role)
+    (leftLabel rightLabel : String) (leftSort rightSort : GroundSort) :
+    Local.Async.SyncSubSubsort Subsort Local.observes Local.observes
+      (pair direction peer (single nextDirection nextPeer leftLabel [leftSort] .end)
+        (single nextDirection nextPeer rightLabel [rightSort] .end))
+      (wrappedPair direction peer nextDirection nextPeer leftLabel rightLabel leftSort rightSort) := by
+  let left := single nextDirection nextPeer leftLabel [leftSort] .end
+  let right := single nextDirection nextPeer rightLabel [rightSort] .end
+  let leftWrapped : Endpoint := wrappedSingle nextDirection nextPeer leftLabel leftSort
+  let rightWrapped : Endpoint := wrappedSingle nextDirection nextPeer rightLabel rightSort
+  have first : Local.observes (pair direction peer left right)
+      (.choice direction peer ⟨"L", [.int], left⟩ [⟨"R", [.int], right⟩]) := ⟨_, .branch, rfl⟩
+  have last : Local.observes (wrappedPair direction peer nextDirection nextPeer leftLabel rightLabel leftSort rightSort)
+      (.choice direction peer ⟨"L", [.int], leftWrapped⟩ [⟨"R", [.int], rightWrapped⟩]) := ⟨_, .unfold .branch, rfl⟩
+  apply Local.Async.SyncSubSubsort.of_heads Subsort first last
+  cases direction
+  · apply Local.Async.SyncSubsortHead.send
+    intro alt offered
+    rcases List.mem_cons.mp offered with rfl | later
+    · exact ⟨_, List.mem_cons_self, rfl, .cons (reflexive _) .nil, single_refines_wrapped _ _ _ _⟩
+    · obtain rfl := List.mem_singleton.mp later
+      exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, rfl, .cons (reflexive _) .nil, single_refines_wrapped _ _ _ _⟩
+  · apply Local.Async.SyncSubsortHead.receive
+    intro alt offered
+    rcases List.mem_cons.mp offered with rfl | later
+    · exact ⟨_, List.mem_cons_self, rfl, .cons (reflexive _) .nil, single_refines_wrapped _ _ _ _⟩
+    · obtain rfl := List.mem_singleton.mp later
+      exact ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, rfl, .cons (reflexive _) .nil, single_refines_wrapped _ _ _ _⟩
+
+private def branchProjected (role : Role) : Endpoint :=
+  if role = controller then wrappedPair .send worker .send consumer "L" "R" .int .int
+  else if role = worker then wrappedPair .receive controller .send consumer "Result" "Result" .int .real
+  else wrappedPair .receive controller .receive worker "Result" "Result" .int .real
+
+private theorem branch_projected (role : Role) : Global.projectFull role source = some (branchProjected role) := by
+  have all : ∀ role : Role, Global.projectFull role source = some (branchProjected role) := by native_decide
+  exact all role
+
+private theorem branch_subtypes (role : Role) :
+    AsyncSubSubsort Subsort Local.observes Local.observes (endpoints workerImpl role) (branchProjected role) := by
+  have roles : ∀ role : Role, role = controller ∨ role = worker ∨ role = consumer := by decide
+  rcases roles role with rfl | rfl | rfl
+  · exact (exact_subtype controllerSpec rfl rfl).transport_right Subsort Local.observes_functional Subsort.trans
+      (pair_refines_wrapped .send worker .send consumer "L" "R" .int .int)
+  · exact worker_refines.transport_right Subsort Local.observes_functional Subsort.trans
+      (pair_refines_wrapped .receive controller .send consumer "Result" "Result" .int .real)
+  · exact (exact_subtype consumerSpec rfl rfl).transport_right Subsort Local.observes_functional Subsort.trans
+      (pair_refines_wrapped .receive controller .receive worker "Result" "Result" .int .real)
+
+private theorem branch_valid (role : Role) : (endpoints workerImpl role).guarded ∧
+    (endpoints workerImpl role).distinctLabels ∧ Global.peersDistinct role (endpoints workerImpl role) := by
+  have roles : ∀ role : Role, role = controller ∨ role = worker ∨ role = consumer := by decide
+  rcases roles role with rfl | rfl | rfl <;>
+    refine ⟨by decide, by decide, ?_⟩ <;>
+    simp [endpoints, controllerSpec, workerImpl, workerAfter, consumerSpec, controllerBranch,
+      consumerResult, pair, single, controller, worker, consumer, Global.peersDistinct, Term.AllGuards, Branches.AllGuards]
+
+private theorem branch_wellFormed : RuntimeWellFormedWith (PayloadSubsort Subsort) protocol := by
+  have finite : FiniteRuntime protocol :=
+    .ready (.ready (.ready .end .nil) .nil) (.cons (.ready (.ready .end .nil) .nil) .nil)
+  exact ⟨wellFormed.guarded, wellFormed.distinct, balancedPlusWith_initial_iff.mpr finite.balancedWith⟩
+
+private def workerWaiting : Program := .recv controller
+  (.cons "L" [.int] (fun _ => .stop) (.cons "R" [.int] (fun _ => .stop) .nil))
+
+private def branchingPrograms (role : Role) : Program :=
+  if role = controller then .send worker (intMessage "R" 0) (.send consumer (intMessage "R" 0) .stop)
+  else if role = worker then .send consumer resultMessage workerWaiting
+  else .recv controller (.cons "L" [.int] (fun _ => .recv worker (.cons "Result" [.int] (fun _ => .stop) .nil))
+    (.cons "R" [.int] (fun _ => realReceiver) .nil))
+
+private theorem branchingPrograms_typed (role : Role) : Typed (branchingPrograms role) (endpoints workerImpl role) := by
+  have roles : ∀ role : Role, role = controller ∨ role = worker ∨ role = consumer := by decide
+  rcases roles role with rfl | rfl | rfl
+  · exact .send (.there .here) (.send .here .stop)
+  · exact .send .here (.recv (.cons (fun _ => .stop) (.cons (fun _ => .stop) .nil)))
+  · exact .recv (.cons (fun _ => .recv (.cons (fun _ => .stop) .nil))
+      (.cons (fun _ => .recv (.cons (fun _ => .cond .stop .stop) .nil)) .nil))
+
+private theorem branching_topDown : TopDownTypedWith Subsort (Mpst.Process.Configuration.initial branchingPrograms) before protocol :=
+  TopDownTypedWith.initial_of_projections reflexive Subsort.trans branch_wellFormed branch_projected
+    branch_subtypes branch_valid branchingPrograms_typed
+
+/-- The branch-dependent payload example is live at process level, with
+an anticipated integer send and a consumer that can accept a rational. -/
+example : ProcessLiveWith coerce (Mpst.Process.Configuration.initial branchingPrograms) :=
+  branching_topDown.process_live reflexive Subsort.trans coerce
+
+private def afterBranchSend : Network :=
+  ⟨fun role => if role = worker then workerWaiting else branchingPrograms role,
+    fun channel => if channel = (resultWire .send).channel then [resultMessage] else []⟩
+
+private theorem branch_early_send : Mpst.Process.Configuration.stepWith coerce (resultWire .send)
+    (Mpst.Process.Configuration.initial branchingPrograms) afterBranchSend := by
+  refine ⟨⟨resultMessage, .send, .send⟩, ?_, ?_⟩
+  · intro role idle
+    change role ≠ worker at idle
+    simp [afterBranchSend, Mpst.Process.Configuration.initial, idle]
+  · constructor
+    · simp [afterBranchSend, resultWire, Cfsm.emptyQueues, Mpst.Process.Configuration.initial]
+    · intro channel different
+      simp [afterBranchSend, Mpst.Process.Configuration.initial, Cfsm.emptyQueues, different]
+
+/-- The general subject reduction theorem matches the worker's anticipated
+send while the controller's branch remains unresolved. -/
+example : ∃ residual target action globalEvent,
+    ContextStep Subsort Local.observes action sourceContext (TypingContext.ofConfiguration residual) ∧
+    eraseEventPayloads action = (resultWire .send).erasePayloads ∧
+    GlobalFifoStep Subsort globalEvent protocol target ∧ EventSubtype Subsort action globalEvent ∧
+    TopDownTypedWith Subsort afterBranchSend residual target := by
+  obtain ⟨residual, target, action, globalEvent, step, same, _, globalStep, compared, preserved⟩ :=
+    branching_topDown.subject_reduction reflexive Subsort.trans branch_early_send
+  exact ⟨residual, target, action, globalEvent, step, same, globalStep, compared, preserved⟩
+
+/-- The proposed variance-aware global transition gives a concrete process
+communication and a residual top-down typing derivation. -/
+example : ∃ event next residual target action globalEvent,
+    Mpst.Process.Configuration.stepWith coerce event (Mpst.Process.Configuration.initial branchingPrograms) next ∧
+    ContextStep Subsort Local.observes action sourceContext (TypingContext.ofConfiguration residual) ∧
+    eraseEventPayloads action = event.erasePayloads ∧
+    GlobalFifoStep Subsort globalEvent protocol target ∧ EventSubtype Subsort action globalEvent ∧
+    TopDownTypedWith Subsort next residual target := by
+  have proposed : GlobalFifoStep Subsort early protocol afterEarlySend := by simpa [early, GlobalFifoStep] using variance_step
+  obtain ⟨event, next, residual, target, action, globalEvent, moved, step, same, _, globalStep, compared, preserved⟩ :=
+    branching_topDown.session_fidelity reflexive Subsort.trans coerce proposed
+  exact ⟨event, next, residual, target, action, globalEvent, moved, step, same, globalStep, compared, preserved⟩
+
+end Processes
 
 end Mpst.Examples.AsyncAssociation.PayloadBranching
