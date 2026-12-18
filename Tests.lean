@@ -205,7 +205,11 @@ private def lowerDirectedChoices : IO Unit := do
       checked (resolveProtocol test2)
     | throw (IO.userError "resolution changed a branch headed by a guarded jump")
   check (index.val == 0) "Test2 lost the enclosing binder"
-  expectError (normalizeProtocol test2) "after unfolding"
+  let lowered ← checked (lowerProtocol test2)
+  let .mu (.branch _ "m" [] (.mu (.branch _ "m" [] (.var again)
+      (.cons "fin" [] .end .nil))) .nil) := lowered.type
+    | throw (IO.userError "expected an initial m followed by the recursive m/fin menu")
+  check (again.val == 0) "repeating m must return to the decision, not the initial transfer"
 
 private def lowerBinders : IO Unit := do
   let type ← lowerOne "

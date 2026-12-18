@@ -430,6 +430,8 @@
 
 354. Prove chooser-preserving graph certificates give a strong synchronous bisimulation, including independent steps.
 
+355. Reify guarded recursive choice heads with scoped back edges and integrate certified lowering.
+
 ## To do
 
 See the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) for the target theorem, rules, dependencies and verification steps.
@@ -449,8 +451,6 @@ See the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) for the target the
 352. Prove backward simulation of asynchronous global events by Scribble steps.
 
 353. Lift both simulations to finite traces, prove lowerProtocol_surface_async_trace_iff and document the checked scope and comparison with Featherweight Scribble.
-
-355. Reify guarded recursive choice heads with scoped back edges and integrate certified lowering.
 
 356. Exercise all three ChoiceRec protocols and negative cases, and document the semantic boundary.
 
