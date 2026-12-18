@@ -422,8 +422,8 @@
 
 342. Define synchronous steps on scoped Scribble with independent transfer and choice constructors. Prove translation respects substitution, unfolding, selection and commuting steps in both directions, and derive finite trace equivalence.
 
-## To do
-
 343. Separate name resolution from choice normalisation and certify executable lowering against the surface semantics.
+
+## To do
 
 344. Exercise independent actions and recursive choice translation and document the semantic boundary with Featherweight Scribble.
