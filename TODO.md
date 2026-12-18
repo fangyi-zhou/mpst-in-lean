@@ -408,6 +408,10 @@
 
 268. Extend asynchronous top-down process typing, subject reduction, session fidelity, and liveness to payload variance. Check the wider receive of a concrete integer value and the anticipated send across branches declaring different payload sorts.
 
+336. Remove intermediate head-only and pending-only association proofs and unused cancellation wrappers superseded by general send completeness.
+
 ## To do
 
-None.
+337. Simplify duplicated proof arguments and remove redundant parser lemmas.
+
+338. Check bibliography code references against their Lean declarations and examples.

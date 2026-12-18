@@ -327,7 +327,7 @@
   [Lean matching global sends with the actual payload](Mpst/Scoped/AsyncAssociationSend.lean) ·
   [Lean structural widening of asynchronous subtyping](Mpst/Scoped/AsyncAssociationSubtypingTransport.lean) ·
   [Lean sender FIFO transport across anticipated sends](Mpst/Scoped/AsyncAssociationProjection.lean) ·
-  [Lean conditional send preservation and completeness through pending messages and recursion](Mpst/Scoped/AsyncAssociationSendProjection.lean) ·
+  [Lean sender projection through pending messages and association preservation given the residual sender](Mpst/Scoped/AsyncAssociationSendProjection.lean) ·
   [Lean projection and association for roles outside an anticipated send](Mpst/Scoped/AsyncAssociationSendOther.lean) ·
   [Lean receiver projection and association across anticipated sends](Mpst/Scoped/AsyncAssociationReceiverSend.lean) ·
   [Lean example of a matched send and final receive](examples/AsyncAssociation/ReceivePreservation.lean) ·
@@ -368,7 +368,7 @@
   [Lean variance-aware top-down process typing, subject reduction and session fidelity](Mpst/Process/AsyncTopDownVariance.lean) ·
   [Lean concrete value coercion and anticipated process send examples](examples/AsyncAssociation/PayloadBranching.lean) ·
   [Lean derivation of finite cancellation from bounded selected-output matches](Mpst/Scoped/AsyncAssociationBoundedOutput.lean) ·
-  [Lean send correspondence from a finite cancellation and its rejection witnesses](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
+  [Lean send correspondence from finite cancellation and residual subtyping](Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
   [Counterexample to a common retained output context](examples/AsyncAssociation/OutputInversion.md) ·
   [Counterexample to completeness with branch-dependent payload sorts](examples/AsyncAssociation/PayloadBranching.md) ·
   [Lean queue and action subtyping](Mpst/Scoped/AsyncAssociationSubsort.lean) ·

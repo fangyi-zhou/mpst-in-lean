@@ -234,29 +234,4 @@ theorem Projects.send_through_hidden_ready_within {height : Nat}
         exact below))
     exact ⟨_, updated, .underReady sender (.keep first rest), projected, distinct, compared⟩
 
-theorem Projects.send_through_hidden_ready
-    {message : Communication (Fin n) Label SortName} {channel : Channel (Fin n)}
-    {label : Label} {sorts : List SortName} {first : R} {rest : B}
-    {queue : Q} {before cancelled : T} {menu : List Alt} {history : List Act} {canReject : List Act → T → Prop}
-    (sender : message.sender ≠ channel.sender) (receiver : message.sender ≠ channel.receiver)
-    (paired : MenuMatches (fun next type => Projects Tree.observes message.sender next queue type)
-      menu (.cons label sorts first rest))
-    (merged : FullMerge Tree.observes (menu.map Alternative.next) before)
-    (cut : SendContextWith subsort Tree.observes message.receiver message.label message.payloads canReject history before cancelled)
-    (validCut : cancelled.DistinctLabels)
-    (advanceChild : ∀ alt ∈ menu, ∀ {child index}, At alt.label alt.sorts child index (.cons label sorts first rest) →
-      Projects Tree.observes message.sender child queue alt.next → ∀ {candidate},
-      SendContextWith subsort Tree.observes message.receiver message.label message.payloads (fun _ _ => True)
-        history alt.next candidate → candidate.DistinctLabels →
-      ∃ residual updated, SubsortedStep subsort ⟨.send, message⟩ child residual ∧
-        Projects Tree.observes message.sender residual (queue ++ [(message.receiver, (message.label, message.payloads))]) updated ∧
-        updated.DistinctLabels ∧ Below candidate updated) :
-    ∃ residual updated, SubsortedStep subsort ⟨.send, message⟩ (.branch (.ready channel) label sorts first rest) residual ∧
-      Projects Tree.observes message.sender residual (queue ++ [(message.receiver, (message.label, message.payloads))]) updated ∧
-      updated.DistinctLabels ∧ Below cancelled updated := by
-  obtain ⟨_, bounded⟩ := cut.exists_bound
-  exact Projects.send_through_hidden_ready_within sender receiver paired merged bounded validCut
-    (fun alt present {_ _} atChild projects {_} restricted valid =>
-      advanceChild alt present atChild projects restricted.unbounded valid)
-
 end Mpst.Scoped.Async.Association
