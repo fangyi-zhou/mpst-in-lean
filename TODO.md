@@ -471,10 +471,6 @@
 
 347. Check source examples for FIFO order, subject independence, choice commitment, tail selection and recursion.
 
-## To do
-
-Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
-
 349. Define the closed residual relation for ready transfers, pending selections and unresolved choices. Specify its inversion lemmas.
 
 365. Lift direct Surface.Translates witnesses through initialisation and prove the paired-binder and leading-expansion cases.
@@ -482,6 +478,10 @@ Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency o
 366. Lift Surface.Corresponds via finite frontiers and independent target unfolding. Check relocated and nested loops in ChoiceRec.
 
 350. Prove positional selection, whole-menu stepping and selected-continuation stepping lemmas for concatenated menus.
+
+## To do
+
+Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
 
 351. Prove source-to-global simulation, preserving the residual relation after each send or receive.
 
