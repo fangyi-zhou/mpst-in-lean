@@ -517,8 +517,8 @@
 
 391. Prove both directions of step correspondence for the stream fragment and lift association to runs.
 
-## To do
-
 392. Derive safety, deadlock freedom and liveness for projected streams.
+
+## To do
 
 393. Check positive and negative asynchronous examples, audit axioms and document scope.

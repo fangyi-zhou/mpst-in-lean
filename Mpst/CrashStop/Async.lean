@@ -1,1 +1,1 @@
-import Mpst.CrashStop.Async.Association
+import Mpst.CrashStop.Async.Properties
