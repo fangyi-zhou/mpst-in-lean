@@ -515,9 +515,9 @@
 
 390. Define global streams with in-flight messages, role removal and crash-aware projection.
 
-## To do
-
 391. Prove both directions of step correspondence for the stream fragment and lift association to runs.
+
+## To do
 
 392. Derive safety, deadlock freedom and liveness for projected streams.
 
