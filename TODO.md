@@ -535,9 +535,9 @@
 
 400. Verify recursive, multiparty, subtype and process examples and update the proof guide and bibliography.
 
-## To do
-
 401. Check selected-continuation queue association and preserve the printed counterexample separately.
+
+## To do
 
 402. Prove output and crash fidelity for typed networks with well-formed output labels.
 

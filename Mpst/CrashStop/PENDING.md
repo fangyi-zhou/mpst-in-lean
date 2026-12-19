@@ -42,3 +42,12 @@ does not establish the printed rule.
 
 The formal result is about the Lean transcription. It does not decide the
 authors' intent or establish that every later formulation shares the issue.
+
+## Candidate change
+
+[Selected.lean](Async/Selected.lean) keeps all-branch checking at ready choices.
+At a pending choice it follows only the selected continuation after removing the
+data head, or after observing the empty queue for detection. `Exact.selected`
+shows that this admits every previously exact association. `Pending.matched`
+checks both endpoints and queues before and after Pong, with matching global
+and local steps. This establishes the repair for this example only.
