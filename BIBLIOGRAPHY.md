@@ -398,13 +398,17 @@
 
 ## Extension theories
 
-These are design references for the [deferred extensions plan](EXTENSIONS.md).
+These are design references for the [extensions plan](EXTENSIONS.md).
 The sender-driven choice papers by Majumdar et al. and Li et al. are listed
 under [projection and mechanisation](#projection-and-mechanisation).
 
 - Adam D. Barwell, Alceste Scalas, Nobuko Yoshida, and Fangyi Zhou.
   [Generalised Multiparty Session Types with Crash-Stop Failures](https://mrg.cs.ox.ac.uk/publications/generalised-mulitparty-session-types-with-crash-stop-failures/final.pdf).
-  CONCUR 2022. Synchronous safety under reliability assumptions.
+  CONCUR 2022. [Synchronous reductions](Mpst/CrashStop/Sync/Semantics.lean)
+  and [parametric safety](Mpst/CrashStop/Sync/Safety.lean) specialise Definitions
+  7–8 to one session with exact payload sorts. See the
+  [classical comparison](Mpst/CrashStop/Sync/Classical.lean) and
+  [scope](CRASH_STOP.md).
 - Adam D. Barwell, Ping Hou, Nobuko Yoshida, and Fangyi Zhou.
   [Designing Asynchronous Multiparty Protocols with Crash-Stop Failures](https://mrg.cs.ox.ac.uk/publications/designing-asynchronous-multiparty-protocols-with-crash-stop-failures/main.pdf).
   ECOOP 2023. Crash detection, queue availability and association.

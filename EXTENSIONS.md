@@ -227,12 +227,12 @@ endpoints? The second direction needs a separate construction and proof.
 - Compare a synchronous crash-stop rendezvous with a send/receive path. State
   whether a crash may intervene and how in-flight data is observed.
 
-## Order when work resumes
+## Implementation order
 
-1. Use CONCUR22 as the first client. Extract just the invariant and finite
-   simulation lemmas needed by both it and the existing synchronous proofs.
-2. Complete the synchronous crash case and its all-reliable comparison.
-   Revisit the abstraction if either proof has to mention the other's syntax.
+1. [CONCUR22 synchronous safety](CRASH_STOP.md) is implemented for one session.
+   Both theories reuse local steps, endpoint typing and finite paths.
+2. The all-reliable comparison covers process and type steps. Liveness and
+   pure recovery under fairness remain open.
 3. Add ECOOP23 queue behaviour, then association, then process results.
 4. Develop connections and refinements independently. Begin each with one
    distinguishing example and one proposed comparison lemma.

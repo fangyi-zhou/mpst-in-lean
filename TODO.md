@@ -503,6 +503,8 @@
 
 384. Reserve νScr-style pragmas in the classical frontend and test fail-closed handling of CrashStop.
 
+385. Check crash-stop examples, audit theorem dependencies and link the implementation from the bibliography.
+
 ## To do
 
-385. Check crash-stop examples, audit theorem dependencies and link the implementation from the bibliography.
+No active tasks.

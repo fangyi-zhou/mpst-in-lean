@@ -13,6 +13,26 @@ classical MPST. `Mpst.Scribble.tokenizeDialect` returns the dialect and position
 tokens. Unknown, repeated, combined and late declarations are errors. The
 classical parser rejects CrashStop before lowering. There is no crash-aware global projection in this milestone.
 
+## Checked results
+
+Run `lake build` and `lake env lean examples/CrashStop/Ping.lean`.
+The [example](examples/CrashStop/Ping.lean) proves an invariant for Ping,
+exhibits the concrete crash and detection run, and refutes safety after
+removing the recovery branch.
+
+- [Semantics](Mpst/CrashStop/Sync/Semantics.lean) defines the two instances
+  of `Reduction`. The theorem `Reduction.permanent` rules out resurrection.
+- [Safety](Mpst/CrashStop/Sync/Safety.lean) proves `step_preservation`,
+  `subject_reduction` for finite runs under any safety invariant and
+  `Safe.after_run`. The latter gives an actual transmission or detection step
+  when the corresponding concrete endpoint actions are available. It makes
+  no scheduling guarantee.
+- [Classical](Mpst/CrashStop/Sync/Classical.lean) proves
+  `step_classical_iff` and `typeStep_classical_iff` from all-live states.
+- [Lexer](Mpst/Scribble/Lexer.lean) proves `tokenizeDialect_sound` for
+  the existing lexical grammar. Dialect selection is regression-tested.
+  The grammar itself treats directives as comments.
+
 ## Model and proof obligations
 
 1. Fix a single session with participants `Fin n`, a predicate of reliable

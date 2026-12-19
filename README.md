@@ -34,6 +34,17 @@ state, and transitions with source, target, direction, peer, label, and payload
 sorts. State IDs are zero-based and local to each machine. Errors go to stderr
 with a nonzero exit status.
 
+## Dialects
+
+Unmarked Scribble and `(*# Classical #*)` select classical MPST. A file may
+declare one dialect before the first token. The lexer recognises
+`(*# CrashStop #*)` and the classical pipeline rejects it explicitly.
+
+For synchronous crash-stop sessions, import `Mpst.CrashStop.Sync` directly
+in Lean. The [checked Ping example](examples/CrashStop/Ping.lean) proves
+safety with a recovery branch and gives a counterexample without it.
+See [scope and proof statements](CRASH_STOP.md).
+
 ## From Scribble to CFSMs
 
 1. **Parse.** The parser accepts module headers, simple imports, external type
