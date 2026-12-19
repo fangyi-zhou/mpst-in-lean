@@ -153,8 +153,9 @@ theorem initial_projects_queues (global : Scoped.Global (Fin n) Label SortName d
     QueueProjection (initial global) Cfsm.emptyQueues :=
   fun channel => initial_projects_channel channel global
 
-theorem At.unique {label other : Label} {sorts payload : List SortName} {next continuation : G}
-    {index : Nat} {rest : Alts} (atOne : At label sorts next index rest)
+theorem At.unique {ρ : Type} {label other : Label} {sorts payload : List SortName}
+    {next continuation : State ρ Label SortName depth}
+    {index : Nat} {rest : Alternatives ρ Label SortName depth} (atOne : At label sorts next index rest)
     (atTwo : At other payload continuation index rest) :
     label = other ∧ sorts = payload ∧ next = continuation := by
   induction atOne with

@@ -479,15 +479,15 @@
 
 350. Prove positional selection, whole-menu stepping and selected-continuation stepping lemmas for concatenated menus.
 
-## To do
-
-Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
-
 351. Prove source-to-global simulation, preserving the residual relation after each send or receive.
 
 352. Prove global-to-source simulation by mutual induction on Step, StepAll and StepAt.
 
 353. Lift both simulations to finite traces for generic Translation and derive lowerProtocol_surface_async_trace_iff for named lowering.
+
+## To do
+
+Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
 
 367. Extend RoleTable.Numbers to asynchronous residuals and prove both step directions, including pending messages.
 

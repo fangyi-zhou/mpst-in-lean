@@ -78,10 +78,4 @@ theorem advance_at (found : At l ps g i xs) (move : Scoped.Async.Step e g h) :
 def AtMove (P : Target ρ → Target ρ → Prop) (i : Nat) (xs ys : MenuOf ρ) : Prop :=
   ∀ {l ps g}, At l ps g i xs → ∃ h, P g h ∧ At l ps h i ys
 
-theorem at_unique {k qs} (a : At l ps g i xs) (b : At k qs h i xs) :
-    l = k ∧ ps = qs ∧ g = h := by
-  induction a with
-  | here => cases b; exact ⟨rfl, rfl, rfl⟩
-  | there _ ih => cases b with | there tail => exact ih tail
-
 end Mpst.Scribble.Surface.Async

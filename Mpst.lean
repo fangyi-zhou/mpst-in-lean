@@ -52,3 +52,4 @@ import Mpst.Process.AsyncVarianceExecution
 import Mpst.Process.AsyncTopDownVariance
 import Mpst.Scribble.SurfaceAsync
 import Mpst.Scribble.SurfaceAsyncMenu
+import Mpst.Scribble.SurfaceAsyncCorrespondence
