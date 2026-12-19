@@ -495,9 +495,9 @@
 
 380. Specify the synchronous crash-stop fragment, extension markers and proof obligations in CRASH_STOP.md.
 
-## To do
-
 381. Define shared process and type crash-stop reductions and prove stopped endpoints stay stopped.
+
+## To do
 
 382. Formalise reliability-parametric safety, subject reduction and process compatibility after finite runs.
 
