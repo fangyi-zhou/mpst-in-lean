@@ -525,9 +525,9 @@
 
 395. Lift safe queued receives and crash detection to typed process runs.
 
-## To do
-
 396. Project scoped multiparty choices and recursive globals with full merge and recovery checks.
+
+## To do
 
 397. Define runtime global reductions, including failures, role removal and the two pending-context policies.
 
