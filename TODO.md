@@ -509,9 +509,9 @@
 
 387. Plan asynchronous crash-stop definitions, proof milestones and scope in Mpst/CrashStop/README.md.
 
-## To do
-
 388. Implement ECOOP23 configuration semantics and prove queue availability, delivery priority and loss.
+
+## To do
 
 389. Formalise configuration safety, deadlock freedom and fair non-crashing paths.
 
