@@ -43,7 +43,7 @@ declare one dialect before the first token. The lexer recognises
 For synchronous crash-stop sessions, import `Mpst.CrashStop.Sync` directly
 in Lean. The [checked Ping example](examples/CrashStop/Ping.lean) proves
 safety with a recovery branch and gives a counterexample without it.
-See [scope and proof statements](CRASH_STOP.md).
+See [scope and proof statements](Mpst/CrashStop/README.md).
 
 ## From Scribble to CFSMs
 

@@ -1,8 +1,8 @@
 # Synchronous crash-stop MPST
 
-The first implementation targets [CONCUR 2022](BIBLIOGRAPHY.md#extension-theories),
+The first implementation targets [CONCUR 2022](../../BIBLIOGRAPHY.md#extension-theories),
 Definitions 5–8 and the single-session subject reduction argument. Track progress
-in [TODO.md](TODO.md), items 380–385.
+in [TODO.md](../../TODO.md), items 380–385.
 
 ## Opting in
 
@@ -16,20 +16,20 @@ classical parser rejects CrashStop before lowering. There is no crash-aware glob
 ## Checked results
 
 Run `lake build` and `lake env lean examples/CrashStop/Ping.lean`.
-The [example](examples/CrashStop/Ping.lean) proves an invariant for Ping,
+The [example](../../examples/CrashStop/Ping.lean) proves an invariant for Ping,
 exhibits the concrete crash and detection run, and refutes safety after
 removing the recovery branch.
 
-- [Semantics](Mpst/CrashStop/Sync/Semantics.lean) defines the two instances
+- [Semantics](Sync/Semantics.lean) defines the two instances
   of `Reduction`. The theorem `Reduction.permanent` rules out resurrection.
-- [Safety](Mpst/CrashStop/Sync/Safety.lean) proves `step_preservation`,
+- [Safety](Sync/Safety.lean) proves `step_preservation`,
   `subject_reduction` for finite runs under any safety invariant and
   `Safe.after_run`. The latter gives an actual transmission or detection step
   when the corresponding concrete endpoint actions are available. It makes
   no scheduling guarantee.
-- [Classical](Mpst/CrashStop/Sync/Classical.lean) proves
+- [Classical](Sync/Classical.lean) proves
   `step_classical_iff` and `typeStep_classical_iff` from all-live states.
-- [Lexer](Mpst/Scribble/Lexer.lean) proves `tokenizeDialect_sound` for
+- [Lexer](../../Mpst/Scribble/Lexer.lean) proves `tokenizeDialect_sound` for
   the existing lexical grammar. Dialect selection is regression-tested.
   The grammar itself treats directives as comments.
 
@@ -64,5 +64,5 @@ The existing exact input typing admits singleton recovery menus. The special
 subtyping rule for those menus needs separate work before adding subsumption.
 For liveness, distinguish reductions without new crashes from reductions under
 reliability assumptions and specify fairness and pure recovery explicitly.
-The [async design](EXTENSIONS.md#crash-stop) follows ECOOP 2023 and needs queues,
+The [async design](../../EXTENSIONS.md#crash-stop) follows ECOOP 2023 and needs queues,
 delivery before detection, global projection and association in its own theory.

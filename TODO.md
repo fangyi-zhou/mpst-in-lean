@@ -493,7 +493,7 @@
 
 370. Audit theorem dependencies, run the complete regression suite and document the verified scope and comparison with Featherweight Scribble.
 
-380. Specify the synchronous crash-stop fragment, extension markers and proof obligations in CRASH_STOP.md.
+380. Specify the synchronous crash-stop fragment, extension markers and proof obligations in Mpst/CrashStop/README.md.
 
 381. Define shared process and type crash-stop reductions and prove stopped endpoints stay stopped.
 
@@ -504,6 +504,8 @@
 384. Reserve νScr-style pragmas in the classical frontend and test fail-closed handling of CrashStop.
 
 385. Check crash-stop examples, audit theorem dependencies and link the implementation from the bibliography.
+
+386. Move the crash-stop guide to the dialect directory as its README and update cross-references.
 
 ## To do
 

@@ -1,6 +1,6 @@
 # Designing MPST extensions in Lean
 
-**Status — [synchronous crash-stop](CRASH_STOP.md) is active.** Other extensions remain deferred. The
+**Status — [synchronous crash-stop](Mpst/CrashStop/README.md) is active.** Other extensions remain deferred. The
 classical calculus and the directed-choice Scribble frontend stay as they are.
 The [bibliography](BIBLIOGRAPHY.md#extension-theories) indexes the source papers.
 The comparisons below are research questions unless explicitly marked as existing results.
@@ -229,7 +229,7 @@ endpoints? The second direction needs a separate construction and proof.
 
 ## Implementation order
 
-1. [CONCUR22 synchronous safety](CRASH_STOP.md) is implemented for one session.
+1. [CONCUR22 synchronous safety](Mpst/CrashStop/README.md) is implemented for one session.
    Both theories reuse local steps, endpoint typing and finite paths.
 2. The all-reliable comparison covers process and type steps. Liveness and
    pure recovery under fairness remain open.

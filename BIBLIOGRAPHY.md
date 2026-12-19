@@ -408,7 +408,7 @@ under [projection and mechanisation](#projection-and-mechanisation).
   and [parametric safety](Mpst/CrashStop/Sync/Safety.lean) specialise Definitions
   7–8 to one session with exact payload sorts. See the
   [classical comparison](Mpst/CrashStop/Sync/Classical.lean) and
-  [scope](CRASH_STOP.md).
+  [scope](Mpst/CrashStop/README.md).
 - Adam D. Barwell, Ping Hou, Nobuko Yoshida, and Fangyi Zhou.
   [Designing Asynchronous Multiparty Protocols with Crash-Stop Failures](https://mrg.cs.ox.ac.uk/publications/designing-asynchronous-multiparty-protocols-with-crash-stop-failures/main.pdf).
   ECOOP 2023. Crash detection, queue availability and association.
