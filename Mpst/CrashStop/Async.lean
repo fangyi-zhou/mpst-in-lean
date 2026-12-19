@@ -34,3 +34,4 @@ import Mpst.CrashStop.Async.CrashForward
 import Mpst.CrashStop.Async.SilentCorrespondence
 import Mpst.CrashStop.Async.Shape
 import Mpst.CrashStop.Async.ShapeRemoval
+import Mpst.CrashStop.Async.ShapePreservation
