@@ -1,4 +1,6 @@
-# Synchronous crash-stop MPST
+# Crash-stop MPST
+
+## Synchronous fragment
 
 The first implementation targets [CONCUR 2022](../../BIBLIOGRAPHY.md#extension-theories),
 Definitions 5–8 and the single-session subject reduction argument. Track progress
@@ -64,5 +66,34 @@ The existing exact input typing admits singleton recovery menus. The special
 subtyping rule for those menus needs separate work before adding subsumption.
 For liveness, distinguish reductions without new crashes from reductions under
 reliability assumptions and specify fairness and pure recovery explicitly.
-The [async design](../../EXTENSIONS.md#crash-stop) follows ECOOP 2023 and needs queues,
-delivery before detection, global projection and association in its own theory.
+
+## Asynchronous fragment
+
+Use the same CrashStop dialect. Select the semantics by importing
+`Mpst.CrashStop.Async` in Lean. The [ECOOP 2023 paper](../../BIBLIOGRAPHY.md#extension-theories)
+has separate global and configuration transition systems. Keep the proof
+directions distinct, especially when moving beyond exact projection.
+
+1. **Configurations (Definitions 8–9).** Use scoped recursive local types,
+   a reserved recovery constructor and one FIFO per directed pair. A crash
+   disables all and only queues into the failed role. Output to an unavailable
+   queue is lost. An empty available queue and a stopped sender permit detection.
+   Prove availability is invariant and pending data excludes detection.
+2. **Properties (Definitions 13–17).** Include unfolding closure, matching
+   heads, recovery and closure under permitted failures. Check terminal queues,
+   and distinguish arbitrary reachable prefixes from fair suffixes without
+   further failures. Fairness concerns enabled actions. Liveness concerns
+   queued heads and waiting inputs.
+3. **First global fragment (Definitions 3, 5–6, 10).** A fixed unreliable sender
+   streams a finite sequence of messages to a reliable receiver. Each interaction
+   offers normal delivery and a terminating crash branch. Represent in-flight
+   prefixes explicitly, including a pending detection behind real data.
+   Project away the recovery label at the sender. Use exact endpoints and
+   queue contents as the association. Define global steps independently.
+4. **Correspondence (Theorems 11–12).** Invert each configuration step from
+   an associated state. Construct a configuration step for each global step
+   in this exact fragment. Lift to finite executions and derive safety,
+   deadlock freedom and liveness. Exercise early and late failure.
+5. **Scope.** General multiparty choices, merge, recursive global types,
+   subtype association, process typing and global Scribble syntax need further
+   work. No inference from the stream fragment to the whole paper is intended.

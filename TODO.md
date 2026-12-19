@@ -507,6 +507,18 @@
 
 386. Move the crash-stop guide to the dialect directory as its README and update cross-references.
 
+387. Plan asynchronous crash-stop definitions, proof milestones and scope in Mpst/CrashStop/README.md.
+
 ## To do
 
-No active tasks.
+388. Implement ECOOP23 configuration semantics and prove queue availability, delivery priority and loss.
+
+389. Formalise configuration safety, deadlock freedom and fair non-crashing paths.
+
+390. Define global streams with in-flight messages, role removal and crash-aware projection.
+
+391. Prove both directions of step correspondence for the stream fragment and lift association to runs.
+
+392. Derive safety, deadlock freedom and liveness for projected streams.
+
+393. Check positive and negative asynchronous examples, audit axioms and document scope.
