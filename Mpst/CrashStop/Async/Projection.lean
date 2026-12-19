@@ -1,5 +1,6 @@
 import Mpst.CrashStop.Async.Semantics
 import Mpst.Scoped.FullProjection
+import Mpst.Scoped.RecursiveProjection
 
 namespace Mpst.CrashStop.Async.Protocol
 
@@ -65,7 +66,12 @@ end
 variable [DecidableEq Label] [DecidableEq SortName]
 
 def projectAt (r : Fin n) (g : Runtime n Label SortName 0) : Option (Local n Label SortName) :=
-  (view r g).bind (Scoped.Global.projectFull r)
+  do
+    let visible ← view r g
+    -- Preserve source binders when plain merge suffices, avoiding vacuous graph binders.
+    match Scoped.Global.projectRecursive r visible with
+    | some t => if t.distinctLabels then some t else none
+    | none => Scoped.Global.projectFull r visible
 
 def project (reliable : Fin n → Bool) (r : Fin n) (g : Global n Label SortName 0) :
     Option (Local n Label SortName) :=
@@ -81,8 +87,15 @@ theorem project_valid {reliable : Fin n → Bool} {r : Fin n} {g : Global n Labe
   · rename_i checks
     obtain ⟨_, handlers⟩ := Bool.and_eq_true_iff.mp checks
     obtain ⟨_, _, success⟩ := Option.bind_eq_some_iff.mp ok
-    exact ⟨handlers, Scoped.Global.projectFull_guarded success,
-      Scoped.Global.projectFull_distinctLabels success⟩
+    refine ⟨handlers, ?_⟩
+    split at success
+    · rename_i _ plain
+      split at success
+      · rename_i distinct
+        cases success
+        exact ⟨Scoped.Global.projectRecursive_guarded plain, distinct⟩
+      · cases success
+    · exact ⟨Scoped.Global.projectFull_guarded success, Scoped.Global.projectFull_distinctLabels success⟩
   · cases ok
 
 end Mpst.CrashStop.Async.Protocol
