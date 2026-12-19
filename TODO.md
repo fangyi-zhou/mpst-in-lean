@@ -537,8 +537,8 @@
 
 401. Check selected-continuation queue association and preserve the printed counterexample separately.
 
-## To do
-
 402. Prove output and crash fidelity for typed networks with well-formed output labels.
+
+## To do
 
 403. Audit all new theorems and document remaining general correspondence obligations.

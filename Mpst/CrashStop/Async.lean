@@ -6,3 +6,4 @@ import Mpst.CrashStop.Async.Runtime
 import Mpst.CrashStop.Async.Subtyping
 import Mpst.CrashStop.Async.Pending
 import Mpst.CrashStop.Async.Selected
+import Mpst.CrashStop.Async.Fidelity
