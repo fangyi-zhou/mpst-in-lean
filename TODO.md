@@ -547,6 +547,12 @@
 
 406. Transfer safety, deadlock freedom and fair liveness to refined multiparty projections under explicit hypotheses.
 
+407. Update the guide and audit the independent-actor witness and refinement transfers.
+
 ## To do
 
-407. Update the guide and audit the independent-actor witness and refinement transfers.
+408. Specify a revised pending projection for all non-receivers and check nesting, recursion and role removal against both witnesses.
+
+409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
+
+410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.

@@ -140,3 +140,31 @@ the global rule and queue association on that witness. The stream theorems
 above concern their own global semantics. General operational correspondence,
 safety and liveness by multiparty projection and a crash-aware Scribble frontend
 remain open.
+
+### What subtyping transfers
+
+[Reducibility](Async/Reducibility.lean) proves that any enabled reference action
+has a matching action in a refinement when the reference forbids recovery
+outputs. An output may select another label on the same channel. Together with
+safety of the reference, this gives `Refines.reducible_iff`.
+`Associated.common` isolates two additional premises for a common global and
+local successor in Theorem 12. One needs progress of the exact projection
+and a forward match for the chosen local step. The latter fails in general
+for the printed rule. This does not refute Theorem 12 on its own.
+
+[Fair paths](Async/Transfer.lean) are lifted by constructing a reference run
+with the same event at each index. Reverse reducibility transports the three
+fairness obligations. The reference then supplies eventual delivery and input
+response. `Refines.live_transfer` needs live reference types whose reachable
+outputs carry data. `Refines.deadlockFree` additionally requires that refined
+endpoints exposing end already be syntactic end. This matters because the
+terminal-state test in Definition 15 is syntactic. `Associated.transfer`
+packages these conditional results.
+
+### Open global questions
+
+Read [the pending-send analysis](PENDING.md) before using the alternative
+rules. [Independent.lean](Async/Independent.lean) shows why changing only the
+pending transition and queue rules is insufficient with four participants.
+The outstanding [tasks](../../TODO.md#to-do) concern a revised global theory.
+No default semantics was switched to the candidate repair.

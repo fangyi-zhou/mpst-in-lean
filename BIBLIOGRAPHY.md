@@ -420,6 +420,8 @@ under [projection and mechanisation](#projection-and-mechanisation).
   [role removal and contexts](Mpst/CrashStop/Async/Runtime.lean),
   [subtype association](Mpst/CrashStop/Async/Subtyping.lean) and
   [process preservation](Mpst/CrashStop/Async/Process.lean).
+  [Process fidelity](Mpst/CrashStop/Async/Fidelity.lean) and [fair path transfer](Mpst/CrashStop/Async/Transfer.lean)
+  state the extra hypotheses for the single-session model.
   The [pending-send witness](Mpst/CrashStop/PENDING.md) discusses Figure 7
   and Definition 10, also in the [extended version](https://arxiv.org/abs/2305.06238).
 - Raymond Hu and Nobuko Yoshida.
