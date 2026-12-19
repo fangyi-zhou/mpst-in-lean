@@ -27,4 +27,12 @@ theorem CompiledProtocol.named_source_traces_iff (c : CompiledProtocol) {p : Pro
   · rintro ⟨events, rfl, path⟩
     exact (c.source_traces_iff h events).mpr path
 
+/-- Start with a trace in the machine alphabet and recover its source names. -/
+theorem CompiledProtocol.fifo_traces_iff (c : CompiledProtocol) {p : Protocol}
+    (h : c.toIndexedProtocol.From p) (trace : List (Async.FifoEvent c.table.names.size String String)) :
+    p.AsyncTraces (trace.map (c.table.event ∘ Async.Event.ofCfsm)) ↔
+      ∃ after, Run Cfsm.Step trace (Cfsm.initial c.network) after := by
+  simpa [List.map_map, Function.comp_def] using
+    c.source_traces_iff h (trace.map Async.Event.ofCfsm)
+
 end Mpst.Scribble

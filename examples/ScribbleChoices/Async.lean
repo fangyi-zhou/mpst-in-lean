@@ -96,6 +96,10 @@ private def declaration (text name : String) : Option Protocol := do
 
 private def test2 := (declaration (include_str "ChoiceRec.scr") "Test2").get (by native_decide)
 private def test3 := (declaration (include_str "ChoiceRec.scr") "Test3").get (by native_decide)
+private def simple := (declaration
+  "protocol Direct(role C, role S) { choice at C { m() from C to S; } or { fin() from C to S; } }"
+  "Direct").get (by native_decide)
+
 private def reordered := (declaration
   "protocol P(role S, role Idle, role C) { rec X { m() from C to S; choice at C { continue X; } or { fin() from C to S; } } }"
   "P").get (by native_decide)
@@ -159,5 +163,24 @@ example (mode : ProjectionMode) :
     ∀ trace, test3.AsyncTraces trace ↔ admits out.val trace := by
   intro out trace
   exact out.val.named_source_traces_iff out.property.1 trace
+
+/-- Exercise named lowering without projection on the direct and graph paths. -/
+private theorem namedLowering (p : Protocol) (ok : (lowerProtocol p).toOption.isSome)
+    (events : List (Event String)) :
+    p.AsyncTraces events ↔ Scoped.Async.Traces ((lowerProtocol p).toOption.get ok).type events := by
+  revert ok
+  cases h : lowerProtocol p with
+  | error => simp [Except.toOption]
+  | ok g => intro _; exact lowerProtocol_surface_async_trace_iff h events
+
+example (events : List (Event String)) :
+    simple.AsyncTraces events ↔
+      Scoped.Async.Traces ((lowerProtocol simple).toOption.get (by native_decide)).type events :=
+  namedLowering simple _ events
+
+example (events : List (Event String)) :
+    test2.AsyncTraces events ↔
+      Scoped.Async.Traces ((lowerProtocol test2).toOption.get (by native_decide)).type events :=
+  namedLowering test2 _ events
 
 end ScribbleChoices.AsyncPipeline

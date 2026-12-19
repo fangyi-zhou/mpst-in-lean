@@ -1,6 +1,6 @@
 # Choices before normalisation
 
-The synchronous source semantics runs after name resolution. At this point a
+Both source semantics run after name resolution. At this point a
 choice can still contain another choice, a recursive binder or a jump. Resolution
 has already scoped variables, rejected unsupported constructs and attached a
 shared suffix to the branches that fall through. Singleton choices denote their
@@ -72,6 +72,7 @@ lake exe mpst lower examples/ScribbleChoices/ChoiceRec.scr
 lake exe mpst project examples/ScribbleChoices/ChoiceRec.scr
 lake exe mpst cfsm examples/ScribbleChoices/ChoiceRec.scr
 lake env lean examples/ScribbleChoices/OutputCompatibility.lean
+lake env lean examples/ScribbleChoices/Async.lean
 ```
 
 The direct compiler keeps the binder layout when possible, as in `Test`.
@@ -121,5 +122,12 @@ The source trace comparison, output compatibility and FIFO network theorem
 use the resulting certificates. The first comparison is synchronous.
 The FIFO theorem starts at the indexed global type.
 
-The traversal uses source-size bounds. Completeness of those bounds and
-correspondence for separate send and receive events remain open.
+[Async.lean](Async.lean) checks the separate send and receive rules directly
+and applies the [end-to-end theorem](../../Mpst/Scribble/PipelineAsync.lean)
+to the named declarations. In `Test2`, two sends of `m` can cross the
+recursive back edge before the first receive. Both projection modes admit
+that prefix and its completion with `fin`. The tests repeat the exchange
+with an idle role between S and C in declaration order.
+
+The [proof guide](../../ASYNC_SCRIBBLE.md) covers both lowering paths.
+Completeness of the traversal's source-size bounds remains open.

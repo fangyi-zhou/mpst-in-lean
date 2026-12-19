@@ -46,7 +46,7 @@ with a nonzero exit status.
 2. **Lower.** [`Document.expandCalls`](Mpst/Scribble/Lower.lean) expands
    calls within the document. `resolveProtocol` then scopes names and attaches
    shared continuations.
-   The resulting Scribble program has its own synchronous semantics.
+   The resolved Scribble program has independent synchronous and asynchronous semantics.
    For projection and compilation, [`indexProtocol`](Mpst/Scribble/Indexed.lean)
    replaces senders, receivers and choosers with indices in declaration order
    immediately after resolution. Normalisation then produces a closed global
@@ -129,6 +129,9 @@ and `.property.2` records the selected projection mode. See the
 [checked recursive example](examples/ScribbleChoices/OutputCompatibility.lean).
 The document helpers return the underlying values. The network theorem
 `compiled.traces_iff` applies directly to each result.
+For a checked result `out` from `p.compile mode`, use
+`out.val.named_source_traces_iff out.property.1 trace` to relate a named
+Scribble trace to the generated machines. See the [proof guide](ASYNC_SCRIBBLE.md).
 
 `projected.locals` now stores indexed peers. `projected.endpoint? "Buyer"` returns the scoped local type with named peers.
 `compiled.machine? "Buyer"` returns an endpoint with the checked CFSM in
@@ -143,6 +146,7 @@ to serialize either result with `Lean.toJson`.
 | Scribble frontend | `parse_sound` connects successful source parsing to the lexical and syntactic grammars. `lowerProtocol_translates` gives a synchronous bisimulation between resolved Scribble before choice normalisation and the generated global type. `lowerProtocol_surface_trace_iff` gives equality of finite traces whenever lowering succeeds. [Surface semantics and proof](Mpst/Scribble/Surface.lean) · [Graph certificates](Mpst/Scribble/Graph.lean) · [Lowering](Mpst/Scribble/Lower.lean) · [Parser](Mpst/Scribble/Parser.lean) · [Desugaring](Mpst/Scribble/ScopedDesugaring.lean) |
 | Role numbering | `RoleTable.Numbers.named` and `indexed` match synchronous source steps in both directions. `IndexedProtocol.From.traces_iff` relates named source traces to the indexed global. `ProjectedProtocol.endpoint_roundtrip` and `CompiledProtocol.machine_lookup` check the named API views. [Numbering](Mpst/Scribble/Indexed.lean) · [Pipeline proofs](Mpst/Scribble/PipelineProofs.lean) |
 | Synchronous core | Renaming and substitution preserve scoped steps. On recursion-free types, `projection_step_iff` matches atomic global steps with local rendezvous and relates their residuals. [Scoped reduction](Mpst/Scoped/Reduction.lean) · [Projection](Mpst/Scoped/Projection.lean) |
+| Asynchronous Scribble | `Related.forward` and `Related.backward` preserve each event and relate residuals through direct and graph lowering. `CompiledProtocol.source_traces_iff` gives finite trace equality from resolved source to FIFO network, including pending sends, for both projection modes. [Source](Mpst/Scribble/SurfaceAsync.lean) · [Proof](Mpst/Scribble/SurfaceAsyncCorrespondence.lean) · [Numbering](Mpst/Scribble/IndexedAsync.lean) · [Network](Mpst/Scribble/PipelineAsync.lean) |
 | Asynchronous core | Send and receive are distinct events. The global semantics records pending selections, and runtime projection relates them to local types with directed FIFO queues. Forward and backward simulation preserve the relation on residual configurations. [Global semantics](Mpst/Scoped/Async.lean) · [Queue projection](Mpst/Scoped/AsyncQueueProjection.lean) · [Trace correspondence](Mpst/Scoped/AsyncCompleteness.lean) |
 | CFSM compilation | `compileLocal_bisimulation` matches a compiled machine to its local type, including recursive back edges. `compiled_traces_iff` and `full_compiled_traces_iff` give exact finite send/receive trace correspondence between a closed global type and its successfully projected and compiled machines, starting with empty, unbounded FIFO queues. [Compiler proof](Mpst/Theory/CompileCfsm.lean) · [Network theorems](Mpst/Scoped/CompiledTraces.lean) |
 | Endpoint processes | `Step.preservation` and `Configuration.step_preservation` cover endpoint and network steps. After erasing values to sorts, every finite process run is admitted by its global type and compiled CFSM network under the projection, typing, and compilation hypotheses. [Typing](Mpst/Process/Typing.lean) · [FIFO network](Mpst/Process/Network.lean) · [Conformance](Mpst/Process/Conformance.lean) |

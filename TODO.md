@@ -491,8 +491,8 @@
 
 369. Compose the indexed result with CompiledProtocol.traces_iff for plain and full projection. Check the public Protocol.compile path on recursive examples.
 
+370. Audit theorem dependencies, run the complete regression suite and document the verified scope and comparison with Featherweight Scribble.
+
 ## To do
 
-Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
-
-370. Audit theorem dependencies, run the complete regression suite and document the verified scope and comparison with Featherweight Scribble.
+No active tasks.
