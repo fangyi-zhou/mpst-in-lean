@@ -579,8 +579,14 @@
 
 417. Check correspondence on buffered, failed and recursive states and document remaining obligations.
 
+425. Prove delivery and detection commute with ordinary steps by other participants, including same-FIFO sends.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
+
+426. Lift forward correspondence through pending contexts and reconstruct association after reordering.
+
+427. Check contextual correspondence on buffered sends and independent participants.
