@@ -527,9 +527,9 @@
 
 396. Project scoped multiparty choices and recursive globals with full merge and recovery checks.
 
-## To do
-
 397. Define runtime global reductions, including failures, role removal and the two pending-context policies.
+
+## To do
 
 398. Formalise subtype association and prove configuration simulation under endpoint refinement.
 
