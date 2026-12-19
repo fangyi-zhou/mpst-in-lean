@@ -529,9 +529,9 @@
 
 397. Define runtime global reductions, including failures, role removal and the two pending-context policies.
 
-## To do
-
 398. Formalise subtype association and prove configuration simulation under endpoint refinement.
+
+## To do
 
 399. Check the printed pending-context rule against a projected two-send protocol and document any obstruction.
 
