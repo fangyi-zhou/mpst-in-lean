@@ -523,9 +523,9 @@
 
 394. Define value-carrying crash-stop processes and prove subject reduction for finite runs.
 
-## To do
-
 395. Lift safe queued receives and crash detection to typed process runs.
+
+## To do
 
 396. Project scoped multiparty choices and recursive globals with full merge and recovery checks.
 
