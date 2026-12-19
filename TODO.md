@@ -521,6 +521,18 @@
 
 393. Check positive and negative asynchronous examples, audit axioms and document scope.
 
+394. Define value-carrying crash-stop processes and prove subject reduction for finite runs.
+
 ## To do
 
-No active tasks.
+395. Lift safe queued receives and crash detection to typed process runs.
+
+396. Project scoped multiparty choices and recursive globals with full merge and recovery checks.
+
+397. Define runtime global reductions, including failures, role removal and the two pending-context policies.
+
+398. Formalise subtype association and prove configuration simulation under endpoint refinement.
+
+399. Check the printed pending-context rule against a projected two-send protocol and document any obstruction.
+
+400. Verify recursive, multiparty, subtype and process examples and update the proof guide and bibliography.
