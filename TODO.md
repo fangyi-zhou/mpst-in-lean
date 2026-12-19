@@ -569,6 +569,8 @@
 
 420. Recover ready global branch positions from sender actions after deleting recovery alternatives.
 
+421. Prove correspondence for ready sends, including narrowed outputs and unavailable queues.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
@@ -576,5 +578,3 @@
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
 417. Check correspondence on buffered, failed and recursive states and document remaining obligations.
-
-421. Prove correspondence for ready sends, including narrowed outputs and unavailable queues.
