@@ -462,11 +462,8 @@
 
 376. Check the separation of communication safety and progress on concrete endpoints and document the proof boundary.
 
-377. Save the [MPST extensions design](EXTENSIONS.md) and literature comparisons. Implementation is deferred.
-
-378. Add recent MPST papers and open design questions to the [deferred extensions plan](EXTENSIONS.md#research-comparisons-for-the-design).
-
-379. Record earlier MPST foundations and [comparison examples](EXTENSIONS.md#earlier-comparisons) in the deferred design.
+377. Save the [MPST extensions plan](EXTENSIONS.md), including earlier and recent literature comparisons. Implementation is deferred.
+<!-- Former entries 378 and 379 are included in 377. Resume numbering at 380. -->
 
 ## To do
 
