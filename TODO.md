@@ -462,6 +462,8 @@
 
 376. Check the separation of communication safety and progress on concrete endpoints and document the proof boundary.
 
+377. Save the [MPST extensions design](EXTENSIONS.md) and literature comparisons. Implementation is deferred.
+
 ## To do
 
 Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.

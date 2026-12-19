@@ -394,6 +394,35 @@
   [Publisher](https://doi.org/10.1145/3839538) ·
   [Author page](https://mrg.cs.ox.ac.uk/publications/top-down-bottom-up-sound-and-complete-characterisations-of-liveness-by-multiparty-global-protocols/)
 
+## Extension theories
+
+These are design references for the [deferred extensions plan](EXTENSIONS.md).
+The sender-driven choice papers by Majumdar et al. and Li et al. are listed
+under [projection and mechanisation](#projection-and-mechanisation).
+
+- Adam D. Barwell, Alceste Scalas, Nobuko Yoshida, and Fangyi Zhou.
+  [Generalised Multiparty Session Types with Crash-Stop Failures](https://mrg.cs.ox.ac.uk/publications/generalised-mulitparty-session-types-with-crash-stop-failures/final.pdf).
+  CONCUR 2022. Synchronous safety under reliability assumptions.
+- Adam D. Barwell, Ping Hou, Nobuko Yoshida, and Fangyi Zhou.
+  [Designing Asynchronous Multiparty Protocols with Crash-Stop Failures](https://mrg.cs.ox.ac.uk/publications/designing-asynchronous-multiparty-protocols-with-crash-stop-failures/main.pdf).
+  ECOOP 2023. Crash detection, queue availability and association.
+- Raymond Hu and Nobuko Yoshida.
+  [Explicit Connection Actions in Multiparty Session Types](https://www.doc.ic.ac.uk/~rhu/scribble/explicit.html).
+  FASE 2017. Dynamic connections and bounded verification.
+- Fangyi Zhou, Francisco Ferreira, Raymond Hu, Rumyana Neykova, and Nobuko Yoshida.
+  [Statically Verified Refinements for Multiparty Protocols](https://arxiv.org/abs/2009.06541).
+  OOPSLA 2020. Silent bindings, refinement predicates and recursion parameters.
+- Kirstin Peters and Nobuko Yoshida.
+  [Separation and Encodability in Mixed Choice Multiparty Sessions](https://arxiv.org/abs/2405.08104).
+  LICS 2024. Synchronous choice fragments and encodability.
+- Laura Bocchi, Raymond Hu, Adriana Laura Voinea, and Simon Thompson.
+  [Mixed Choice in Asynchronous Multiparty Session Types](https://doi.org/10.1145/3798256).
+  OOPSLA 2026. Distributed commitments and weak operational correspondence.
+  [Full version](https://arxiv.org/abs/2602.23927).
+- Franco Barbanera and Mariangiola Dezani-Ciancaglini.
+  [Asynchronous Multiparty Sessions with Mixed Choice](https://arxiv.org/abs/2604.06872).
+  2026. Direct session typing via coherence of communication label sets.
+
 ## Implementation reference
 
 - **Scribble-Java tutorial.** The examples for Scribble 0.4 are a grammar reference for
