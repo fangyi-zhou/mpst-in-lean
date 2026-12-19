@@ -19,3 +19,4 @@ import Mpst.CrashStop.Async.ReceiverProjection
 import Mpst.CrashStop.Async.SenderProjection
 import Mpst.CrashStop.Async.SenderMatch
 import Mpst.CrashStop.Async.SilentLoop
+import Mpst.CrashStop.Async.HeadProgress

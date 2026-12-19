@@ -575,6 +575,8 @@
 
 423. Contract silent recursion exposed by commitment and recheck the recursive crash successor.
 
+424. Prove common progress for exposed heads and lift it through certified recursive unfoldings.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
