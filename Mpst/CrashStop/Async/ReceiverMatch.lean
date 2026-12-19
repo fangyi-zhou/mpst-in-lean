@@ -91,7 +91,7 @@ private theorem residual_projection
     · simp [Config.advance, replaceAt, eq]
       exact (pending_eq eq selected).symm.trans (exactProj.projection r live)
 
-private theorem receiver_live (ex : Exact f P x) : f c.receiver = false := by
+theorem Exact.receiver_live (ex : Exact f P x) : f c.receiver = false := by
   cases eq : f c.receiver with
   | false => rfl
   | true =>
@@ -109,7 +109,7 @@ theorem delivery (R : Fin n → Prop) {m : Label}
     fun _ live => ok.deterministic live
   obtain ⟨x, ex, sub⟩ := ok
   obtain ⟨a, b, atRole, next, input⟩ := view
-  have active := receiver_live ex
+  have active := ex.receiver_live
   have live := (ex.projection c.receiver active).symm.trans atRole
   obtain ⟨_, eq, rel⟩ := sub.actual live
   obtain ⟨_, received, residual⟩ := rel.input input
@@ -147,7 +147,7 @@ theorem detection (R : Fin n → Prop)
     fun _ live => ok.deterministic live
   obtain ⟨x, ex, sub⟩ := ok
   obtain ⟨a, b, atRole, next, input⟩ := view
-  have active := receiver_live ex
+  have active := ex.receiver_live
   have live := (ex.projection c.receiver active).symm.trans atRole
   have dead := (ex.stopped c.sender).mpr failed
   obtain ⟨_, eq, rel⟩ := sub.actual live

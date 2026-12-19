@@ -15,3 +15,4 @@ import Mpst.CrashStop.Async.CommittedStep
 import Mpst.CrashStop.Async.CommittedExamples
 import Mpst.CrashStop.Async.ReceiverInversion
 import Mpst.CrashStop.Async.ReceiverMatch
+import Mpst.CrashStop.Async.ReceiverProjection
