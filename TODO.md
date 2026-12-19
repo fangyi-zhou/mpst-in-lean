@@ -454,6 +454,8 @@
 
 372. Expand document-local do calls, including guarded tail cycles and returning helpers, before named and indexed lowering.
 
+373. Check call expansion and capture avoidance end to end, compare the νScr examples and document the proof boundary.
+
 ## To do
 
 Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
@@ -485,5 +487,3 @@ Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency o
 369. Compose the indexed result with CompiledProtocol.traces_iff for plain and full projection. Check the public Protocol.compile path on recursive examples.
 
 370. Audit theorem dependencies, run the complete regression suite and document the verified scope and comparison with Featherweight Scribble.
-
-373. Check call expansion and capture avoidance end to end, compare the νScr examples and document the proof boundary.

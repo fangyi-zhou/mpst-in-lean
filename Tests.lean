@@ -678,6 +678,55 @@ private def checkScribblePipeline : IO Unit := do
   check (responder.transitions.map (·.peer) == ["Z", "Z"]) "responder's peer name was lost"
   check (idle.machine.size == 1 && idle.transitions.isEmpty) "unused role should have no transitions"
 
+private def checkCalls : IO Unit := do
+  let source := include_str "examples/Calls.scr"
+  let doc ← checked (Mpst.Scribble.parse source)
+  let [session, ping] ← checked (lower doc)
+    | throw (IO.userError "auxiliary declarations escaped as entry points")
+  let .mu (.mu (.branch ⟨"Client", "Server", _⟩ "retry" ["Int"] (.var inner)
+      (.cons "submit" [] (.branch ⟨"Server", "Client", _⟩ "reply" ["String"]
+        (.branch _ "more" [] (.var outer) (.cons "quit" [] .end .nil)) .nil) .nil))) := session.type
+    | throw (IO.userError "helper exit lost the caller's suffix or changed role substitution")
+  check (inner.val == 0 && outer.val == 1) "helper captured the caller's binder"
+  let .mu (.branch ⟨"A", "B", _⟩ "ping" [] (.branch ⟨"B", "A", _⟩ "ping" []
+      (.var back) .nil) .nil) := ping.type
+    | throw (IO.userError "role permutation closed the cycle too early")
+  check (back.val == 0) "permuted call lost its back edge"
+  for mode in [ProjectionMode.plain, .full] do
+    let .ok [first, second] := compileSource source mode
+      | throw (IO.userError s!"failed to compile returning and permuted helpers with {mode}")
+    check (first.name == "Session" && second.name == "PingPong") "entry order changed"
+  let .ok [caller, callee] := compileSource "
+    protocol Entry(role A, role B) {
+      choice at A { do Leaf(B, A); } or { no() from A to B; }
+      do Leaf(A, B);
+    }
+    protocol Leaf(role X, role Y) { yes() from Y to X; }"
+    | throw (IO.userError "public call in a choice or repeated call failed")
+  check (caller.name == "Entry" && callee.name == "Leaf") "public callee was hidden"
+  let mutualCalls ← lowerOne "
+    protocol Main(role A, role B) { do Left(A, B); done() from B to A; }
+    aux protocol Left(role X, role Y) { enter() from X to Y; do Right(Y, X); }
+    aux protocol Right(role X, role Y) {
+      choice at X { again() from X to Y; do Left(Y, X); } or { exit() from X to Y; }
+    }"
+  let .mu (.branch _ "enter" [] (.branch _ "again" [] (.var _)
+      (.cons "exit" [] (.branch _ "done" [] .end .nil) .nil)) .nil) := mutualCalls
+    | throw (IO.userError "mutual recursion must resume the caller only on exit")
+  let bad (src message : String) : IO Unit := do
+    let parsed ← checked (Mpst.Scribble.parse src)
+    expectError (lower parsed) message
+  let helper := " aux protocol Q(role X, role Y) { m() from X to Y; }"
+  bad ("protocol P(role A, role B) { do Q(A); }" ++ helper) "expects 2 roles"
+  bad ("protocol P(role A, role B) { do Q(A,A); }" ++ helper) "duplicate role argument"
+  bad ("protocol P(role A, role B) { do Q(A,C); }" ++ helper) "undeclared role"
+  bad "protocol P(role A) { do P(A); }" "unguarded"
+  bad "protocol P(role A, role B) { m() from A to B; do P(A,B); x() from B to A; }" "non-tail"
+  bad "protocol P(role A, role B) { rec L { m() from A to B; do Q(A,B); } }
+    aux protocol Q(role X, role Y) { continue L; }" "unbound recursion variable"
+  bad "protocol P(role A, role B) { do Q(A,B); }
+    aux protocol Q(role X, role Y) { a() from A to Y; }" "undeclared role"
+
 private def checkNumericLabels : IO Unit := do
   let .ok [compiled] := compileSource "
     protocol 2Party(role 0, role B) {
@@ -695,6 +744,7 @@ private def checkNumericLabels : IO Unit := do
 
 def main : IO Unit := do
   checkNumericLabels
+  checkCalls
   lexSource
   parseDocument
   lowerSuffix

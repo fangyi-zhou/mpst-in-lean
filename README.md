@@ -38,12 +38,14 @@ with a nonzero exit status.
 
 1. **Parse.** The parser accepts module headers, simple imports, external type
    and signature declarations, global protocols, transfers, choices, recursion,
-   and simple subprotocol calls. It accepts the `protocol` and `global` header
+   auxiliary declarations and `do` calls. It accepts the `protocol` and `global` header
    shorthands from νScr, numeric labels such as `1()`, and names starting
    with digits. Decimal names lose leading zeros, so `01` and `1` denote
    the same label. Syntax errors include line and column.
    [Parser](Mpst/Scribble/Parser.lean)
-2. **Lower.** `resolveProtocol` scopes names and attaches shared continuations.
+2. **Lower.** [`Document.expandCalls`](Mpst/Scribble/Lower.lean) expands
+   calls within the document. `resolveProtocol` then scopes names and attaches
+   shared continuations.
    The resulting Scribble program has its own synchronous semantics.
    For projection and compilation, [`indexProtocol`](Mpst/Scribble/Indexed.lean)
    replaces senders, receivers and choosers with indices in declaration order
@@ -75,8 +77,39 @@ the branches share a prefix.
 Branches that reach the end of a choice share its following continuation.
 Recursive blocks must be in tail position, and `continue` must end its block
 and refer to a guarded binder. Payload sorts are opaque names. Imports, external
-signatures, subprotocol calls, multicast, and other choice shapes are outside
-this fragment.
+signatures, multicast and other choice shapes are outside this fragment.
+
+### Auxiliary protocols and calls
+
+```scribble
+global protocol PingPong(role A, role B) {
+  do Turn(A, B);
+}
+aux global protocol Turn(role X, role Y) {
+  ping() from X to Y;
+  do Turn(Y, X);
+}
+```
+
+The [call expander](Mpst/Scribble/Calls.lean) looks up declarations across
+the whole document, including forward references. Both public and auxiliary
+protocols can be called. Only public declarations produce results. The
+arguments must be distinct declared roles and match the formal arity.
+Substitution is simultaneous and each invocation has its own recursion scope.
+
+A recursive call becomes a jump when the same protocol and ordered arguments
+recur on the current path. In this example the second invocation reverses
+the channel. The third returns to the first, giving the loop
+`μt. A → B : ping. B → A : ping. t`. Mutual tail recursion works the same way.
+A helper can return to a caller's suffix on its normal exits. A cycle that
+would accumulate pending continuations is rejected. Explicit `rec` blocks
+must still end their source sequence. Qualified imports and nested protocol
+declarations remain unsupported.
+
+Try `lake exe mpst cfsm examples/Calls.scr` for [both examples](examples/Calls.scr).
+The parser soundness proof covers the modifier and call syntax. The semantic
+correspondence theorems start from the expanded declaration. The call
+expansion itself has no separate semantics-preservation proof yet.
 
 ## Lean API
 
@@ -87,7 +120,9 @@ compilation failures. For a lowered protocol, call
 `protocol.project` followed by `projected.compile`. Pass `.plain` to the
 projector to select plain merge.
 
-For a parsed declaration `p`, `p.compile .full` returns a checked result
+For a document containing calls, obtain the public declarations with
+`document.expandCalls` first. A single declaration has no access to its
+siblings. For a call-free declaration `p`, `p.compile .full` returns a checked result
 whose `.val` contains the role table, indexed global type, indexed locals and
 owner-indexed CFSM network. Its `.property.1` links the global type to `p`
 and `.property.2` records the selected projection mode. See the

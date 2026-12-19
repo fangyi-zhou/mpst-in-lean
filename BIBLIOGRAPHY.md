@@ -29,6 +29,7 @@
   local types, and CFSMs. The same stage boundaries organize the Lean toolchain.
   [Publisher](https://doi.org/10.1007/978-3-030-86593-1_2) ·
   [Author copy](https://mrg.cs.ox.ac.uk/publications/communicating-finite-state-machines-and-an-extensible-toolchain-for-multiparty-session-types/main.pdf) ·
+  [Document-local call expansion](Mpst/Scribble/Calls.lean) ·
   [Scribble projection and compilation API](Mpst/Scribble/Pipeline.lean) ·
   [Role numbering](Mpst/Scribble/Indexed.lean) ·
   [Indexed network correspondence](Mpst/Scribble/PipelineProofs.lean) ·

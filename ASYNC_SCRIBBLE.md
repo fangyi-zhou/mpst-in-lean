@@ -23,8 +23,11 @@ Task 367 can start after 348. Combine 353 and 367 in 368, then finish 369–370.
 Work in `Mpst.Scribble`. Define `Protocol.AsyncTraces` by resolving the
 protocol with `resolveProtocol`, embedding `resolved.source` in the source
 runtime and existentially quantifying the final state of a [finite run](Mpst/Trace.lean).
-Keep this definition independent of normalisation, projection and target
-steps. Match direction, sender, receiver, label and payload sorts exactly.
+For a document with `do` calls, take the protocol returned by
+[`Document.expandCalls`](Mpst/Scribble/Lower.lean) as the input to this
+statement. Correspondence with a separate call-and-return semantics lies
+outside this theorem. Keep the source definition independent of normalisation,
+projection and target steps. Match direction, sender, receiver, label and payload sorts exactly.
 
 The following are proposed signatures. Only the final composition is shown
 with a proof body. Keep the original named lowering theorem as a separate

@@ -1,0 +1,34 @@
+global protocol Session(role Client, role Server) {
+  rec Again {
+    do Query(Server, Client);
+    choice at Client {
+      more() from Client to Server;
+      continue Again;
+    } or {
+      quit() from Client to Server;
+    }
+  }
+}
+
+// The helper's Again and the caller's Again are distinct binders.
+aux global protocol Query(role S, role C) {
+  rec Again {
+    choice at C {
+      retry(Int) from C to S;
+      continue Again;
+    } or {
+      submit() from C to S;
+      reply(String) from S to C;
+    }
+  }
+}
+
+global protocol PingPong(role A, role B) {
+  do Turn(A, B);
+}
+
+// The second invocation swaps the roles. The third returns to the first.
+aux global protocol Turn(role X, role Y) {
+  ping() from X to Y;
+  do Turn(Y, X);
+}
