@@ -553,12 +553,12 @@
 
 412. Prove the pending context lifting rule and restrict failures to active roles with whole-session removal.
 
-## To do
+413. Recheck the two- and four-role witnesses, nested data, recursion and failure using the same repaired semantics.
 
 408. Specify a revised pending projection for all non-receivers and check nesting, recursion and role removal against both witnesses.
+
+## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-413. Recheck the two- and four-role witnesses, nested data, recursion and failure using the same repaired semantics.

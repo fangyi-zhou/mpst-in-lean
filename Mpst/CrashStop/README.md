@@ -166,5 +166,9 @@ packages these conditional results.
 Read [the pending-send analysis](PENDING.md) before using the alternative
 rules. [Independent.lean](Async/Independent.lean) shows why changing only the
 pending transition and queue rules is insufficient with four participants.
+[Committed projection](Async/Committed.lean) and [reduction](Async/CommittedStep.lean)
+now provide an opt-in candidate semantics. The [checked examples](Async/CommittedExamples.lean)
+cover both witnesses, recursion, sender failure and receiver failure. See
+[the proposed rule and its limits](PENDING.md#committed-runtime-semantics).
 The outstanding [tasks](../../TODO.md#to-do) concern a revised global theory.
 No default semantics was switched to the candidate repair.

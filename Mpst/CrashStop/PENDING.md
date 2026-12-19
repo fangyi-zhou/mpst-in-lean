@@ -78,3 +78,43 @@ One candidate is to follow the selected branch for **all** roles except the
 blocked receiver. `committed_match` checks that change on this witness. It is
 a local check, not a general correspondence theorem. A general rule must
 also handle nesting, role removal and the receiver's menu.
+
+## Committed runtime semantics
+
+The candidate lives in `Mpst.CrashStop.Async.Protocol.Committed`. Import
+`Mpst.CrashStop.Async` and use `Committed.transition` on failure-set and
+runtime-term pairs. Keep the original `Protocol.Move .allBranches` for the
+published reading. The Scribble dialect and the classical calculus are unchanged.
+
+Let `p ⇝ q : j {Gᵢ}` denote a pending choice whose sender selected j.
+For an ordinary action α the proposed context rule is
+
+```text
+         Gⱼ —α→ G′ⱼ      subject(α) ≠ q
+  ─────────────────────────────────────────────
+  p ⇝ q : j {Gᵢ} —α→ p ⇝ q : j {Gᵢ}[j := G′ⱼ]
+```
+
+- Before the send, independent actions still have to be available in all
+  continuations. After it, only the selected continuation advances.
+- At the pending prefix, q retains its input menu. Every other role follows j.
+  Apply this recursively under other prefixes and binders. An implementation
+  that previously merged inputs can retain a wider menu, so association
+  permits structural subtyping. Only the selected branch accounts for the
+  queues after stripping the data head. Detection requires an empty queue.
+- Failure is a whole-session operation. Check that the unreliable role is
+  still active in its committed view and remove it throughout the session.
+  A sender mentioned only by a message in flight cannot crash after ending.
+
+[Committed.lean](Async/Committed.lean) proves agreement on all initial terms
+and the non-receiver equation for any selected index. [CommittedStep.lean](Async/CommittedStep.lean)
+proves lifting through a pending prefix, the receiver ordering barrier and
+the failure rule in both directions. [CommittedExamples.lean](Async/CommittedExamples.lean)
+checks the two counterexamples under this single definition, a recursive
+two-message run, detection after draining Ping, and an independent message
+that survives the other receiver's failure.
+
+These lemmas do not show that association is preserved by every step.
+In particular, arbitrary merged receiver views and nested role removal need
+a general argument. The global correspondence and projection guarantees
+remain open for this candidate.
