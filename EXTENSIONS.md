@@ -1,6 +1,6 @@
 # Designing MPST extensions in Lean
 
-**Status — deferred design, TODO 377.** No implementation is scheduled. The
+**Status — [synchronous crash-stop](CRASH_STOP.md) is active.** Other extensions remain deferred. The
 classical calculus and the directed-choice Scribble frontend stay as they are.
 The [bibliography](BIBLIOGRAPHY.md#extension-theories) indexes the source papers.
 The comparisons below are research questions unless explicitly marked as existing results.
