@@ -723,7 +723,8 @@ def main : IO Unit := do
   expectLowerError "rec X { continue X; }" "unguarded"
   expectLowerError "rec X { m() from A to B; rec X { continue X; } }" "unguarded"
   expectLowerError "rec X {} m() from A to B;" "following continuation"
-  expectLowerError "do Q(A, B);" "subprotocol calls"
+  expectLowerError "rec X { m() from A to B; } do P(B, A, C);" "following continuation"
+  expectLowerError "do Q(A, B);" "unknown protocol"
   expectError (Mpst.Scribble.parse "module Test; /* broken") "unterminated block comment"
   expectError (Mpst.Scribble.parse "module Test; }") "expected 'protocol'"
   match Mpst.Scribble.parse "protocol P(role A, role B) {\n  m() from A to B\n}" with

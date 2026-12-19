@@ -239,8 +239,8 @@ def Protocol.compile (p : Protocol) (mode : ProjectionMode := .full) :
 private def processSource {α : Type} (source : String) (process : Protocol → Except PipelineError α) :
     Except PipelineError (List α) := do
   let document ← (parse source).mapError .parse
-  let _ ← (checkDocument document).mapError .lower
-  document.protocols.mapM process
+  let entries ← document.expandCalls.mapError .lower
+  entries.mapM process
 
 def projectSource (source : String) (mode : ProjectionMode := .full) :
     Except PipelineError (List ProjectedProtocol) :=

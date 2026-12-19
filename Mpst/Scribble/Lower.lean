@@ -1,6 +1,6 @@
 import Mpst.Scribble.Graph
 import Mpst.Scribble.ScopedSubstitution
-import Mpst.Scribble.Syntax
+import Mpst.Scribble.Calls
 import Mpst.Scribble.Surface
 
 namespace Mpst.Scribble
@@ -366,22 +366,9 @@ private def resolveBlock (roles : List String) (protocolPos : Position) :
           throw ⟨binder.pos, s!"unguarded recursion variable '{binder.text}'"⟩
         return .jump index
     | .call protocol _ =>
-        throw ⟨protocol.pos, "subprotocol calls are not supported by desugaring"⟩
+        throw ⟨protocol.pos, "expand protocol calls with Document.expandCalls before resolution"⟩
 
-mutual
-  private def interactionCount : Interaction → Nat
-    | .choice _ branches => 1 + branchCount branches
-    | .recursion _ body => 1 + blockCount body
-    | _ => 1
-
-  private def blockCount : List Interaction → Nat
-    | [] => 0
-    | item :: rest => interactionCount item + blockCount rest
-
-  private def branchCount : List (List Interaction) → Nat
-    | [] => 0
-    | first :: rest => blockCount first + branchCount rest
-end
+open Calls (blockCount)
 
 /-- Resolve role and recursion names and attach the shared sequence suffix
 to each branch that falls through. A jump ends its own block. -/
@@ -502,9 +489,17 @@ def checkDocument (document : Document) : Except Diagnostic Unit := do
   checkDistinct (document.externals.map (·.alias)) "external alias"
   checkDistinct (document.protocols.map (·.name)) "protocol"
 
+/-- Inline document-local calls before resolution. Auxiliary declarations
+are available to every entry point but do not produce separate endpoints. -/
+def Document.expandCalls (document : Document) : Except Diagnostic (List Protocol) := do
+  checkDocument document
+  for p in document.protocols do
+    checkDistinct p.roles "role"
+  let entries := document.protocols.filter (!·.isAux)
+  entries.mapM (Calls.expand document.protocols)
+
 /-- Lower to named global types for inspection. -/
 def lower (document : Document) : Except Diagnostic (List LoweredProtocol) := do
-  checkDocument document
-  document.protocols.mapM lowerProtocol
+  (← document.expandCalls).mapM lowerProtocol
 
 end Mpst.Scribble
