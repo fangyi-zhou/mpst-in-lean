@@ -497,9 +497,9 @@
 
 381. Define shared process and type crash-stop reductions and prove stopped endpoints stay stopped.
 
-## To do
-
 382. Formalise reliability-parametric safety, subject reduction and process compatibility after finite runs.
+
+## To do
 
 383. Prove all-reliable conservativity for classical process and type steps.
 
