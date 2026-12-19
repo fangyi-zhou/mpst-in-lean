@@ -587,6 +587,8 @@
 
 429. Allow structural widening of the blocked input menu and lift forward simulation through unfolding.
 
+430. Assemble a plain binary input projection from independently checked continuations.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
@@ -594,3 +596,5 @@
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
 427. Check contextual correspondence on buffered sends and independent participants.
+
+431. Prove send correspondence for arbitrary backlog lengths in the recursive Ping example.
