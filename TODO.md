@@ -585,6 +585,8 @@
 
 428. Derive the blocked receiver condition for arbitrarily many outstanding sends to one receiver.
 
+429. Allow structural widening of the blocked input menu and lift forward simulation through unfolding.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.

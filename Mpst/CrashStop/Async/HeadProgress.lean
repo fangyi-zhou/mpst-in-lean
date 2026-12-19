@@ -6,7 +6,7 @@ variable {n : Nat} {Label SortName : Type} {f : Failed n}
   {g : Runtime n Label SortName 0} {s : Config n Label SortName}
   {a b u : Local n Label SortName}
 
-private theorem widen (rel : Below a b) (valid : Scoped.Local.Unambiguous b)
+theorem widen_projection (rel : Below a b) (valid : Scoped.Local.Unambiguous b)
     (le : Scoped.Local.SyncSubtype b u) : Below a u := by
   induction rel with
   | unfold _ ih => exact .unfold (ih valid le)
@@ -64,7 +64,7 @@ theorem Associated.unfold (ok : Associated f (.mu body) s) (opens : Opens f body
       · exact rel
       · generalize s.endpoint r = v at *
         cases rel with
-        | some h => exact .some (widen h (project_unambiguous ((ex.projection r live).trans eq)) le)
+        | some h => exact .some (widen_projection h (project_unambiguous ((ex.projection r live).trans eq)) le)
 
 /-- A finite derivation exposes a communicating head, possibly through
     multiple binders. No step of either transition system is a premise. -/

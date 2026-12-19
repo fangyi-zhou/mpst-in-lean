@@ -30,33 +30,54 @@ theorem Associated.queues (ok : Associated f g s) : SelectedQueues f s.queue g :
   rw [sub.queues]
   exact ex.aligned
 
-/-- Keep the blocked receiver's old exact endpoint. All other exact
-    endpoints come from the continuation reached in the opposite order. -/
+/-- A blocked implementation can keep its old input menu when the
+    projected type changes, for example through unfolding. -/
+def Retains (r : Fin n) (g h : Runtime n Label SortName 0) : Prop :=
+  ∀ a, project r g = some a →
+    ∃ b, project r h = some b ∧ (a = b ∨ Scoped.Local.SyncSubtype a b)
+
+theorem Retains.of_eq {r : Fin n} (eq : project r g = project r h) : Retains r g h :=
+  fun a before => ⟨a, eq.symm.trans before, .inl rfl⟩
+
+/-- Restore the blocked receiver. All other exact endpoints come from
+    the continuation reached in the opposite order. -/
 private theorem reassemble (ok : Associated f P s)
     (pos : Scoped.Async.At k args h j (.cons l sorts next tail))
-    (stable : project c.receiver P = project c.receiver Q)
+    (stable : Retains c.receiver P Q)
     (blocked : t.endpoint c.receiver = s.endpoint c.receiver)
     (others : ∀ i, i ≠ c.receiver → t.endpoint i = v.endpoint i)
     (avail : Available t) (aligned : SelectedQueues f t.queue Q)
     (child : Associated f h v) : Associated f Q t := by
   obtain ⟨x, ex, sx⟩ := ok
   obtain ⟨z, ez, vz⟩ := child
+  have live := ex.receiver_live
+  obtain ⟨a, atX⟩ : ∃ a, x.endpoint c.receiver = some a := by
+    cases eq : x.endpoint c.receiver with
+    | none => rw [(ex.stopped _).mp eq] at live; cases live
+    | some a => exact ⟨_, rfl⟩
+  have old := (ex.projection _ live).trans atX
+  obtain ⟨b, newView, le⟩ := stable a old
+  obtain ⟨w, actual, sub⟩ := sx.actual atX
+  have widened : Below w b := by
+    rcases le with rfl | le
+    · exact sub
+    · exact widen_projection sub (project_unambiguous old) le
   let y : Config n Label SortName :=
-    ⟨replaceAt z.endpoint c.receiver (x.endpoint c.receiver), t.queue⟩
+    ⟨replaceAt z.endpoint c.receiver (some b), t.queue⟩
   have related : Refines t y := by
     refine ⟨?_, rfl⟩
     intro i
     by_cases eq : i = c.receiver
-    · subst i; simpa [y, replaceAt, blocked] using sx.endpoints c.receiver
+    · subst i; simp only [y, replaceAt, ↓reduceIte, blocked, actual]; exact .some widened
     · simpa [y, replaceAt, eq, others i eq] using vz.endpoints i
   refine ⟨y, ⟨?_, ?_, ?_, aligned⟩, related⟩
   · intro i
     by_cases eq : i = c.receiver
-    · subst i; simpa [y, replaceAt] using ex.stopped c.receiver
+    · subst i; simp [y, replaceAt, live]
     · simpa [y, replaceAt, eq] using ez.stopped i
   · intro i live
     by_cases eq : i = c.receiver
-    · subst i; simpa [y, replaceAt, ← stable] using ex.projection _ live
+    · subst i; simp [y, replaceAt, newView]
     · simpa [y, replaceAt, eq, pending_eq eq pos] using ez.projection _ live
   · intro d
     exact (avail d).trans ⟨related.dead, related.stopped⟩
@@ -67,13 +88,22 @@ def Forward (R : Fin n → Prop) (f : Failed n) (e : Action n Label SortName)
   ∀ ⦃s t⦄, Associated f g s → Step R e s t →
     ∃ h, Reduces R f e g h ∧ Associated f h t
 
+theorem Forward.unfold {body : Runtime n Label SortName 1} (ordinary : Ordinary e)
+    (opens : Opens f body) (inner : Forward R f e (Scoped.Term.unfold body)) :
+    Forward R f e (.mu body) := by
+  intro s t ok step
+  obtain ⟨_, move, after⟩ := inner (ok.unfold opens) step
+  cases move with
+  | failure => exact (ordinary _ rfl).elim
+  | action _ live act => exact ⟨_, .action ordinary live (.unfold act), after⟩
+
 /-- Commute the input to the front, use correspondence in the selected
     continuation and restore the pending prefix. No condition is imposed
     on moves in discarded branches. -/
 theorem pending_forward (ordinary : Ordinary e)
     (marked : Marked f c j (.cons l sorts first rest)) (plain : Plain c.receiver P)
     (stable : subject e ≠ c.receiver → ∀ q, Reduces R f e P q →
-      project c.receiver P = project c.receiver q)
+      Retains c.receiver P q)
     (child : subject e ≠ c.receiver → ∀ k args g,
       Scoped.Async.At k args g j (.cons l sorts first rest) → Forward R f e g) :
     Forward R f e P := by

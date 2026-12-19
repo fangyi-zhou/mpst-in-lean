@@ -111,6 +111,6 @@ theorem Pipeline.forward (pipe : Pipeline f c g) :
     cases reduction with
     | action _ _ move =>
       rw [← same]
-      exact view_project ((Pipeline.pending same marked plain children).preserves live move)
+      exact Retains.of_eq <| view_project ((Pipeline.pending same marked plain children).preserves live move)
 
 end Mpst.CrashStop.Async.Protocol.Committed
