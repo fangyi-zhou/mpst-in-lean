@@ -559,13 +559,13 @@
 
 414. Prove exact pending queue inversion and uniqueness of the receiver action under subtyping.
 
+415. Match pending delivery and detection in both directions and preserve committed association.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-415. Match pending delivery and detection in both directions and preserve committed association.
 
 416. Derive the input projection premise for the recursive plain projector at arbitrary branch indices.
 
