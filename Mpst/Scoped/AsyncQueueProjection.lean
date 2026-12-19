@@ -5,8 +5,11 @@ namespace Mpst.Scoped.Async
 
 variable {n : Nat} {Label SortName : Type} {depth target : Nat}
 
+section
+variable {ρ : Type}
+
 mutual
-  theorem initial_rename : ∀ {depth target : Nat} (term : Scoped.Global (Fin n) Label SortName depth)
+  theorem initial_rename : ∀ {depth target : Nat} (term : Scoped.Global ρ Label SortName depth)
       (rho : Fin depth → Fin target), initial (term.rename rho) = (initial term).rename rho
     | _, _, .end, _ => rfl
     | _, _, .var _, _ => rfl
@@ -15,14 +18,14 @@ mutual
       simp only [Term.rename, initial, initial_rename next, initialAlternatives_rename rest]
 
   theorem initialAlternatives_rename : ∀ {depth target : Nat}
-      (rest : Branches (Scoped.Channel (Fin n)) Label SortName depth) (rho : Fin depth → Fin target),
+      (rest : Branches (Scoped.Channel ρ) Label SortName depth) (rho : Fin depth → Fin target),
       initialAlternatives (rest.rename rho) = (initialAlternatives rest).rename rho
     | _, _, .nil, _ => rfl
     | _, _, .cons _ _ next rest, _ => by
       simp only [Branches.rename, initialAlternatives, initial_rename next, initialAlternatives_rename rest]
 end
 
-private theorem initial_liftSubstitution (sigma : Fin depth → Scoped.Global (Fin n) Label SortName target) :
+private theorem initial_liftSubstitution (sigma : Fin depth → Scoped.Global ρ Label SortName target) :
     (fun index => initial (liftSubstitution sigma index)) =
       liftSubstitution (fun index => initial (sigma index)) := by
   funext index
@@ -31,8 +34,8 @@ private theorem initial_liftSubstitution (sigma : Fin depth → Scoped.Global (F
   · simp [initial_rename]
 
 mutual
-  theorem initial_substitute : ∀ {depth target : Nat} (term : Scoped.Global (Fin n) Label SortName depth)
-      (sigma : Fin depth → Scoped.Global (Fin n) Label SortName target),
+  theorem initial_substitute : ∀ {depth target : Nat} (term : Scoped.Global ρ Label SortName depth)
+      (sigma : Fin depth → Scoped.Global ρ Label SortName target),
       initial (term.substitute sigma) = (initial term).substitute (fun i => initial (sigma i))
     | _, _, .end, _ => rfl
     | _, _, .var _, _ => rfl
@@ -42,8 +45,8 @@ mutual
       simp only [Term.substitute, initial, initial_substitute next, initialAlternatives_substitute rest]
 
   theorem initialAlternatives_substitute : ∀ {depth target : Nat}
-      (rest : Branches (Scoped.Channel (Fin n)) Label SortName depth)
-      (sigma : Fin depth → Scoped.Global (Fin n) Label SortName target),
+      (rest : Branches (Scoped.Channel ρ) Label SortName depth)
+      (sigma : Fin depth → Scoped.Global ρ Label SortName target),
       initialAlternatives (rest.substitute sigma) =
         (initialAlternatives rest).substitute (fun i => initial (sigma i))
     | _, _, .nil, _ => rfl
@@ -52,7 +55,7 @@ mutual
         initialAlternatives_substitute rest]
 end
 
-theorem initial_unfold (body : Scoped.Global (Fin n) Label SortName (depth + 1)) :
+theorem initial_unfold (body : Scoped.Global ρ Label SortName (depth + 1)) :
     initial body.unfold = (initial body).unfold := by
   unfold Term.unfold
   rw [initial_substitute]
@@ -60,12 +63,14 @@ theorem initial_unfold (body : Scoped.Global (Fin n) Label SortName (depth + 1))
   funext index
   refine Fin.cases ?_ (fun _ => ?_) index <;> rfl
 
-theorem initial_exposes {source head : Scoped.Global (Fin n) Label SortName 0}
+theorem initial_exposes {source head : Scoped.Global ρ Label SortName 0}
     (visible : Term.Exposes source head) : Term.Exposes (initial source) (initial head) := by
   induction visible with
   | «end» => exact .end
   | branch => exact .branch
   | unfold _ ih => exact .unfold (initial_unfold _ ▸ ih)
+
+end
 
 def fifoChannel (channel : Scoped.Channel (Fin n)) : Cfsm.Channel n :=
   ⟨channel.sender, channel.receiver, channel.distinct⟩

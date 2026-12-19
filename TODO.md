@@ -465,15 +465,15 @@
 377. Save the [MPST extensions plan](EXTENSIONS.md), including earlier and recent literature comparisons. Implementation is deferred.
 <!-- Former entries 378 and 379 are included in 377. Resume numbering at 380. -->
 
-## To do
-
-Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
-
 346. Define a role-polymorphic asynchronous Scribble runtime, initial embedding and independent source transitions.
+
+348. Prove initialisation commutes with renaming, substitution and unfolding on both sides for arbitrary role types.
 
 347. Check source examples for FIFO order, subject independence, choice commitment, tail selection and recursion.
 
-348. Prove initialisation commutes with renaming, substitution and unfolding on both sides for arbitrary role types.
+## To do
+
+Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
 
 349. Define the closed residual relation for ready transfers, pending selections and unresolved choices. Specify its inversion lemmas.
 
