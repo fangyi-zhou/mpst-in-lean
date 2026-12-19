@@ -423,6 +423,45 @@ under [projection and mechanisation](#projection-and-mechanisation).
   [Asynchronous Multiparty Sessions with Mixed Choice](https://arxiv.org/abs/2604.06872).
   2026. Direct session typing via coherence of communication label sets.
 
+## Earlier foundations and alternatives
+
+These papers motivate the [earlier comparisons](EXTENSIONS.md#earlier-comparisons).
+The π-calculus work predates MPST.
+
+- Atsushi Igarashi and Naoki Kobayashi.
+  [A Generic Type System for the Pi-Calculus](https://www.fos.kuis.kyoto-u.ac.jp/~igarashi/papers/generic-pi.html).
+  POPL 2001 and TCS 2004. A π-calculus precursor to parametric session safety.
+- Lorenzo Bettini, Mario Coppo, Loris D’Antoni, Marco De Luca, Mariangiola Dezani-Ciancaglini, and Nobuko Yoshida.
+  [Global Progress in Dynamically Interleaved Multiparty Sessions](https://mrg.cs.ox.ac.uk/publications/global-progress-in-dynamically-interleaved-multiparty-sessions/).
+  CONCUR 2008. Interaction typing across sessions.
+- Laura Bocchi, Kohei Honda, Emilio Tuosto, and Nobuko Yoshida.
+  [A Theory of Design-by-Contract for Distributed Multiparty Interactions](https://mrg.cs.ox.ac.uk/publications/a-theory-of-design-by-contract-for-distributed-multiparty-interactions/).
+  CONCUR 2010. Global assertions, history sensitivity and temporal satisfiability.
+- Pierre-Malo Deniélou and Nobuko Yoshida.
+  [Dynamic Multirole Session Types](https://mrg.cs.ox.ac.uk/publications/dynamic-multirole-session-types/).
+  POPL 2011. Dynamic role membership and polling.
+- Giuseppe Castagna, Mariangiola Dezani-Ciancaglini, and Luca Padovani.
+  [On Global Types and Multi-Party Sessions](https://lmcs.episciences.org/773/pdf).
+  LMCS 2012. Trace semantics allowing redundant behaviours to be omitted.
+- Laura Bocchi, Weizhen Yang, and Nobuko Yoshida.
+  [Timed Multiparty Session Types](https://kar.kent.ac.uk/43729/).
+  CONCUR 2014. Time-error freedom and time progress.
+- Julien Lange, Emilio Tuosto, and Nobuko Yoshida.
+  [From Communicating Machines to Graphical Choreographies](https://mrg.cs.ox.ac.uk/publications/from-communicating-machines-to-graphical-choreographies/).
+  POPL 2015. Synthesis of global graphs from a class of communicating machines.
+- Marco Carbone, Sam Lindley, Fabrizio Montesi, Carsten Schürmann, and Philip Wadler.
+  [Coherence Generalises Duality: A Logical Explanation of Multiparty Session Types](https://homepages.inf.ed.ac.uk/slindley/papers/arbiter.pdf).
+  CONCUR 2016. Coherence proofs and arbiter processes.
+- Rob van Glabbeek, Peter Höfner, and Ross Horne.
+  [Assuming Just Enough Fairness to Make Session Types Complete for Lock-Freedom](https://arxiv.org/abs/2104.14226).
+  LICS 2021. Justness, general merge and completeness for lock-freedom.
+- Ilaria Castellani, Mariangiola Dezani-Ciancaglini, and Paola Giannini.
+  [Global Types and Event Structure Semantics for Asynchronous Multiparty Sessions](https://arxiv.org/abs/2102.00865).
+  Preprint 2021, revised 2024. See also their [synchronous account](https://arxiv.org/abs/2201.00221) (2022).
+- Francesco Dagnino, Paola Giannini, and Mariangiola Dezani-Ciancaglini.
+  [Deconfined Global Types for Asynchronous Sessions](https://arxiv.org/abs/2111.11984).
+  LMCS 2023. Separates type inference from global well-formedness.
+
 ## Recent research comparisons
 
 The [design questions](EXTENSIONS.md#research-comparisons-for-the-design)

@@ -116,6 +116,59 @@ compare a decision before a common send with a decision after it. Equal visible
 traces alone cannot justify moving the decision. Record the chooser and the
 branching relation, and say explicitly whether commitment is observable.
 
+## Earlier comparisons
+
+Use these [papers](BIBLIOGRAPHY.md#earlier-foundations-and-alternatives) to
+test the design on small examples before introducing shared abstractions.
+The first three revisit questions that already arise in the classical calculus.
+
+### Concurrency, choice and liveness
+
+- **Can the two loops run independently?** For `μt. A → B: Foo. C → D: Bar. t`,
+  compare a diamond of interleaved steps with Castellani, Dezani-Ciancaglini
+  and Giannini's event structures. Check whether the first two Foo events
+  can occur with no Bar in their causal past. In the asynchronous version
+  distinguish each send from its matching receive. A commuting square alone
+  does not establish independence across arbitrarily many unfoldings.
+- **Must both loops eventually run?** Use van Glabbeek, Höfner and Horne's
+  justness criterion on an execution containing only Foo. Identify the
+  continuously available independent action. Then change C to A so the
+  communications share a participant and recheck the premise. Compare the
+  assumptions with the Rocq liveness work below before transferring results.
+- **When may projection discard behaviour?** Castagna, Dezani-Ciancaglini
+  and Padovani allow certain redundant traces to disappear. Compare their
+  completeness criterion with exact trace equality on permuted independent
+  actions. Separately test a choice before versus after a shared send:
+  matching traces can still leave different continuations enabled.
+
+### Inference and behavioural typing
+
+- **What does a synthesised object certify?** Compare Lange, Tuosto and
+  Yoshida's CFSM-to-global-graph construction with principal global type
+  inference. Try a fork and join, record the machine hypotheses, and check
+  which behaviour survives projection back to machines. Dagnino, Giannini
+  and Dezani-Ciancaglini give another reason to separate inference from
+  validation. Their general well-formedness conditions are undecidable.
+  Keep a sound restricted checker distinct from a complete inference algorithm.
+- **Which proof obligations are parameters?** Compare Igarashi and Kobayashi's
+  generic π-calculus system with `TypedWith`. It parameterises subtyping as
+  well as consistency. Identify where our proofs need subtyping assumptions
+  beyond reduction closure. Compare the logical coherence of Carbone et al.
+  with behavioural compatibility on a finite protocol. If an arbiter mediates
+  the implementation, specify which of its actions are hidden.
+- **Does progress survive composition?** Following Bettini et al., interleave
+  two individually progressing sessions so each participant waits for input
+  on one session before sending on the other. Capture the cycle in a separate
+  interaction judgement. Single-session safety cannot see this dependency.
+
+### Further extensions
+
+| Paper | Distinguishing example |
+| --- | --- |
+| Bocchi et al., CONCUR 2010 | Compare the OOPSLA 2020 treatment of hidden values with history sensitivity. Separately let a sender choose a value that makes a later assertion impossible, testing temporal satisfiability. |
+| Deniélou and Yoshida, POPL 2011 | Let a second worker join a role while a coordinator polls it. Separate changing membership from FASE17 connection state between fixed participants. |
+| Bocchi, Yang and Yoshida, CONCUR 2014 | Give a receiver a deadline earlier than the sender's earliest send. Check delay transitions and time progress separately from untimed communication compatibility. |
+
 ## Research comparisons for the design
 
 These are optional comparisons, independent of the implementation order below.
