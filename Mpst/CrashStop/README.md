@@ -103,7 +103,34 @@ branch. Arbitrarily many messages can be in flight. Local labels use `some l`
 for ordinary data and `none` for recovery. The sender never projects a recovery output.
 The LTS uses exposed termination for the crash guard and exact payload sorts.
 
-General multiparty branching and merge, recursive globals, subtype association,
-asynchronous crash-stop process typing and a global Scribble frontend remain open.
-The exact step correspondence above does not establish the paper's general
-association theorems under subtyping.
+### Multiparty protocols and processes
+
+The [general examples](../../examples/CrashStop/General.lean) check a three-role
+choice in which the uninvolved party must merge three different inputs, a scoped
+recursive protocol, a missing handler, output subtyping, a concrete payload and
+recovery. Run `lake env lean examples/CrashStop/General.lean` after building.
+
+- [Projection](Async/Projection.lean) validates guardedness, distinct labels,
+  nonempty data choices and recovery coverage. `Protocol.project` takes a
+  reliability predicate, a role and a closed scoped global. Check every role
+  for projectability. Plain projection preserves source binders when possible.
+  The regular full-merge projector handles differing compatible menus.
+- [Runtime](Async/Runtime.lean) defines role removal and global steps. Keep the
+  failure set alongside the runtime term. `Protocol.transition` updates both.
+- [Subtyping](Async/Subtyping.lean) defines structural endpoint refinement and
+  the all-branch queue association. `Refines.safe` and `Refines.runs` preserve
+  safety and simulate finite executions **assuming the reference configuration
+  is safe**. This is a conditional transfer result. A successful projection
+  alone does not supply this premise.
+- [Processes](Async/Process.lean) use one value-carrying program per role and
+  pairwise FIFOs. `Network.subject_reduction` preserves typing for every
+  finite run. [Input fidelity](Async/Responsiveness.lean) gives concrete
+  receive and detection steps after typed runs from safe configurations.
+  This model uses exact payload signatures and the existing recursive process
+  calculus. It does not include delegation or arbitrary session restrictions.
+
+The [checked obstruction](PENDING.md) explains why the general configuration-to-global
+direction fails for the printed all-branch context rule. The stream theorems
+above concern their own global semantics. General operational correspondence,
+safety and liveness by multiparty projection and a crash-aware Scribble frontend
+remain open.

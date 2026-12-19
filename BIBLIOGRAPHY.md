@@ -416,6 +416,12 @@ under [projection and mechanisation](#projection-and-mechanisation).
   [Association](Mpst/CrashStop/Async/Association.lean) and
   [properties by projection](Mpst/CrashStop/Async/Properties.lean) cover the
   [finite stream fragment](Mpst/CrashStop/README.md#asynchronous-fragment).
+  See also [general projection](Mpst/CrashStop/Async/Projection.lean),
+  [role removal and contexts](Mpst/CrashStop/Async/Runtime.lean),
+  [subtype association](Mpst/CrashStop/Async/Subtyping.lean) and
+  [process preservation](Mpst/CrashStop/Async/Process.lean).
+  The [pending-send witness](Mpst/CrashStop/PENDING.md) discusses Figure 7
+  and Definition 10, also in the [extended version](https://arxiv.org/abs/2305.06238).
 - Raymond Hu and Nobuko Yoshida.
   [Explicit Connection Actions in Multiparty Session Types](https://www.doc.ic.ac.uk/~rhu/scribble/explicit.html).
   FASE 2017. Dynamic connections and bounded verification.

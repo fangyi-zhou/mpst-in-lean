@@ -233,7 +233,7 @@ endpoints? The second direction needs a separate construction and proof.
    Both theories reuse local steps, endpoint typing and finite paths.
 2. The all-reliable comparison covers process and type steps. Liveness and
    pure recovery under fairness remain open.
-3. [ECOOP23 configurations and finite streams](Mpst/CrashStop/README.md#asynchronous-fragment) are implemented. Generalise association before adding process results.
+3. [ECOOP23 configurations and finite streams](Mpst/CrashStop/README.md#asynchronous-fragment) are implemented. [Subtype simulation and process preservation](Mpst/CrashStop/README.md#multiparty-protocols-and-processes) are available. See the [obstruction to full correspondence](Mpst/CrashStop/PENDING.md).
 4. Develop connections and refinements independently. Begin each with one
    distinguishing example and one proposed comparison lemma.
 5. For choice, start with sender-driven and synchronous mixed examples.

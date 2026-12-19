@@ -533,6 +533,12 @@
 
 399. Check the printed pending-context rule against a projected two-send protocol and document any obstruction.
 
+400. Verify recursive, multiparty, subtype and process examples and update the proof guide and bibliography.
+
 ## To do
 
-400. Verify recursive, multiparty, subtype and process examples and update the proof guide and bibliography.
+401. Check selected-continuation queue association and preserve the printed counterexample separately.
+
+402. Prove output and crash fidelity for typed networks with well-formed output labels.
+
+403. Audit all new theorems and document remaining general correspondence obligations.
