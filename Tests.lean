@@ -122,10 +122,11 @@ private def parseDocument : IO Unit := do
       do Other.Q(A, B);
     }
     (* nested (* comment *) works *)
-    protocol Empty(role A) {}
+    aux protocol Empty(role A) {}
   ")
   let [first, second] := document.protocols
     | throw (IO.userError "expected two protocol declarations")
+  check (!first.isAux && second.isAux) "parser lost the auxiliary modifier"
   let [.transfer label payloads sender receivers, .call target roles] := first.body
     | throw (IO.userError "expected a transfer and a subprotocol call")
   check (document.name.any (·.text == "a.b.Test")) "qualified module name"

@@ -118,12 +118,16 @@ def protocolHeader : Grammar Unit :=
   either (keyword "global" *> either (keyword "protocol") (pure ()))
     (keyword "protocol")
 
+def auxiliary : Grammar Bool :=
+  either (keyword "aux" *> pure true) (pure false)
+
 def protocol : Grammar Protocol := do
+  let isAux ← auxiliary
   protocolHeader
   let name ← simpleName
   let roles ← parens (separated "," (keyword "role" *> simpleName))
   let body ← Block
-  pure ⟨name, roles, body⟩
+  pure ⟨name, roles, body, isAux⟩
 
 def moduleBody : Grammar (Option Identifier) :=
   some <$> (qualifiedName <* symbol ";")

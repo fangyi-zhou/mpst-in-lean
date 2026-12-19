@@ -39,6 +39,7 @@ structure Protocol where
   name : Identifier
   roles : List Identifier
   body : List Interaction
+  isAux : Bool := false
   deriving Repr
 
 structure Import where

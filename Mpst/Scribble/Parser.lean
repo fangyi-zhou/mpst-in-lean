@@ -156,12 +156,16 @@ private def protocolHeader : Parser Unit := do
   else
     word "protocol"
 
+private def auxiliary : Parser Bool := do
+  if ← accept (.word "aux") then pure true else pure false
+
 private def protocol : Parser Protocol := do
+  let isAux ← auxiliary
   protocolHeader
   let name ← identifier
   let roles ← parentheses (nonempty (word "role" *> identifier))
   let body ← block ((← remaining) + 1)
-  return ⟨name, roles, body⟩
+  return ⟨name, roles, body, isAux⟩
 
 private def importAlias : Parser (Option Identifier) := do
   if ← accept (.word "as") then some <$> identifier else pure none
@@ -727,11 +731,15 @@ private theorem budgetedBlock_sound :
   subst prefixTokens
   exact body
 
+private theorem auxiliary_sound : auxiliary.Sound Grammar.auxiliary :=
+  acceptedBranch_sound (Parser.Sound.pure true) (Parser.Sound.pure false)
+
 private theorem protocol_sound : protocol.Sound Grammar.protocol :=
+  Parser.Sound.bind auxiliary_sound fun isAux =>
   protocolHeader_sound.seqRight
     (Parser.Sound.bind identifier_sound fun name =>
       Parser.Sound.bind (parentheses_sound (nonempty_sound ((word_sound "role").seqRight identifier_sound)))
-        fun roles => budgetedBlock_sound.map (fun body => (⟨name, roles, body⟩ : Protocol)))
+        fun roles => budgetedBlock_sound.map (fun body => (⟨name, roles, body, isAux⟩ : Protocol)))
 
 private theorem document_sound : document.Sound Grammar.document := by
   have externalTest : externalHasNext.Sound (fun ts _ => ts = []) :=
