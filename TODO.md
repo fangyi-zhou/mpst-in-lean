@@ -573,6 +573,8 @@
 
 422. Exhibit loss of association after a recursive crash with a finished third participant.
 
+423. Contract silent recursion exposed by commitment and recheck the recursive crash successor.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
@@ -580,5 +582,3 @@
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
 417. Check correspondence on buffered, failed and recursive states and document remaining obligations.
-
-423. Contract silent recursion exposed by commitment and recheck the recursive crash successor.

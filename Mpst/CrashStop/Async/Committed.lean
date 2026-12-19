@@ -4,6 +4,22 @@ namespace Mpst.CrashStop.Async.Protocol.Committed
 
 variable {n d : Nat} {Label SortName : Type}
 
+/-- Does the leading sequence of binders return to this free variable
+    without crossing a communication? -/
+def returnsTo : {d : Nat} → Fin d → Runtime n Label SortName d → Bool
+  | _, i, .var j => i == j
+  | _, i, .mu body => returnsTo i.succ body
+  | _, _, _ => false
+
+/-- Erasing committed prefixes can remove the last guard on a back edge.
+    Collapse precisely a newly silent cycle. An unchanged source binder,
+    including an ill-guarded one, is left to the ordinary source checker. -/
+def rebind (before after : Runtime n Label SortName (d+1)) : Runtime n Label SortName d :=
+  if returnsTo 0 after && !returnsTo 0 before then .end else .mu after
+
+@[simp] theorem rebind_same (body : Runtime n Label SortName (d+1)) :
+    rebind body body = .mu body := by simp [rebind]
+
 /- A ready choice is still open. After selection only the receiver needs
    its menu. Every other role follows the selected continuation, including
    through other pending prefixes and under recursion binders. -/
@@ -12,7 +28,7 @@ mutual
       Runtime n Label SortName depth → Option (Runtime n Label SortName depth)
     | _, .end => some .end
     | _, .var i => some (.var i)
-    | _, .mu body => return .mu (← focus r body)
+    | _, .mu body => return rebind body (← focus r body)
     | _, .branch (.ready c) l sorts g gs =>
       return .branch (.ready c) l sorts (← focus r g) (← focusRest r gs)
     | _, .branch (.pending c j) l sorts g gs =>
