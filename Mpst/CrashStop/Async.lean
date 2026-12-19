@@ -11,3 +11,4 @@ import Mpst.CrashStop.Async.Independent
 import Mpst.CrashStop.Async.Reducibility
 import Mpst.CrashStop.Async.Transfer
 import Mpst.CrashStop.Async.Committed
+import Mpst.CrashStop.Async.CommittedStep
