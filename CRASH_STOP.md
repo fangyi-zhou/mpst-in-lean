@@ -8,9 +8,10 @@ in [TODO.md](TODO.md), items 380–385.
 
 Lean clients import `Mpst.CrashStop.Sync`. Keep the extension in its own
 namespace and mark examples with `/- (*# CrashStop #*) -/`. In Scribble the
-corresponding νScr-style directive is `(*# CrashStop #*)`. Reserve it now.
-The classical frontend must issue a diagnostic on a pragma, even after whitespace
-or comments. There is no crash-aware global projection in this milestone.
+corresponding νScr-style directive is `(*# CrashStop #*)`. A document has one dialect. Omit the pragma or use `(*# Classical #*)` for
+classical MPST. `Mpst.Scribble.tokenizeDialect` returns the dialect and positioned
+tokens. Unknown, repeated, combined and late declarations are errors. The
+classical parser rejects CrashStop before lowering. There is no crash-aware global projection in this milestone.
 
 ## Model and proof obligations
 

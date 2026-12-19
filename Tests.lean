@@ -278,6 +278,27 @@ private def lowerBinders : IO Unit := do
     | throw (IO.userError s!"unexpected de Bruijn indices {repr type}")
   check (inner.val == 0 && outer.val == 1) "expected distinct inner and outer binders"
 
+private def checkDialects : IO Unit := do
+  let body := "global protocol P(role A, role B) { Ping() from A to B; }"
+  let marked := "// header\n (*# CrashStop #*)\n" ++ body
+  let (dialect, tokens, _) ← checked (tokenizeDialect marked)
+  check (dialect == .crashStop && tokens[0]?.map (·.pos) == some ⟨3, 1⟩) "dialect and positions"
+  let _ ← checked (Mpst.Scribble.parse ("(*# Classical #*)" ++ body))
+  let (defaultDialect, _, _) ← checked (tokenizeDialect
+    "(* nested (*# CrashStop #*) *) \"(*# CrashStop #*)\"")
+  check (defaultDialect == .classical) "comments and strings must not select dialects"
+  expectError (Mpst.Scribble.parse marked) "CrashStop"
+  for result in [(projectSource marked).map (fun _ => ()), (compileSource marked).map (fun _ => ())] do
+    match result with
+    | .error e => check ((toString e).contains "CrashStop") (toString e)
+    | .ok _ => throw (IO.userError "classical pipeline accepted CrashStop")
+  expectError (tokenize "(*# Classical #*) (*# CrashStop #*)") "only one"
+  expectError (tokenize "(*# CrashStop #*) (*# CrashStop #*)") "only one"
+  expectError (tokenize "(*# Unknown #*)") "dialect name"
+  expectError (tokenize "(*# CrashStop, Classical #*)") "dialect name"
+  expectError (tokenize "(*# CrashStop *)") "close dialect"
+  expectError (tokenize (body ++ "(*# CrashStop #*)")) "precede"
+
 private def lexSource : IO Unit := do
   let (tokens, eof) ← checked (tokenize "(* outer (* inner *) (*) *)\n\"a\\\"b\\\\c\"")
   let [⟨.quoted decoded, pos⟩] := tokens.toList
@@ -747,6 +768,7 @@ def main : IO Unit := do
   checkNumericLabels
   checkCalls
   lexSource
+  checkDialects
   parseDocument
   lowerSuffix
   lowerDirectedChoices

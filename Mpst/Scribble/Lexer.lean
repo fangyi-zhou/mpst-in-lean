@@ -79,24 +79,55 @@ private def scanItem (c : Char) (rest : List Char) (pos : Position) : Except Dia
   else
     .error ⟨pos, s!"unexpected character '{c}'"⟩
 
--- Every successful item consumes at least one character.
-private def scan : Nat → List Char → Position → Array Token →
-    Except Diagnostic (Array Token × Position)
-  | _, [], pos, tokens => .ok (tokens, pos)
-  | 0, _ :: _, pos, _ => .error ⟨pos, "lexer ran out of input budget"⟩
-  | fuel + 1, c :: rest, pos, tokens =>
-    match scanItem c rest pos with
-    | .error err => .error err
-    | .ok (token, remaining, next) =>
-      let tokens := match token with
-        | some item => tokens.push item
-        | none => tokens
-      scan fuel remaining next tokens
+/-- A document selects exactly one dialect. No pragma means classical MPST. -/
+inductive Dialect where
+  | classical
+  | crashStop
+  deriving Repr, DecidableEq, BEq
 
-/-- Recognize the tokens of an entire source string and locate end of input. -/
-def tokenize (source : String) : Except Diagnostic (Array Token × Position) :=
+private def selectDialect (chars : List Char) (pos : Position) (started : Bool)
+    (selected : Option Dialect) : Except Diagnostic (Option Dialect) :=
+  match chars with
+  | '(' :: '*' :: '#' :: body => do
+    if started then throw ⟨pos, "dialect pragma must precede the document"⟩
+    if selected.isSome then throw ⟨pos, "only one dialect pragma is allowed"⟩
+    let (name, tail) := body.span (· != '#')
+    match tail with
+    | '#' :: '*' :: ')' :: _ =>
+      match (String.ofList name).trimAscii.toString with
+      | "Classical" => return some .classical
+      | "CrashStop" => return some .crashStop
+      | _ => throw ⟨pos, "expected one dialect name (Classical or CrashStop)"⟩
+    | _ => throw ⟨pos, "expected '#*)' to close dialect pragma"⟩
+  | _ => .ok selected
+
+-- Only check item boundaries. Quoted strings and nested comments stay opaque.
+private def scan : Nat → List Char → Position → Array Token → Option Dialect →
+    Except Diagnostic (Dialect × Array Token × Position)
+  | _, [], pos, tokens, selected => .ok (selected.getD .classical, tokens, pos)
+  | 0, _ :: _, pos, _, _ => .error ⟨pos, "lexer ran out of input budget"⟩
+  | fuel + 1, c :: rest, pos, tokens, selected =>
+    match selectDialect (c :: rest) pos (!tokens.isEmpty) selected with
+    | .error err => .error err
+    | .ok dialect =>
+      match scanItem c rest pos with
+      | .error err => .error err
+      | .ok (token, remaining, next) =>
+        let tokens := match token with
+          | some item => tokens.push item
+          | none => tokens
+        scan fuel remaining next tokens dialect
+
+def tokenizeDialect (source : String) : Except Diagnostic (Dialect × Array Token × Position) :=
   let chars := source.toList
-  scan chars.length chars {} #[]
+  scan chars.length chars {} #[] none
+
+/-- Classical clients must never silently erase a dialect declaration. -/
+def tokenize (source : String) : Except Diagnostic (Array Token × Position) :=
+  match tokenizeDialect source with
+  | .error err => .error err
+  | .ok (.classical, tokens) => .ok tokens
+  | .ok (.crashStop, _) => .error ⟨{}, "CrashStop has no global Scribble frontend yet"⟩
 
 private theorem skipComment_sound (style : CommentStyle) (start : Position) :
     ∀ (chars : List Char) (pos : Position) (depth : Nat) (remaining : List Char) (next : Position),
@@ -276,41 +307,52 @@ private theorem scanItem_sound (c : Char) (rest : List Char) (pos : Position)
 
 private theorem scan_sound (fuel : Nat) (chars : List Char) (pos : Position)
     (seen output : Array Token) (eof : Position)
-    (run : scan fuel chars pos seen = .ok (output, eof)) :
+    (selected : Option Dialect) (d : Dialect)
+    (run : scan fuel chars pos seen selected = .ok (d, output, eof)) :
     ∃ fresh, output.toList = seen.toList ++ fresh ∧ Scan chars pos fresh eof := by
-  induction fuel generalizing chars pos seen with
+  induction fuel generalizing chars pos seen selected with
   | zero =>
     cases chars with
     | nil =>
       simp [scan] at run
-      obtain ⟨rfl, rfl⟩ := run
+      obtain ⟨_, rfl, rfl⟩ := run
       exact ⟨[], by simp, .empty⟩
     | cons c rest => simp [scan] at run
   | succ fuel ih =>
     cases chars with
     | nil =>
       simp [scan] at run
-      obtain ⟨rfl, rfl⟩ := run
+      obtain ⟨_, rfl, rfl⟩ := run
       exact ⟨[], by simp, .empty⟩
     | cons c rest =>
-      cases step : scanItem c rest pos with
-      | error err => simp [scan, step] at run
-      | ok parts =>
-        obtain ⟨token, left, next⟩ := parts
-        have item := scanItem_sound c rest pos step
-        cases token with
-        | none =>
-          obtain ⟨fresh, eq, derives⟩ := ih left next seen (by simpa [scan, step] using run)
-          exact ⟨fresh, eq, .next item derives⟩
-        | some token =>
-          obtain ⟨fresh, eq, derives⟩ := ih left next (seen.push token)
-            (by simpa [scan, step] using run)
-          exact ⟨token :: fresh, by simpa [List.append_assoc] using eq, .next item derives⟩
+      cases sel : selectDialect (c :: rest) pos (!seen.isEmpty) selected with
+      | error err => simp [scan, sel] at run
+      | ok dialect =>
+        cases step : scanItem c rest pos with
+        | error err => simp [scan, sel, step] at run
+        | ok parts =>
+          obtain ⟨token, left, next⟩ := parts
+          have item := scanItem_sound c rest pos step
+          cases token with
+          | none =>
+            obtain ⟨fresh, eq, derives⟩ := ih left next seen dialect (by simpa [scan, sel, step] using run)
+            exact ⟨fresh, eq, .next item derives⟩
+          | some token =>
+            obtain ⟨fresh, eq, derives⟩ := ih left next (seen.push token) dialect
+              (by simpa [scan, sel, step] using run)
+            exact ⟨token :: fresh, by simpa [List.append_assoc] using eq, .next item derives⟩
+
+theorem tokenizeDialect_sound {d : Dialect} {source : String} {tokens : Array Token} {eof : Position}
+    (run : tokenizeDialect source = .ok (d, tokens, eof)) : Scan source.toList {} tokens.toList eof := by
+  obtain ⟨fresh, eq, derives⟩ := scan_sound source.toList.length source.toList {} #[] tokens eof none d run
+  simp at eq
+  rwa [eq]
 
 theorem tokenize_sound {source : String} {tokens : Array Token} {eof : Position}
     (run : tokenize source = .ok (tokens, eof)) : Scan source.toList {} tokens.toList eof := by
-  obtain ⟨fresh, eq, derives⟩ := scan_sound source.toList.length source.toList {} #[] tokens eof run
-  simp at eq
-  rwa [eq]
+  unfold tokenize at run
+  split at run <;> try contradiction
+  cases run
+  exact tokenizeDialect_sound (by assumption)
 
 end Mpst.Scribble
