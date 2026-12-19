@@ -1,1 +1,1 @@
-import Mpst.CrashStop.Async.Safety
+import Mpst.CrashStop.Async.Global
