@@ -519,6 +519,8 @@
 
 392. Derive safety, deadlock freedom and liveness for projected streams.
 
+393. Check positive and negative asynchronous examples, audit axioms and document scope.
+
 ## To do
 
-393. Check positive and negative asynchronous examples, audit axioms and document scope.
+No active tasks.

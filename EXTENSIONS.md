@@ -1,6 +1,6 @@
 # Designing MPST extensions in Lean
 
-**Status — [synchronous crash-stop](Mpst/CrashStop/README.md) is active.** Other extensions remain deferred. The
+**Status — [Crash-stop MPST](Mpst/CrashStop/README.md) is active.** Other extensions remain deferred. The
 classical calculus and the directed-choice Scribble frontend stay as they are.
 The [bibliography](BIBLIOGRAPHY.md#extension-theories) indexes the source papers.
 The comparisons below are research questions unless explicitly marked as existing results.
@@ -233,7 +233,7 @@ endpoints? The second direction needs a separate construction and proof.
    Both theories reuse local steps, endpoint typing and finite paths.
 2. The all-reliable comparison covers process and type steps. Liveness and
    pure recovery under fairness remain open.
-3. Add ECOOP23 queue behaviour, then association, then process results.
+3. [ECOOP23 configurations and finite streams](Mpst/CrashStop/README.md#asynchronous-fragment) are implemented. Generalise association before adding process results.
 4. Develop connections and refinements independently. Begin each with one
    distinguishing example and one proposed comparison lemma.
 5. For choice, start with sender-driven and synchronous mixed examples.

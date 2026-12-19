@@ -6,16 +6,16 @@ The first implementation targets [CONCUR 2022](../../BIBLIOGRAPHY.md#extension-t
 Definitions 5–8 and the single-session subject reduction argument. Track progress
 in [TODO.md](../../TODO.md), items 380–385.
 
-## Opting in
+### Opting in
 
 Lean clients import `Mpst.CrashStop.Sync`. Keep the extension in its own
 namespace and mark examples with `/- (*# CrashStop #*) -/`. In Scribble the
 corresponding νScr-style directive is `(*# CrashStop #*)`. A document has one dialect. Omit the pragma or use `(*# Classical #*)` for
 classical MPST. `Mpst.Scribble.tokenizeDialect` returns the dialect and positioned
 tokens. Unknown, repeated, combined and late declarations are errors. The
-classical parser rejects CrashStop before lowering. There is no crash-aware global projection in this milestone.
+classical parser rejects CrashStop before lowering. Crash-aware projection is currently a Lean API only.
 
-## Checked results
+### Checked results
 
 Run `lake build` and `lake env lean examples/CrashStop/Ping.lean`.
 The [example](../../examples/CrashStop/Ping.lean) proves an invariant for Ping,
@@ -35,7 +35,7 @@ removing the recovery branch.
   the existing lexical grammar. Dialect selection is regression-tested.
   The grammar itself treats directives as comments.
 
-## Model and proof obligations
+### Model and proof obligations
 
 1. Fix a single session with participants `Fin n`, a predicate of reliable
    roles and a reserved recovery label. Reuse scoped recursive local types,
@@ -59,7 +59,7 @@ removing the recovery branch.
    missing handler after a reachable failure. Check pragma handling through
    the public frontend, build the package and audit proof dependencies.
 
-## Boundaries
+### Boundaries
 
 No delegation, multiple sessions, general subsumption or process restrictions.
 The existing exact input typing admits singleton recovery menus. The special
@@ -69,31 +69,41 @@ reliability assumptions and specify fairness and pure recovery explicitly.
 
 ## Asynchronous fragment
 
-Use the same CrashStop dialect. Select the semantics by importing
-`Mpst.CrashStop.Async` in Lean. The [ECOOP 2023 paper](../../BIBLIOGRAPHY.md#extension-theories)
-has separate global and configuration transition systems. Keep the proof
-directions distinct, especially when moving beyond exact projection.
+Import `Mpst.CrashStop.Async` for the asynchronous semantics of the same
+dialect. Run `lake env lean examples/CrashStop/Buffered.lean` after `lake build`.
+The [example](../../examples/CrashStop/Buffered.lean) checks this run.
 
-1. **Configurations (Definitions 8–9).** Use scoped recursive local types,
-   a reserved recovery constructor and one FIFO per directed pair. A crash
-   disables all and only queues into the failed role. Output to an unavailable
-   queue is lost. An empty available queue and a stopped sender permit detection.
-   Prove availability is invariant and pending data excludes detection.
-2. **Properties (Definitions 13–17).** Include unfolding closure, matching
-   heads, recovery and closure under permitted failures. Check terminal queues,
-   and distinguish arbitrary reachable prefixes from fair suffixes without
-   further failures. Fairness concerns enabled actions. Liveness concerns
-   queued heads and waiting inputs.
-3. **First global fragment (Definitions 3, 5–6, 10).** A fixed unreliable sender
-   streams a finite sequence of messages to a reliable receiver. Each interaction
-   offers normal delivery and a terminating crash branch. Represent in-flight
-   prefixes explicitly, including a pending detection behind real data.
-   Project away the recovery label at the sender. Use exact endpoints and
-   queue contents as the association. Define global steps independently.
-4. **Correspondence (Theorems 11–12).** Invert each configuration step from
-   an associated state. Construct a configuration step for each global step
-   in this exact fragment. Lift to finite executions and derive safety,
-   deadlock freedom and liveness. Exercise early and late failure.
-5. **Scope.** General multiparty choices, merge, recursive global types,
-   subtype association, process typing and global Scribble syntax need further
-   work. No inference from the stream fragment to the whole paper is intended.
+```text
+send A → send B → sender crashes → receive A → receive B → detect
+```
+
+Detection is impossible both before A and between A and B. A third interaction
+is essential here. It leaves the sender active after B and gives the receiver
+a place to detect the failure. The example also checks immediate failure and
+output to a failed receiver.
+
+### Checked results
+
+The [ECOOP 2023 paper](../../BIBLIOGRAPHY.md#extension-theories) numbers the
+definitions and theorems below. See [tasks 387–393](../../TODO.md).
+
+| Paper | Lean result |
+| --- | --- |
+| Definitions 8–9, Figure 8 | [Semantics](Async/Semantics.lean) uses arbitrary finite roles, a reliability predicate, scoped recursive endpoints and per-pair FIFOs. `Step.available` preserves queue availability. `Step.outgoing`, `Step.loss` and `Step.no_early_detection` isolate the failure cases. |
+| Definitions 13–17 | [Safety](Async/Safety.lean) includes explicit unfolding closure. A fair suffix has no further crashes. Finite paths repeat their last state with no events. `safe_property` shows the union of safety invariants is itself one. |
+| Definitions 3, 5–6, 10 | [Global](Async/Global.lean) defines a finite stream fragment. `Stream.Move` operates on global syntax independently of the configuration rules. A failure marks the first unsent interaction and preserves the in-flight prefix. |
+| Theorems 11–12 | [Association](Async/Association.lean) proves `complete` from configuration to global and `sound` from global to configuration. Exact projection permits matching each action in both directions. `runs_iff` relates finite runs including their final states. |
+| Lemma 18, Theorem 19 | [Properties](Async/Properties.lean) proves safety, deadlock freedom and liveness for all stream projections, including runtime states. `Stream.by_projection` packages the three initial guarantees. |
+
+### Scope of the projection proofs
+
+A stream has one unreliable sender and one reliable receiver. Other participants
+are ended. Each interaction offers one data message and a terminating crash
+branch. Arbitrarily many messages can be in flight. Local labels use `some l`
+for ordinary data and `none` for recovery. The sender never projects a recovery output.
+The LTS uses exposed termination for the crash guard and exact payload sorts.
+
+General multiparty branching and merge, recursive globals, subtype association,
+asynchronous crash-stop process typing and a global Scribble frontend remain open.
+The exact step correspondence above does not establish the paper's general
+association theorems under subtyping.

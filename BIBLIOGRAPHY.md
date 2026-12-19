@@ -411,7 +411,11 @@ under [projection and mechanisation](#projection-and-mechanisation).
   [scope](Mpst/CrashStop/README.md).
 - Adam D. Barwell, Ping Hou, Nobuko Yoshida, and Fangyi Zhou.
   [Designing Asynchronous Multiparty Protocols with Crash-Stop Failures](https://mrg.cs.ox.ac.uk/publications/designing-asynchronous-multiparty-protocols-with-crash-stop-failures/main.pdf).
-  ECOOP 2023. Crash detection, queue availability and association.
+  ECOOP 2023. [Configuration semantics](Mpst/CrashStop/Async/Semantics.lean)
+  and [safety and fairness](Mpst/CrashStop/Async/Safety.lean) follow §4.
+  [Association](Mpst/CrashStop/Async/Association.lean) and
+  [properties by projection](Mpst/CrashStop/Async/Properties.lean) cover the
+  [finite stream fragment](Mpst/CrashStop/README.md#asynchronous-fragment).
 - Raymond Hu and Nobuko Yoshida.
   [Explicit Connection Actions in Multiparty Session Types](https://www.doc.ic.ac.uk/~rhu/scribble/explicit.html).
   FASE 2017. Dynamic connections and bounded verification.
