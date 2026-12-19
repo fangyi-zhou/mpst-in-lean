@@ -33,3 +33,4 @@ import Mpst.CrashStop.Async.RemovalQueues
 import Mpst.CrashStop.Async.CrashForward
 import Mpst.CrashStop.Async.SilentCorrespondence
 import Mpst.CrashStop.Async.Shape
+import Mpst.CrashStop.Async.ShapeRemoval

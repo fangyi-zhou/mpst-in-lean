@@ -609,12 +609,12 @@
 
 439. Derive runtime shape constraints from source coverage and preserve them under scoped unfolding.
 
+440. Derive total role removal and preservation of the runtime shape under failures.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-440. Derive total role removal and preservation of the runtime shape under failures.
 
 441. Preserve runtime shape through communication and derive it along arbitrary global runs.
