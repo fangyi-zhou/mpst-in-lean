@@ -456,7 +456,13 @@
 
 373. Check call expansion and capture avoidance end to end, compare the νScr examples and document the proof boundary.
 
+374. Factor synchronous safety into communication safety and deadlock-freedom and prove the greatest-invariant characterisation.
+
 ## To do
+
+375. Lift arbitrary synchronous safety invariants through process runs and prove rendezvous compatibility and conditional progress.
+
+376. Check the separation of communication safety and progress on concrete endpoints and document the proof boundary.
 
 Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
 

@@ -34,11 +34,63 @@ def OutputCompatible (types : Scoped.Async.Endpoints n Label SortName) : Prop :=
     (Scoped.Local.Ready (types channel.receiver) .receive channel.sender) →
     ∃ after, Scoped.Local.Step .receive channel.sender label sorts (types channel.receiver) after
 
-/-- A synchronous type configuration is safe when its reachable states
-have compatible rendezvous and can step or terminate. -/
+/-- A state obligation lifted to all finite rendezvous paths, including the empty path. -/
+def Always (P : Scoped.Async.Endpoints n Label SortName → Prop)
+    (types : Scoped.Async.Endpoints n Label SortName) : Prop :=
+  ∀ trace after, Run typeStep trace types after → P after
+
+variable {φ P : Scoped.Async.Endpoints n Label SortName → Prop}
+    {types after : Scoped.Async.Endpoints n Label SortName}
+
+/-- An invariant witnesses a state obligation and survives every rendezvous. -/
+structure Invariant (P φ : Scoped.Async.Endpoints n Label SortName → Prop) : Prop where
+  holds : ∀ {types}, φ types → P types
+  closed : ∀ {types after action}, φ types → typeStep action types after → φ after
+
+theorem always_invariant (P : Scoped.Async.Endpoints n Label SortName → Prop) :
+    Invariant P (Always P) where
+  holds h := h [] _ .empty
+  closed h move := fun _ _ run => h _ _ (.cons move run)
+
+theorem Invariant.after_run (inv : Invariant P φ) (h : φ types)
+    {trace} (run : Run typeStep trace types after) : φ after := by
+  induction run with
+  | empty => exact h
+  | cons move _ ih => exact ih (inv.closed h move)
+
+theorem Invariant.always (inv : Invariant P φ) (h : φ types) : Always P types :=
+  fun _ _ run => inv.holds (inv.after_run h run)
+
+/-- The synchronous analogue of Scalas and Yoshida (2019), Def. 4.1.
+Local steps expose recursive heads internally. There is no separate unfolding transition. -/
+abbrev SafetyProperty (φ : Scoped.Async.Endpoints n Label SortName → Prop) :=
+  Invariant OutputCompatible φ
+
+def CommunicationSafe (types : Scoped.Async.Endpoints n Label SortName) : Prop :=
+  Always OutputCompatible types
+
+theorem communicationSafe_iff :
+    CommunicationSafe types ↔ ∃ φ, SafetyProperty φ ∧ φ types :=
+  ⟨fun safe => ⟨CommunicationSafe, always_invariant _, safe⟩,
+   fun ⟨_, inv, h⟩ => inv.always h⟩
+
+def TypeProgress (types : Scoped.Async.Endpoints n Label SortName) : Prop :=
+  TypeSuccessful types ∨ ∃ action next, typeStep action types next
+
+def DeadlockFree (types : Scoped.Async.Endpoints n Label SortName) : Prop :=
+  Always TypeProgress types
+
+/-- The original synchronous safety condition additionally requires progress. -/
 def TypeSafe (types : Scoped.Async.Endpoints n Label SortName) : Prop :=
-  ∀ trace after, Run typeStep trace types after →
-    OutputCompatible after ∧ (TypeSuccessful after ∨ ∃ action next, typeStep action after next)
+  Always (fun state => OutputCompatible state ∧ TypeProgress state) types
+
+theorem typeSafe_iff : TypeSafe types ↔ CommunicationSafe types ∧ DeadlockFree types :=
+  ⟨fun safe => ⟨fun _ _ run => (safe _ _ run).1, fun _ _ run => (safe _ _ run).2⟩,
+   fun ⟨safe, free⟩ _ _ run => ⟨safe _ _ run, free _ _ run⟩⟩
+
+theorem typeSafe_property : SafetyProperty (TypeSafe (n := n) (Label := Label) (SortName := SortName)) where
+  holds safe := (safe [] _ .empty).1
+  closed safe move := fun _ _ run => safe _ _ (.cons move run)
 
 theorem TypeSafe.initial {types : Scoped.Async.Endpoints n Label SortName} (safe : TypeSafe types) :
     OutputCompatible types ∧ (TypeSuccessful types ∨ ∃ action next, typeStep action types next) :=
@@ -47,7 +99,7 @@ theorem TypeSafe.initial {types : Scoped.Async.Endpoints n Label SortName} (safe
 theorem TypeSafe.after_step {types after : Scoped.Async.Endpoints n Label SortName}
     {action : TypeAction n Label SortName} (safe : TypeSafe types) (move : typeStep action types after) :
     TypeSafe after :=
-  fun _ _ run => safe _ _ (.cons move run)
+  typeSafe_property.closed safe move
 
 theorem typed_progress {programs : Programs n Label Value} {types : Scoped.Async.Endpoints n Label SortName}
     (typed : AllTyped programs types) (compatible : OutputCompatible types)
