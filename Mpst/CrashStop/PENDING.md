@@ -31,6 +31,17 @@ A → B {
    Theorem `counterexample` pairs the enabled output and association with the
    absence of a matching global successor.
 
+### Where the proof needs a different argument
+
+In the [extended proof of Theorem 11, output case, page 54](https://arxiv.org/pdf/2305.06238#page=54),
+the pending case refers back to the ready case. At a ready prefix an independent
+actor is outside both participants and has a merge over all continuations.
+At a pending prefix the sender can itself be that actor. Definition 3 gives
+it only the selected continuation. A move of this projection gives no move of
+the discarded recovery continuation. The witness has no failed roles or
+dagger annotations, so the consistency conditions in Appendix B.1 are trivial.
+The issue already appears without a crash taking place.
+
 The alternative `PendingRule.selectedOnly` advances just the chosen continuation.
 Theorem `selected_send` checks this step. This alone does **not** repair the
 general correspondence proof. Definition 10 A4 also quantifies over every

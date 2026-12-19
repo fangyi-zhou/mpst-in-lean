@@ -539,6 +539,12 @@
 
 402. Prove output and crash fidelity for typed networks with well-formed output labels.
 
+403. Audit all new theorems and document remaining general correspondence obligations.
+
 ## To do
 
-403. Audit all new theorems and document remaining general correspondence obligations.
+404. Establish or refute configuration-to-global simulation for selected-only pending contexts and queue association, including sender failure and merge.
+
+405. Check the converse reducibility theorem for multiparty runtime association under structural subtyping.
+
+406. Derive general projection safety, deadlock freedom and fair liveness under the resulting correspondence assumptions.

@@ -126,11 +126,17 @@ recovery. Run `lake env lean examples/CrashStop/General.lean` after building.
   pairwise FIFOs. `Network.subject_reduction` preserves typing for every
   finite run. [Input fidelity](Async/Responsiveness.lean) gives concrete
   receive and detection steps after typed runs from safe configurations.
+  [Fidelity](Async/Fidelity.lean) allows an implementation to choose another
+  data output on the same channel. Receives, crashes and detections match
+  exactly. `Network.deadlock_free` transfers deadlock freedom assuming the
+  reference types are deadlock-free and reachable internal choices never
+  offer the reserved recovery tag.
   This model uses exact payload signatures and the existing recursive process
   calculus. It does not include delegation or arbitrary session restrictions.
 
 The [checked obstruction](PENDING.md) explains why the general configuration-to-global
-direction fails for the printed all-branch context rule. The stream theorems
+direction fails for the printed all-branch context rule. [Selected.lean](Async/Selected.lean) checks a candidate change to both
+the global rule and queue association on that witness. The stream theorems
 above concern their own global semantics. General operational correspondence,
 safety and liveness by multiparty projection and a crash-aware Scribble frontend
 remain open.

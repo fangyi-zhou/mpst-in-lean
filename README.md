@@ -46,6 +46,9 @@ safety with a recovery branch and gives a counterexample without it.
 For buffered sessions, import `Mpst.CrashStop.Async`. The
 [stream example](examples/CrashStop/Buffered.lean) shows why a receiver
 must drain earlier messages before detecting a crash.
+The [multiparty example](examples/CrashStop/General.lean) covers recursive
+projection, merged inputs and typed processes. A [checked counterexample](Mpst/CrashStop/PENDING.md)
+limits the general correspondence claim for the published pending-send rule.
 See [scope and proof statements](Mpst/CrashStop/README.md).
 
 ## From Scribble to CFSMs
