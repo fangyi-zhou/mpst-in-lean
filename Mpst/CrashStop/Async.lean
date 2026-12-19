@@ -1,1 +1,1 @@
-import Mpst.CrashStop.Async.Semantics
+import Mpst.CrashStop.Async.Safety

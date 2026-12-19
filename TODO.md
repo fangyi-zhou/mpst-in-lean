@@ -511,9 +511,9 @@
 
 388. Implement ECOOP23 configuration semantics and prove queue availability, delivery priority and loss.
 
-## To do
-
 389. Formalise configuration safety, deadlock freedom and fair non-crashing paths.
+
+## To do
 
 390. Define global streams with in-flight messages, role removal and crash-aware projection.
 
