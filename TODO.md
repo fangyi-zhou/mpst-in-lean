@@ -543,8 +543,10 @@
 
 404. Establish or refute configuration-to-global simulation for selected-only pending contexts and queue association, including sender failure and merge.
 
+405. Prove reverse reducibility under refinement and isolate the exact progress and forward simulation premises for Theorem 12.
+
 ## To do
 
-405. Check the converse reducibility theorem for multiparty runtime association under structural subtyping.
+406. Transfer safety, deadlock freedom and fair liveness to refined multiparty projections under explicit hypotheses.
 
-406. Derive general projection safety, deadlock freedom and fair liveness under the resulting correspondence assumptions.
+407. Update the guide and audit the independent-actor witness and refinement transfers.
