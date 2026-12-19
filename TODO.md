@@ -577,10 +577,10 @@
 
 424. Prove common progress for exposed heads and lift it through certified recursive unfoldings.
 
+417. Check correspondence on buffered, failed and recursive states and document remaining obligations.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-417. Check correspondence on buffered, failed and recursive states and document remaining obligations.

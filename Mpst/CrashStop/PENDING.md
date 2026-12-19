@@ -114,7 +114,56 @@ checks the two counterexamples under this single definition, a recursive
 two-message run, detection after draining Ping, and an independent message
 that survives the other receiver's failure.
 
-These lemmas do not show that association is preserved by every step.
-In particular, arbitrary merged receiver views and nested role removal need
-a general argument. The global correspondence and projection guarantees
-remain open for this candidate.
+### Correspondence results and limits
+
+`Associated f g s` relates a configuration to an exact projection by structural
+subtyping with identical queues. The following results concern this candidate.
+
+- [SenderMatch](Async/SenderMatch.lean) proves that every implementation
+  send on the ready channel has a matching global step and associated
+  successor, including loss. `PlainAway` requires plain recursive projection
+  for live roles other than the receiver. With a live sender, `sender_progress`
+  finds a common send. Output narrowing can remove a particular label.
+- [ReceiverProjection](Async/ReceiverProjection.lean) proves
+  `receiver_correspondence` for a pending prefix. Only its receiver needs
+  plain projection. A selected recovery label requires a failed sender.
+  [ReceiverMatch](Async/ReceiverMatch.lean) gives the matching transitions,
+  associated successors and uniqueness on both sides for ordinary actions
+  by this receiver. Buffered data takes priority even after sender failure.
+- [HeadProgress](Async/HeadProgress.lean) proves `common_step` for every
+  associated implementation of a `ProductiveHead`. It covers the preceding
+  cases under finitely many leading binders. Each binder needs an `Opens`
+  proof that the old live projections implement the unfolded ones and that
+  unfolding admits empty live queues. These premises refer only to the
+  global term and failure set. Neither transition is assumed.
+
+### A loop hidden by failure
+
+[SilentLoop](Async/SilentLoop.lean) starts with the checked protocol
+
+```text
+C → A : Hello . μt. A → B { Ping.t, crash.t }
+```
+
+Only A may fail. After Hello is delivered, C has finished. Crashing A
+commits the loop to recovery. B still observes detection at each iteration.
+For C, removing the pending prefix and retaining the binder literally would
+give μt.t. The projector rejects this term, so no matching crash successor
+could have a projection for C (`no_unrepaired_match`). This is a defect of
+the first committed projection in this repository.
+
+`rebind` contracts a cycle to end when focusing newly exposes a return to
+the same binder with no intervening communication. `returnsTo` follows
+nested binders with the corresponding index shift. `focus_initial` still
+holds for every source term. The source guardedness check is unchanged.
+`after_crash` proves exact association and `detect_loop` checks the observable
+self-loop in both systems.
+
+[CorrespondenceExamples](Async/CorrespondenceExamples.lean) checks the
+head premises before and after the crash, applies the sender proof to
+Hello and loss, and derives association through delivery followed by detection.
+
+The general theorems remain open. In particular, the head arguments do
+not cover every use of full merge, an arbitrary action under a context,
+or arbitrary role removal. We have not derived the unfolding conditions
+and head premises for every reachable nonterminal protocol.

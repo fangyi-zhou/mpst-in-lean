@@ -170,5 +170,9 @@ pending transition and queue rules is insufficient with four participants.
 now provide an opt-in candidate semantics. The [checked examples](Async/CommittedExamples.lean)
 cover both witnesses, recursion, sender failure and receiver failure. See
 [the proposed rule and its limits](PENDING.md#committed-runtime-semantics).
+[HeadProgress](Async/HeadProgress.lean) proves a common step for associated
+implementations with a productive head, including certified unfoldings.
+[Correspondence results](PENDING.md#correspondence-results-and-limits)
+detail the sender and receiver theorems and their hypotheses.
 The outstanding [tasks](../../TODO.md#to-do) concern a revised global theory.
 No default semantics was switched to the candidate repair.

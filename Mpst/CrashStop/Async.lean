@@ -20,3 +20,4 @@ import Mpst.CrashStop.Async.SenderProjection
 import Mpst.CrashStop.Async.SenderMatch
 import Mpst.CrashStop.Async.SilentLoop
 import Mpst.CrashStop.Async.HeadProgress
+import Mpst.CrashStop.Async.CorrespondenceExamples
