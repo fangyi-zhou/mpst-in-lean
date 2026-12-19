@@ -116,6 +116,47 @@ compare a decision before a common send with a decision after it. Equal visible
 traces alone cannot justify moving the decision. Record the chooser and the
 branching relation, and say explicitly whether commitment is observable.
 
+## Research comparisons for the design
+
+These are optional comparisons, independent of the implementation order below.
+Start with the first three when reviewing the architecture. See the
+[bibliography](BIBLIOGRAPHY.md#recent-research-comparisons) for the papers.
+
+1. **Synthetic typing (POPL 2026).** Castro-Perez, Ferreira and Jongmans check
+   individual processes against a global LTS directly. Keep local types and
+   projection optional in shared interfaces. On a directed protocol, compare
+   synthetic acceptance with typing against projections in both directions.
+   Record the LTS well-behaviour assumptions needed for each implication.
+2. **Synchronous liveness in Rocq (ITP 2026).** Compare Keskin, Yoshida and
+   van Glabbeek's association via coinductive plain projection and subtyping
+   with our [synchronous safety proofs](Mpst/Process/SyncSafety.lean). For
+   `μt. A → B: Foo. C → D: Bar. t`, ask which fairness condition rules out
+   an infinite execution serving only A and B. Prove the transfer from
+   type executions to process executions separately from deadlock-freedom.
+3. **Mixed-choice preciseness (ESOP 2027).** For the synchronous mixed
+   calculus above, compare Masters and Yoshida's scheduler processes and
+   three-party locks with our [characteristic processes](Mpst/Process/SyncCharacteristic.lean).
+   Which distinguishing contexts require interleaving, creation or delegation?
+   Fix the observation of failure before comparing completeness claims.
+4. **Denotational reasoning (ESOP 2026).** Use McDermott and Yoshida's
+   graded effects model to study one asynchronous output reordering. Identify
+   which direction of subtyping correctness the argument uses. Compare it
+   with the [operational counterexample](examples/AsyncPreciseness/ControlAndData.lean)
+   only after aligning the process languages and observations.
+5. **Probabilistic verification (POPL 2027).** Junge et al. separate
+   nondeterministic scheduling from probabilistic choice. Keep distributions
+   and scheduler assumptions in a dedicated model. Compare two systems with
+   the same possible transitions but different branch probabilities. Which
+   liveness bounds survive when the probabilities are erased?
+
+Two further checks connect these questions to existing references. Use
+[What Is a Good Projection?](https://arxiv.org/abs/2610.28525) to specify
+the observation preserved by each projection, starting with the
+[full-merge examples](examples/FullMerge/README.md). For
+[Top-down = Bottom-up](https://arxiv.org/abs/2607.21489), check both directions. Does
+projection guarantee liveness? Can we infer a principal global type for live
+endpoints? The second direction needs a separate construction and proof.
+
 ## Comparison obligations to investigate
 
 - Embed classical sessions into the all-reliable, crash-free fragment. Check

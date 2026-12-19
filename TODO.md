@@ -464,6 +464,8 @@
 
 377. Save the [MPST extensions design](EXTENSIONS.md) and literature comparisons. Implementation is deferred.
 
+378. Add recent MPST papers and open design questions to the [deferred extensions plan](EXTENSIONS.md#research-comparisons-for-the-design).
+
 ## To do
 
 Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.

@@ -423,6 +423,28 @@ under [projection and mechanisation](#projection-and-mechanisation).
   [Asynchronous Multiparty Sessions with Mixed Choice](https://arxiv.org/abs/2604.06872).
   2026. Direct session typing via coherence of communication label sets.
 
+## Recent research comparisons
+
+The [design questions](EXTENSIONS.md#research-comparisons-for-the-design)
+are deferred. The 2027 entries refer to forthcoming conference papers.
+
+- David Castro-Perez, Francisco Ferreira, and Sung-Shik Jongmans.
+  [A Synthetic Reconstruction of Multiparty Session Types](https://sungshik.github.io/papers/popl2026.pdf).
+  POPL 2026. Direct typing against global transition systems, mechanised in Agda.
+- Omer Keskin, Nobuko Yoshida, and Rob van Glabbeek.
+  [Formally Verified Liveness with Multiparty Session Types in Rocq](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ITP.2026.4).
+  ITP 2026. Synchronous association and session liveness, especially Theorem 6.9.
+- Jake Masters and Nobuko Yoshida.
+  [Mixed Choice Multiparty Session Types, Precisely](https://arxiv.org/abs/2608.10704).
+  [ESOP 2027](https://mrg.cs.ox.ac.uk/publications/mixed-choice-multiparty-session-types-precisely/).
+  Scheduler processes and distinguishing contexts for synchronous subtyping.
+- Dylan McDermott and Nobuko Yoshida.
+  [Denotational Reasoning for Asynchronous Multiparty Session Types](https://arxiv.org/abs/2604.10646).
+  ESOP 2026. Graded effects, adequacy and communication reordering.
+- Aleksander Junge, Leo Seojun Lee, Joseph Paulus, Nobuko Yoshida, and David Parker.
+  [Model Checking Probabilistic Multiparty Session Types](https://mrg.cs.ox.ac.uk/publications/model-checking-probabilistic-multiparty-session-types/).
+  POPL 2027. Bottom-up verification via Markov decision processes under fair schedulers.
+
 ## Implementation reference
 
 - **Scribble-Java tutorial.** The examples for Scribble 0.4 are a grammar reference for
