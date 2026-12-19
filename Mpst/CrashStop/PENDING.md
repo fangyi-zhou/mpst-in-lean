@@ -163,7 +163,38 @@ self-loop in both systems.
 head premises before and after the crash, applies the sender proof to
 Hello and loss, and derives association through delivery followed by detection.
 
-The general theorems remain open. In particular, the head arguments do
-not cover every use of full merge, an arbitrary action under a context,
-or arbitrary role removal. We have not derived the unfolding conditions
-and head premises for every reachable nonterminal protocol.
+### Forward correspondence under pending messages
+
+[PendingForward](Async/PendingForward.lean) defines `Forward R f e g` for
+a fixed action and all associated implementations. The proof of
+`pending_forward` distinguishes the blocked receiver from every other actor.
+
+1. For the receiver, use uniqueness of the matched input.
+2. For another actor, commute the input ahead of the action using
+   [InputDiamond](Async/InputDiamond.lean). Appending to the same FIFO
+   preserves its old head. Detection excludes an append by the dead sender.
+3. Apply forward simulation in the selected continuation. Lift that global
+   step through the pending message, restore the queue head, and use the
+   blocked endpoint's original implementation in the new association.
+
+This requires an ordinary action, a marked and plainly projected input,
+and `Retains` for the blocked receiver. The latter allows the old projection
+to be a structural subtype of the new one. Equality would rule out useful
+unfoldings. `Forward.unfold` uses the same `Opens` conditions as common progress.
+
+[Pipeline](Async/Pipeline.lean) derives this receiver condition for sends
+through any finite sequence of pending prefixes to the same receiver.
+Senders can differ. The selected path must end at the ready channel and
+satisfy the projection and marking checks in `Pipeline`.
+
+[ContextExamples](Async/ContextExamples.lean) also proves forward simulation
+for the four-role independent send. For the recursive Ping protocol,
+`backlog_forward` handles every finite queue length. `backlog_reachable`
+constructs matching runs with exactly n sends and a still-folded receiver.
+`backlog_drain` gives matching runs back to the loop from any associated
+implementation with that backlog.
+
+The general theorems remain open. In particular, arbitrary ready contexts,
+full merge and whole-session role removal still need proofs. We have not
+derived the receiver, unfolding and head conditions for every reachable
+protocol.
