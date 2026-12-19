@@ -485,14 +485,14 @@
 
 353. Lift both simulations to finite traces for generic Translation and derive lowerProtocol_surface_async_trace_iff for named lowering.
 
-## To do
-
-Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
-
 367. Extend RoleTable.Numbers to asynchronous residuals and prove both step directions, including pending messages.
 
 368. Lift asynchronous numbering to traces and prove IndexedProtocol.From.async_traces_iff for the actual indexed global.
 
 369. Compose the indexed result with CompiledProtocol.traces_iff for plain and full projection. Check the public Protocol.compile path on recursive examples.
+
+## To do
+
+Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
 
 370. Audit theorem dependencies, run the complete regression suite and document the verified scope and comparison with Featherweight Scribble.
