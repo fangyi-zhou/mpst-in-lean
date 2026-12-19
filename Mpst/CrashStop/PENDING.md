@@ -194,7 +194,48 @@ constructs matching runs with exactly n sends and a still-folded receiver.
 `backlog_drain` gives matching runs back to the loop from any associated
 implementation with that backlog.
 
-The general theorems remain open. In particular, arbitrary ready contexts,
-full merge and whole-session role removal still need proofs. We have not
-derived the receiver, unfolding and head conditions for every reachable
-protocol.
+### Independent steps before a choice
+
+At a ready choice, neither principal has entered a continuation yet.
+[ActorForward](Async/ActorForward.lean) isolates the acting endpoint and
+queue alignment. `ActorForward.forward` recovers full association when the
+old projections of the other live roles still implement the new ones.
+
+[ReadyForward](Async/ReadyForward.lean) applies the same local step in
+every branch, including recovery. It uses plain projection of the actor
+before the step and checks that the actor's residual branches still merge
+by plain projection. The queue between the two principals stays unchanged.
+[ActorPending](Async/ActorPending.lean) lets this argument descend through
+pending messages without requiring the blocked receiver to have already
+entered a branch. [ReadyExamples](Async/ReadyExamples.lean) proves that
+C can send to D and D can receive while A's choice with B is still open.
+
+### Failure and finite runs
+
+[RemovalQueues](Async/RemovalQueues.lean) proves that successful role
+removal preserves queue alignment for any runtime term with payload-free
+recovery labels. Incoming queues close, while messages already sent by the
+failed participant remain available to live receivers. `tagged_initial`
+derives the payload condition from the source coverage check.
+
+[CrashForward](Async/CrashForward.lean) uses this result to match local
+crashes. `CrashReady` requires activity, successful removal and structural
+compatibility of the survivors' projections when an unreliable live role's
+projected endpoint has not finished. `ForwardAt.step` combines this with
+ordinary forward simulation. `forward_run` matches every finite local run
+if these obligations hold in every reachable global state.
+
+[SilentCorrespondence](Async/SilentCorrespondence.lean) discharges the
+failure obligations at the recursive Ping loop above. After A fails,
+`match_local` and `match_global` match individual steps in both directions
+for every associated implementation. Only B's detection is possible.
+`stays_associated` proves preservation along every finite local run and
+`trace_iff` proves equality of the finite trace languages in this state.
+
+### What remains open
+
+The general correspondence theorems remain open. In particular, we still
+need to derive the projection and merge conditions (including full merge),
+unfolding, recovery tagging and failure obligations throughout reachability.
+The conditional run theorem assumes ordinary forward simulation at each
+reachable state. The failed-loop equivalence is specific to that protocol.
