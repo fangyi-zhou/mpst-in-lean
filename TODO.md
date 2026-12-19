@@ -561,6 +561,8 @@
 
 415. Match pending delivery and detection in both directions and preserve committed association.
 
+418. Show that projecting a closed recursive input commutes with selecting any branch.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.

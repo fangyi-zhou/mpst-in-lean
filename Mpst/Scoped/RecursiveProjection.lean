@@ -699,6 +699,49 @@ private theorem project_alternatives_aligned (role : Role) :
         simp only [projectAlternatives, head, (project_alternatives_aligned role).mpr tail]
         rfl
 
+omit [DecidableEq SortName] in
+private theorem selected_valid {l : Label} {args : List SortName} {guard : Type}
+    {next : Term guard Label SortName 0} {rest}
+    (chosen : Branches.Selects l args next rest)
+    (valid : rest.guarded ∧ rest.distinctAlternatives) :
+    next.guarded ∧ next.distinctLabels := by
+  induction chosen with
+  | here =>
+    simp only [Branches.guarded_cons, Branches.distinctAlternatives, Bool.and_eq_true] at valid
+    exact ⟨valid.1.1, valid.2.1⟩
+  | there _ ih =>
+    simp only [Branches.guarded_cons, Branches.distinctAlternatives, Bool.and_eq_true] at valid
+    exact ih ⟨valid.1.2, valid.2.2⟩
+
+/-- Projecting a closed input and then selecting one branch gives the same
+    continuation as projecting that branch on its own, even under recursion. -/
+theorem projectRecursive_receiver {c : Channel Role} {l k : Label} {args sorts : List SortName}
+    {first next : G 0} {rest : GBranches 0} {endpoint : L 0}
+    (ok : projectRecursive c.receiver (.branch c l sorts first rest) = some endpoint)
+    (unique : endpoint.distinctLabels)
+    (pos : Branches.Selects k args next (.cons l sorts first rest)) :
+    ∃ b, Local.Step .receive c.sender k args endpoint b ∧
+      projectRecursive c.receiver next = some b ∧ b.distinctLabels := by
+  obtain ⟨guarded, distinct⟩ := projectRecursive_valid_input ok
+  obtain ⟨_, body, localGuarded⟩ := projectRecursive_success ok
+  obtain ⟨head, tail, firstRun, restRun, choice⟩ := project_body_branch body
+  simp [projectChoice, c.distinct.symm] at choice
+  subst endpoint
+  have aligned : Async.BranchProjection (fun g t => projectBody c.receiver g = some t)
+      (.cons l sorts first rest) (.cons l sorts head tail) :=
+    .cons firstRun ((project_alternatives_aligned _).mp restRun)
+  obtain ⟨b, picked, bodyNext⟩ := aligned.selection pos
+  simp only [Term.distinctLabels, Bool.and_eq_true] at distinct unique
+  obtain ⟨gg, gd⟩ := selected_valid pos ⟨guarded, by
+    simpa only [Branches.distinctAlternatives, Bool.and_eq_true] using And.intro distinct.1.2 distinct.2⟩
+  obtain ⟨lg, ld⟩ := selected_valid picked ⟨localGuarded, by
+    simpa only [Branches.distinctAlternatives, Bool.and_eq_true] using And.intro unique.1.2 unique.2⟩
+  refine ⟨b, ?_, ?_, ld⟩
+  · cases picked with
+    | here => exact .selectHead
+    | there sel => exact .selectTail sel
+  · simp [projectRecursive, gg, gd, bodyNext, lg]
+
 private theorem project_body_choice_of_aligned {role : Role} {channel : Channel Role}
     {label : Label} {sorts : List SortName} {first : G 0} {rest : GBranches 0}
     {head : L 0} {tail : LBranches 0} {result : L 0}
