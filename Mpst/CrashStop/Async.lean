@@ -9,3 +9,4 @@ import Mpst.CrashStop.Async.Selected
 import Mpst.CrashStop.Async.Fidelity
 import Mpst.CrashStop.Async.Independent
 import Mpst.CrashStop.Async.Reducibility
+import Mpst.CrashStop.Async.Transfer

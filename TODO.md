@@ -545,8 +545,8 @@
 
 405. Prove reverse reducibility under refinement and isolate the exact progress and forward simulation premises for Theorem 12.
 
-## To do
-
 406. Transfer safety, deadlock freedom and fair liveness to refined multiparty projections under explicit hypotheses.
+
+## To do
 
 407. Update the guide and audit the independent-actor witness and refinement transfers.
