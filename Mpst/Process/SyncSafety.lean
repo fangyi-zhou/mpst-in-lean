@@ -116,14 +116,57 @@ theorem typed_progress {programs : Programs n Label Value} {types : Scoped.Async
       (move := fun direction peer message => Process.Step peer message direction) send receive
     exact .inr ⟨(channel, message), residual, moved⟩
 
-theorem typed_no_stuck {programs : Programs n Label Value} {types : Scoped.Async.Endpoints n Label SortName}
-    (typed : AllTyped programs types) (safe : TypeSafe types) : ¬ CanGetStuck programs := by
-  rintro ⟨trace, _, run, live, stuck⟩
-  obtain ⟨residual, steps, residualTyped⟩ := run_preservation run typed
-  obtain ⟨compatible, ready⟩ := safe (trace.map Action.erase) residual steps
-  rcases typed_progress residualTyped compatible ready with done | ⟨action, next, move⟩
+/-- A session assembled from individually typed participants and a collective predicate. -/
+structure TypedWith (φ : Scoped.Async.Endpoints n Label SortName → Prop)
+    (programs : Programs n Label Value) (types : Scoped.Async.Endpoints n Label SortName) : Prop where
+  typed : AllTyped programs types
+  satisfies : φ types
+
+variable {programs residual : Programs n Label Value}
+
+theorem TypedWith.subject_reduction (typed : TypedWith φ programs types) (inv : Invariant P φ)
+    {action} (move : step action programs residual) :
+    ∃ next, typeStep action.erase types next ∧ TypedWith φ residual next := by
+  obtain ⟨next, moved, preserved⟩ := step_preservation move typed.typed
+  exact ⟨next, moved, preserved, inv.closed typed.satisfies moved⟩
+
+theorem TypedWith.after_run (typed : TypedWith φ programs types) (inv : Invariant P φ)
+    {trace} (run : Run step trace programs residual) :
+    ∃ next, Run typeStep (trace.map Action.erase) types next ∧ TypedWith φ residual next := by
+  obtain ⟨next, path, preserved⟩ := run_preservation run typed.typed
+  exact ⟨next, path, preserved, inv.after_run typed.satisfies path⟩
+
+/-- If the receiver can listen to this sender at all, it can accept the
+specific concrete message chosen by the sender. -/
+def RendezvousCompatible (programs : Programs n Label Value) : Prop :=
+  ∀ (channel : Cfsm.Channel n) {message offered senderNext receiverNext},
+    Process.Step channel.receiver message .send (programs channel.sender) senderNext →
+    Process.Step channel.sender offered .receive (programs channel.receiver) receiverNext →
+    ∃ next, Process.Step channel.sender message .receive (programs channel.receiver) next
+
+theorem TypedWith.no_mismatch (typed : TypedWith φ programs types) (inv : SafetyProperty φ)
+    {trace} (run : Run step trace programs residual) : RendezvousCompatible residual := by
+  obtain ⟨_, _, preserved⟩ := typed.after_run inv run
+  intro channel message _ _ _ send receive
+  obtain ⟨_, sent, _⟩ := send.preservation (preserved.typed channel.sender)
+  obtain ⟨_, heard, _⟩ := receive.preservation (preserved.typed channel.receiver)
+  obtain ⟨_, accepted⟩ := inv.holds preserved.satisfies channel _ _ _ sent ⟨_, _, _, heard⟩
+  obtain ⟨next, received, _⟩ :=
+    (preserved.typed channel.receiver).receive_ready (message := message) accepted
+  exact ⟨next, received⟩
+
+theorem TypedWith.no_stuck (typed : TypedWith φ programs types) (inv : SafetyProperty φ)
+    (progress : ∀ state, φ state → TypeProgress state) : ¬ CanGetStuck programs := by
+  rintro ⟨_, _, run, live, stuck⟩
+  obtain ⟨_, _, preserved⟩ := typed.after_run inv run
+  rcases typed_progress preserved.typed (inv.holds preserved.satisfies)
+      (progress _ preserved.satisfies) with done | ⟨action, next, move⟩
   · exact live done
   · exact stuck action next move
+
+theorem typed_no_stuck {programs : Programs n Label Value} {types : Scoped.Async.Endpoints n Label SortName}
+    (typed : AllTyped programs types) (safe : TypeSafe types) : ¬ CanGetStuck programs :=
+  (TypedWith.mk typed safe).no_stuck typeSafe_property (fun _ h => h.initial.2)
 
 /-- A process context provides all participants except one. -/
 structure Context (n : Nat) (Label : Type) {SortName : Type} (Value : SortName → Type) where

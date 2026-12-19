@@ -458,9 +458,9 @@
 
 374. Factor synchronous safety into communication safety and deadlock-freedom and prove the greatest-invariant characterisation.
 
-## To do
-
 375. Lift arbitrary synchronous safety invariants through process runs and prove rendezvous compatibility and conditional progress.
+
+## To do
 
 376. Check the separation of communication safety and progress on concrete endpoints and document the proof boundary.
 
