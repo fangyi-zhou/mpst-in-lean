@@ -7,7 +7,7 @@ variable {n : Nat} {Label SortName : Type} {R : Fin n → Prop} {f : Failed n}
   {s : Config n Label SortName} {j : Nat} {l k : Option Label} {args sorts : List SortName}
   {first : Runtime n Label SortName 0} {rest : Menu n Label SortName 0}
 
-private theorem focus_menu (r : Fin n) {gs hs : Menu n Label SortName 0}
+theorem focus_menu (r : Fin n) {gs hs : Menu n Label SortName 0}
     (ok : focusRest r gs = some hs) :
     Scoped.Async.BranchProjection (fun a b => focus r a = some b) gs hs := by
   cases gs with
@@ -18,7 +18,7 @@ private theorem focus_menu (r : Fin n) {gs hs : Menu n Label SortName 0}
     obtain ⟨_, head, _, rest, rfl⟩ := ok
     exact .cons head (focus_menu r rest)
 
-private theorem view_menu (r : Fin n) {gs : Menu n Label SortName 0}
+theorem view_menu (r : Fin n) {gs : Menu n Label SortName 0}
     {hs : Choices n Label SortName 0} (ok : viewRest r gs = some hs) :
     Scoped.Async.BranchProjection (fun a b => view r a = some b) gs hs := by
   cases gs with
@@ -34,7 +34,7 @@ local notation "P" => Scoped.Term.branch (Scoped.Async.Phase.pending c j) l sort
 def visible (r : Fin n) (g : Runtime n Label SortName 0) :=
   (focus r g).bind (view r)
 
-private theorem selection {gs : Menu n Label SortName 0}
+theorem selection {gs : Menu n Label SortName 0}
     (pos : Scoped.Async.At k args h j gs) : Scoped.Branches.Selects k args h gs := by
   induction pos with
   | here => exact .here
@@ -61,7 +61,7 @@ variable [DecidableEq Label] [DecidableEq SortName]
 def Plain (r : Fin n) (g : Runtime n Label SortName 0) : Bool :=
   ((visible r g).bind (Scoped.Global.projectRecursive r)).isSome
 
-private theorem plain_eq {r a v}
+theorem plain_eq {r a v}
     (seen : visible r g = some v)
     (plain : Scoped.Global.projectRecursive r v = some a) :
     project r g = if a.distinctLabels then some a else none := by
