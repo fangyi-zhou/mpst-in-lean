@@ -593,8 +593,14 @@
 
 427. Check contextual correspondence on buffered sends and independent participants.
 
+432. Factor forward simulation into the acting endpoint, FIFO alignment and preservation of idle projections.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
+
+433. Lift actor simulation through ready choices by matching the same action in every branch.
+
+434. Check forward correspondence before an independent choice is committed, including its recovery branch.
