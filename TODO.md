@@ -583,6 +583,8 @@
 
 426. Lift forward correspondence through pending contexts and reconstruct association after reordering.
 
+428. Derive the blocked receiver condition for arbitrarily many outstanding sends to one receiver.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
@@ -590,5 +592,3 @@
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
 427. Check contextual correspondence on buffered sends and independent participants.
-
-428. Derive the blocked receiver condition for arbitrarily many outstanding sends to one receiver.

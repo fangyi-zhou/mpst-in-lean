@@ -23,3 +23,4 @@ import Mpst.CrashStop.Async.HeadProgress
 import Mpst.CrashStop.Async.CorrespondenceExamples
 import Mpst.CrashStop.Async.InputDiamond
 import Mpst.CrashStop.Async.PendingForward
+import Mpst.CrashStop.Async.Pipeline
