@@ -499,9 +499,9 @@
 
 382. Formalise reliability-parametric safety, subject reduction and process compatibility after finite runs.
 
-## To do
-
 383. Prove all-reliable conservativity for classical process and type steps.
+
+## To do
 
 384. Reserve νScr-style pragmas in the classical frontend and test fail-closed handling of CrashStop.
 
