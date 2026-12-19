@@ -32,3 +32,4 @@ import Mpst.CrashStop.Async.ActorPending
 import Mpst.CrashStop.Async.RemovalQueues
 import Mpst.CrashStop.Async.CrashForward
 import Mpst.CrashStop.Async.SilentCorrespondence
+import Mpst.CrashStop.Async.Shape
