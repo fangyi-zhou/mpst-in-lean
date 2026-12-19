@@ -13,3 +13,4 @@ import Mpst.CrashStop.Async.Transfer
 import Mpst.CrashStop.Async.Committed
 import Mpst.CrashStop.Async.CommittedStep
 import Mpst.CrashStop.Async.CommittedExamples
+import Mpst.CrashStop.Async.ReceiverInversion

@@ -557,8 +557,16 @@
 
 408. Specify a revised pending projection for all non-receivers and check nesting, recursion and role removal against both witnesses.
 
+414. Prove exact pending queue inversion and uniqueness of the receiver action under subtyping.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
+
+415. Match pending delivery and detection in both directions and preserve committed association.
+
+416. Derive the input projection premise for the recursive plain projector at arbitrary branch indices.
+
+417. Check correspondence on buffered, failed and recursive states and document remaining obligations.
