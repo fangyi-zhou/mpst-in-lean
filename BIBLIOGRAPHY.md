@@ -56,8 +56,11 @@
   [Global and local FIFO trace correspondence](Mpst/Scoped/AsyncCompleteness.lean)
 - Alceste Scalas and Nobuko Yoshida. **Less Is More: Multiparty Session Types
   Revisited.** *Proceedings of the ACM on Programming Languages* 3 (POPL), article 30,
-  2019. Background on the limits of classic subject reduction and on checking safety and
-  liveness directly over local typing contexts.
+  2019. Definitions 4.1 and 4.4 motivate the
+  [synchronous safety predicate and session typing](Mpst/Process/SyncSafety.lean).
+  Lean checks a single fixed-role session with exact payload signatures and
+  unfolds recursion inside local transitions. The predicate applies at session
+  composition. The calculus has no nested session restriction or delegation.
   [Publisher](https://doi.org/10.1145/3290343) ·
   [Author copy](https://www.doc.ic.ac.uk/~ascalas/papers/scalas-yoshida-popl19.pdf)
 - Rupak Majumdar, Madhavan Mukund, Felix Stutz, and Damien Zufferey. **Generalising

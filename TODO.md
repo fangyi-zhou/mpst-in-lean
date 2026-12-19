@@ -460,9 +460,9 @@
 
 375. Lift arbitrary synchronous safety invariants through process runs and prove rendezvous compatibility and conditional progress.
 
-## To do
-
 376. Check the separation of communication safety and progress on concrete endpoints and document the proof boundary.
+
+## To do
 
 Follow the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) in dependency order below. Task numbers are stable.
 
