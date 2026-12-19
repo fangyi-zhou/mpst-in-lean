@@ -603,10 +603,12 @@
 
 436. Prove that successful role removal preserves selected queue alignment for arbitrary runtime terms.
 
+437. Lift crash steps across structural refinement and combine them with ordinary forward simulation.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
-437. Lift crash steps across structural refinement and combine them with ordinary forward simulation.
+438. Check failure of a recursive sender and full finite-run correspondence on the detection loop for arbitrary refinements.
