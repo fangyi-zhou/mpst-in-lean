@@ -541,9 +541,9 @@
 
 403. Audit all new theorems and document remaining general correspondence obligations.
 
-## To do
-
 404. Establish or refute configuration-to-global simulation for selected-only pending contexts and queue association, including sender failure and merge.
+
+## To do
 
 405. Check the converse reducibility theorem for multiparty runtime association under structural subtyping.
 

@@ -62,3 +62,19 @@ data head, or after observing the empty queue for detection. `Exact.selected`
 shows that this admits every previously exact association. `Pending.matched`
 checks both endpoints and queues before and after Pong, with matching global
 and local steps. This establishes the repair for this example only.
+
+## Independent actors expose another obligation
+
+The [four-role example](Async/Independent.lean) starts with a pending A to B
+transmission. Both the Ping and recovery branches contain the same C to D
+output. All four endpoint projections and the queues match. C can send while B
+waits. With only the selected branch updated, the new projections of C in the
+two alternatives are end and an output to D. `Independent.no_common` proves
+there is no common structural subtype. The executable projector rejects the
+merge, checked by `#guard`. Theorem `unique` rules out a different global
+successor under the selected-only policy for this action.
+
+One candidate is to follow the selected branch for **all** roles except the
+blocked receiver. `committed_match` checks that change on this witness. It is
+a local check, not a general correspondence theorem. A general rule must
+also handle nesting, role removal and the receiver's menu.
