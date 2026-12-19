@@ -742,6 +742,76 @@ theorem projectRecursive_receiver {c : Channel Role} {l k : Label} {args sorts :
     | there sel => exact .selectTail sel
   · simp [projectRecursive, gg, gd, bodyNext, lg]
 
+/-- A projected output comes from a source branch with the same payloads.
+    Its continuation is the standalone projection of the chosen branch. -/
+theorem projectRecursive_sender {c : Channel Role} {l k : Label} {args sorts : List SortName}
+    {first : G 0} {rest : GBranches 0} {endpoint b : L 0} {peer}
+    (ok : projectRecursive c.sender (.branch c l sorts first rest) = some endpoint)
+    (unique : endpoint.distinctLabels)
+    (out : Local.Step .send peer k args endpoint b) :
+    peer = c.receiver ∧ ∃ next, Branches.Selects k args next (.cons l sorts first rest) ∧
+      projectRecursive c.sender next = some b ∧ b.distinctLabels := by
+  obtain ⟨guarded, distinct⟩ := projectRecursive_valid_input ok
+  obtain ⟨_, body, localGuarded⟩ := projectRecursive_success ok
+  obtain ⟨head, tail, firstRun, restRun, choice⟩ := project_body_branch body
+  simp [projectChoice] at choice
+  subst endpoint
+  have aligned : Async.BranchProjection (fun g t => projectBody c.sender g = some t)
+      (.cons l sorts first rest) (.cons l sorts head tail) :=
+    .cons firstRun ((project_alternatives_aligned _).mp restRun)
+  have pair : peer = c.receiver ∧ Branches.Selects k args b (.cons l sorts head tail) := by
+    cases out with
+    | selectHead => exact ⟨rfl, .here⟩
+    | selectTail sel => exact ⟨rfl, .there sel⟩
+  obtain ⟨next, pos, bodyNext⟩ := aligned.symm.selection pair.2
+  simp only [Term.distinctLabels, Bool.and_eq_true] at distinct unique
+  obtain ⟨gg, gd⟩ := selected_valid pos ⟨guarded, by
+    simpa only [Branches.distinctAlternatives, Bool.and_eq_true] using And.intro distinct.1.2 distinct.2⟩
+  obtain ⟨lg, ld⟩ := selected_valid pair.2 ⟨localGuarded, by
+    simpa only [Branches.distinctAlternatives, Bool.and_eq_true] using And.intro unique.1.2 unique.2⟩
+  exact ⟨pair.1, next, pos, by simp [projectRecursive, gg, gd, bodyNext, lg], ld⟩
+
+theorem projectRecursive_output_ready {c : Channel Role} {l : Label} {sorts : List SortName}
+    {first : G 0} {rest : GBranches 0} {endpoint : L 0}
+    (ok : projectRecursive c.sender (.branch c l sorts first rest) = some endpoint) :
+    ∃ b, Local.Step .send c.receiver l sorts endpoint b := by
+  obtain ⟨_, body, _⟩ := projectRecursive_success ok
+  obtain ⟨_, _, _, _, choice⟩ := project_body_branch body
+  simp [projectChoice] at choice
+  subst endpoint
+  exact ⟨_, .selectHead⟩
+
+private theorem same_selected {l k : Label} {args sorts : List SortName}
+    {head next : L 0} {tail : LBranches 0}
+    (same : allSame head tail) (sel : Branches.Selects k args next (.cons l sorts head tail)) :
+    next = head := by
+  cases sel with
+  | here => rfl
+  | there rest =>
+    induction rest with
+    | here => simp [allSame] at same; exact same.1.symm
+    | there _ ih => simp [allSame] at same; exact ih same.2
+
+theorem projectRecursive_idle {role : Role} {c : Channel Role} {l k : Label} {args sorts : List SortName}
+    {first next : G 0} {rest : GBranches 0} {endpoint : L 0}
+    (ok : projectRecursive role (.branch c l sorts first rest) = some endpoint)
+    (other : role ≠ c.sender) (idle : role ≠ c.receiver)
+    (pos : Branches.Selects k args next (.cons l sorts first rest)) :
+    projectRecursive role next = some endpoint := by
+  obtain ⟨guarded, distinct⟩ := projectRecursive_valid_input ok
+  obtain ⟨_, body, localGuarded⟩ := projectRecursive_success ok
+  obtain ⟨head, tail, firstRun, restRun, choice⟩ := project_body_branch body
+  simp [projectChoice, other, idle] at choice
+  have aligned : Async.BranchProjection (fun g t => projectBody role g = some t)
+      (.cons l sorts first rest) (.cons l sorts head tail) :=
+    .cons firstRun ((project_alternatives_aligned _).mp restRun)
+  obtain ⟨_, picked, bodyNext⟩ := aligned.selection pos
+  simp only [Term.distinctLabels, Bool.and_eq_true] at distinct
+  obtain ⟨gg, gd⟩ := selected_valid pos ⟨guarded, by
+    simpa only [Branches.distinctAlternatives, Bool.and_eq_true] using And.intro distinct.1.2 distinct.2⟩
+  rw [same_selected choice.1 picked, choice.2] at bodyNext
+  simp [projectRecursive, gg, gd, bodyNext, localGuarded]
+
 private theorem project_body_choice_of_aligned {role : Role} {channel : Channel Role}
     {label : Label} {sorts : List SortName} {first : G 0} {rest : GBranches 0}
     {head : L 0} {tail : LBranches 0} {result : L 0}
