@@ -613,10 +613,10 @@
 
 441. Preserve runtime shape through communication and derive it along arbitrary global runs.
 
+442. Derive activity of every nonterminal projected endpoint for both plain and full merge.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-442. Derive activity of every nonterminal projected endpoint for both plain and full merge.
