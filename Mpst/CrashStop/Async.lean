@@ -52,3 +52,4 @@ import Mpst.CrashStop.Async.MatchContext
 import Mpst.CrashStop.Async.OrdinaryForward
 import Mpst.CrashStop.Async.ReverseCorrespondence
 import Mpst.CrashStop.Async.ViewPruning
+import Mpst.CrashStop.Async.PruningCompatibility
