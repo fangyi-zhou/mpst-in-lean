@@ -15,7 +15,7 @@ variable {graph : Graph (Channel (Fin n)) Label SortName}
 private def AtControl {size : Nat} (views : Fin size → G) (rel : T → E → Prop)
     (a : E) (i : Fin size) := ∃ g, SourceOf views g i ∧ rel g a
 
-private theorem compatible_absent (ok : CompatibleHead r rel g head)
+theorem CompatibleHead.inactive (ok : CompatibleHead r rel g head)
     (absent : ¬ Participates r g) : head = .end := by
   induction ok with
   | absent => rfl
@@ -87,7 +87,7 @@ private theorem compatible_frontier (compiled : GraphViews graph views)
       intro menu mem
       obtain ⟨a, _, found⟩ := List.mem_flatMap.mp mem
       exact (child a).choose_spec.2 _ found
-    · have eq := compatible_absent (.readyHidden src dst children)
+    · have eq := CompatibleHead.inactive (.readyHidden src dst children)
         (fun p => reaches (source.reaches compiled p))
       subst_vars
       refine ⟨_, .absent reaches, ?_⟩

@@ -619,10 +619,16 @@
 
 445. Prove that plain projection preserves distinct labels at every scope depth.
 
+444. Relate the plain and full executable projectors to one semantic projection criterion.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
-444. Relate the plain and full executable projectors to one semantic projection criterion.
+446. Prove preservation of guardedness and label uniqueness under global role removal.
+
+447. Derive syntax validity along all reachable global transitions.
+
+448. Prove validity and totality of the role-specific views for well-formed runtime states.
