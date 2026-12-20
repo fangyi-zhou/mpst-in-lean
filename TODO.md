@@ -709,9 +709,9 @@
 
 487. Prove independent steps commute and compare fully connected data runs with classical CFSMs.
 
-## To do
-
 488. Formalise inactivity, the seven safety errors and role, connection and reception progress.
+
+## To do
 
 489. Connect bounded reachability to unbounded guarantees under a checked capacity condition.
 
