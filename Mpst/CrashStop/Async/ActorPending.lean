@@ -9,7 +9,7 @@ variable {n : Nat} {Label SortName : Type} {R : Fin n → Prop} {f : Failed n}
 
 /-- Remove the outstanding FIFO head on both sides of a step. The
     temporary states keep their endpoints, including the blocked one. -/
-private theorem under_head {m : Message Label SortName} {rest}
+theorem under_head {m : Message Label SortName} {rest}
     (head : s.queue (channel c) = some (m :: rest))
     (step : Step R e s t) (ordinary : Ordinary e) (other : subject e ≠ c.receiver) :
     ∃ tail, t.queue (channel c) = some (m :: tail) ∧
@@ -48,7 +48,7 @@ private theorem under_head {m : Message Label SortName} {rest}
         · simp [replaceAt, tail, same]; grind
       rwa [eq] at act
 
-private theorem under_signal (dead : s.endpoint c.sender = none)
+theorem under_signal (dead : s.endpoint c.sender = none)
     (step : Step R e s t) (ordinary : Ordinary e) (other : subject e ≠ c.receiver) :
     t.queue (channel c) = s.queue (channel c) := by
   cases step with

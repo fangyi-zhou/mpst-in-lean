@@ -8,7 +8,7 @@ variable {n : Nat} {Label SortName : Type} {R : Fin n → Prop} {f : Failed n}
   {l : Option Label} {sorts : List SortName}
   {gs : Menu n Label SortName 0}
 
-private theorem untouched_queue (step : Step R e s t) (ordinary : Ordinary e)
+theorem untouched_queue (step : Step R e s t) (ordinary : Ordinary e)
     (src : subject e ≠ c.sender) (dst : subject e ≠ c.receiver) :
     t.queue (channel c) = s.queue (channel c) := by
   cases step with
