@@ -625,10 +625,20 @@
 
 447. Derive syntax validity along all reachable global transitions.
 
+448. Prove validity and totality of the role-specific views for well-formed runtime states.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
-448. Prove validity and totality of the role-specific views for well-formed runtime states.
+449. Prove that focusing and filtering commute with opening a guarded recursion binder.
+
+450. Derive endpoint retention across unfolding for both executable projection algorithms.
+
+451. Prove semantic projection preservation for idle roles across ordinary transitions.
+
+452. Derive endpoint retention for surviving roles under crash removal.
+
+453. Lift ordinary actor simulation to full merge and recursive exposure.
