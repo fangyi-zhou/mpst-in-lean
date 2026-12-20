@@ -120,6 +120,10 @@ private theorem recovery_next {b} (h : Scoped.Local.Step .receive c.sender none 
     | here => rfl
     | there tail => cases tail
 
+theorem detection_shape (ne : expected g ≠ []) (dead : (project c g).endpoint c.sender = none)
+    (empty : (project c g).queue c = some []) : ∃ k xs, g = .failed [] k xs := by
+  cases g <;> simp_all [source, pending, expected]
+
 theorem complete (move : Step (reliable c) e (project c g) t) :
     ∃ h, Move c e g h ∧ Associated c h t := by
   cases move with
@@ -157,16 +161,9 @@ theorem complete (move : Step (reliable c) e (project c g) t) :
   | @detect _ d a b dead live empty inp =>
     obtain ⟨eq, rfl, ne⟩ := input_shape live inp
     subst d
-    rw [sender] at dead
-    rw [fifo, Option.some.injEq] at empty
-    cases g with
-    | running => cases dead
-    | recovered => exact (ne rfl).elim
-    | failed q k xs =>
-      simp only [pending] at empty
-      subst q
-      rw [recovery_next (m := k) (xs := xs) inp]
-      exact ⟨_, .detect, detected⟩
+    obtain ⟨k, xs, rfl⟩ := detection_shape ne dead empty
+    rw [recovery_next (m := k) (xs := xs) inp]
+    exact ⟨_, .detect, detected⟩
 
 theorem runs_iff {trace} :
     Run (Step (reliable c)) trace (project c g) t ↔

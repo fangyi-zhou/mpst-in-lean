@@ -699,6 +699,8 @@
 
 483. Unify the receiver matching proofs for data and crash detection.
 
+484. Share the drained-failure case between stream correspondence and recovery safety.
+
 ## To do
 
 482. Trim redundant imports while preserving the asynchronous crash-stop module exports.

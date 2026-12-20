@@ -43,15 +43,8 @@ theorem image_safe : SafetyProperty (reliable c) (Image (Label := Label) (SortNa
     unfold Associated at eq
     subst_vars
     obtain ⟨rfl, ne⟩ := waiting_shape wait
-    rw [sender] at dead
-    rw [fifo, Option.some.injEq] at empty
-    cases g with
-    | running => cases dead
-    | recovered => exact (ne rfl).elim
-    | failed q k xs =>
-      simp only [pending] at empty
-      subst q
-      exact ⟨_, sound .detect⟩
+    obtain ⟨_, _, rfl⟩ := detection_shape ne dead empty
+    exact ⟨_, sound .detect⟩
   unfold := by
     rintro _ r body ⟨g, eq⟩ mu
     unfold Associated at eq
