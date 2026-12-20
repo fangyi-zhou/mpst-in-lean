@@ -693,6 +693,10 @@
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
+480. Share endpoint unfolding, direction and termination arguments across safety and liveness proofs.
+
 ## To do
 
-None.
+481. Share the proof that the root actor can step across correspondence, progress and fairness.
+
+482. Trim redundant imports while preserving the asynchronous crash-stop module exports.

@@ -43,13 +43,7 @@ theorem realized_safety : SafetyProperty R (Realized (Label := Label) (SortName 
       ⟨_, _, _, inp⟩ (.signal ((ok.stopped _).mp dead) empty)
     exact ⟨_, .detect dead on empty accept⟩
   · rintro s i body ⟨f, g, shape, valid, x, ex, sub⟩ mu
-    obtain ⟨_, eq, rel⟩ := sub.live mu
-    refine ⟨f, g, shape, valid, x, ex, ?_, sub.queues⟩
-    intro j
-    by_cases same : j = i
-    · simp [Config.advance, replaceAt, same, eq]
-      exact .unfold rel
-    · simpa [Config.advance, replaceAt, same] using sub.endpoints j
+    exact ⟨f, g, shape, valid, x, ex, sub.unfold_endpoint mu⟩
   · rintro s e t ⟨_, _, shape, valid, ok⟩ step
     obtain ⟨_, ⟨move, _⟩, next⟩ := (operational_correspondence shape valid ok).forward step
     exact ⟨_, _, shape.step move, valid.step move, next⟩

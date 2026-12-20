@@ -26,14 +26,10 @@ theorem Attempt.active (act : Attempt e b) : ¬ Exposes b .end := by
   | crash => cases act
   | send =>
     obtain ⟨_, move⟩ := act
-    obtain ⟨_, head, pick⟩ := move.exposes
-    cases done.unique head
-    cases pick
+    cases done.step_iff.mp move
   | recv | detect =>
     obtain ⟨_, _, _, move⟩ := act
-    obtain ⟨_, head, pick⟩ := move.exposes
-    cases done.unique head
-    cases pick
+    cases done.step_iff.mp move
 
 theorem Residual.advance (res : Residual e b u) (unique : Unambiguous b)
     (step : Step R e s t) (on : s.endpoint (subject e) = some a) (sub : Below a b) :

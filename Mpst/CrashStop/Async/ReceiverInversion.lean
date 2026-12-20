@@ -6,7 +6,7 @@ namespace Mpst.CrashStop.Async.Protocol.Committed
 variable {n : Nat} {Label SortName : Type} {R : Fin n → Prop} {f : Failed n}
   {g h : Runtime n Label SortName 0} {c : Scoped.Channel (Fin n)}
   {s t x : Config n Label SortName} {e : Action n Label SortName}
-  {j : Nat} {l k : Option Label} {args sorts : List SortName}
+  {j : Nat} {l : Option Label} {args : List SortName}
 
 /-- The selected index fixes both the queue head and the residual queue relation. -/
 theorem data_queue {q : Buffers n Label SortName} {first rest m}
@@ -30,15 +30,6 @@ theorem recovery_queue {q : Buffers n Label SortName} {first rest}
   | detect pos empty next =>
     obtain ⟨_, _, rfl⟩ := selected.unique pos
     exact ⟨empty, next⟩
-
-private theorem input_peer {a b u : Local n Label SortName} {dir p r}
-    (inp : Scoped.Local.Step .receive p l args a b)
-    (act : Scoped.Local.Step dir r k sorts a u) : dir = .receive ∧ r = p := by
-  obtain ⟨_, exposed, head⟩ := inp.exposes
-  obtain ⟨_, exposed', head'⟩ := act.exposes
-  cases exposed.unique exposed'
-  cases head; cases head'
-  exact ⟨rfl, rfl⟩
 
 def Receiving (s : Config n Label SortName) (c : Scoped.Channel (Fin n))
     (l : Option Label) (args : List SortName) (u : Local n Label SortName) :=
@@ -72,18 +63,18 @@ theorem receiver_unique {u : Local n Label SortName}
       simp only [subject] at who
       rw [who, atRole, Option.some.injEq] at live
       subst_vars
-      cases (input_peer inp out).1
+      cases (out.direction_peer inp).1
     | recv live head act =>
       simp only [subject] at who
       rw [who, atRole, Option.some.injEq] at live
       cases live
-      cases same_channel (input_peer inp act).2 who
+      cases same_channel (act.direction_peer inp).2 who
       exact .inl ⟨_, _, _, rfl, head, act, rfl⟩
     | detect _ live empty act =>
       simp only [subject] at who
       rw [who, atRole, Option.some.injEq] at live
       cases live
-      cases same_channel (input_peer inp act).2 who
+      cases same_channel (act.direction_peer inp).2 who
       exact .inr ⟨_, rfl, empty, act, rfl⟩
   rcases shape first actor ordinary with ⟨m, b, tail, rfl, head, act, rfl⟩ | ⟨b, rfl, empty, act, rfl⟩ <;>
     rcases shape second actor' ordinary' with ⟨m', b', tail', rfl, head', act', rfl⟩ | ⟨b', rfl, empty', act', rfl⟩

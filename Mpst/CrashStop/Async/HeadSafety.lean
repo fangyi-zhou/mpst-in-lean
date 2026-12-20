@@ -127,9 +127,7 @@ theorem Candidate.safe (cand : Candidate r g a) (shape : Shape R f false g) (val
     (live : f r = false) (aligned : SelectedQueues f q g) : HeadSafe f q r a := by
   by_cases done : Scoped.Local.Exposes a .end
   · have blocked {dir peer k args b} (act : Scoped.Local.Step dir peer k args a b) : False := by
-      obtain ⟨_, exposed, head⟩ := act.exposes
-      cases done.unique exposed
-      cases head
+      cases done.step_iff.mp act
     exact ⟨fun out => blocked out, fun _ ⟨_, _, _, inp⟩ _ => (blocked inp).elim⟩
   · exact (cand.exposure shape valid done).safe shape valid live aligned cand
 

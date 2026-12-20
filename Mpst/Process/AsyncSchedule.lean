@@ -2,26 +2,6 @@ import Mpst.Process.Network
 import Mpst.Process.Head
 import Mpst.Theory.FifoProduct
 
-namespace Mpst.Scoped.Local
-
-variable {Role Label SortName : Type} {depth : Nat}
-
-/-- A local head chooses one peer and direction for its entire menu. -/
-theorem Step.direction_peer {before firstAfter secondAfter : Local Role Label SortName depth}
-    {firstDir secondDir : Direction} {firstPeer secondPeer : Role}
-    {firstLabel secondLabel : Label} {firstSorts secondSorts : List SortName}
-    (first : Step firstDir firstPeer firstLabel firstSorts before firstAfter)
-    (second : Step secondDir secondPeer secondLabel secondSorts before secondAfter) :
-    firstDir = secondDir ∧ firstPeer = secondPeer := by
-  obtain ⟨_, firstExposes, firstHead⟩ := first.exposes
-  obtain ⟨_, secondExposes, secondHead⟩ := second.exposes
-  obtain rfl := firstExposes.unique secondExposes
-  cases firstHead
-  cases secondHead
-  exact ⟨rfl, rfl⟩
-
-end Mpst.Scoped.Local
-
 namespace Mpst.Scoped.Async
 
 variable {n : Nat} {Label SortName : Type}

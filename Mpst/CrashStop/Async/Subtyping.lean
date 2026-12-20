@@ -134,6 +134,16 @@ theorem simulate {e} (h : Refines s x) (safe : Safe R x) (step : Step R e s t) :
       obtain ⟨_, move, next⟩ := sub.matching inp ⟨_, accept⟩
       exact ⟨_, .detect (h.dead dead) eq empty move, h.advance _ next⟩
 
+theorem unfold_endpoint {body} (sub : Refines s x) (mu : s.endpoint r = some (.mu body)) :
+    Refines (s.advance r (Scoped.Term.unfold body)) x := by
+  obtain ⟨_, eq, rel⟩ := sub.live mu
+  refine ⟨?_, sub.queues⟩
+  intro j
+  by_cases same : j = r
+  · simp [Config.advance, replaceAt, same, eq]
+    exact .unfold rel
+  · simpa [Config.advance, replaceAt, same] using sub.endpoints j
+
 theorem safe (h : Refines s x) (ok : Safe R x) : Safe R s := by
   let φ := fun z : Config n Label SortName => ∃ y, Refines z y ∧ Safe R y
   refine ⟨φ, ?_, x, h, ok⟩
@@ -161,13 +171,7 @@ theorem safe (h : Refines s x) (ok : Safe R x) : Safe R s := by
       obtain ⟨_, inp, _⟩ := rel.input accept
       exact ⟨_, .detect dead live empty inp⟩
   · rintro z i body ⟨y, sub, valid⟩ mu
-    obtain ⟨_, eq, rel⟩ := sub.live mu
-    refine ⟨y, ⟨?_, sub.queues⟩, valid⟩
-    intro j
-    by_cases same : j = i
-    · simp [Config.advance, replaceAt, same, eq]
-      exact .unfold rel
-    · simpa [Config.advance, replaceAt, same] using sub.endpoints j
+    exact ⟨y, sub.unfold_endpoint mu, valid⟩
   · rintro z e u ⟨y, sub, valid⟩ step
     obtain ⟨_, move, next⟩ := sub.simulate valid step
     exact ⟨_, next, safe_property.closed valid move⟩

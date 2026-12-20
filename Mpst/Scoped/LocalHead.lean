@@ -74,5 +74,18 @@ theorem Exposes.step_iff {direction : Direction} {peer : Role} {label : Label} {
     exact other.unique exposed ▸ headAction
   · exact exposed.step
 
+/-- A local head chooses one peer and direction for its entire menu. -/
+theorem Step.direction_peer {before firstAfter secondAfter : Local Role Label SortName depth}
+    {firstDir secondDir : Direction} {firstPeer secondPeer : Role}
+    {firstLabel secondLabel : Label} {firstSorts secondSorts : List SortName}
+    (first : Step firstDir firstPeer firstLabel firstSorts before firstAfter)
+    (second : Step secondDir secondPeer secondLabel secondSorts before secondAfter) :
+    firstDir = secondDir ∧ firstPeer = secondPeer := by
+  obtain ⟨_, firstExposes, firstHead⟩ := first.exposes
+  have secondHead := firstExposes.step_iff.mp second
+  cases firstHead
+  cases secondHead
+  exact ⟨rfl, rfl⟩
+
 end Local
 end Mpst.Scoped

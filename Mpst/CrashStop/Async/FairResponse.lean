@@ -1,5 +1,4 @@
 import Mpst.CrashStop.Async.FairProgress
-import Mpst.Process.AsyncSchedule
 
 namespace Mpst.CrashStop.Async.Protocol.Committed
 
@@ -84,9 +83,7 @@ theorem Realized.respond (ok : Realized R (p.state i)) (fair : p.Fair)
   cases Option.some.inj (on.symm.trans eq)
   have running : ¬ Scoped.Local.Exposes b .end := by
     intro done
-    obtain ⟨_, exp, head⟩ := inp.exposes
-    cases (sub.ended done).unique exp
-    cases head
+    cases (sub.ended done).step_iff.mp inp
   obtain ⟨_, bound⟩ := ((candidate_of_project pr).exposure shape valid running).bound live
   exact bound.eventually shape valid assoc fair
 
