@@ -430,7 +430,12 @@ under [projection and mechanisation](#projection-and-mechanisation).
   establish safety, deadlock freedom and fair liveness under that repair.
 - Raymond Hu and Nobuko Yoshida.
   [Explicit Connection Actions in Multiparty Session Types](https://www.doc.ic.ac.uk/~rhu/scribble/explicit.html).
-  FASE 2017. Dynamic connections and bounded verification.
+  FASE 2017. The [extended draft](https://www.doc.ic.ac.uk/~rhu/scribble/fase17-long-draft.pdf#page=7)
+  supplies Figure 2 for [scoped projection](Mpst/Connection/Projection.lean),
+  Figure 3 for [session steps](Mpst/Connection/Semantics.lean) and §3.2 for
+  [safety and progress](Mpst/Connection/Safety.lean). The
+  [capacity certificate](Mpst/Connection/Capacity.lean) uses an additional
+  no-overflow premise. See [proof scope](Mpst/Connection/README.md).
 - Fangyi Zhou, Francisco Ferreira, Raymond Hu, Rumyana Neykova, and Nobuko Yoshida.
   [Statically Verified Refinements for Multiparty Protocols](https://arxiv.org/abs/2009.06541).
   OOPSLA 2020. Silent bindings, refinement predicates and recursion parameters.

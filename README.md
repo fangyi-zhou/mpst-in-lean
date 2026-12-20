@@ -38,7 +38,14 @@ with a nonzero exit status.
 
 Unmarked Scribble and `(*# Classical #*)` select classical MPST. A file may
 declare one dialect before the first token. The lexer recognises
-`(*# CrashStop #*)` and the classical pipeline rejects it explicitly.
+`(*# CrashStop #*)` and `(*# Connection #*)`. The classical pipeline rejects
+both explicitly. Use the Lean modules below to construct extension protocols.
+
+For [explicit connections](Mpst/Connection/README.md), import `Mpst.Connection`.
+The [reconnect example](examples/Connection/Reconnect.lean) projects a recursive
+protocol and proves safety and progress with unbounded queues. The
+[travel example](examples/Connection/Travel.lean) has an optional supplier
+that stays inactive until a matching handshake.
 
 For synchronous crash-stop sessions, import `Mpst.CrashStop.Sync` directly
 in Lean. The [checked Ping example](examples/CrashStop/Ping.lean) proves

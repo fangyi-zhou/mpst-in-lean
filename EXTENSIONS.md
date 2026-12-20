@@ -1,6 +1,7 @@
 # Designing MPST extensions in Lean
 
-**Status — [Crash-stop MPST](Mpst/CrashStop/README.md) is active.** Other extensions remain deferred. The
+**Implemented extensions** include [crash-stop MPST](Mpst/CrashStop/README.md)
+and [explicit connections](Mpst/Connection/README.md). Other extensions remain deferred. The
 classical calculus and the directed-choice Scribble frontend stay as they are.
 The [bibliography](BIBLIOGRAPHY.md#extension-theories) indexes the source papers.
 The comparisons below are research questions unless explicitly marked as existing results.
@@ -236,8 +237,10 @@ endpoints? The second direction needs a separate construction and proof.
 3. [ECOOP23 configurations and finite streams](Mpst/CrashStop/README.md#asynchronous-fragment) are implemented. [Subtype simulation and process preservation](Mpst/CrashStop/README.md#multiparty-protocols-and-processes) are available. The [printed pending rule](Mpst/CrashStop/PENDING.md) has a counterexample.
    The committed repair supports [general correspondence](Mpst/CrashStop/Async/Correspondence.lean)
    and [multiparty projection guarantees](Mpst/CrashStop/Async/Guarantees.lean).
-4. Develop connections and refinements independently. Begin each with one
-   distinguishing example and one proposed comparison lemma.
+4. [Explicit connections](Mpst/Connection/README.md) have scoped projection,
+   bounded and unbounded reduction, and a [classical CFSM comparison](Mpst/Comparison/Connection.lean).
+   The lifting proof uses a separate capacity certificate. The general
+   one-bounded soundness theorem remains open. Develop refinements independently.
 5. For choice, start with sender-driven and synchronous mixed examples.
    Select the asynchronous account according to the desired theorem. Keep the
    other as a comparison target until a second implementation is justified.
