@@ -43,3 +43,4 @@ import Mpst.CrashStop.Async.SyntaxPreservation
 import Mpst.CrashStop.Async.ViewValidity
 import Mpst.CrashStop.Async.ViewSubstitution
 import Mpst.CrashStop.Async.OpenView
+import Mpst.CrashStop.Async.MenuImage

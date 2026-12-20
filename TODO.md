@@ -631,6 +631,8 @@
 
 450. Derive endpoint retention across unfolding for both executable projection algorithms.
 
+454. Relate visible menu membership to runtime alternatives, accounting for sender-only recovery filtering.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
@@ -642,3 +644,5 @@
 452. Derive endpoint retention for surviving roles under crash removal.
 
 453. Lift ordinary actor simulation to full merge and recursive exposure.
+
+455. Characterise semantic candidates at a ready prefix for senders, receivers and uninvolved roles.
