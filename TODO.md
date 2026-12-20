@@ -643,6 +643,8 @@
 
 458. Assemble ordinary correspondence by induction on finite endpoint exposure.
 
+453. Lift ordinary actor simulation to full merge and recursive exposure.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
@@ -650,7 +652,5 @@
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
 452. Derive endpoint retention for surviving roles under crash removal.
-
-453. Lift ordinary actor simulation to full merge and recursive exposure.
 
 459. Derive a common action from any reducible associated global state, allowing narrowed sends.
