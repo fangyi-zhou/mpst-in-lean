@@ -1,3 +1,4 @@
+import Mpst.Scoped.NoEndBinder
 import Mpst.Scoped.BinderLookup
 import Mpst.Scoped.RegularLocal
 import Mpst.Scoped.RecursiveProjection
@@ -144,6 +145,32 @@ private theorem reifyFrom_guarded {depth : Nat} (scope : Fin depth → graph.Sta
 
 theorem Graph.reify_guarded (state : graph.State) : (graph.reify state).guarded :=
   reifyFrom_guarded graph _ _ _ state
+
+private theorem branchesOf_noEndBinder {State : Type} {depth : Nat}
+    (resume : State → L depth) (guarded : ∀ state, (resume state).NoEndBinder)
+    (alternatives : List (Alternative Label SortName State)) :
+    (branchesOf resume alternatives).NoEndBinder := by
+  induction alternatives with
+  | nil => trivial
+  | cons alternative rest ih =>
+    exact ⟨guarded _, ih⟩
+
+private theorem reifyFrom_noEndBinder {depth : Nat} (scope : Fin depth → graph.State)
+    (remaining : List graph.State) (covered : Covered graph scope remaining) (state : graph.State) :
+    (reifyFrom graph scope remaining covered state).NoEndBinder := by
+  induction depth, scope, remaining, covered, state using reifyFrom.induct graph with
+  | case1 _ _ _ covered _ _ found =>
+    rw [reifyFrom_seen graph covered found]
+    trivial
+  | case2 _ _ _ covered _ missing visible =>
+    rw [reifyFrom_fresh graph covered missing, visible]
+    trivial
+  | case3 _ _ _ covered _ missing direction peer first rest visible ih =>
+    rw [reifyFrom_fresh graph covered missing, visible]
+    exact ⟨by simp, ih first.next, branchesOf_noEndBinder _ ih rest⟩
+
+theorem Graph.reify_noEndBinder (state : graph.State) : (graph.reify state).NoEndBinder :=
+  reifyFrom_noEndBinder graph _ _ _ state
 
 private theorem branchesOf_labels {State : Type} {depth : Nat} (resume : State → L depth)
     (alternatives : List (Alternative Label SortName State)) :

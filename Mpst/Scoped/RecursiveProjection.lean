@@ -1,3 +1,4 @@
+import Mpst.Scoped.NoEndBinder
 import Mpst.Scoped.Local
 import Mpst.Scoped.AsyncEndpointProjection
 import Mpst.Scoped.Validation
@@ -196,6 +197,47 @@ private theorem projectRecursive_success {role : Role} {depth : Nat}
         exact ⟨distinct, by simp [eq], by simpa [eq] using guarded⟩
       · simp [projectRecursive, valid, candidate, guarded] at success
   · simp [projectRecursive, valid] at success
+
+omit [DecidableEq Role] [DecidableEq Label] [DecidableEq SortName] in
+private theorem bindLocal_noEndBinder {d} {b : L (d+1)} (ok : b.NoEndBinder) :
+    (bindLocal b).NoEndBinder := by
+  cases b with
+  | «end» => trivial
+  | var i => cases i using Fin.cases <;> simp [bindLocal, Term.NoEndBinder]
+  | branch | mu => exact ⟨by simp, ok⟩
+
+theorem projectRecursive_noEndBinder {d} {r : Role} {g : G d} {a : L d}
+    (pr : projectRecursive r g = some a) : a.NoEndBinder := by
+  have body := (projectRecursive_success pr).2.1
+  clear pr
+  induction g using Term.rec
+    (motive_2 := fun d gs => ∀ {as : LBranches d}, projectAlternatives r gs = some as →
+      as.NoEndBinder) with
+  | «end» | var => simp [projectBody] at body; subst a; trivial
+  | mu _ ih =>
+    simp only [projectBody] at body
+    split at body
+    · obtain ⟨_, found, rfl⟩ := Option.map_eq_some_iff.mp body
+      exact bindLocal_noEndBinder (ih found)
+    · cases body; trivial
+  | branch _ _ _ _ _ ih tail =>
+    simp only [projectBody, Option.bind_eq_bind, Option.bind_eq_some_iff] at body
+    obtain ⟨_, first, _, rest, choice⟩ := body
+    unfold projectChoice at choice
+    split at choice
+    · cases choice; exact ⟨ih first, tail rest⟩
+    split at choice
+    · cases choice; exact ⟨ih first, tail rest⟩
+    split at choice
+    · cases choice; exact ih first
+    · cases choice
+  | nil => rename_i as h; simp [projectAlternatives] at h; subst as; trivial
+  | cons _ _ _ _ ih tail =>
+    rename_i as h
+    simp only [projectAlternatives, Option.bind_eq_bind, Option.bind_eq_some_iff,
+      Option.pure_def, Option.some.injEq] at h
+    obtain ⟨_, first, _, rest, rfl⟩ := h
+    exact ⟨ih first, tail rest⟩
 
 theorem projectRecursive_valid_input {depth : Nat} {role : Role} {global : G depth} {localType : L depth}
     (success : projectRecursive role global = some localType) : global.guarded ∧ global.distinctLabels := by

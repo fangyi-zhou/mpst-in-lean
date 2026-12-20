@@ -677,6 +677,8 @@
 
 472. Prove progress up to exposed termination and empty live queues for stuck associated states.
 
+477. Prove that plain projection, graph reification and local steps exclude binders around end.
+
 ## To do
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
