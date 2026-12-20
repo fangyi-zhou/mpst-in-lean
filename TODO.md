@@ -647,6 +647,8 @@
 
 459. Derive a common action from any reducible associated global state, allowing narrowed sends.
 
+460. Define hidden-branch pruning on role views and prove stability under opening binders.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
@@ -654,3 +656,9 @@
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
 452. Derive endpoint retention for surviving roles under crash removal.
+
+461. Prove semantic projection is preserved by hidden-branch pruning, including collapsed loops.
+
+462. Show that removing a failed participant prunes each surviving role’s view.
+
+463. Combine both correspondence directions for well-formed states and runs from checked sources.
