@@ -635,14 +635,22 @@
 
 455. Characterise semantic candidates at a ready prefix for senders, receivers and uninvolved roles.
 
+451. Prove semantic projection preservation for idle roles across ordinary transitions.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
-451. Prove semantic projection preservation for idle roles across ordinary transitions.
-
 452. Derive endpoint retention for surviving roles under crash removal.
 
 453. Lift ordinary actor simulation to full merge and recursive exposure.
+
+456. Derive finite exposure of an acting endpoint through hidden choices and recursion.
+
+457. Match the acting endpoint against visible send, delivery and detection menus under full merge.
+
+458. Assemble ordinary correspondence by induction on finite endpoint exposure.
+
+459. Derive a common action from any reducible associated global state, allowing narrowed sends.

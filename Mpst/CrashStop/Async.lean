@@ -45,3 +45,4 @@ import Mpst.CrashStop.Async.ViewSubstitution
 import Mpst.CrashStop.Async.OpenView
 import Mpst.CrashStop.Async.MenuImage
 import Mpst.CrashStop.Async.PrefixCandidate
+import Mpst.CrashStop.Async.IdlePreservation
