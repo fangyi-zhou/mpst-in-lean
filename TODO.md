@@ -675,11 +675,11 @@
 
 471. Prove communication safety and data-only outputs throughout associated runs.
 
+472. Prove progress up to exposed termination and empty live queues for stuck associated states.
+
 ## To do
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-472. Prove progress up to exposed termination and empty live queues for stuck associated states.
 
 473. Establish syntactic termination of reachable exact projection endpoints or give a checked obstruction.
 

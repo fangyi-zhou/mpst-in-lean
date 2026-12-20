@@ -45,11 +45,11 @@ private theorem communicates (step : Reduces R f e g h) : Communicates g := by
 
 variable [DecidableEq Label] [DecidableEq SortName]
 
-private def Enabled (R : Fin n → Prop) (s : Config n Label SortName) :=
-  ∃ e t, Ordinary e ∧ Step R e s t
+def CanAct (r : Fin n) (R : Fin n → Prop) (s : Config n Label SortName) :=
+  ∃ e t, subject e = r ∧ Ordinary e ∧ Step R e s t
 
-private theorem ready_enabled (ok : Associated f (.branch (.ready c) l sorts g gs) s)
-    (live : f c.sender = false) : Enabled R s := by
+theorem ready_enabled (ok : Associated f (.branch (.ready c) l sorts g gs) s)
+    (live : f c.sender = false) : CanAct c.sender R s := by
   obtain ⟨a, b, on, pr, below⟩ := ok.implements live
   have cand := candidate_of_project pr
   have ready : Scoped.Local.Ready b .send c.receiver := by
@@ -64,41 +64,41 @@ private theorem ready_enabled (ok : Associated f (.branch (.ready c) l sorts g g
   have data := (cand.output send).1 rfl
   cases k with
   | none => cases data
-  | some m => exact ⟨_, _, (by intro r eq; cases eq),
+  | some m => exact ⟨_, _, rfl, (by intro r eq; cases eq),
       Step.send (c := channel c) (m := (m, args)) on out⟩
 
-private theorem pending_enabled (ok : Associated f (.branch (.pending c j) l sorts g gs) s)
-    (shape : Shape R f false (.branch (.pending c j) l sorts g gs)) : Enabled R s := by
+theorem pending_enabled (ok : Associated f (.branch (.pending c j) l sorts g gs) s)
+    (shape : Shape R f false (.branch (.pending c j) l sorts g gs)) : CanAct c.receiver R s := by
   obtain ⟨a, b, on, pr, below⟩ := ok.implements shape.1.1
   have cand := candidate_of_project pr
   cases ok.queues with
   | data pos head =>
     obtain ⟨_, inp, _⟩ := cand.input pos
     obtain ⟨_, read, _⟩ := below.input inp
-    exact ⟨_, _, (by intro r eq; cases eq), Step.recv (c := channel c) on head read⟩
+    exact ⟨_, _, rfl, (by intro r eq; cases eq), Step.recv (c := channel c) on head read⟩
   | detect pos empty =>
     have dead := (ok.stopped _).mpr (shape.marked _ pos)
     obtain ⟨_, inp, _⟩ := cand.input pos
     obtain ⟨_, read, _⟩ := below.input inp
-    exact ⟨_, _, (by intro r eq; cases eq), Step.detect (c := channel c) dead on empty read⟩
+    exact ⟨_, _, rfl, (by intro r eq; cases eq), Step.detect (c := channel c) dead on empty read⟩
 
 /-- Reverse correspondence is existential in the action, since a
     refined sender may omit the particular output of the global step. -/
 theorem reverse_correspondence (shape : Shape R f false g) (valid : Valid g)
     (ok : Associated f g s) (step : Reduces R f e g h) :
     ∃ d u t, Ordinary d ∧ Reduces R f d g u ∧ Step R d s t ∧ Associated f u t := by
-  have enabled : Enabled R s := by
+  have enabled : ∃ r, CanAct r R s := by
     have communication := communicates step
     clear step
     induction communication with
     | branch =>
       rename_i p _ _ _ _
       cases p with
-      | ready => exact ready_enabled ok shape.1.1
-      | pending => exact pending_enabled ok shape
+      | ready => exact ⟨_, ready_enabled ok shape.1.1⟩
+      | pending => exact ⟨_, pending_enabled ok shape⟩
     | loop _ ih =>
       exact ih shape.opened.relax valid.opened (ok.unfold (shape.opens_valid valid))
-  obtain ⟨d, t, ord, act⟩ := enabled
+  obtain ⟨_, d, t, _, ord, act⟩ := enabled
   obtain ⟨u, move, next⟩ := ordinary_forward shape valid ord ok act
   exact ⟨d, u, t, ord, move, act, next⟩
 
