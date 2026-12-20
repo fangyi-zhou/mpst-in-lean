@@ -701,6 +701,8 @@
 
 484. Share the drained-failure case between stream correspondence and recovery safety.
 
+482. Trim redundant imports while preserving the asynchronous crash-stop module exports.
+
 ## To do
 
-482. Trim redundant imports while preserving the asynchronous crash-stop module exports.
+None.
