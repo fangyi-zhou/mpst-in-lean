@@ -679,14 +679,18 @@
 
 477. Prove that plain projection, graph reification and local steps exclude binders around end.
 
+473. Establish syntactic termination of reachable exact projection endpoints or give a checked obstruction.
+
 ## To do
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-473. Establish syntactic termination of reachable exact projection endpoints or give a checked obstruction.
 
 474. Prove fair eventual response at each waiting projected input.
 
 475. Prove fair eventual consumption of every queued head.
 
 476. Package safety, deadlock freedom and fair liveness for checked sources and refinements.
+
+478. Bound the number of global prefixes blocking an actor or a queued message.
+
+479. Show that fairness eventually discharges every bounded obligation.
