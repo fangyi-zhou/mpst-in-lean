@@ -62,3 +62,4 @@ import Mpst.CrashStop.Async.ProjectionSafety
 import Mpst.CrashStop.Async.ProjectionProgress
 import Mpst.CrashStop.Async.CanonicalEnds
 import Mpst.CrashStop.Async.Obligation
+import Mpst.CrashStop.Async.FairProgress
