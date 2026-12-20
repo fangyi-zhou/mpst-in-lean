@@ -653,6 +653,8 @@
 
 464. Handle silent recursive binders in the role-removal proof.
 
+465. Show that retaining, filtering or selecting a menu preserves pruning for survivors.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
@@ -664,5 +666,3 @@
 462. Show that removing a failed participant prunes each surviving role’s view.
 
 463. Combine both correspondence directions for well-formed states and runs from checked sources.
-
-465. Show that retaining, filtering or selecting a menu preserves pruning for survivors.

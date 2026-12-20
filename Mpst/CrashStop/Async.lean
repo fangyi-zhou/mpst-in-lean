@@ -54,3 +54,4 @@ import Mpst.CrashStop.Async.ReverseCorrespondence
 import Mpst.CrashStop.Async.ViewPruning
 import Mpst.CrashStop.Async.PruningCompatibility
 import Mpst.CrashStop.Async.SurvivingBinder
+import Mpst.CrashStop.Async.SurvivingMenu
