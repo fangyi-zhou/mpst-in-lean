@@ -424,6 +424,8 @@ under [projection and mechanisation](#projection-and-mechanisation).
   state the extra hypotheses for the single-session model.
   The [pending-send witness](Mpst/CrashStop/PENDING.md) discusses Figure 7
   and Definition 10, also in the [extended version](https://arxiv.org/abs/2305.06238).
+  The [general correspondence proof](Mpst/CrashStop/Async/Correspondence.lean)
+  uses the [revised pending rule and association](Mpst/CrashStop/PENDING.md#committed-runtime-semantics).
 - Raymond Hu and Nobuko Yoshida.
   [Explicit Connection Actions in Multiparty Session Types](https://www.doc.ic.ac.uk/~rhu/scribble/explicit.html).
   FASE 2017. Dynamic connections and bounded verification.

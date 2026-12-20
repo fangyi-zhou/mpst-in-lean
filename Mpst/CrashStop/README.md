@@ -137,9 +137,9 @@ recovery. Run `lake env lean examples/CrashStop/General.lean` after building.
 The [checked obstruction](PENDING.md) explains why the general configuration-to-global
 direction fails for the printed all-branch context rule. [Selected.lean](Async/Selected.lean) checks a candidate change to both
 the global rule and queue association on that witness. The stream theorems
-above concern their own global semantics. General operational correspondence,
-safety and liveness by multiparty projection and a crash-aware Scribble frontend
-remain open.
+above concern their own global semantics. The committed repair has a general correspondence proof.
+Safety, deadlock freedom and fair liveness by multiparty projection and a
+crash-aware Scribble frontend remain open.
 
 ### What subtyping transfers
 
@@ -161,18 +161,20 @@ endpoints exposing end already be syntactic end. This matters because the
 terminal-state test in Definition 15 is syntactic. `Associated.transfer`
 packages these conditional results.
 
-### Open global questions
+### General correspondence for the committed repair
 
 Read [the pending-send analysis](PENDING.md) before using the alternative
 rules. [Independent.lean](Async/Independent.lean) shows why changing only the
 pending transition and queue rules is insufficient with four participants.
 [Committed projection](Async/Committed.lean) and [reduction](Async/CommittedStep.lean)
 now provide an opt-in candidate semantics. The [checked examples](Async/CommittedExamples.lean)
-cover both witnesses, recursion, sender failure and receiver failure. See
-[the proposed rule and its limits](PENDING.md#committed-runtime-semantics).
-[HeadProgress](Async/HeadProgress.lean) proves a common step for associated
-implementations with a productive head, including certified unfoldings.
-[Correspondence results](PENDING.md#correspondence-results-and-limits)
-detail the sender and receiver theorems and their hypotheses.
-The outstanding [tasks](../../TODO.md#to-do) concern a revised global theory.
-No default semantics was switched to the candidate repair.
+cover both witnesses, recursion, sender failure and receiver failure. [Correspondence.lean](Async/Correspondence.lean)
+proves both directions for well-formed states with an associated configuration.
+Every local step has a global match with the same action. Global reducibility
+guarantees a common action, allowing implementations to narrow outputs.
+Both directions preserve association. `Checked.run` lifts finite implementation
+runs to global runs from checked sources, including recursion and full merge.
+
+See [the proof and its limits](PENDING.md#correspondence-results-and-limits)
+and the [three-role crash example](../../examples/CrashStop/General.lean).
+The repair remains opt-in.

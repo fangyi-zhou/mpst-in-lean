@@ -659,10 +659,12 @@
 
 452. Derive endpoint retention for surviving roles under crash removal.
 
-## To do
+463. Combine both correspondence directions for well-formed states and runs from checked sources.
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
-410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
+466. Document the general correspondence theorem, its assumptions and the remaining safety and liveness questions.
 
-463. Combine both correspondence directions for well-formed states and runs from checked sources.
+## To do
+
+410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.

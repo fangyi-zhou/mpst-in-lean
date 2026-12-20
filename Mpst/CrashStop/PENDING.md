@@ -75,9 +75,8 @@ merge, checked by `#guard`. Theorem `unique` rules out a different global
 successor under the selected-only policy for this action.
 
 One candidate is to follow the selected branch for **all** roles except the
-blocked receiver. `committed_match` checks that change on this witness. It is
-a local check, not a general correspondence theorem. A general rule must
-also handle nesting, role removal and the receiver's menu.
+blocked receiver. `committed_match` checks that change on this witness. The general proof below
+also handles nesting, role removal and the receiver's menu.
 
 ## Committed runtime semantics
 
@@ -117,7 +116,31 @@ that survives the other receiver's failure.
 ### Correspondence results and limits
 
 `Associated f g s` relates a configuration to an exact projection by structural
-subtyping with identical queues. The following results concern this candidate.
+subtyping with identical queues. [Correspondence.lean](Async/Correspondence.lean)
+proves `operational_correspondence` for this committed semantics.
+
+- Every configuration step, including a crash, has a global step with
+  the same action and an associated successor.
+- If the global state can step, both sides can take a common ordinary
+  action and remain associated. For example, a sender implementing
+  only Yes can match a global choice between Yes and No by choosing Yes.
+  The theorem does not require the implementation to send No.
+- `Checked.run` matches every finite run of a refinement of the initial
+  configuration, preserving the exact action sequence. `Checked.reachable`
+  gives both directions at any globally reachable state with an associated
+  configuration.
+
+The source checks require guarded recursion, distinct labels, coverage
+of unreliable senders and successful executable projection for every role.
+[Shape](Async/Shape.lean) and [syntax validity](Async/SyntaxPreservation.lean)
+track the runtime assumptions. They follow from the source checks and are
+preserved by global transitions. [Semantic projection](Async/SemanticProjection.lean)
+covers both plain and full merge. [Actor exposure](Async/ActorExposure.lean)
+derives finite search through hidden choices and recursion, while
+[crash retention](Async/CrashRetention.lean) proves that removing a role
+preserves every survivor's implementation.
+
+The following specialised results give more detail about particular cases.
 
 - [SenderMatch](Async/SenderMatch.lean) proves that every implementation
   send on the ready channel has a matching global step and associated
@@ -234,8 +257,7 @@ for every associated implementation. Only B's detection is possible.
 
 ### What remains open
 
-The general correspondence theorems remain open. In particular, we still
-need to derive the projection and merge conditions (including full merge),
-unfolding, recovery tagging and failure obligations throughout reachability.
-The conditional run theorem assumes ordinary forward simulation at each
-reachable state. The failed-loop equivalence is specific to that protocol.
+The general theorem concerns the committed repair. The counterexample
+to the printed all-branches rule still applies. Correspondence alone does
+not establish multiparty projection safety, deadlock freedom or fair
+liveness. These are tracked in [TODO 410](../../TODO.md#to-do).

@@ -34,6 +34,22 @@ def menu : Local 3 String Unit → List (Option String)
 #guard ["Proceed", "Cancel", "Failed"].all fun l =>
   ((project reliable 2 choice).map menu).getD [] |>.contains (some l)
 
+theorem checked_choice : Committed.Checked reliable choice := by
+  refine ⟨rfl, by decide, rfl, ?_⟩
+  native_decide
+
+-- C starts with a full merge. After A crashes, C's endpoint still
+-- implements the selected recovery continuation without changing its menu.
+example :
+    ∃ h, Committed.transition (fun i => reliable i) (.crash 0)
+      (fun _ => false, Scoped.Async.initial choice) (mark (fun _ => false) 0, h) ∧
+      Committed.Associated (mark (fun _ => false) 0) h
+        ((Committed.initialConfig reliable choice).fail 0) := by
+  apply checked_choice.correspondence.forward (e := .crash 0)
+  exact .crash (by decide) (show (Committed.initialConfig reliable choice).endpoint 0 =
+    some (.branch (.send, 1) (some "Yes") [] .end (.cons (some "No") [] .end .nil)) from rfl)
+    (by intro done; cases done)
+
 def loop : Global 3 Bool Unit 0 :=
   .mu (.branch ab (some true) [] (.var 0) (.cons none [] .end .nil))
 

@@ -57,3 +57,4 @@ import Mpst.CrashStop.Async.SurvivingBinder
 import Mpst.CrashStop.Async.SurvivingMenu
 import Mpst.CrashStop.Async.RemovalImage
 import Mpst.CrashStop.Async.CrashRetention
+import Mpst.CrashStop.Async.Correspondence

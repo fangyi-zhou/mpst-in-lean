@@ -49,6 +49,9 @@ must drain earlier messages before detecting a crash.
 The [multiparty example](examples/CrashStop/General.lean) covers recursive
 projection, merged inputs and typed processes. A [checked counterexample](Mpst/CrashStop/PENDING.md)
 limits the general correspondence claim for the published pending-send rule.
+The [committed repair](Mpst/CrashStop/Async/Correspondence.lean) proves
+same-action forward simulation and a common step whenever the global state
+can reduce.
 See [scope and proof statements](Mpst/CrashStop/README.md).
 
 ## From Scribble to CFSMs
