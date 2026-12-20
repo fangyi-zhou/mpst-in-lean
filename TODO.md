@@ -617,6 +617,8 @@
 
 443. Prove completeness of executable full projection for compatible endpoints of guarded, label-distinct global syntax.
 
+445. Prove that plain projection preserves distinct labels at every scope depth.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.

@@ -223,6 +223,58 @@ theorem projectRecursive_input_pair {c : Channel Role} {l k : Label} {args sorts
     Term.distinctLabels, Branches.distinctAlternatives, Branches.labels,
     gg, gd, hg, hd, ag, bg, projectBody, projectAlternatives, projectChoice, c.distinct.symm, ga, hb, ne]
 
+omit [DecidableEq Role] [DecidableEq SortName] in
+private theorem bindLocal_distinct {d : Nat} {body : L (d+1)} (ok : body.distinctLabels) :
+    (bindLocal body).distinctLabels := by
+  cases body with
+  | «end» => rfl
+  | branch | mu => exact ok
+  | var i => cases i using Fin.cases <;> rfl
+
+mutual
+  private theorem body_distinct {d : Nat} {g : G d} {a : L d} {r : Role}
+      (valid : g.distinctLabels) (run : projectBody r g = some a) : a.distinctLabels := by
+    cases g with
+    | «end» | var => cases run; rfl
+    | mu body =>
+      simp only [projectBody] at run
+      split at run
+      · obtain ⟨_, child, rfl⟩ := Option.map_eq_some_iff.mp run
+        exact bindLocal_distinct (body_distinct (g := body) valid child)
+      · cases run; rfl
+    | branch c l sorts g gs =>
+      simp only [Term.distinctLabels, Bool.and_eq_true] at valid
+      simp only [projectBody, Option.bind_eq_bind, Option.bind_eq_some_iff] at run
+      obtain ⟨_, first, _, tail, choice⟩ := run
+      have head := body_distinct valid.1.2 first
+      obtain ⟨labels, rest⟩ := alternatives_distinct valid.2 tail
+      unfold projectChoice at choice
+      split at choice
+      · cases choice; simp only [Term.distinctLabels, labels, head, rest, valid.1.1, Bool.and_self]
+      · split at choice
+        · cases choice; simp only [Term.distinctLabels, labels, head, rest, valid.1.1, Bool.and_self]
+        · split at choice
+          · cases choice; exact head
+          · cases choice
+  private theorem alternatives_distinct {d : Nat} {gs : GBranches d} {as' : LBranches d} {r : Role}
+      (valid : gs.distinctAlternatives) (run : projectAlternatives r gs = some as') :
+      as'.labels = gs.labels ∧ as'.distinctAlternatives := by
+    cases gs with
+    | nil => cases run; exact ⟨rfl, rfl⟩
+    | cons =>
+      simp only [Branches.distinctAlternatives, Bool.and_eq_true] at valid
+      simp only [projectAlternatives, Option.bind_eq_bind, Option.bind_eq_some_iff,
+        Option.pure_def, Option.some.injEq] at run
+      obtain ⟨_, first, _, tail, rfl⟩ := run
+      obtain ⟨labels, rest⟩ := alternatives_distinct valid.2 tail
+      exact ⟨by simp [Branches.labels, labels], Bool.and_eq_true_iff.mpr ⟨body_distinct valid.1 first, rest⟩⟩
+end
+
+theorem projectRecursive_distinctLabels {d : Nat} {g : G d} {a : L d} {r : Role}
+    (ok : projectRecursive r g = some a) : a.distinctLabels := by
+  obtain ⟨valid, run, _⟩ := projectRecursive_success ok
+  exact body_distinct valid run
+
 end Executable
 
 private theorem observes_liftRenaming {source target : Nat} (rho : Fin source → Fin target)
