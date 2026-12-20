@@ -627,13 +627,13 @@
 
 448. Prove validity and totality of the role-specific views for well-formed runtime states.
 
+449. Prove that focusing and filtering commute with opening a guarded recursion binder.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-449. Prove that focusing and filtering commute with opening a guarded recursion binder.
 
 450. Derive endpoint retention across unfolding for both executable projection algorithms.
 
