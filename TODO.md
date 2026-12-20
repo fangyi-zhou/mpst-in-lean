@@ -719,6 +719,8 @@
 
 493. Prove end-to-end unbounded safety and progress for a projected protocol using a bounded invariant.
 
+494. Check invalid choices and distinguish projection success from connection safety.
+
 ## To do
 
 492. Document the connection theory, assumptions, examples and bibliography.
