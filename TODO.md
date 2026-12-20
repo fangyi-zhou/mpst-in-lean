@@ -705,9 +705,9 @@
 
 485. Introduce the Connection dialect and its independent Lean build target.
 
-## To do
-
 486. Define synchronised handshakes, directional FIFO operations and bounded session steps.
+
+## To do
 
 487. Prove independent steps commute and compare fully connected data runs with classical CFSMs.
 
