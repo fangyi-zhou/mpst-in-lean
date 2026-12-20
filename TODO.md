@@ -717,8 +717,8 @@
 
 491. Check half-close, queued delivery, reconnect, optional participants and invalid disconnects.
 
+493. Prove end-to-end unbounded safety and progress for a projected protocol using a bounded invariant.
+
 ## To do
 
 492. Document the connection theory, assumptions, examples and bibliography.
-
-493. Prove end-to-end unbounded safety and progress for a projected protocol using a bounded invariant.

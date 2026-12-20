@@ -112,37 +112,277 @@ example {t : State} : ¬ Step machine (some 1) send (state writer reader (some [
   cases eq
   exact (Nat.lt_irrefl 1) (room 1 rfl)
 
--- The optional supplier skips the recursive quote branch entirely.
-def ca : Cfsm.Channel 3 := ⟨0, 1, by decide⟩
-def cs : Cfsm.Channel 3 := ⟨0, 2, by decide⟩
-def travel : Global 3 String 0 :=
-  .branch () (.connect ca "open") []
-    (.mu (.branch () (.message ca "quote") [] (.var 0)
-      (.cons (.connect cs "pay") [] (.branch () (.message ca "book") [] .end .nil)
-        (.cons (.message ca "cancel") [] .end .nil)))) .nil
+-- Seven distinct states, including the two possible orders of closure.
+inductive Phase where
+  | start | openLink | sent | halfClosed | readFirst | onlyA | onlyB
+  deriving DecidableEq
 
-def supplier : Local 3 String 0 := .mu (.branch () (.accept 0 "pay") [] .end .nil)
+open Phase
 
-example : (compile travel).isSome := by decide
-example : project travel 2 = some supplier := by decide
+def phase : Phase → State
+  | start => initial machine
+  | openLink => opened
+  | sent => pending
+  | halfClosed => half
+  | readFirst => state closeA closeB (some []) (some [])
+  | onlyA => state closeA server none (some [])
+  | onlyB => drained
 
-theorem optional {locals : Fin 3 → Local 3 String 0}
-    (ok : compile travel = some (endpoints locals)) :
-    Inactive (endpoints locals) (initial (endpoints locals)) 2 := by
-  have eq : locals 2 = supplier :=
-    Option.some.inj (((compile_iff.mp ok).2.2 2).symm.trans (by decide))
-  right
-  refine ⟨rfl, 0, ?_, ?_⟩
-  · exact ⟨"pay", .end, show LocalStep _ (locals 2) _ from by rw [eq]; exact .unfold (.choose .here)⟩
-  · rintro p ⟨u, act⟩
-    change LocalStep p (locals 2) u at act
-    rw [eq] at act
-    cases act with | unfold opened =>
-      change LocalStep p (.branch () (.accept 0 "pay") [] .end .nil) u at opened
-      cases opened with
-      | choose pos =>
-        cases pos with
-        | here => exact ⟨_, rfl⟩
-        | there tail => cases tail
+def left : Phase → Port 2 Bool
+  | start | halfClosed | onlyB => .request 1 true
+  | openLink => .send 1 false
+  | _ => .disconnect 1
+
+def right : Phase → Port 2 Bool
+  | start | onlyA => .accept 0 true
+  | openLink | sent | halfClosed => .recv 0 false
+  | _ => .disconnect 0
+
+def port (i : Phase) (r : Fin 2) := if r = 0 then left i else right i
+
+def target : Port 2 Bool → T
+  | .request .. => writer
+  | .accept .. => reader
+  | .send .. => closeA
+  | .recv .. => closeB
+  | .disconnect peer => if peer = 1 then client else server
+
+theorem unary {a p : Port 2 Bool} {x y : T} :
+    LocalStep p (.branch () a [] x .nil) y ↔ p = a ∧ y = x := by
+  constructor
+  · intro step
+    cases step with
+    | choose pos =>
+      cases pos with
+      | here => exact ⟨rfl, rfl⟩
+      | there pos => cases pos
+  · rintro ⟨rfl, rfl⟩; exact .choose .here
+
+theorem client_step {p : Port 2 Bool} {y : T} :
+    LocalStep p client y ↔ p = .request 1 true ∧ y = writer := by
+  constructor
+  · intro move
+    cases move with
+    | unfold act => exact (unary (a := .request 1 true) (x := writer)).mp act
+  · rintro ⟨rfl, rfl⟩; exact .unfold (.choose .here)
+
+theorem server_step {p : Port 2 Bool} {y : T} :
+    LocalStep p server y ↔ p = .accept 0 true ∧ y = reader := by
+  constructor
+  · intro move
+    cases move with
+    | unfold act => exact (unary (a := .accept 0 true) (x := reader)).mp act
+  · rintro ⟨rfl, rfl⟩; exact .unfold (.choose .here)
+
+theorem local_iff (i : Phase) (r : Fin 2) (p : Port 2 Bool) (y : T) :
+    machine.step r p ((phase i).ctrl r) y ↔ p = port i r ∧ y = target (port i r) := by
+  change LocalStep p _ _ ↔ _
+  have h : r = 0 ∨ r = 1 := by omega
+  rcases h with rfl | rfl <;> cases i <;>
+    first | exact client_step | exact server_step | exact unary
+
+theorem offer (i : Phase) (r : Fin 2) (p : Port 2 Bool) :
+    Offers machine (phase i) r p ↔ p = port i r := by
+  simp [Offers, local_iff]
+
+theorem unique {i : Phase} {a : Event 2 Bool} {s t : State}
+    (x : Step machine (some 1) a (phase i) s) (y : Step machine (some 1) a (phase i) t) :
+    s = t := by
+  have ctrl : s.ctrl = t.ctrl := by
+    funext r
+    have f := x.controls r
+    have g := y.controls r
+    cases eq : a.port r <;> simp only [ControlRule, eq, local_iff] at f g
+    · exact f.trans g.symm
+    · exact f.2.trans g.2.symm
+  have qs : s.queue = t.queue := by
+    funext c
+    have f := x.queues c
+    have g := y.queues c
+    match a with
+    | .connect .. | .disconnect .. | .data ⟨.send, _, _⟩ | .data ⟨.receive, _, _⟩ =>
+      simp only [QueueRule] at f g
+      split at f <;> grind
+  cases s; cases t; simp_all
+
+theorem readFirstStep : Step machine (some 1) read (phase sent) (phase readFirst) :=
+  step rfl (LocalStep.choose .here) ⟨[], rfl, rfl⟩ rfl
+
+theorem aAfterRead : Step machine (some 1) (.disconnect ba) (phase readFirst) drained :=
+  step (LocalStep.choose .here) rfl rfl ⟨rfl, rfl⟩
+
+theorem bAfterRead : Step machine (some 1) (.disconnect ab) (phase readFirst) (phase onlyA) :=
+  step rfl (LocalStep.choose .here) ⟨rfl, rfl⟩ rfl
+
+theorem lastA : Step machine (some 1) (.disconnect ba) (phase onlyA) (initial machine) :=
+  step (LocalStep.choose .here) rfl rfl ⟨rfl, rfl⟩
+
+-- Control-compatible events. Before the first send, the empty FIFO
+-- separately rules out the reader taking its offered input.
+def allowed : Phase → List (Event 2 Bool)
+  | start => [hello]
+  | openLink => [send, read]
+  | sent => [.disconnect ba, read]
+  | halfClosed => [read]
+  | readFirst => [.disconnect ba, .disconnect ab]
+  | onlyA => [.disconnect ba]
+  | onlyB => [.disconnect ab]
+
+def agrees (i : Phase) (a : Event 2 Bool) (r : Fin 2) : Bool :=
+  match a.port r with
+  | none => true
+  | some p => decide (p = port i r)
+
+theorem allowed_iff (i : Phase) (a : Event 2 Bool) :
+    (agrees i a 0 && agrees i a 1) = true ↔ a ∈ allowed i := by
+  match a with
+  | .connect c l =>
+    rcases channels c with rfl | rfl <;> cases l <;> cases i <;> decide
+  | .data ⟨dir, c, l⟩ =>
+    rcases channels c with rfl | rfl <;> cases dir <;> cases l <;> cases i <;> decide
+  | .disconnect c =>
+    rcases channels c with rfl | rfl <;> cases i <;> decide
+
+theorem closed {i} {a} {t : State} (move : Step machine (some 1) a (phase i) t) :
+    ∃ j, t = phase j := by
+  have matchPort (r) : agrees i a r := by
+    have ctrl := move.controls r
+    unfold agrees
+    split
+    · rfl
+    · rename_i p eq
+      simp only [ControlRule, eq, local_iff] at ctrl
+      exact decide_eq_true ctrl.1
+  have legal := (allowed_iff i a).mp (by simp [matchPort])
+  cases i <;> simp [allowed] at legal
+  · subst a; exact ⟨openLink, unique move connect⟩
+  · rcases legal with rfl | rfl
+    · exact ⟨sent, unique move write⟩
+    · obtain ⟨_, head, _⟩ := move.recv
+      cases head
+  · rcases legal with rfl | rfl
+    · exact ⟨halfClosed, unique move half_close⟩
+    · exact ⟨readFirst, unique move readFirstStep⟩
+  · subst a; exact ⟨onlyB, unique move drain⟩
+  · rcases legal with rfl | rfl
+    · exact ⟨onlyB, unique move aAfterRead⟩
+    · exact ⟨onlyA, unique move bAfterRead⟩
+  · subst a; exact ⟨start, unique move lastA⟩
+  · subst a; exact ⟨start, unique move close⟩
+
+theorem invariant {s : State} (reach : Reach machine (some 1) (initial machine) s) :
+    ∃ i, s = phase i := by
+  obtain ⟨_, run⟩ := reach
+  have base : ∃ i, initial machine = phase i := ⟨start, rfl⟩
+  generalize initial machine = init at run base
+  induction run with
+  | empty => exact base
+  | cons move _ ih =>
+    obtain ⟨i, rfl⟩ := base
+    exact ih (closed move)
+
+theorem capacity : NoOverflow machine (some 1) := by
+  intro s reach c l xs out _ q
+  obtain ⟨i, rfl⟩ := invariant reach
+  rw [offer] at out
+  rcases channels c with rfl | rfl <;> cases i <;>
+    simp [port, ab, ba, reverse, left, right] at out
+  change some [] = some xs at q
+  cases q
+  intro b eq; cases eq; decide
+
+theorem no_fault (i : Phase) : ¬ Fault machine (phase i) := by
+  intro bad
+  cases bad with
+  | reception c menu head missing =>
+    obtain ⟨l, offered⟩ := menu.1
+    rw [offer] at offered missing
+    rcases channels c with rfl | rfl <;> cases i <;>
+      simp [port, ab, ba, reverse, left, right] at offered missing
+    all_goals
+      first | change some [] = some (_ :: _) at head; cases head
+            | change some [false] = some (_ :: _) at head; cases head; contradiction
+  | connection c _ ready linked =>
+    rw [offer] at ready
+    rcases channels c with rfl | rfl <;> cases i <;>
+      simp [port, ab, ba, reverse, left, right] at ready
+    all_goals exact linked rfl
+  | disconnect c ready nonempty =>
+    rw [offer] at ready
+    rcases channels c with rfl | rfl <;> cases i <;>
+      simp [port, ab, ba, reverse, left, right] at ready
+    all_goals exact nonempty rfl
+  | unconnected c ready off =>
+    rw [offer] at ready
+    rcases channels c with rfl | rfl <;> cases i <;>
+      simp [port, ab, ba, reverse, left, right] at ready
+    all_goals cases off
+  | synchronisation c req menu missing =>
+    obtain ⟨l, acc⟩ := menu.1
+    rw [offer] at req acc missing
+    rcases channels c with rfl | rfl <;> cases i <;>
+      simp [port, ab, ba, reverse, left, right] at req acc missing
+    all_goals grind
+  | orphan c inactive head =>
+    rcases channels c with rfl | rfl <;> cases i <;> try cases head
+    all_goals
+      rcases inactive with terminal | ⟨orig, _⟩
+      · change reader = .end at terminal; cases terminal
+      · change reader = server at orig; cases orig
+
+theorem returns (i : Phase) : Reach machine (some 1) (phase i) (initial machine) := by
+  have finish : Reach machine (some 1) pending (initial machine) :=
+    ⟨_, .cons half_close (.cons drain (.cons close .empty))⟩
+  cases i with
+  | start => exact ⟨_, .empty⟩
+  | openLink =>
+    obtain ⟨_, path⟩ := finish
+    exact ⟨_, .cons write path⟩
+  | sent => exact finish
+  | halfClosed => exact ⟨_, .cons drain (.cons close .empty)⟩
+  | readFirst => exact ⟨_, .cons aAfterRead (.cons close .empty)⟩
+  | onlyA => exact ⟨_, .cons lastA .empty⟩
+  | onlyB => exact ⟨_, .cons close .empty⟩
+
+theorem progressAt (i : Phase) : ProgressAt machine (some 1) (phase i) := by
+  constructor
+  · intro r _
+    refine ⟨_, hello, _, returns i, ?_, connect⟩
+    rw [hello, handshake_subject]
+    change r = 0 ∨ r = 1
+    omega
+  · intro c l req
+    rw [offer] at req
+    rcases channels c with rfl | rfl <;> cases i <;>
+      simp [port, ab, ba, reverse, left, right] at req
+    all_goals
+      subst l
+      refine ⟨initial machine, ?_, reader, LocalStep.unfold (.choose .here)⟩
+    · exact ⟨_, .empty, by simp⟩
+    · exact ⟨_, .cons drain (.cons close .empty), by
+        simp [Event.Subject, Event.port, read, Cfsm.Event.subject, ab]⟩
+    · exact ⟨_, .cons close .empty, by simp [Event.Subject, Event.port, ab]⟩
+  · intro c
+    rcases channels c with rfl | rfl <;> cases i
+    all_goals try exact ⟨_, ⟨_, .empty, by simp⟩, .inl rfl⟩
+    all_goals try exact ⟨_, ⟨_, .empty, by simp⟩, .inr rfl⟩
+    · exact ⟨_, ⟨_, .cons readFirstStep .empty, by
+        simp [Event.Subject, Event.port, read, Cfsm.Event.subject, ab]⟩, .inr rfl⟩
+    · exact ⟨_, ⟨_, .cons drain .empty, by
+        simp [Event.Subject, Event.port, read, Cfsm.Event.subject, ab]⟩, .inr rfl⟩
+
+theorem validated : Safe machine none ∧ Progress machine none := by
+  apply capacity.lift
+  · intro s reach bad
+    obtain ⟨i, rfl⟩ := invariant reach
+    rcases bad with fault | ⟨stuck, r, active⟩
+    · exact no_fault i fault
+    · exact active ((progressAt i).finished stuck r)
+  · intro s reach
+    obtain ⟨i, rfl⟩ := invariant reach
+    exact progressAt i
+
+theorem loop_verified : ∃ M, compile loop = some M ∧ Safe M none ∧ Progress M none :=
+  ⟨machine, projected, validated⟩
 
 end Example.Connection
