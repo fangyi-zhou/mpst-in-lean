@@ -83,6 +83,7 @@ private def scanItem (c : Char) (rest : List Char) (pos : Position) : Except Dia
 inductive Dialect where
   | classical
   | crashStop
+  | connection
   deriving Repr, DecidableEq, BEq
 
 private def selectDialect (chars : List Char) (pos : Position) (started : Bool)
@@ -96,8 +97,9 @@ private def selectDialect (chars : List Char) (pos : Position) (started : Bool)
     | '#' :: '*' :: ')' :: _ =>
       match (String.ofList name).trimAscii.toString with
       | "Classical" => return some .classical
+      | "Connection" => return some .connection
       | "CrashStop" => return some .crashStop
-      | _ => throw ⟨pos, "expected one dialect name (Classical or CrashStop)"⟩
+      | _ => throw ⟨pos, "expected one dialect name (Classical, CrashStop or Connection)"⟩
     | _ => throw ⟨pos, "expected '#*)' to close dialect pragma"⟩
   | _ => .ok selected
 
@@ -127,6 +129,7 @@ def tokenize (source : String) : Except Diagnostic (Array Token × Position) :=
   match tokenizeDialect source with
   | .error err => .error err
   | .ok (.classical, tokens) => .ok tokens
+  | .ok (.connection, _) => .error ⟨{}, "Connection requires the explicit connection theory"⟩
   | .ok (.crashStop, _) => .error ⟨{}, "CrashStop has no global Scribble frontend yet"⟩
 
 private theorem skipComment_sound (style : CommentStyle) (start : Position) :

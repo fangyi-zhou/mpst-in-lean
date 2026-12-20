@@ -280,6 +280,11 @@ private def lowerBinders : IO Unit := do
 
 private def checkDialects : IO Unit := do
   let body := "global protocol P(role A, role B) { Ping() from A to B; }"
+  let connection := "(*# Connection #*)" ++ body
+  let (selected, _, _) ← checked (tokenizeDialect connection)
+  check (selected == .connection) "explicit connection dialect"
+  expectError (Mpst.Scribble.parse connection) "Connection"
+  expectError (tokenize ("(*# CrashStop #*)" ++ connection)) "only one"
   let marked := "// header\n (*# CrashStop #*)\n" ++ body
   let (dialect, tokens, _) ← checked (tokenizeDialect marked)
   check (dialect == .crashStop && tokens[0]?.map (·.pos) == some ⟨3, 1⟩) "dialect and positions"

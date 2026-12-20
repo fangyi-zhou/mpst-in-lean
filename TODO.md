@@ -703,6 +703,20 @@
 
 482. Trim redundant imports while preserving the asynchronous crash-stop module exports.
 
+485. Introduce the Connection dialect and its independent Lean build target.
+
 ## To do
 
-None.
+486. Define synchronised handshakes, directional FIFO operations and bounded session steps.
+
+487. Prove independent steps commute and compare fully connected data runs with classical CFSMs.
+
+488. Formalise inactivity, the seven safety errors and role, connection and reception progress.
+
+489. Connect bounded reachability to unbounded guarantees under a checked capacity condition.
+
+490. Implement scoped global projection and recursive local offers for explicit connections.
+
+491. Check half-close, queued delivery, reconnect, optional participants and invalid disconnects.
+
+492. Document the connection theory, assumptions, examples and bibliography.
