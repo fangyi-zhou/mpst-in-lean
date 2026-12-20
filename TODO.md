@@ -715,8 +715,10 @@
 
 490. Implement scoped global projection and recursive local offers for explicit connections.
 
-## To do
-
 491. Check half-close, queued delivery, reconnect, optional participants and invalid disconnects.
 
+## To do
+
 492. Document the connection theory, assumptions, examples and bibliography.
+
+493. Prove end-to-end unbounded safety and progress for a projected protocol using a bounded invariant.
