@@ -5,11 +5,6 @@ namespace Mpst.CrashStop.Async.Protocol.Committed
 open Scoped.Async (At)
 variable {n : Nat} {Label SortName : Type} {f : Failed n} {R : Fin n → Prop}
 
-def rootActor (p : Scoped.Async.Phase (Fin n)) : Fin n :=
-  match p with
-  | .ready d => d.sender
-  | .pending d _ => d.receiver
-
 def Root (g : Runtime n Label SortName 0) (r : Fin n) :=
   match g with
   | .branch p _ _ _ _ => r = rootActor p

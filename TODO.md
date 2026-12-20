@@ -695,8 +695,10 @@
 
 480. Share endpoint unfolding, direction and termination arguments across safety and liveness proofs.
 
-## To do
-
 481. Share the proof that the root actor can step across correspondence, progress and fairness.
 
+## To do
+
 482. Trim redundant imports while preserving the asynchronous crash-stop module exports.
+
+483. Unify the receiver matching proofs for data and crash detection.

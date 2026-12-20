@@ -58,16 +58,11 @@ private theorem until_actor (smaller : ∀ m < k, Discharges f p P m)
       by_cases hit : P act
       · exact ⟨_, hit, i, Nat.le_refl _, eq⟩
       obtain ⟨h, move, next⟩ := ordinary_forward shape valid follows.2 ok follows.1
-      have same : after f act = f := by
-        cases act with
-        | crash => exact (follows.2 _ rfl).elim
-        | _ => rfl
-      have sh := shape.step move
-      rw [same] at sh
-      have v := valid.step move
       cases move with
       | failure => exact (follows.2 _ rfl).elim
       | action ord _ step =>
+        have sh := shape.move step ord
+        have v := valid.move step
         obtain ⟨bound, stay | ⟨m, lt, less⟩⟩ := b.advance ord hit step
         · obtain ⟨ne, kept⟩ := stay _ root
           have lt : i < j := by
@@ -94,10 +89,6 @@ theorem Bound.eventually (b : Bound f P k g) (shape : Shape R f false g)
         exact ih _ (Nat.lt_succ_self _) shape.opened.relax valid.opened
           (ok.unfold (shape.opens_valid valid)) inner
     | branch phase _ _ _ _ =>
-      have can : CanAct (rootActor phase) R (p.state i) := by
-        cases phase with
-        | ready => exact ready_enabled ok shape.1.1
-        | pending => exact pending_enabled ok shape
-      exact until_actor ih shape valid ok b rfl (can.eventually fair)
+      exact until_actor ih shape valid ok b rfl ((branch_enabled ok shape).eventually fair)
 
 end Mpst.CrashStop.Async.Protocol.Committed

@@ -98,11 +98,6 @@ private theorem match_selected (ordinary : Ordinary e) (other : subject e ≠ c.
     | action _ _ moved =>
       exact ⟨_, _, moved, .data index out queues, res, (candidate_pending other index).mpr after⟩
 
-omit [DecidableEq Label] in
-theorem Shape.child {p} (shape : Shape R f false (.branch p l sorts g gs))
-    (pos : At k args h j (.cons l sorts g gs)) : Shape R f false h :=
-  (MenuShape.atPos (gs := .cons l sorts g gs) shape.2 pos).2
-
 theorem Exposure.matches (exposed : Exposure (subject e) g) (shape : Shape R f false g)
     (valid : Valid g) (ordinary : Ordinary e) : Matches R f e g := by
   induction exposed with

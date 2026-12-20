@@ -10,11 +10,7 @@ private theorem no_branch {p l args u us}
     (shape : Shape R f false (.branch p l args u us))
     (ok : Associated f (.branch p l args u us) s)
     (stuck : ∀ e, ¬ Enabled R s e) : False := by
-  have can : ∃ i, CanAct i R s := by
-    cases p with
-    | ready => exact ⟨_, ready_enabled ok shape.1.1⟩
-    | pending => exact ⟨_, pending_enabled ok shape⟩
-  obtain ⟨_, e, t, _, _, step⟩ := can
+  obtain ⟨e, t, _, _, step⟩ := branch_enabled ok shape
   exact stuck e ⟨t, step⟩
 
 theorem Exposure.progress (seen : Exposure r g) (shape : Shape R f false g)

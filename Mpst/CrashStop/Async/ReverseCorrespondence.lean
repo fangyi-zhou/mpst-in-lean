@@ -82,6 +82,17 @@ theorem pending_enabled (ok : Associated f (.branch (.pending c j) l sorts g gs)
     obtain ⟨_, read, _⟩ := below.input inp
     exact ⟨_, _, rfl, (by intro r eq; cases eq), Step.detect (c := channel c) dead on empty read⟩
 
+def rootActor (p : Scoped.Async.Phase (Fin n)) : Fin n :=
+  match p with
+  | .ready d => d.sender
+  | .pending d _ => d.receiver
+
+theorem branch_enabled {p} (ok : Associated f (.branch p l sorts g gs) s)
+    (shape : Shape R f false (.branch p l sorts g gs)) : CanAct (rootActor p) R s := by
+  cases p with
+  | ready => exact ready_enabled ok shape.1.1
+  | pending => exact pending_enabled ok shape
+
 /-- Reverse correspondence is existential in the action, since a
     refined sender may omit the particular output of the global step. -/
 theorem reverse_correspondence (shape : Shape R f false g) (valid : Valid g)
@@ -91,11 +102,7 @@ theorem reverse_correspondence (shape : Shape R f false g) (valid : Valid g)
     have communication := communicates step
     clear step
     induction communication with
-    | branch =>
-      rename_i p _ _ _ _
-      cases p with
-      | ready => exact ⟨_, ready_enabled ok shape.1.1⟩
-      | pending => exact ⟨_, pending_enabled ok shape⟩
+    | branch => exact ⟨_, branch_enabled ok shape⟩
     | loop _ ih =>
       exact ih shape.opened.relax valid.opened (ok.unfold (shape.opens_valid valid))
   obtain ⟨_, d, t, _, ord, act⟩ := enabled

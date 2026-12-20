@@ -6,11 +6,12 @@ namespace Mpst.CrashStop.Async.Protocol.Committed
 variable {n : Nat} {Label SortName : Type} {R : Fin n → Prop} {f : Failed n}
   {e : Action n Label SortName} {g h : Runtime n Label SortName 0}
 
-private theorem selected_shape {k args g j} {gs : Menu n Label SortName 0}
-    (pos : Scoped.Async.At k args g j gs) (ok : MenuShape R f false gs) :
-    Shape R f false g := (ok.atPos pos).2
+theorem Shape.child {p l sorts k args j} {gs : Menu n Label SortName 0}
+    (shape : Shape R f false (.branch p l sorts g gs))
+    (pos : Scoped.Async.At k args h j (.cons l sorts g gs)) : Shape R f false h :=
+  (MenuShape.atPos (gs := .cons l sorts g gs) shape.2 pos).2
 
-private theorem advance_shape (move : Move .selectedOnly R f e g h)
+theorem Shape.move (move : Move .selectedOnly R f e g h)
     (ok : Shape R f false g) (ordinary : Ordinary e) : Shape R f false h := by
   induction move using Move.rec
       (motive_2 := fun e gs hs _ => MenuShape R f false gs → Ordinary e →
@@ -19,7 +20,7 @@ private theorem advance_shape (move : Move .selectedOnly R f e g h)
         hs.labels = gs.labels ∧ MenuShape R f false hs) with
   | send live pos => exact ⟨⟨live, _, at_label pos, by simp, by simp⟩, ok.2⟩
   | loss _ pos | recv pos | detect _ pos =>
-    exact selected_shape pos ok.2
+    exact ok.child pos
   | crash => exact (ordinary _ rfl).elim
   | unfold _ ih => exact ih ok.opened.relax ordinary
   | ready _ _ _ ih | selected _ _ _ ih =>
@@ -51,7 +52,7 @@ theorem Shape.step (ok : Shape R f false g) (move : Reduces R f e g h) :
       | crash => exact (ordinary _ rfl).elim
       | _ => rfl
     rw [same]
-    exact advance_shape act ok ordinary
+    exact ok.move act ordinary
   | failure untrusted _ _ cut =>
     obtain ⟨_, eq, valid⟩ := ok.remove_role untrusted
     cases Option.some.inj (eq.symm.trans cut)
