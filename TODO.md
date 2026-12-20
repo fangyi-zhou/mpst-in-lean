@@ -655,6 +655,8 @@
 
 465. Show that retaining, filtering or selecting a menu preserves pruning for survivors.
 
+462. Show that removing a failed participant prunes each surviving role’s view.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
@@ -662,7 +664,5 @@
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
 
 452. Derive endpoint retention for surviving roles under crash removal.
-
-462. Show that removing a failed participant prunes each surviving role’s view.
 
 463. Combine both correspondence directions for well-formed states and runs from checked sources.
