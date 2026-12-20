@@ -100,11 +100,15 @@ theorem Exact.receiver_live (ex : Exact f P x) : f c.receiver = false := by
     | data _ head _ => rw [head] at disabled; cases disabled
     | detect _ empty _ => rw [empty] at disabled; cases disabled
 
-theorem delivery (R : Fin n → Prop) {m : Label}
-    (ok : Associated f P s)
-    (pos : Scoped.Async.At (some m) args h j (.cons l sorts first rest))
-    (view : InputView c P (some m) args h) :
-    ∃ t, ReceiverMatch R f c P s (.recv (channel c) (m, args)) h t := by
+def inputEvent (c : Scoped.Channel (Fin n)) (args : List SortName) :
+    Option Label → Action n Label SortName
+  | some label => .recv (channel c) (label, args)
+  | none => .detect (channel c)
+
+private theorem match_input (R : Fin n → Prop) (ok : Associated f P s)
+    (pos : Scoped.Async.At k args h j (.cons l sorts first rest))
+    (view : InputView c P k args h) (recover : k = none → args = [] ∧ f c.sender = true) :
+    ∃ t, ReceiverMatch R f c P s (inputEvent c args k) h t := by
   have det : ∀ a, s.endpoint c.receiver = some a → Scoped.Local.Unambiguous a :=
     fun _ live => ok.deterministic live
   obtain ⟨x, ex, sub⟩ := ok
@@ -113,63 +117,56 @@ theorem delivery (R : Fin n → Prop) {m : Label}
   have live := (ex.projection c.receiver active).symm.trans atRole
   obtain ⟨_, eq, rel⟩ := sub.actual live
   obtain ⟨_, received, residual⟩ := rel.input input
-  obtain ⟨tail, head, queues⟩ := data_queue pos ex.aligned
-  have exactStep : Step R (.recv (channel c) (m, args)) x
-      ((x.advance c.receiver b).write (channel c) (some tail)) := .recv live head input
-  have actualHead := head
-  rw [← sub.queues] at actualHead
-  refine ⟨_, .action (by intro r eq; cases eq) active (.recv pos),
-    .recv eq actualHead received, ⟨_, residual_projection (y := (x.advance c.receiver b).write (channel c) (some tail))
-      ex pos active next rfl
-      (exactStep.available ex.available) queues, (sub.advance _ residual).write _ _⟩, ?_, ?_⟩
-  · intro d u move ordinary actor
-    cases move with
-    | failure => exact (ordinary _ rfl).elim
-    | action _ _ step =>
-      cases step with
-      | recv chosen =>
-        obtain ⟨labels, rfl, rfl⟩ := chosen.unique pos
-        cases labels
-        exact ⟨rfl, rfl⟩
-      | detect chosenDead chosen => cases (chosen.unique pos).1
-      | crash => exact (ordinary _ rfl).elim
-      | selected ne | pending ne => exact (ne actor).elim
-  · intro d v move ordinary actor
-    exact receiver_unique ⟨_, eq, received⟩ det move actor ordinary
-      (.recv eq actualHead received) rfl (by intro r e; cases e)
+  suffices result : ∃ t, Reduces R f (inputEvent c args k) P h ∧
+      Step R (inputEvent c args k) s t ∧ Associated f h t by
+    obtain ⟨t, globalStep, localStep, assoc⟩ := result
+    refine ⟨t, globalStep, localStep, assoc, ?_, ?_⟩
+    · intro d u move ordinary actor
+      cases move with
+      | failure => exact (ordinary _ rfl).elim
+      | action _ _ step =>
+        cases step with
+        | recv chosen | detect _ chosen =>
+          obtain ⟨rfl, rfl, rfl⟩ := pos.unique chosen
+          exact ⟨rfl, rfl⟩
+        | crash => exact (ordinary _ rfl).elim
+        | selected ne | pending ne => exact (ne actor).elim
+    · intro d v move ordinary actor
+      exact receiver_unique ⟨_, eq, received⟩ det move actor ordinary localStep
+        (by cases k <;> rfl) (by intro r; cases k <;> simp [inputEvent])
+  cases k with
+  | some m =>
+    obtain ⟨tail, head, queues⟩ := data_queue pos ex.aligned
+    have exactStep : Step R (.recv (channel c) (m, args)) x
+        ((x.advance c.receiver b).write (channel c) (some tail)) := .recv live head input
+    rw [← sub.queues] at head
+    exact ⟨_, .action (by intro r eq; cases eq) active (.recv pos),
+      .recv eq head received, _, residual_projection
+        (y := (x.advance c.receiver b).write (channel c) (some tail)) ex pos active next rfl
+        (exactStep.available ex.available) queues, (sub.advance _ residual).write _ _⟩
+  | none =>
+    obtain ⟨rfl, failed⟩ := recover rfl
+    have dead := (ex.stopped c.sender).mpr failed
+    obtain ⟨empty, queues⟩ := recovery_queue pos ex.aligned
+    have exactStep : Step R (.detect (channel c)) x (x.advance c.receiver b) :=
+      .detect dead live empty input
+    rw [← sub.queues] at empty
+    exact ⟨_, .action (by intro r eq; cases eq) active (.detect failed pos),
+      .detect (sub.stopped dead) eq empty received, _, residual_projection ex pos active next rfl
+        (exactStep.available ex.available) queues, sub.advance _ residual⟩
+
+theorem delivery (R : Fin n → Prop) {m : Label}
+    (ok : Associated f P s)
+    (pos : Scoped.Async.At (some m) args h j (.cons l sorts first rest))
+    (view : InputView c P (some m) args h) :
+    ∃ t, ReceiverMatch R f c P s (.recv (channel c) (m, args)) h t :=
+  match_input R ok pos view (by simp)
 
 theorem detection (R : Fin n → Prop)
     (ok : Associated f P s) (failed : f c.sender = true)
     (pos : Scoped.Async.At none [] h j (.cons l sorts first rest))
     (view : InputView c P none [] h) :
-    ∃ t, ReceiverMatch R f c P s (.detect (channel c)) h t := by
-  have det : ∀ a, s.endpoint c.receiver = some a → Scoped.Local.Unambiguous a :=
-    fun _ live => ok.deterministic live
-  obtain ⟨x, ex, sub⟩ := ok
-  obtain ⟨a, b, atRole, next, input⟩ := view
-  have active := ex.receiver_live
-  have live := (ex.projection c.receiver active).symm.trans atRole
-  have dead := (ex.stopped c.sender).mpr failed
-  obtain ⟨_, eq, rel⟩ := sub.actual live
-  obtain ⟨_, received, residual⟩ := rel.input input
-  obtain ⟨empty, queues⟩ := recovery_queue pos ex.aligned
-  have exactStep : Step R (.detect (channel c)) x (x.advance c.receiver b) :=
-    .detect dead live empty input
-  rw [← sub.queues] at empty
-  refine ⟨_, .action (by intro r eq; cases eq) active (.detect failed pos),
-    .detect (sub.stopped dead) eq empty received, ⟨_, residual_projection ex pos active next rfl
-      (exactStep.available ex.available) queues, sub.advance _ residual⟩, ?_, ?_⟩
-  · intro d u move ordinary actor
-    cases move with
-    | failure => exact (ordinary _ rfl).elim
-    | action _ _ step =>
-      cases step with
-      | recv chosen => cases (chosen.unique pos).1
-      | detect _ chosen => exact ⟨rfl, (chosen.unique pos).2.2⟩
-      | crash => exact (ordinary _ rfl).elim
-      | selected ne | pending ne => exact (ne actor).elim
-  · intro d v move ordinary actor
-    exact receiver_unique ⟨_, eq, received⟩ det move actor ordinary
-      (.detect (sub.stopped dead) eq empty received) rfl (by intro r e; cases e)
+    ∃ t, ReceiverMatch R f c P s (.detect (channel c)) h t :=
+  match_input R ok pos view (fun _ => ⟨rfl, failed⟩)
 
 end Mpst.CrashStop.Async.Protocol.Committed

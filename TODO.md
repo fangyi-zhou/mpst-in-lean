@@ -697,8 +697,8 @@
 
 481. Share the proof that the root actor can step across correspondence, progress and fairness.
 
+483. Unify the receiver matching proofs for data and crash detection.
+
 ## To do
 
 482. Trim redundant imports while preserving the asynchronous crash-stop module exports.
-
-483. Unify the receiver matching proofs for data and crash detection.

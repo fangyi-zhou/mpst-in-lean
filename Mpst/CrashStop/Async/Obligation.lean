@@ -10,11 +10,6 @@ def Root (g : Runtime n Label SortName 0) (r : Fin n) :=
   | .branch p _ _ _ _ => r = rootActor p
   | _ => False
 
-def inputEvent (c : Scoped.Channel (Fin n)) (args : List SortName) :
-    Option Label → Action n Label SortName
-  | some label => .recv (channel c) (label, args)
-  | none => .detect (channel c)
-
 /-- A finite bound on the prefixes preceding an event satisfying P.
     Ready interactions cost two steps and committed ones cost one.
     A loop costs one unit to expose, even though unfolding is silent. -/
