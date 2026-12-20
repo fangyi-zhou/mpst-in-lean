@@ -38,3 +38,4 @@ import Mpst.CrashStop.Async.ShapePreservation
 import Mpst.CrashStop.Async.Activity
 import Mpst.Scoped.AsyncFullCompleteness
 import Mpst.CrashStop.Async.SemanticProjection
+import Mpst.CrashStop.Async.SyntaxRemoval
