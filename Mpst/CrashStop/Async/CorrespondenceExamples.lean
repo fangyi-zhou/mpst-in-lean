@@ -1,4 +1,4 @@
-import Mpst.CrashStop.Async.HeadProgress
+import Mpst.CrashStop.Async.OpenView
 import Mpst.CrashStop.Async.CommittedExamples
 import Mpst.CrashStop.Async.SilentLoop
 
@@ -6,50 +6,23 @@ namespace Mpst.CrashStop.Async.Protocol.Committed
 
 namespace Silent
 
-private def readBody : Scoped.Local (Fin 3) (Option Bool) Unit 1 :=
-  .branch (.receive, 0) (some true) [] (.var 0) (.cons none [] (.var 0) .nil)
+theorem running_shape : Shape reliable up false running := by
+  simp [running, loop, Scoped.Async.initial, Scoped.Async.initialAlternatives, Shape, MenuShape,
+    PhaseOK, up, Scoped.Branches.labels]
+
+theorem running_valid : Valid running := ⟨rfl, by decide⟩
 
 theorem running_head : ProductiveHead up running := by
-  apply ProductiveHead.loop
-  · constructor
-    · intro r _ a eq
-      have cases3 : r = 0 ∨ r = 1 ∨ r = 2 := by omega
-      rcases cases3 with rfl | rfl | rfl
-      · change some output = some a at eq
-        cases eq
-        let body : Scoped.Local (Fin 3) (Option Bool) Unit 1 :=
-          .branch (.send, 1) (some true) [] (.var 0) .nil
-        exact ⟨Scoped.Term.unfold body, rfl, .inr (implements_unfold (body := body) rfl rfl)⟩
-      · change some input = some a at eq
-        cases eq
-        exact ⟨Scoped.Term.unfold readBody, rfl, .inr (implements_unfold (body := readBody) rfl rfl)⟩
-      · change some (.end : Local 3 Bool Unit) = some a at eq
-        cases eq
-        exact ⟨.end, rfl, .inl rfl⟩
-    · intro q empty
-      exact .ready (empty _) (.cons (.loop empty) (.cons (.loop empty) .nil))
-  · apply ProductiveHead.ready rfl
-    intro r _ ne
-    change r ≠ 1 at ne
-    have two : r = 0 ∨ r = 2 := by omega
-    rcases two with rfl | rfl <;> rfl
+  apply ProductiveHead.loop (running_shape.opens_valid running_valid)
+  apply ProductiveHead.ready rfl
+  intro r _ ne
+  change r ≠ 1 at ne
+  have two : r = 0 ∨ r = 2 := by omega
+  rcases two with rfl | rfl <;> rfl
 
 theorem failed_head : ProductiveHead down failed := by
-  apply ProductiveHead.loop
-  · constructor
-    · intro r live a eq
-      have cases3 : r = 0 ∨ r = 1 ∨ r = 2 := by omega
-      rcases cases3 with rfl | rfl | rfl
-      · cases live
-      · change some input = some a at eq
-        cases eq
-        exact ⟨Scoped.Term.unfold readBody, rfl, .inr (implements_unfold (body := readBody) rfl rfl)⟩
-      · change some (.end : Local 3 Bool Unit) = some a at eq
-        cases eq
-        exact ⟨.end, rfl, .inl rfl⟩
-    · intro q empty
-      exact .detect (.there .here) (empty _ rfl) (.loop empty)
-  · exact .pending (fun _ _ => rfl) rfl
+  have shape : Shape reliable down false failed := running_shape.step crash_global
+  exact .loop (shape.opens_valid (running_valid.step crash_global)) (.pending (fun _ _ => rfl) rfl)
 
 theorem failed_progress {s : S} (ok : Associated down failed s) :
     ∃ e h t, Ordinary e ∧ Reduces reliable down e failed h ∧ Step reliable e s t ∧

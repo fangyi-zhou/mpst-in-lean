@@ -104,20 +104,4 @@ theorem Exact.associated {n : Nat} {Label SortName : Type} [DecidableEq Label] [
   · exact .none
   · exact .some (.base (.inl rfl))
 
-open Scoped.Local in
-theorem implements_unfold {n : Nat} {Label SortName : Type} [DecidableEq Label]
-    {body : Scoped.Local (Fin n) Label SortName 1}
-    (guarded : (Scoped.Term.mu body).guarded) (unique : (Scoped.Term.mu body).distinctLabels) :
-    SyncSubtype (.mu body) (Scoped.Term.unfold body) := by
-  obtain ⟨inv, root, progress⟩ := validated_observations guarded unique
-  have self : SyncSubtype (.mu body) (.mu body) := by
-    apply SyncSub.refl (invariant := inv) _ root
-    intro a valid
-    obtain ⟨_, view, _, next⟩ := progress a valid
-    exact ⟨_, view, next⟩
-  obtain ⟨_, _, left, ⟨_, exposed, shape⟩, heads⟩ := self.heads
-  rw [SyncSubtype, SyncSub.eq_1]
-  cases exposed with
-  | unfold inner => exact ⟨_, _, left, ⟨_, inner, shape⟩, heads⟩
-
 end Mpst.CrashStop.Async.Protocol.Committed

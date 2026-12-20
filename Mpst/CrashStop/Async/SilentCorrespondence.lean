@@ -1,19 +1,12 @@
-import Mpst.CrashStop.Async.CrashForward
+import Mpst.CrashStop.Async.CrashRetention
 import Mpst.CrashStop.Async.CorrespondenceExamples
 
 namespace Mpst.CrashStop.Async.Protocol.Committed.Silent
 
 variable {s t : S} {e : Action 3 Bool Unit} {h : G}
 
-theorem crash_ready : CrashReady reliable up running := by
-  intro r unreliable _ _ _ _
-  have eq : r = 0 := Classical.byContradiction unreliable
-  subst r
-  refine ⟨(failure_iff.mp crash_global).2.2.1, failed,
-    (failure_iff.mp crash_global).2.2.2, ?_⟩
-  intro i _ ne
-  have two : i = 1 ∨ i = 2 := by omega
-  rcases two with rfl | rfl <;> exact Retains.of_eq rfl
+theorem crash_ready : CrashReady reliable up running :=
+  crash_ready_valid running_shape running_valid
 
 theorem refined_crash (ok : Associated up running s) (step : Step reliable (.crash 0) s t) :
     Associated down failed t := by

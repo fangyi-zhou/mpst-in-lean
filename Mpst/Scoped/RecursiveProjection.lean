@@ -207,22 +207,6 @@ theorem projectRecursive_guarded {depth : Nat} {role : Role} {global : G depth} 
     (success : projectRecursive role global = some localType) : localType.guarded :=
   (projectRecursive_success success).2.2
 
-/-- Assemble a two-way input from separately projected continuations. -/
-theorem projectRecursive_input_pair {c : Channel Role} {l k : Label} {args sorts : List SortName}
-    {g h : G 0} {a b : L 0} (ne : l ≠ k)
-    (first : projectRecursive c.receiver g = some a)
-    (second : projectRecursive c.receiver h = some b) :
-    projectRecursive c.receiver (.branch c l args g (.cons k sorts h .nil)) =
-      some (.branch (.receive, c.sender) l args a (.cons k sorts b .nil)) := by
-  obtain ⟨gg, gd⟩ := projectRecursive_valid_input first
-  obtain ⟨hg, hd⟩ := projectRecursive_valid_input second
-  obtain ⟨_, ga, ag⟩ := projectRecursive_success first
-  obtain ⟨_, hb, bg⟩ := projectRecursive_success second
-  unfold Term.guarded at gg hg ag bg
-  simp [projectRecursive, Term.guarded, Term.guardedFrom, Branches.guardedContinuations,
-    Term.distinctLabels, Branches.distinctAlternatives, Branches.labels,
-    gg, gd, hg, hd, ag, bg, projectBody, projectAlternatives, projectChoice, c.distinct.symm, ga, hb, ne]
-
 omit [DecidableEq Role] [DecidableEq SortName] in
 private theorem bindLocal_distinct {d : Nat} {body : L (d+1)} (ok : body.distinctLabels) :
     (bindLocal body).distinctLabels := by

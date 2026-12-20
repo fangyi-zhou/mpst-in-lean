@@ -1,4 +1,4 @@
-import Mpst.CrashStop.Async.Pipeline
+import Mpst.CrashStop.Async.OrdinaryForward
 import Mpst.CrashStop.Async.CommittedExamples
 
 namespace Mpst.CrashStop.Async.Protocol.Committed
@@ -7,99 +7,26 @@ section
 open Pending
 
 theorem buffered_forward : Forward trusted up pong pending := by
-  apply Pipeline.forward
-  apply Pipeline.pending rfl (by intro _ pos; cases pos) rfl
-  intro _ _ _ pos
-  cases pos
-  apply Pipeline.ready
-  intro r _ ne
-  change r ≠ 1 at ne
-  have eq : r = 0 := by omega
-  subst r
-  rfl
+  apply ordinary_forward _ ⟨rfl, by decide⟩ (by intro _ eq; cases eq)
+  simp [pending, second, Shape, MenuShape, PhaseOK, up, Scoped.Branches.labels]
 
 private def outBody : Scoped.Local (Fin 2) (Option Bool) Unit 1 :=
   .branch (.send, 1) (some false) [] (.var 0) .nil
-
-theorem loop_forward : Forward trusted up ping loop := by
-  apply Forward.unfold (by intro _ eq; cases eq)
-  · constructor
-    · intro r _ a eq
-      have cases2 : r = 0 ∨ r = 1 := by omega
-      rcases cases2 with rfl | rfl
-      · change some (.mu outBody : L) = some a at eq
-        cases eq
-        exact ⟨_, rfl, .inr (implements_unfold (body := outBody) rfl rfl)⟩
-      · change some (.mu inputLoopBody : L) = some a at eq
-        cases eq
-        exact ⟨_, rfl, .inr (implements_unfold (body := inputLoopBody) rfl rfl)⟩
-    · intro q empty
-      exact .ready (empty _) (.cons (.loop empty) (.cons (.done empty) .nil))
-  · apply Pipeline.forward
-    apply Pipeline.ready
-    intro r _ ne
-    change r ≠ 1 at ne
-    have eq : r = 0 := by omega
-    subst r
-    rfl
-
-open Scoped.Local in
-private theorem wrap {a b : L} (sub : SyncSubtype a b) :
-    SyncSubtype (input a) (input b) := by
-  rw [SyncSubtype, SyncSub.eq_1]
-  refine ⟨_, _, ⟨_, .branch, rfl⟩, ⟨_, .branch, rfl⟩, .receive ?_⟩
-  intro alt present
-  rcases List.mem_cons.mp present with rfl | later
-  · exact ⟨_, List.mem_cons_self, rfl, rfl, sub⟩
-  · rcases List.mem_cons.mp later with rfl | impossible
-    · refine ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, rfl, rfl, ?_⟩
-      change SyncSubtype (.end : L) .end
-      rw [SyncSubtype, SyncSub.eq_1]
-      exact ⟨_, _, ⟨_, .end, rfl⟩, ⟨_, .end, rfl⟩, .end⟩
-    · cases impossible
 
 /-- Exactly n copies of Ping await delivery, with an open loop at the tail. -/
 def backlog : Nat → G
   | 0 => loop
   | n+1 => .branch (.pending ab 0) (some false) [] (backlog n) (.cons none [] .end .nil)
 
-private def pendingInput : Nat → L
-  | 0 => .mu inputLoopBody
-  | n+1 => input (pendingInput n)
-
-private theorem input_le (n : Nat) :
-    Scoped.Local.SyncSubtype (pendingInput n) (pendingInput (n+1)) := by
-  induction n with
-  | zero => exact implements_unfold (body := inputLoopBody) rfl rfl
-  | succ _ ih => exact wrap ih
-
-private theorem receiver_focus (n : Nat) : focus ab.receiver (backlog n) = some (backlog n) := by
-  induction n with
-  | zero => rfl
-  | succ n ih => simp only [backlog, focus, ↓reduceIte, ih]; rfl
-
-private theorem projected (n : Nat) :
-    ∃ v, view ab.receiver (backlog n) = some v ∧
-      Scoped.Global.projectRecursive ab.receiver v = some (pendingInput n) ∧
-      (pendingInput n).distinctLabels := by
+private theorem backlog_ok (n : Nat) : Shape trusted up false (backlog n) ∧ Valid (backlog n) := by
   induction n with
   | zero =>
-    exact ⟨.mu (.branch ab (some false) [] (.var 0) (.cons none [] .end .nil)), rfl, rfl, rfl⟩
+    refine ⟨?_, rfl, by decide⟩
+    simp [backlog, loop, Shape, MenuShape, PhaseOK, up, Scoped.Branches.labels]
   | succ n ih =>
-    obtain ⟨v, seen, run, valid⟩ := ih
-    refine ⟨.branch ab (some false) [] v (.cons none [] .end .nil), ?_, ?_, ?_⟩
-    · simp only [backlog, view, ab.distinct.symm, ↓reduceIte, seen]; rfl
-    · exact Scoped.Global.projectRecursive_input_pair (c := ab) (by decide) run rfl
-    · change (_ && (pendingInput n).distinctLabels && _) = true
-      rw [valid]
-      rfl
-
-private theorem receiver_result (n : Nat) :
-    Plain ab.receiver (backlog n) ∧ project ab.receiver (backlog n) = some (pendingInput n) := by
-  obtain ⟨v, seen, run, valid⟩ := projected n
-  have eq : visible ab.receiver (backlog n) = some v := by
-    simp [visible, receiver_focus, seen]
-  exact ⟨by simp [Plain, eq, run], by simpa [valid] using plain_eq eq run⟩
+    rw [backlog]
+    exact ⟨⟨⟨rfl, _, rfl, by simp, by simp⟩, by simp, ih.1, by simp [MenuShape, Shape]⟩,
+      valid_branch.mpr ⟨by decide, ih.2, ⟨rfl, rfl⟩⟩⟩
 
 private theorem ping_unique {n : Nat} {h : G}
     (move : Move .selectedOnly trusted up ping (backlog n) h) : h = backlog (n+1) := by
@@ -133,24 +60,10 @@ private theorem ping_unique {n : Nat} {h : G}
         rw [ih act]
         rfl
 
-theorem backlog_forward (n : Nat) : Forward trusted up ping (backlog n) := by
-  induction n with
-  | zero => exact loop_forward
-  | succ n ih =>
-    rw [backlog]
-    apply pending_forward (by intro _ eq; cases eq) (by intro _ pos; cases pos) (receiver_result (n+1)).1
-    · intro _ q move
-      cases move with
-      | action _ _ act =>
-        rw [ping_unique (n := n+1) act]
-        intro a old
-        change project ab.receiver (backlog (n+1)) = some a at old
-        rw [(receiver_result (n+1)).2] at old
-        cases old
-        exact ⟨_, (receiver_result (n+2)).2, .inr (input_le (n+1))⟩
-    · intro _ _ _ _ pos
-      cases pos
-      exact ih
+theorem backlog_forward (n : Nat) : Forward trusted up ping (backlog n) :=
+  ordinary_forward (backlog_ok n).1 (backlog_ok n).2 (by intro _ eq; cases eq)
+
+theorem loop_forward : Forward trusted up ping loop := backlog_forward 0
 
 def initialLoop : Config 2 Bool Unit :=
   ⟨fun r => some (if r = 0 then .mu outBody else .mu inputLoopBody), fun _ => some []⟩
@@ -201,33 +114,34 @@ theorem backlog_drain (n : Nat) {s} (ok : Associated up (backlog n) s) :
   induction n generalizing s with
   | zero => exact ⟨s, .empty, .empty, ok⟩
   | succ n ih =>
-    have success : (project ab.receiver (backlog (n+1))).isSome := by
-      rw [(receiver_result _).2]; rfl
-    rw [backlog] at ok
-    obtain ⟨u, matched⟩ := delivery trusted ok .here
-      (input_of_plain .here (receiver_result (n+1)).1 success)
-    obtain ⟨t, globals, locals, final⟩ := ih matched.residual
+    obtain ⟨shape, valid⟩ := backlog_ok (n+1)
+    rw [backlog] at ok shape valid
+    obtain ⟨_, _, on, pr, below⟩ := ok.implements (r := ab.receiver) rfl
+    obtain ⟨_, inputStep, _⟩ := (candidate_of_project pr).input .here
+    obtain ⟨_, actual, _⟩ := below.input inputStep
+    obtain ⟨_, head, _⟩ := data_queue .here ok.queues
+    have read := Step.recv (R := trusted) (s := s) (c := link) (m := (false, [])) on head actual
+    obtain ⟨h, move, next⟩ := ordinary_forward shape valid (by intro _ eq; cases eq) ok read
+    have same : h = backlog n := by
+      cases move with
+      | action _ _ act =>
+        generalize eq : Action.recv link (false, []) = e at act
+        cases act with
+        | recv pos => cases pos; rfl
+        | detect | crash => cases eq
+        | pending _ bad => cases bad
+        | selected ne => subst e; exact (ne rfl).elim
+    subst h
+    obtain ⟨t, globals, locals, final⟩ := ih next
     rw [List.replicate_succ]
-    exact ⟨t, .cons (middle := (up, backlog n)) ⟨matched.globalStep, rfl⟩ globals,
-      .cons matched.localStep locals, final⟩
+    exact ⟨t, .cons (middle := (up, backlog n)) ⟨move, rfl⟩ globals,
+      .cons read locals, final⟩
 
 end
 
 open Independent in
 theorem independent_forward : Forward reliable f event before := by
-  apply pending_forward (by intro _ eq; cases eq) (by intro _ pos; cases pos) rfl
-  · intro _ q move
-    cases move with
-    | action _ _ act =>
-      rw [unique act]
-      exact .of_eq rfl
-  · intro _ _ _ _ pos
-    cases pos
-    apply Pipeline.forward
-    apply Pipeline.ready
-    intro r _ ne
-    change r ≠ 3 at ne
-    have cases4 : r = 0 ∨ r = 1 ∨ r = 2 := by omega
-    rcases cases4 with rfl | rfl | rfl <;> rfl
+  apply ordinary_forward _ ⟨rfl, by decide⟩ (by intro _ eq; cases eq)
+  simp [before, other, Shape, MenuShape, PhaseOK, reliable, ab, cd, f, Scoped.Branches.labels]
 
 end Mpst.CrashStop.Async.Protocol.Committed
