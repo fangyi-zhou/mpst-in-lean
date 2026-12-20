@@ -687,10 +687,10 @@
 
 474. Prove fair eventual response at each waiting projected input.
 
+475. Prove fair eventual consumption of every queued head.
+
 ## To do
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-475. Prove fair eventual consumption of every queued head.
 
 476. Package safety, deadlock freedom and fair liveness for checked sources and refinements.
