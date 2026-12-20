@@ -711,9 +711,9 @@
 
 488. Formalise inactivity, the seven safety errors and role, connection and reception progress.
 
-## To do
-
 489. Connect bounded reachability to unbounded guarantees under a checked capacity condition.
+
+## To do
 
 490. Implement scoped global projection and recursive local offers for explicit connections.
 
