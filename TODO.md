@@ -637,6 +637,8 @@
 
 451. Prove semantic projection preservation for idle roles across ordinary transitions.
 
+456. Derive finite exposure of an acting endpoint through hidden choices and recursion.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
@@ -646,8 +648,6 @@
 452. Derive endpoint retention for surviving roles under crash removal.
 
 453. Lift ordinary actor simulation to full merge and recursive exposure.
-
-456. Derive finite exposure of an acting endpoint through hidden choices and recursion.
 
 457. Match the acting endpoint against visible send, delivery and detection menus under full merge.
 
