@@ -1,5 +1,5 @@
 import Mpst.CrashStop.Async.ActorMenu
-import Mpst.CrashStop.Async.ActorPending
+import Mpst.CrashStop.Async.QueueContext
 
 namespace Mpst.CrashStop.Async.Protocol.Committed
 
@@ -9,14 +9,6 @@ variable {n : Nat} {Label SortName : Type} {c : Scoped.Channel (Fin n)}
   {l k : Option Label} {args sorts : List SortName} {j : Nat}
   {a b : Local n Label SortName} {R : Fin n → Prop} {f : Failed n} {e : Action n Label SortName}
   {s t : Config n Label SortName}
-
-theorem subject_live (stopped : ∀ i, s.endpoint i = none ↔ f i = true) (step : Step R e s t) :
-    f (subject e) = false := by
-  cases status : f (subject e) with
-  | false => rfl
-  | true =>
-    have off := (stopped _).mpr status
-    cases step <;> simp [subject] at off <;> grind
 
 private theorem match_rest {gs : Menu n Label SortName 0}
     (stopped : ∀ i, s.endpoint i = none ↔ f i = true) (avail : Available s)

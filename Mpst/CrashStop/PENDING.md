@@ -224,13 +224,12 @@ At a ready choice, neither principal has entered a continuation yet.
 queue alignment. `ActorForward.forward` recovers full association when the
 old projections of the other live roles still implement the new ones.
 
-[ReadyForward](Async/ReadyForward.lean) applies the same local step in
-every branch, including recovery. It uses plain projection of the actor
-before the step and checks that the actor's residual branches still merge
-by plain projection. The queue between the two principals stays unchanged.
-[ActorPending](Async/ActorPending.lean) lets this argument descend through
-pending messages without requiring the blocked receiver to have already
-entered a branch. [ReadyExamples](Async/ReadyExamples.lean) proves that
+[MatchContext](Async/MatchContext.lean) matches the same action in every
+branch of an open choice, including recovery. Uniqueness of the acting
+endpoint's continuation gives a common residual for the merge.
+[QueueContext](Async/QueueContext.lean) handles independent actions under
+a pending prefix, including a send that appends to the same FIFO.
+[ReadyExamples](Async/ReadyExamples.lean) proves that
 C can send to D and D can receive while A's choice with B is still open.
 
 ### Failure and finite runs

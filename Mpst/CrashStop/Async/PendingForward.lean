@@ -11,7 +11,7 @@ variable {n : Nat} {Label SortName : Type} {R : Fin n → Prop} {f : Failed n}
 local notation "P" => Scoped.Term.branch (Scoped.Async.Phase.pending c j) l sorts first rest
 local notation "Q" => Scoped.Term.branch (Scoped.Async.Phase.pending c j) l sorts next tail
 
-private theorem untouched (step : Step R e s t) (ordinary : Ordinary e) {r} (ne : subject e ≠ r) :
+theorem untouched_endpoint (step : Step R e s t) (ordinary : Ordinary e) {r} (ne : subject e ≠ r) :
     t.endpoint r = s.endpoint r := by
   cases step with
   | crash => exact (ordinary _ rfl).elim
@@ -112,7 +112,7 @@ theorem pending_forward (ordinary : Ordinary e)
   by_cases same : subject e = c.receiver
   · obtain ⟨rfl, rfl⟩ := matched.localOnly step ordinary same
     exact ⟨_, matched.globalStep, matched.residual⟩
-  have blocked := untouched step ordinary same
+  have blocked := untouched_endpoint step ordinary same
   have avail := step.available ok.available
   have read := matched.localStep
   have before := matched.residual
@@ -128,7 +128,7 @@ theorem pending_forward (ordinary : Ordinary e)
       obtain ⟨_, _, lifted, index⟩ := lift_pending (c := c) pos ordinary same reduction
       refine ⟨_, lifted, reassemble ok index (stable same _ lifted) blocked ?_ avail ?_ after⟩
       · intro i ne
-        exact (untouched last (by intro r eq; cases eq) (Ne.symm ne)).symm
+        exact (untouched_endpoint last (by intro r eq; cases eq) (Ne.symm ne)).symm
       · cases last with | recv _ head _ => exact .data index head after.queues
     | detect _ pos =>
       obtain ⟨v, inner, last⟩ := detection_diamond read step ordinary same
@@ -136,7 +136,7 @@ theorem pending_forward (ordinary : Ordinary e)
       obtain ⟨_, _, lifted, index⟩ := lift_pending (c := c) pos ordinary same reduction
       refine ⟨_, lifted, reassemble ok index (stable same _ lifted) blocked ?_ avail ?_ after⟩
       · intro i ne
-        exact (untouched last (by intro r eq; cases eq) (Ne.symm ne)).symm
+        exact (untouched_endpoint last (by intro r eq; cases eq) (Ne.symm ne)).symm
       · cases last with | detect _ _ empty _ => exact .detect index empty after.queues
 
 end Mpst.CrashStop.Async.Protocol.Committed

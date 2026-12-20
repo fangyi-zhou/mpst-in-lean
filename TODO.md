@@ -665,6 +665,12 @@
 
 466. Document the general correspondence theorem, its assumptions and the remaining safety and liveness questions.
 
+467. Replace the plain-only actor simulation with general correspondence and consolidate queue lemmas.
+
 ## To do
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
+
+468. Simplify recursive backlog and independent-action examples using the general theorem.
+
+469. Share branch-index and size lemmas across the crash-stop proofs.

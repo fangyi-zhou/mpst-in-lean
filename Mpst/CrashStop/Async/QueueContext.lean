@@ -1,11 +1,23 @@
-import Mpst.CrashStop.Async.ReadyForward
+import Mpst.CrashStop.Async.CommittedStep
 
 namespace Mpst.CrashStop.Async.Protocol.Committed
 
-variable {n : Nat} {Label SortName : Type} {R : Fin n → Prop} {f : Failed n}
+variable {n : Nat} {Label SortName : Type} {R : Fin n → Prop}
   {s t : Config n Label SortName} {e : Action n Label SortName}
-  {c : Scoped.Channel (Fin n)} {j : Nat} {l : Option Label} {sorts : List SortName}
-  {g : Runtime n Label SortName 0} {gs : Menu n Label SortName 0}
+  {c : Scoped.Channel (Fin n)}
+
+theorem untouched_queue (step : Step R e s t) (ordinary : Ordinary e)
+    (src : subject e ≠ c.sender) (dst : subject e ≠ c.receiver) :
+    t.queue (channel c) = s.queue (channel c) := by
+  cases step with
+  | crash => exact (ordinary _ rfl).elim
+  | detect => rfl
+  | @send _ d =>
+    have ne : channel c ≠ d := by intro eq; subst d; exact src rfl
+    simp [Config.write, Config.advance, replaceAt, ne]
+  | @recv _ d =>
+    have ne : channel c ≠ d := by intro eq; subst d; exact dst rfl
+    simp [Config.write, Config.advance, replaceAt, ne]
 
 /-- Remove the outstanding FIFO head on both sides of a step. The
     temporary states keep their endpoints, including the blocked one. -/
@@ -63,58 +75,5 @@ theorem under_signal (dead : s.endpoint c.sender = none)
   | @recv _ d =>
     have ne : channel c ≠ d := by intro eq; subst d; exact other rfl
     simp [Config.write, Config.advance, replaceAt, ne]
-
-variable [DecidableEq Label] [DecidableEq SortName]
-
-local notation "P" => Scoped.Term.branch (Scoped.Async.Phase.pending c j) l sorts g gs
-
-/-- Unlike full association, matching the actor alone does not require
-    any projection of the blocked receiver. This rule therefore composes
-    inside the all-branches premise of an enclosing ready choice. -/
-theorem actor_pending (ordinary : Ordinary e) (other : subject e ≠ c.receiver)
-    (marked : Marked f c j (.cons l sorts g gs))
-    (branch : ∀ k args u, Scoped.Async.At k args u j (.cons l sorts g gs) →
-      ActorForward R f e u) :
-    ActorForward R f e P := by
-  intro s t stopped avail aligned actor step
-  have active : f (subject e) = false := by
-    obtain ⟨_, _, live, _⟩ := actor
-    cases status : f (subject e) with
-    | false => rfl
-    | true => rw [(stopped _).mpr status] at live; cases live
-  cases aligned with
-  | detect pos empty tail =>
-    have inner := actor
-    unfold Implements at inner
-    rw [pending_eq other pos] at inner
-    obtain ⟨_, move, queues, next⟩ := branch _ _ _ pos stopped avail tail inner step
-    obtain ⟨_, _, lifted, index⟩ := lift_pending pos ordinary other (.action ordinary active move)
-    have dead := (stopped _).mpr (marked _ pos)
-    cases lifted with
-    | failure => exact (ordinary _ rfl).elim
-    | action _ _ act =>
-      refine ⟨_, act, .detect index ((under_signal dead step ordinary other).trans empty) queues, ?_⟩
-      unfold Implements
-      rw [pending_eq other index]
-      exact next
-  | data pos head tail =>
-    obtain ⟨last, out, inner⟩ := under_head head step ordinary other
-    have available : ∀ rest, Available (s.write (channel c) (some rest)) := by
-      intro rest d
-      by_cases eq : d = channel c
-      · subst d; simp [Config.write, replaceAt, ← avail (channel c), head]
-      · simpa [Config.write, replaceAt, eq] using avail d
-    unfold Implements at actor
-    rw [pending_eq other pos] at actor
-    obtain ⟨_, move, queues, next⟩ := branch _ _ _ pos (s := s.write (channel c) (some _))
-      stopped (available _) tail actor inner
-    obtain ⟨_, _, lifted, index⟩ := lift_pending pos ordinary other (.action ordinary active move)
-    cases lifted with
-    | failure => exact (ordinary _ rfl).elim
-    | action _ _ act =>
-      refine ⟨_, act, .data index out queues, ?_⟩
-      unfold Implements
-      rw [pending_eq other index]
-      exact next
 
 end Mpst.CrashStop.Async.Protocol.Committed

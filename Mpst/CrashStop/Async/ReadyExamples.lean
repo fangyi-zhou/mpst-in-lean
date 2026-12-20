@@ -1,4 +1,4 @@
-import Mpst.CrashStop.Async.ReadyForward
+import Mpst.CrashStop.Async.OrdinaryForward
 import Mpst.CrashStop.Async.Independent
 
 namespace Mpst.CrashStop.Async.Protocol.Committed.ReadyExample
@@ -61,47 +61,13 @@ private theorem choice_unique {g h q : G} {e : Action 4 Bool Unit}
       obtain ⟨rfl, rfl⟩ := both moves
       rfl
 
-private theorem through_choice {g h : G} {e : Action 4 Bool Unit}
-    (ordinary : Ordinary e) (src : subject e ≠ ab.sender) (dst : subject e ≠ ab.receiver)
-    (child : ActorForward reliable f e g)
-    (unique : ∀ {u}, Move .selectedOnly reliable f e g u → u = h)
-    (plain : Plain (subject e) (choice g))
-    (after : Plain (subject e) (choice h) ∧ (project (subject e) (choice h)).isSome)
-    (idle : ∀ r, subject e ≠ r → project r (choice g) = project r (choice h)) :
-    Forward reliable f e (choice g) := by
-  apply ActorForward.forward _ ordinary
-  · intro q move r _ otherRole
-    rw [choice_unique ordinary src unique move]
-    exact Retains.of_eq (idle _ otherRole)
-  · apply actor_ready ordinary src dst plain
-    · intro _ _ _ _ pos
-      cases pos with
-      | here => exact child
-      | there later =>
-        cases later with
-        | here => exact child
-        | there bad => cases bad
-    · intro u us moves
-      have eq := choice_unique ordinary src unique
-        (.action ordinary rfl (.ready src dst moves))
-      rw [eq]
-      exact after
-
 theorem send_forward : Forward reliable f event start := by
-  apply through_choice (h := sent) (by intro _ eq; cases eq) (by decide) (by decide)
-    (actor_send rfl) send_unique rfl ⟨rfl, rfl⟩
-  intro r ne
-  change 2 ≠ r at ne
-  have roles : r = 0 ∨ r = 1 ∨ r = 3 := by omega
-  rcases roles with rfl | rfl | rfl <;> rfl
+  apply ordinary_forward _ ⟨rfl, by decide⟩ (by intro _ eq; cases eq)
+  simp [start, other, Shape, MenuShape, PhaseOK, reliable, ab, cd, f, Scoped.Branches.labels]
 
 theorem read_forward : Forward reliable f read buffered := by
-  apply through_choice (h := .end) (by intro _ eq; cases eq) (by decide) (by decide)
-    (actor_delivery rfl) read_unique rfl ⟨rfl, rfl⟩
-  intro r ne
-  change 3 ≠ r at ne
-  have roles : r = 0 ∨ r = 1 ∨ r = 2 := by omega
-  rcases roles with rfl | rfl | rfl <;> rfl
+  apply ordinary_forward _ ⟨rfl, by decide⟩ (by intro _ eq; cases eq)
+  simp [buffered, sent, Shape, MenuShape, PhaseOK, reliable, ab, cd, f, Scoped.Branches.labels]
 
 def initialState : Config 4 Bool Unit where
   endpoint r := some (if r = 0 then .branch (.send, 1) (some false) [] .end .nil
