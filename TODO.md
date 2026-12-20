@@ -713,9 +713,9 @@
 
 489. Connect bounded reachability to unbounded guarantees under a checked capacity condition.
 
-## To do
-
 490. Implement scoped global projection and recursive local offers for explicit connections.
+
+## To do
 
 491. Check half-close, queued delivery, reconnect, optional participants and invalid disconnects.
 
