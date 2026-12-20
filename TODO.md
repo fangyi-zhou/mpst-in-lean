@@ -671,6 +671,20 @@
 
 469. Share branch-index and size lemmas across the crash-stop proofs.
 
+470. Derive input readiness and data-only outputs for projected roles from queue alignment.
+
 ## To do
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
+
+471. Prove communication safety and data-only outputs throughout associated runs.
+
+472. Prove progress up to exposed termination and empty live queues for stuck associated states.
+
+473. Establish syntactic termination of reachable exact projection endpoints or give a checked obstruction.
+
+474. Prove fair eventual response at each waiting projected input.
+
+475. Prove fair eventual consumption of every queued head.
+
+476. Package safety, deadlock freedom and fair liveness for checked sources and refinements.
