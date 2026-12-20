@@ -685,11 +685,11 @@
 
 479. Show that fairness eventually discharges every bounded obligation.
 
+474. Prove fair eventual response at each waiting projected input.
+
 ## To do
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-474. Prove fair eventual response at each waiting projected input.
 
 475. Prove fair eventual consumption of every queued head.
 
