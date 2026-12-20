@@ -58,3 +58,4 @@ import Mpst.CrashStop.Async.RemovalImage
 import Mpst.CrashStop.Async.CrashRetention
 import Mpst.CrashStop.Async.Correspondence
 import Mpst.CrashStop.Async.HeadSafety
+import Mpst.CrashStop.Async.ProjectionSafety

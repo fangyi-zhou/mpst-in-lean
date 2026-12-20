@@ -673,11 +673,11 @@
 
 470. Derive input readiness and data-only outputs for projected roles from queue alignment.
 
+471. Prove communication safety and data-only outputs throughout associated runs.
+
 ## To do
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-471. Prove communication safety and data-only outputs throughout associated runs.
 
 472. Prove progress up to exposed termination and empty live queues for stuck associated states.
 
