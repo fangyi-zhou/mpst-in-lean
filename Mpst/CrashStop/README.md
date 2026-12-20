@@ -138,8 +138,8 @@ The [checked obstruction](PENDING.md) explains why the general configuration-to-
 direction fails for the printed all-branch context rule. [Selected.lean](Async/Selected.lean) checks a candidate change to both
 the global rule and queue association on that witness. The stream theorems
 above concern their own global semantics. The committed repair has a general correspondence proof.
-Safety, deadlock freedom and fair liveness by multiparty projection and a
-crash-aware Scribble frontend remain open.
+The committed semantics also supports the projection guarantees below.
+The crash-aware Scribble frontend remains open.
 
 ### What subtyping transfers
 
@@ -178,3 +178,29 @@ runs to global runs from checked sources, including recursion and full merge.
 See [the proof and its limits](PENDING.md#correspondence-results-and-limits)
 and the [three-role crash example](../../examples/CrashStop/General.lean).
 The repair remains opt-in.
+
+### Multiparty projection guarantees
+
+[Checked.by_projection](Async/Guarantees.lean) proves communication safety,
+deadlock freedom and fair liveness for the committed initial configuration.
+The source must be guarded, have distinct labels, cover unreliable senders
+with recovery branches and project successfully at every role. The
+[examples](../../examples/CrashStop/General.lean) cover full receive merge
+and a recursive sender that can keep sending before its peer reads.
+
+* [Safety](Async/ProjectionSafety.lean) follows from queue alignment and
+  projection. A waiting receiver accepts the head message. It can detect
+  a failed sender once the queue is empty.
+* [Progress](Async/ProjectionProgress.lean) forces every live endpoint in
+  a stuck configuration to expose termination. [Canonical ends](Async/CanonicalEnds.lean)
+  upgrades this to literal termination for both projectors.
+* After any finite prefix with permitted crashes, consider a fair suffix
+  without further crashes. [Fair progress](Async/FairProgress.lean) bounds
+  the prefixes blocking an event, allowing independent actions to interleave.
+  Every [waiting input](Async/FairResponse.lean) gets a response on its
+  channel and every [FIFO head](Async/FairDrain.lean) is consumed. There
+  is no bound on the number of intervening independent actions.
+
+`Checked.refinement` transfers safety and fair liveness to all refinements.
+Deadlock freedom additionally needs `Always R CanonicalEnds` on the
+implementation because a subtype can introduce `μt.end`.

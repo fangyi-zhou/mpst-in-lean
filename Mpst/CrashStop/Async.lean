@@ -65,3 +65,4 @@ import Mpst.CrashStop.Async.Obligation
 import Mpst.CrashStop.Async.FairProgress
 import Mpst.CrashStop.Async.FairResponse
 import Mpst.CrashStop.Async.FairDrain
+import Mpst.CrashStop.Async.Guarantees

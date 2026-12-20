@@ -51,7 +51,8 @@ projection, merged inputs and typed processes. A [checked counterexample](Mpst/C
 limits the general correspondence claim for the published pending-send rule.
 The [committed repair](Mpst/CrashStop/Async/Correspondence.lean) proves
 same-action forward simulation and a common step whenever the global state
-can reduce.
+can reduce. [Checked projections](Mpst/CrashStop/Async/Guarantees.lean) are
+safe, deadlock-free and live under the stated fairness assumptions.
 See [scope and proof statements](Mpst/CrashStop/README.md).
 
 ## From Scribble to CFSMs

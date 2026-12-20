@@ -254,9 +254,8 @@ for every associated implementation. Only B's detection is possible.
 `stays_associated` proves preservation along every finite local run and
 `trace_iff` proves equality of the finite trace languages in this state.
 
-### What remains open
+### Projection guarantees
 
-The general theorem concerns the committed repair. The counterexample
-to the printed all-branches rule still applies. Correspondence alone does
-not establish multiparty projection safety, deadlock freedom or fair
-liveness. These are tracked in [TODO 410](../../TODO.md#to-do).
+The [safety, deadlock freedom and fair liveness proofs](README.md#multiparty-projection-guarantees)
+use the committed repair. The counterexample to the printed all-branches
+rule still applies.

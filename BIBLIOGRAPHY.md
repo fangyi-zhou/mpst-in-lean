@@ -426,6 +426,8 @@ under [projection and mechanisation](#projection-and-mechanisation).
   and Definition 10, also in the [extended version](https://arxiv.org/abs/2305.06238).
   The [general correspondence proof](Mpst/CrashStop/Async/Correspondence.lean)
   uses the [revised pending rule and association](Mpst/CrashStop/PENDING.md#committed-runtime-semantics).
+  The [multiparty projection guarantees](Mpst/CrashStop/Async/Guarantees.lean)
+  establish safety, deadlock freedom and fair liveness under that repair.
 - Raymond Hu and Nobuko Yoshida.
   [Explicit Connection Actions in Multiparty Session Types](https://www.doc.ic.ac.uk/~rhu/scribble/explicit.html).
   FASE 2017. Dynamic connections and bounded verification.

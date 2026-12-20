@@ -38,6 +38,12 @@ theorem checked_choice : Committed.Checked reliable choice := by
   refine ⟨rfl, by decide, rfl, ?_⟩
   native_decide
 
+example :
+    let R := fun i => reliable i = true
+    let x := Committed.initialConfig reliable choice
+    Safe R x ∧ DeadlockFree R x ∧ Live R x :=
+  checked_choice.by_projection
+
 -- C starts with a full merge. After A crashes, C's endpoint still
 -- implements the selected recovery continuation without changing its menu.
 example :
@@ -65,6 +71,13 @@ example : Move .allBranches (fun r => reliable r) (fun _ => false) (.send (chann
     (Scoped.Async.initial loop)
     (.branch (.pending ab 0) (some true) [] (Scoped.Async.initial loop) (.cons none [] .end .nil)) :=
   .unfold (.send rfl .here)
+
+theorem checked_loop : Committed.Checked reliable loop := by
+  refine ⟨rfl, by decide, rfl, ?_⟩
+  decide
+
+example : Live (fun i => reliable i) (Committed.initialConfig reliable loop) :=
+  checked_loop.by_projection.2.2
 
 abbrev Type2 := Local 2 Bool Unit
 def narrow : Type2 := .branch (.send, 1) (some true) [] .end .nil
