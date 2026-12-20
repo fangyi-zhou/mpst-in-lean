@@ -615,8 +615,12 @@
 
 442. Derive activity of every nonterminal projected endpoint for both plain and full merge.
 
+443. Prove completeness of executable full projection for compatible endpoints of guarded, label-distinct global syntax.
+
 ## To do
 
 409. Prove or refute both global correspondence directions for the revised projection, context and queue rules.
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
+
+444. Relate the plain and full executable projectors to one semantic projection criterion.
