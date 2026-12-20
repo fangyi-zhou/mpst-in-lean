@@ -22,12 +22,6 @@ inductive Exposure (r : Fin n) : Runtime n Label SortName 0 → Prop where
       Exposure r (.branch (.pending c j) l sorts g gs)
   | loop : Exposure r body.unfold → Exposure r (.mu body)
 
-private theorem smaller {g : Runtime n Label SortName 0} {gs : Menu n Label SortName 0}
-    {k args j} (pos : At k args g j gs) : sizeOf g < sizeOf gs := by
-  induction pos with
-  | here => simp; omega
-  | there _ ih => simp; omega
-
 variable [DecidableEq Label]
 
 private def Lifts (R : Fin n → Prop) (f : Failed n) (r : Fin n) (t : Runtime n Label SortName 0) :=
@@ -93,7 +87,7 @@ private theorem lift_view {t : Runtime n Label SortName 0}
 termination_by sizeOf g
 decreasing_by
   subst_vars
-  have lt := smaller pos
+  have lt := branch_lt_menu pos
   simp at lt ⊢
   omega
 

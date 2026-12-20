@@ -9,19 +9,6 @@ variable {n d : Nat} {Label SortName : Type} {i r : Fin n} {c : Scoped.Channel (
   {g h b : Runtime n Label SortName d} {gs hs : Menu n Label SortName d}
   {l k : Option Label} {args sorts : List SortName} {j : Nat}
 
-private theorem at_index (eq : atIndex j hs = some b) : ∃ k args, At k args b j hs := by
-  induction j generalizing hs with
-  | zero =>
-    cases hs with
-    | nil => cases eq
-    | cons => cases eq; exact ⟨_, _, .here⟩
-  | succ j ih =>
-    cases hs with
-    | nil => cases eq
-    | cons _ _ _ rest =>
-      obtain ⟨_, _, pos⟩ := ih (hs := rest) eq
-      exact ⟨_, _, .there pos⟩
-
 private theorem at_recovery {hs : Menu n Label SortName d} {j : Nat}
     (eq : recoveryIndex hs = some j) : ∃ args b, At none args b j hs := by
   cases hs with
@@ -100,7 +87,7 @@ mutual
           obtain ⟨j, found, final⟩ := out
           split at final
           · rename_i failed
-            obtain ⟨_, _, pos⟩ := at_index final
+            obtain ⟨_, _, pos⟩ := at_of_index final
             exact pair.skip other (by intro eq; subst i; rw [live] at failed; contradiction) pos
           · cases final; exact select_recovery pair other found
         · simp [dead] at out
@@ -110,7 +97,7 @@ mutual
         by_cases dead : r = c.receiver
         · subst r
           simp only [↓reduceIte] at out
-          obtain ⟨_, _, pos⟩ := at_index out
+          obtain ⟨_, _, pos⟩ := at_of_index out
           exact pending_drop pair other pos
         · simp [dead] at out
           subst h

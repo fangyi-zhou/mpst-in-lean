@@ -8,13 +8,6 @@ variable {n : Nat} {Label SortName : Type} {R : Fin n → Prop} {f : Failed n}
   {s t x : Config n Label SortName} {e : Action n Label SortName}
   {j : Nat} {l k : Option Label} {args sorts : List SortName}
 
-theorem same_index {gs : Menu n Label SortName 0}
-    (a : Scoped.Async.At l args g j gs) (b : Scoped.Async.At k sorts h j gs) :
-    l = k ∧ args = sorts ∧ g = h := by
-  induction a with
-  | here => cases b; exact ⟨rfl, rfl, rfl⟩
-  | there _ ih => cases b with | there pos => exact ih pos
-
 /-- The selected index fixes both the queue head and the residual queue relation. -/
 theorem data_queue {q : Buffers n Label SortName} {first rest m}
     (selected : Scoped.Async.At (some m) args h j (.cons l sorts first rest))
@@ -22,9 +15,9 @@ theorem data_queue {q : Buffers n Label SortName} {first rest m}
     ∃ tail, q (channel c) = some ((m, args) :: tail) ∧
       SelectedQueues f (replaceAt q (channel c) (some tail)) h := by
   cases aligned with
-  | detect pos => cases (same_index selected pos).1
+  | detect pos => cases (selected.unique pos).1
   | data pos head next =>
-    obtain ⟨eq, rfl, rfl⟩ := same_index selected pos
+    obtain ⟨eq, rfl, rfl⟩ := selected.unique pos
     cases eq
     exact ⟨_, head, next⟩
 
@@ -33,9 +26,9 @@ theorem recovery_queue {q : Buffers n Label SortName} {first rest}
     (aligned : SelectedQueues f q (.branch (.pending c j) l sorts first rest)) :
     q (channel c) = some [] ∧ SelectedQueues f q h := by
   cases aligned with
-  | data pos => cases (same_index selected pos).1
+  | data pos => cases (selected.unique pos).1
   | detect pos empty next =>
-    obtain ⟨_, _, rfl⟩ := same_index selected pos
+    obtain ⟨_, _, rfl⟩ := selected.unique pos
     exact ⟨empty, next⟩
 
 private theorem input_peer {a b u : Local n Label SortName} {dir p r}
@@ -51,7 +44,7 @@ def Receiving (s : Config n Label SortName) (c : Scoped.Channel (Fin n))
     (l : Option Label) (args : List SortName) (u : Local n Label SortName) :=
   ∃ a, s.endpoint c.receiver = some a ∧ Scoped.Local.Step .receive c.sender l args a u
 
-private theorem same_channel {d : Cfsm.Channel n} (src : d.sender = c.sender)
+theorem same_channel {d : Cfsm.Channel n} (src : d.sender = c.sender)
     (dst : d.receiver = c.receiver) : d = channel c := by
   cases d; cases c; simp_all [channel]
 

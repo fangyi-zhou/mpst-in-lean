@@ -17,28 +17,6 @@ mutual
     | _, .cons k sorts a rest => (k = none → sorts = []) ∧ Tagged a ∧ TaggedMenu rest
 end
 
-mutual
-  theorem tagged_initial {d : Nat} {reliable : Fin n → Bool} {a : Global n Label SortName d}
-      (ok : covered reliable a) : Tagged (Scoped.Async.initial a) := by
-    cases a with
-    | «end» | var => trivial
-    | mu body => exact tagged_initial (a := body) ok
-    | branch =>
-      simp only [covered, Bool.and_eq_true, Bool.or_eq_true] at ok
-      refine ⟨?_, tagged_initial ok.1.2, tagged_initial_menu ok.2⟩
-      intro eq
-      simpa [eq] using ok.1.1.2
-  theorem tagged_initial_menu {d : Nat} {reliable : Fin n → Bool} {as' : Choices n Label SortName d}
-      (ok : coveredRest reliable as') : TaggedMenu (Scoped.Async.initialAlternatives as') := by
-    cases as' with
-    | nil => trivial
-    | cons =>
-      simp only [coveredRest, Bool.and_eq_true, Bool.or_eq_true] at ok
-      refine ⟨?_, tagged_initial ok.1.2, tagged_initial_menu ok.2⟩
-      intro eq
-      simpa [eq] using ok.1.1
-end
-
 private theorem removed_index (pos : Scoped.Async.At l args g j gs)
     (ok : TaggedMenu gs) (removed : removeRest f r gs = some hs) :
     Tagged g ∧ ∃ u, remove f r g = some u ∧ Scoped.Async.At l args u j hs ∧ atIndex j hs = some u := by

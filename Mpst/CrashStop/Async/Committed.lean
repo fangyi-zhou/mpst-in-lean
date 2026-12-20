@@ -66,6 +66,40 @@ mutual
       simp [Scoped.Async.initialAlternatives, focusRest, focus_initial r g, focus_initialRest r rest]
 end
 
+open Scoped.Async (At)
+
+theorem at_of_index {hs : Menu n Label SortName d} {j b}
+    (eq : atIndex j hs = some b) : ∃ k args, At k args b j hs := by
+  induction j generalizing hs with
+  | zero =>
+    cases hs with
+    | nil => cases eq
+    | cons => cases eq; exact ⟨_, _, .here⟩
+  | succ j ih =>
+    cases hs with
+    | nil => cases eq
+    | cons _ _ _ rest =>
+      obtain ⟨_, _, pos⟩ := ih (hs := rest) eq
+      exact ⟨_, _, .there pos⟩
+
+theorem branch_lt_menu {g : Runtime n Label SortName d} {gs : Menu n Label SortName d}
+    {k args j} (pos : At k args g j gs) : sizeOf g < sizeOf gs := by
+  induction pos with
+  | here => simp; omega
+  | there _ ih => simp; omega
+
+theorem aligned_at {gs hs : Menu n Label SortName d}
+    {rel : Runtime n Label SortName d → Runtime n Label SortName d → Prop}
+    {k args g j} (ok : Scoped.Async.BranchProjection rel gs hs) (pos : At k args g j gs) :
+    ∃ h, At k args h j hs ∧ rel g h := by
+  induction pos generalizing hs with
+  | here => cases ok with | cons head _ => exact ⟨_, .here, head⟩
+  | there _ ih =>
+    cases ok with
+    | cons _ rest =>
+      obtain ⟨_, p, step⟩ := ih rest
+      exact ⟨_, .there p, step⟩
+
 theorem focusAt_eq {r : Fin n} {m args j} {next : Runtime n Label SortName d} {gs}
     (atPos : Scoped.Async.At m args next j gs) : focusAt r j gs = focus r next := by
   induction atPos with

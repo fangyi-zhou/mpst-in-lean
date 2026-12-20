@@ -128,10 +128,10 @@ theorem delivery (R : Fin n → Prop) {m : Label}
     | action _ _ step =>
       cases step with
       | recv chosen =>
-        obtain ⟨labels, rfl, rfl⟩ := same_index chosen pos
+        obtain ⟨labels, rfl, rfl⟩ := chosen.unique pos
         cases labels
         exact ⟨rfl, rfl⟩
-      | detect chosenDead chosen => cases (same_index chosen pos).1
+      | detect chosenDead chosen => cases (chosen.unique pos).1
       | crash => exact (ordinary _ rfl).elim
       | selected ne | pending ne => exact (ne actor).elim
   · intro d v move ordinary actor
@@ -164,8 +164,8 @@ theorem detection (R : Fin n → Prop)
     | failure => exact (ordinary _ rfl).elim
     | action _ _ step =>
       cases step with
-      | recv chosen => cases (same_index chosen pos).1
-      | detect _ chosen => exact ⟨rfl, (same_index chosen pos).2.2⟩
+      | recv chosen => cases (chosen.unique pos).1
+      | detect _ chosen => exact ⟨rfl, (chosen.unique pos).2.2⟩
       | crash => exact (ordinary _ rfl).elim
       | selected ne | pending ne => exact (ne actor).elim
   · intro d v move ordinary actor

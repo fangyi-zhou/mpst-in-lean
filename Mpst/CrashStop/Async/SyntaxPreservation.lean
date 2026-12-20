@@ -108,12 +108,6 @@ theorem valid_initial {a : Global n Label SortName d} :
   obtain ⟨guarded, distinct⟩ := initial_checks a (fun _ => true)
   simp only [Valid, Term.guarded, guarded, distinct]
 
-theorem ValidMenu.selected {d : Nat} {gs : Menu n Label SortName d} {k args g j}
-    (pos : Scoped.Async.At k args g j gs) (ok : ValidMenu gs) : Valid g := by
-  induction pos with
-  | here => exact (valid_cons.mp ok).1
-  | there _ ih => exact ih (valid_cons.mp ok).2
-
 theorem valid_offer {p l args} {g : Runtime n Label SortName d} {gs} :
     Valid (.branch p l args g gs) ↔
       (Branches.cons l args g gs).labels.Nodup ∧ ValidMenu (.cons l args g gs) := by

@@ -9,30 +9,12 @@ variable {n d : Nat} {Label SortName : Type} {r : Fin n}
   {g h : Runtime n Label SortName 0} {gs hs : Menu n Label SortName 0}
   {a : Local n Label SortName} {k : Option Label} {args : List SortName} {j : Nat}
 
-theorem PruneMenu.next (ok : PruneMenu r gs hs) (pos : At k args g j gs) :
-    ∃ h, At k args h j hs ∧ Prune r g h := by
-  induction pos generalizing hs with
-  | here => cases ok with | cons head _ => exact ⟨_, .here, head⟩
-  | there _ ih =>
-    cases ok with
-    | cons _ rest =>
-      obtain ⟨_, p, step⟩ := ih rest
-      exact ⟨_, .there p, step⟩
-
-theorem PruneMenu.previous (ok : PruneMenu r gs hs) (pos : At k args h j hs) :
-    ∃ g, At k args g j gs ∧ Prune r g h := by
-  induction pos generalizing gs with
-  | here => cases ok with | cons head _ => exact ⟨_, .here, head⟩
-  | there _ ih =>
-    cases ok with
-    | cons _ rest =>
-      obtain ⟨_, p, step⟩ := ih rest
-      exact ⟨_, .there p, step⟩
-
-private theorem smaller (pos : At k args g j gs) : sizeOf g < sizeOf gs := by
-  induction pos with
-  | here => simp; omega
-  | there _ ih => simp; omega
+private theorem PruneMenu.aligned {d : Nat} {gs hs : Menu n Label SortName d} (ok : PruneMenu r gs hs) :
+    Scoped.Async.BranchProjection (Prune r) gs hs := by
+  induction ok using PruneMenu.rec (motive_1 := fun _ _ _ => True) with
+  | nil => exact .nil
+  | cons head _ _ ih => exact .cons head ih
+  | _ => trivial
 
 private theorem pull {g : Runtime n Label SortName 0} (cut : Prune r g h) (active : Participates r h)
     (loop : ∀ {u v : Runtime n Label SortName 1}, h = .mu v → Prune r u v → Participates r (.mu u))
@@ -49,7 +31,7 @@ decreasing_by
   subst_vars
   clear pos
   expose_names
-  have lt := smaller pos
+  have lt := branch_lt_menu pos
   simp at lt ⊢
   omega
 
@@ -64,7 +46,7 @@ theorem Prune.reflect (cut : Prune r g h) (active : Participates r h) : Particip
     apply pull cut (.underReady pos child) (by intros; contradiction)
     intro c l sorts u v us vs eq first rest
     cases eq
-    obtain ⟨_, p, sub⟩ := (PruneMenu.cons first rest).previous pos
+    obtain ⟨_, p, sub⟩ := aligned_at (PruneMenu.cons first rest).aligned.symm pos
     exact .underReady p (ih sub)
   | pending who => exact pull cut (.pending who) (by simp) (by simp)
   | underPending pos child => exact pull cut (.underPending pos child) (by simp) (by simp)
@@ -95,7 +77,7 @@ private theorem include_in {xs} (ok : PruneMenu r gs hs)
     Includes (Related r) hs.alternatives xs := by
   rintro ⟨k, args, u⟩ mem
   obtain ⟨_, pos⟩ := At.exists_of_alternative mem
-  obtain ⟨_, prev, cut⟩ := ok.previous pos
+  obtain ⟨_, prev, cut⟩ := aligned_at ok.aligned.symm pos
   obtain ⟨alt, present, label, payload, child⟩ := all _ prev.alternative_mem
   exact ⟨alt, present, label, payload, _, child, cut⟩
 
@@ -105,7 +87,7 @@ private theorem include_out {xs} (ok : PruneMenu r gs hs)
   intro alt mem
   obtain ⟨⟨_, _, _⟩, present, label, payload, child⟩ := all alt mem
   obtain ⟨_, pos⟩ := At.exists_of_alternative present
-  obtain ⟨_, next, cut⟩ := ok.next pos
+  obtain ⟨_, next, cut⟩ := aligned_at ok.aligned pos
   exact ⟨_, next.alternative_mem, label, payload, _, child, cut⟩
 
 private theorem prune_head {head}
@@ -140,7 +122,7 @@ private theorem prune_head {head}
     | keep first rest =>
       refine .readyHidden src dst ?_
       intro k args u i pos
-      obtain ⟨_, p, sub⟩ := (PruneMenu.cons first rest).previous pos
+      obtain ⟨_, p, sub⟩ := aligned_at (PruneMenu.cons first rest).aligned.symm pos
       exact ih p sub
   | pendingHidden => cases cut
 

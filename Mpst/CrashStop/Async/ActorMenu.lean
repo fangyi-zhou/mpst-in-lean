@@ -40,10 +40,6 @@ def Matches (R : Fin n → Prop) (f : Failed n) (e : Action n Label SortName)
     ∃ h b, Move .selectedOnly R f e g h ∧ SelectedQueues f t.queue h ∧
       Residual e a b ∧ Candidate (subject e) h b
 
-private theorem channel_eq {d : Cfsm.Channel n}
-    (src : d.sender = c.sender) (dst : d.receiver = c.receiver) : d = channel c := by
-  cases c; cases d; simp_all [channel]
-
 private theorem attempt_peer {dir peer x xs}
     (view : observes a (.choice dir peer x xs)) (act : Attempt e a) :
     match e with
@@ -127,8 +123,8 @@ private theorem input_action (actor : subject e = c.receiver)
     cases e with
     | crash => cases act
     | send => cases peer.1
-    | recv => cases channel_eq peer.2 actor; exact .inl ⟨_, rfl⟩
-    | detect => cases channel_eq peer.2 actor; exact .inr rfl
+    | recv => cases same_channel peer.2 actor; exact .inl ⟨_, rfl⟩
+    | detect => cases same_channel peer.2 actor; exact .inr rfl
 
 theorem match_receiver (actor : subject e = c.receiver) : Matches R f e P := by
   intro s t a stopped _ aligned candidate _ act step
@@ -164,7 +160,7 @@ theorem match_principal (actor : subject e = c.sender ∨ subject e = c.receiver
       | crash => cases act
       | recv | detect => cases peer.1
       | send =>
-        cases channel_eq src peer.2
+        cases same_channel src peer.2
         exact match_send stopped avail aligned candidate unique act step
   · rcases input_action dst candidate act with ⟨m, rfl⟩ | rfl
     · cases step with

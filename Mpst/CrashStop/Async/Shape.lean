@@ -159,6 +159,10 @@ mutual
     | cons => exact ⟨ok.1, Shape.relax ok.2.1, MenuShape.relax ok.2.2⟩
 end
 
+theorem tagged_initial {a : Global n Label SortName d} (ok : covered reliable a) :
+    Tagged (Scoped.Async.initial a) :=
+  (initial_shape (quiet := false) ok).tagged
+
 theorem at_label {gs : Menu n Label SortName d} {k args g j}
     (pos : Scoped.Async.At k args g j gs) : gs.labels[j]? = some k := by
   induction pos with

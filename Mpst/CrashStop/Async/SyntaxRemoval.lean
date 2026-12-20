@@ -83,17 +83,11 @@ theorem valid_cons {l args} {g : Runtime n Label SortName d} {gs} :
   simp only [ValidMenu, Valid, Branches.guarded_cons, Branches.distinctAlternatives, Bool.and_eq_true]
   grind
 
-theorem ValidMenu.atIndex {gs : Menu n Label SortName d} {h j}
-    (ok : ValidMenu gs) (eq : atIndex j gs = some h) : Valid h := by
-  induction j generalizing gs with
-  | zero =>
-    cases gs with
-    | nil => cases eq
-    | cons => cases eq; exact (valid_cons.mp ok).1
-  | succ i ih =>
-    cases gs with
-    | nil => cases eq
-    | cons => exact ih (valid_cons.mp ok).2 eq
+theorem ValidMenu.selected {d : Nat} {gs : Menu n Label SortName d} {k args g j}
+    (pos : Scoped.Async.At k args g j gs) (ok : ValidMenu gs) : Valid g := by
+  induction pos with
+  | here => exact (valid_cons.mp ok).1
+  | there _ ih => exact ih (valid_cons.mp ok).2
 
 theorem valid_mu {body : Runtime n Label SortName (d+1)} :
     Valid (.mu body) ↔ Valid body ∧ returnsTo 0 body = false := by
@@ -135,13 +129,15 @@ mutual
         · simp only [dead, ↓reduceIte, Option.bind_eq_some_iff] at out
           obtain ⟨j, _, final⟩ := out
           split at final
-          · exact menu.atIndex final
+          · obtain ⟨_, _, pos⟩ := at_of_index final
+            exact menu.selected pos
           · cases final; exact keep _
         · simp [dead] at out; subst h; exact keep _
       | pending c j =>
         simp only at out
         split at out
-        · exact menu.atIndex out
+        · obtain ⟨_, _, pos⟩ := at_of_index out
+          exact menu.selected pos
         · cases out; exact keep _
   theorem ValidMenu.remove_role {d : Nat} {gs hs : Menu n Label SortName d}
       (ok : ValidMenu gs) (cut : removeRest f r gs = some hs) :

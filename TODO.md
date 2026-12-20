@@ -669,8 +669,8 @@
 
 468. Simplify recursive backlog and independent-action examples using the general theorem.
 
+469. Share branch-index and size lemmas across the crash-stop proofs.
+
 ## To do
 
 410. Establish exact multiparty projection safety, deadlock freedom and fair liveness before applying the refinement transfer.
-
-469. Share branch-index and size lemmas across the crash-stop proofs.

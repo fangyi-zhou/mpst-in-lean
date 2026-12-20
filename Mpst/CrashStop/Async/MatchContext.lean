@@ -71,7 +71,7 @@ private theorem match_selected (ordinary : Ordinary e) (other : subject e ≠ c.
   have child := (candidate_pending other pos).mp actor
   cases aligned with
   | detect pick empty tail =>
-    obtain ⟨_, _, eq⟩ := same_index pos pick
+    obtain ⟨_, _, eq⟩ := pos.unique pick
     subst h
     obtain ⟨_, _, move, queues, res, after⟩ := branch stopped avail tail child unique act step
     obtain ⟨_, _, lifted, index⟩ := lift_pending pick ordinary other (.action ordinary active move)
@@ -82,7 +82,7 @@ private theorem match_selected (ordinary : Ordinary e) (other : subject e ≠ c.
       exact ⟨_, _, moved, .detect index ((under_signal dead step ordinary other).trans empty) queues,
         res, (candidate_pending other index).mpr after⟩
   | data pick head tail =>
-    obtain ⟨_, _, eq⟩ := same_index pos pick
+    obtain ⟨_, _, eq⟩ := pos.unique pick
     subst h
     obtain ⟨last, out, inner⟩ := under_head head step ordinary other
     have available : ∀ rest, Available (s.write (channel c) (some rest)) := by

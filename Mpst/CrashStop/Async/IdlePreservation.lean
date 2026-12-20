@@ -11,40 +11,18 @@ variable {n : Nat} {Label SortName : Type} {r : Fin n} {c : Scoped.Channel (Fin 
 def Preserves (r : Fin n) (g h : Runtime n Label SortName 0) :=
   ∀ ⦃a⦄, Candidate r g a → Candidate r h a
 
-inductive Across (r : Fin n) : Menu n Label SortName 0 → Menu n Label SortName 0 → Prop where
-  | nil : Across r .nil .nil
-  | cons {u v us vs m payload} : Preserves r u v → Across r us vs →
-      Across r (.cons m payload u us) (.cons m payload v vs)
+abbrev Across (r : Fin n) (gs hs : Menu n Label SortName 0) :=
+  Scoped.Async.BranchProjection (Preserves r) gs hs
 
 theorem Across.refl (gs : Menu n Label SortName 0) : Across r gs gs := by
   cases gs with
   | nil => exact .nil
-  | cons _ _ _ rest => exact .cons (fun _ ok => ok) (.refl rest)
-
-theorem Across.next (ok : Across r gs hs) (pos : At k args g j gs) :
-    ∃ h, At k args h j hs ∧ Preserves r g h := by
-  induction pos generalizing hs with
-  | here => cases ok with | cons head _ => exact ⟨_, .here, head⟩
-  | there _ ih =>
-    cases ok with
-    | cons _ rest =>
-      obtain ⟨_, p, step⟩ := ih rest
-      exact ⟨_, .there p, step⟩
-
-theorem Across.previous (ok : Across r gs hs) (pos : At k args h j hs) :
-    ∃ g, At k args g j gs ∧ Preserves r g h := by
-  induction pos generalizing gs with
-  | here => cases ok with | cons head _ => exact ⟨_, .here, head⟩
-  | there _ ih =>
-    cases ok with
-    | cons _ rest =>
-      obtain ⟨_, p, step⟩ := ih rest
-      exact ⟨_, .there p, step⟩
+  | cons _ _ _ rest => exact .cons (fun _ ok => ok) (Across.refl rest)
 
 theorem Accepts.across {xs} (accepts : Accepts r c gs xs) (ok : Across r gs hs) :
     Accepts r c hs xs := by
   intro k args u i pos kept
-  obtain ⟨_, p, retain⟩ := ok.previous pos
+  obtain ⟨_, p, retain⟩ := aligned_at ok.symm pos
   obtain ⟨b, mem, child⟩ := accepts p kept
   exact ⟨b, mem, retain child⟩
 
@@ -54,13 +32,13 @@ theorem Front.across (front : Front r c gs a) (ok : Across r gs hs) : Front r c 
     refine .send src obs unique (accepts.across ok) ?_
     intro alt mem
     obtain ⟨keep, _, _, p, child⟩ := supported alt mem
-    obtain ⟨_, pos, retain⟩ := ok.next p
+    obtain ⟨_, pos, retain⟩ := aligned_at ok p
     exact ⟨keep, _, _, pos, retain child⟩
   | receive dst obs unique accepts => exact .receive dst obs unique (accepts.across ok)
   | hidden src dst all =>
     refine .hidden src dst ?_
     intro k args u i pos
-    obtain ⟨_, p, retain⟩ := ok.previous pos
+    obtain ⟨_, p, retain⟩ := aligned_at ok.symm pos
     exact retain (all p)
 
 theorem Candidate.hidden (ok : Candidate r (.branch (.ready c) l sorts g gs) a)
@@ -124,7 +102,7 @@ theorem idle_move (move : Move .selectedOnly R f e g h) (shape : Shape R f false
       exact candidate_receiver.mpr (((candidate_receiver.mp ok).front.across transport).candidate seen)
     · obtain ⟨_, idx, _⟩ := shape.1.2
       obtain ⟨_, _, pos⟩ := label_at (gs := .cons l sorts g gs) idx
-      obtain ⟨_, pos', keep⟩ := transport.next pos
+      obtain ⟨_, pos', keep⟩ := aligned_at transport pos
       exact (candidate_pending dst pos').mpr (keep ((candidate_pending dst pos).mp ok))
   | nil => intros; exact .nil
   | cons _ _ first rest =>
@@ -133,7 +111,7 @@ theorem idle_move (move : Move .selectedOnly R f e g h) (shape : Shape R f false
     exact .cons (first s.2.1 head ord alive idle) (rest s.2.2 tail ord alive idle)
   | here _ ih =>
     rename_i s v ord alive idle
-    exact .cons (ih s.2.1 (valid_cons.mp v).1 ord alive idle) (.refl _)
+    exact .cons (ih s.2.1 (valid_cons.mp v).1 ord alive idle) (Across.refl _)
   | there _ ih =>
     rename_i s v ord alive idle
     exact .cons (fun _ ok => ok) (ih s.2.2 (valid_cons.mp v).2 ord alive idle)
