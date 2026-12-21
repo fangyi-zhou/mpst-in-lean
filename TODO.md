@@ -731,6 +731,8 @@
 
 503. Check absence of all six local faults by inspecting endpoint offers and queues.
 
+504. Verify reachability certificates for role actions, connection partners and FIFO drainage.
+
 ## To do
 
 497. Verify bounded session exploration, including safety and all three progress clauses.
@@ -742,5 +744,3 @@
 500. Establish both directions of correspondence or isolate their exact obstructions with checked witnesses.
 
 501. Document the proof scope and distinguish the paper’s hypotheses from any repairs.
-
-504. Verify reachability certificates for role actions, connection partners and FIFO drainage.
