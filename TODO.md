@@ -797,8 +797,8 @@
 
 532. Lift safety and all progress clauses by consuming excess queue entries and retaining the final message.
 
+533. Exhibit a compiled protocol outside NoOverflow where the new bounded certificate applies.
+
 ## To do
 
 529. Update the connection guide, example index and bibliography with the repairs and proven limits.
-
-533. Exhibit a compiled protocol outside NoOverflow where the new bounded certificate applies.
