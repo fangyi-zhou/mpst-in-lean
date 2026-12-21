@@ -793,9 +793,9 @@
 
 531. Prove that forced receives commute with arbitrary competing session steps.
 
-## To do
+528. Cover all unbounded runs by capacity-one states and forced receives, allowing overflowing queues.
 
-528. Revisit one-bounded validation independently of the binder fix and verify a lifting rule that permits overflowing queues.
+## To do
 
 529. Update the connection guide, example index and bibliography with the repairs and proven limits.
 
