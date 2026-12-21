@@ -741,6 +741,8 @@
 
 499. Define global executions with a shared interaction path, FIFO effects and partially executed prefixes.
 
+507. Certify positive and negative shared-path searches, treating exhausted fuel as inconclusive.
+
 ## To do
 
 500. Establish both directions of correspondence or isolate their exact obstructions with checked witnesses.
@@ -748,3 +750,5 @@
 501. Document the proof scope and distinguish the paper’s hypotheses from any repairs.
 
 506. Prove an exact correspondence criterion and positive instances without weakening either direction.
+
+508. Relate same-event bisimulation to the two path inclusions for compiled endpoints.

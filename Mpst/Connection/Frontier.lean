@@ -1,3 +1,4 @@
+import Mpst.Connection.Choices
 import Mpst.Connection.Projection
 
 namespace Mpst.Connection.Check
@@ -5,11 +6,9 @@ namespace Mpst.Connection.Check
 variable {n : Nat} {L : Type}
 
 abbrev Ty (n : Nat) (L : Type) := Local n L 0
-abbrev Edge (n : Nat) (L : Type) := Port n L × Ty n L
+abbrev Edge (n : Nat) (L : Type) := Choices.Edge (Port n L)
 
-def edges : Scoped.Branches Unit (Port n L) Empty 0 → List (Edge n L)
-  | .nil => []
-  | .cons p _ u us => (p,u) :: edges us
+open Choices
 
 def front : Nat → Ty n L → Option (List (Edge n L))
   | _, .end => some []
@@ -17,23 +16,6 @@ def front : Nat → Ty n L → Option (List (Edge n L))
   | _, .var i => Fin.elim0 i
   | 0, .mu _ => none
   | k+1, .mu b => front k b.unfold
-
-theorem mem_edges {us : Scoped.Branches Unit (Port n L) Empty 0} {p u} :
-    (p,u) ∈ edges us ↔ Scoped.Branches.Selects p [] u us := by
-  induction us using edges.induct with
-  | case1 => simp [edges]; intro h; cases h
-  | case2 a args v vs ih =>
-    have empty : args = [] := by cases args with | nil => rfl | cons e => exact nomatch e
-    subst args
-    simp only [edges, List.mem_cons, Prod.mk.injEq, ih]
-    constructor
-    · rintro (⟨rfl, rfl⟩ | pos)
-      · exact .here
-      · exact .there pos
-    · intro sel
-      cases sel with
-      | here => exact .inl ⟨rfl, rfl⟩
-      | there h => exact .inr h
 
 theorem front_iff {t : Ty n L} {k xs} (ok : front k t = some xs) {p u} :
     (p,u) ∈ xs ↔ LocalStep p t u := by
