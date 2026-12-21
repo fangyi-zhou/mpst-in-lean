@@ -6,3 +6,4 @@ import Mpst.Connection.Capacity
 import Mpst.Connection.Projection
 import Mpst.Connection.Splice
 import Mpst.Connection.Frontier
+import Mpst.Connection.Explore

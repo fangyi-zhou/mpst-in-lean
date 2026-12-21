@@ -727,6 +727,8 @@
 
 496. Check finite local transition tables against recursive projected types.
 
+502. Prove that the executable event enumerator covers exactly the legal session steps.
+
 ## To do
 
 497. Verify bounded session exploration, including safety and all three progress clauses.
@@ -738,8 +740,6 @@
 500. Establish both directions of correspondence or isolate their exact obstructions with checked witnesses.
 
 501. Document the proof scope and distinguish the paper’s hypotheses from any repairs.
-
-502. Prove that the executable event enumerator covers exactly the legal session steps.
 
 503. Check absence of all six local faults by inspecting endpoint offers and queues.
 
