@@ -37,7 +37,7 @@ def Port.inputPeer : Port n Label → Option (Fin n)
 
 variable {d : Nat}
 
-private def collect (delta : Fin d → Bool) :
+def collect (delta : Fin d → Bool) :
     List (Local n Label d) → Option (List (Port n Label × Local n Label d))
   | [] => some []
   | .end :: xs => collect delta xs
@@ -47,7 +47,7 @@ private def collect (delta : Fin d → Bool) :
 
 /-- Only unguarded jumps and termination may disappear alongside an
     observable alternative. Equal jumps survive a silent choice. -/
-private def merge (delta : Fin d → Bool) (first : Local n Label d)
+def merge (delta : Fin d → Bool) (first : Local n Label d)
     (rest : List (Local n Label d)) : Option (Local n Label d) := do
   if rest.isEmpty then return first
   match first with
@@ -94,7 +94,7 @@ theorem merge_silent {delta : Fin d → Bool} {t u : Local n Label d} {ts}
       rw [empty xs got] at eq
       contradiction
 
-private def prefixAt (r : Fin n) (delta : Fin d → Bool) (a : Interaction n Label)
+def prefixAt (r : Fin n) (delta : Fin d → Bool) (a : Interaction n Label)
     (next : (Fin d → Bool) → Option (Local n Label d)) : Option (Local n Label d) :=
   match a.port r with
   | none => next delta
@@ -148,11 +148,11 @@ abbrev projectRest := @BinderPolicy.projectRest n Label .preserve
 
 /-- A choice resets the set of enabled roles to the choosing sender
     and its branch-specific peer. Ordinary prefixes extend that set. -/
-private def selectable (r : Fin n) : Interaction n Label → Bool
+def selectable (r : Fin n) : Interaction n Label → Bool
   | .disconnect _ => false
   | a => a.link.sender == r
 
-private def pair (a : Interaction n Label) (r : Fin n) :=
+def pair (a : Interaction n Label) (r : Fin n) :=
   r == a.link.sender || r == a.link.receiver
 
 mutual

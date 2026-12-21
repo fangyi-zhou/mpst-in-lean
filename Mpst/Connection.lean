@@ -9,3 +9,4 @@ import Mpst.Connection.Infer
 import Mpst.Connection.Eager
 import Mpst.Connection.Cover
 import Mpst.Connection.PromptCheck
+import Mpst.Connection.Menu

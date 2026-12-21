@@ -807,6 +807,16 @@
 
 536. Certify an optional participant skipped on arbitrarily many iterations and document the revised rule.
 
+537. Characterise every projected alternative and expose its retained local actions for arbitrary menu sizes.
+
 ## To do
 
-None.
+538. Prove global-to-local simulation for every successful projection using open recursion environments.
+
+539. Derive output availability and input-peer constraints from role enabling at reachable global prefixes.
+
+540. Track FIFO action kinds and the causal order of pending local observations.
+
+541. Prove the reverse simulation and state correspondence with compilation as the sole premise.
+
+542. Exercise the unrestricted theorem on protocols outside the old checker and update the guide.
