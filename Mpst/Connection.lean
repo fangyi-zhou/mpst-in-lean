@@ -14,3 +14,4 @@ import Mpst.Connection.Obstruction
 import Mpst.Connection.Stable
 import Mpst.Connection.Global
 import Mpst.Connection.Search
+import Mpst.Connection.Correspondence
