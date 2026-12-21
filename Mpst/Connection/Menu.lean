@@ -80,7 +80,7 @@ theorem in_pack {xs : List (Port n L × Local n L d)} {p v} :
 
 def Shape (δ : Fin d → Bool) (ts : List (Local n L d)) (u : Local n L d) :=
   (∀ t ∈ ts, t = u) ∨
-    ((∀ t ∈ ts, Retained δ t u) ∧ Homogeneous u ∧
+    ((∀ t ∈ ts, Retained δ t u) ∧ Homogeneous u ∧ (∃ p v, Head u p v) ∧
       ∀ ⦃p v⦄, Head u p v → Scoped.Term.branch () p [] v .nil ∈ ts)
 
 private theorem assembled {δ : Fin d → Bool} {ts : List (Local n L d)} {p u xs}
@@ -96,7 +96,7 @@ private theorem assembled {δ : Fin d → Bool} {ts : List (Local n L d)} {p u x
     · exact eq_of_beq (List.all_eq_true.mp same _ mem)
   right
   refine ⟨?_, fun _ _ _ _ a b => (peer a).trans (peer b).symm,
-    fun q v h => back q v (head.mp h)⟩
+    ⟨p,u,head.mpr (.head _)⟩, fun q v h => back q v (head.mp h)⟩
   intro t mem
   rcases forward t mem with drop | ⟨q,v,eq,pos⟩
   · exact .inl drop

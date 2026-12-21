@@ -809,6 +809,8 @@
 
 537. Characterise every projected alternative and expose its retained local actions for arbitrary menu sizes.
 
+543. Prove that skipped roles may retain extra inputs only, using the role-enabling rules.
+
 ## To do
 
 538. Prove global-to-local simulation for every successful projection using open recursion environments.
