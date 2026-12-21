@@ -733,9 +733,9 @@
 
 504. Verify reachability certificates for role actions, connection partners and FIFO drainage.
 
-## To do
-
 497. Verify bounded session exploration, including safety and all three progress clauses.
+
+## To do
 
 498. Establish the one-bounded implication or give a certified refutation at a compiled global type.
 
