@@ -739,9 +739,9 @@
 
 505. Verify stable-state reachability separately and audit the counterexample’s projection assumptions.
 
-## To do
-
 499. Define global executions with a shared interaction path, FIFO effects and partially executed prefixes.
+
+## To do
 
 500. Establish both directions of correspondence or isolate their exact obstructions with checked witnesses.
 
