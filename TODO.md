@@ -767,8 +767,8 @@
 
 517. Prove a cyclic correspondence rule for informed choices with every role covered before a back edge.
 
+518. Check a recursive three-party data choice with both repeat and exit branches.
+
 ## To do
 
 513. Document the sufficient fragment, its assumptions and the remaining boundary.
-
-518. Check a recursive three-party data choice with both repeat and exit branches.
