@@ -239,7 +239,9 @@ endpoints? The second direction needs a separate construction and proof.
    and [multiparty projection guarantees](Mpst/CrashStop/Async/Guarantees.lean).
 4. [Explicit connections](Mpst/Connection/README.md) have scoped projection,
    bounded and unbounded reduction, and a [classical CFSM comparison](Mpst/Comparison/Connection.lean).
-   Both step correspondences hold for finite sequences. A recursive
+   Both step correspondences hold for finite sequences, periodic loops and
+   [certified informed choices](Mpst/Connection/README.md#a-sufficient-fragment-for-both-directions).
+   A recursive
    [counterexample](Mpst/Connection/README.md#why-the-capacity-matters) refutes
    unrestricted lifting in this model. The capacity certificate still suffices.
    Develop refinements independently.

@@ -771,6 +771,8 @@
 
 519. Propagate branch labels through informed peers and verify an indirect recurring choice.
 
+513. Document the sufficient fragment, its assumptions and the remaining boundary.
+
 ## To do
 
-513. Document the sufficient fragment, its assumptions and the remaining boundary.
+None.

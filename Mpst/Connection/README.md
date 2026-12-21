@@ -138,6 +138,84 @@ messages and disconnects at any capacity, including unbounded queues.
 This result allows concurrent schedules. It makes no safety assumption and
 does not guarantee that a sequence can finish.
 
+## A sufficient fragment for both directions
+
+The following rules give **same-event step correspondence at every capacity**,
+including unbounded queues. They concern the shared-path semantics above.
+They do not imply safety, progress or a capacity bound. The rules are
+sufficient. No maximality result is claimed.
+
+### Finite prefixes and periodic behaviour
+
+[Lasso.lean](Lasso.lean) proves successful compilation and both directions
+for every protocol of the form `P · μX. W · X`, where P and W are finite
+interaction sequences and W is nonempty. Both may contain connections,
+messages and disconnects. A participant absent from W ends after its view of P.
+
+[Periodic.lean](Periodic.lean) explains why disjoint groups can run ahead.
+For example, after connection setup, take W to be A→B followed by C→D.
+One pair may execute many rounds while the other is idle. Each finite local
+history fits into some number of copies of its own view of W. The maximum
+over roles gives one common global path. No barrier is inserted.
+
+### Informed choices
+
+[Fragment.correspondence](Fork.lean) closes finite and periodic behaviours
+under ordinary prefixes and binary choices, including nested choices. Supply
+a derivation for the source and endpoint family and prove that `compile`
+returns exactly that family. The derivation uses these checks.
+
+1. Split the global choice into two single alternatives. Derive each arm
+   separately. At each role, `join?` drops termination alongside another
+   control or combines two singleton menus, retaining their continuations.
+2. Pick a deciding role. For each possible arm, check every other role
+   against the opposite arm. Equal controls and an opposite arm that ends
+   are immediate. Otherwise the opposite arm must start with an input.
+3. [The label check](Tags.lean) follows that input back to its peer. The
+   peer's control in the selected arm must exclude the opposite label as
+   its first output to this role. The peer must itself be informed. A chain
+   can reach the deciding role through intermediaries. A circular dependency
+   alone cannot pass. The search inspects unary prefixes and follows at most
+   as many links as there are roles.
+
+The proof uses [FIFO consistency](History.lean). On each directed link the
+input labels form a prefix of the output labels. Handshakes count on both
+sides, and the unmatched suffix is the current FIFO. Closing an empty
+direction and reconnecting preserve this equation. Consuming a global
+prefix preserves the prefix property even when one endpoint has yet to
+act. So a role cannot take the other arm's distinguishing input once its
+peer follows the selected arm.
+
+### Choices inside recursion
+
+[Closed.correspondence](Cyclic.lean) accepts a relation of global terms
+and local families at recursion points. For each related pair give a finite
+`Layer` derivation. It can unfold heads, consume prefixes, split choices, or
+finish with a `Fragment` proof. To return to the relation, **every role
+must have occurred since the last cut on that branch**. This condition is
+specific to the cyclic rule. A periodic leaf may omit roles.
+
+The proof inducts on a uniform bound on the lengths of the outstanding
+local histories. Consuming a prefix removes one port from each participating
+nonempty history. Every history is therefore shorter or already empty when
+the proof returns to a cut. This is a measure on finite observations, not
+a restriction on the number of iterations or the queue capacity.
+
+The conditions are checked on the syntax and its actual projections. In
+particular a recursive call must return to a certified pair of controls.
+Merely banning jumps to an outer binder has not been shown sufficient.
+The certificates are supplied in Lean. There is no automatic completeness
+test for arbitrary sources.
+
+| Checked example | What it exercises |
+| --- | --- |
+| [Relay](../../examples/Connection/Relay.lean) | Handshake choice between a periodic relay and a finite notification |
+| [DataChoice](../../examples/Connection/DataChoice.lean) | Buffered choice after setup, with B choosing the reply inside A's branch |
+| [Repeat](../../examples/Connection/Repeat.lean) | A chooses repeat or exit on each iteration, B forwards the decision to C |
+
+All three examples prove compilation and both step directions using only
+standard Lean axioms. Run them with `lake env lean` after `lake build`.
+
 ## A hidden jump breaks both directions
 
 [Splice.lean](Splice.lean) gives a five-role protocol. After nine handshakes,
@@ -206,6 +284,9 @@ import Mpst.Connection
 open Mpst.Connection
 #print axioms Choreography.correspondence_iff
 #print axioms Choreography.linear_correspondence
+#print axioms Choreography.periodic_correspondence
+#print axioms Choreography.Fragment.correspondence
+#print axioms Choreography.Closed.correspondence
 #print axioms Splice.separation
 #print axioms Splice.unbounded_separation
 #print axioms Splice.counterexample

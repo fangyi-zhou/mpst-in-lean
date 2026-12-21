@@ -47,7 +47,9 @@ protocol and proves safety and progress with unbounded queues. The
 [travel example](examples/Connection/Travel.lean) has an optional supplier
 that stays inactive until a matching handshake. Both directions of
 [operational correspondence](Mpst/Connection/README.md#global-and-endpoint-correspondence)
-hold for finite interaction sequences. A [recursive counterexample](Mpst/Connection/README.md#a-hidden-jump-breaks-both-directions)
+hold for finite sequences, periodic loops and a [fragment with informed
+recursive choices](Mpst/Connection/README.md#a-sufficient-fragment-for-both-directions).
+A [recursive counterexample](Mpst/Connection/README.md#a-hidden-jump-breaks-both-directions)
 breaks both directions and the general lifting of one-bounded validation.
 
 For synchronous crash-stop sessions, import `Mpst.CrashStop.Sync` directly
