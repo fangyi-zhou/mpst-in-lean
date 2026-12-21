@@ -753,6 +753,12 @@
 
 501. Document the proof scope and distinguish the paper’s hypotheses from any repairs.
 
+510. Prove global and local path characterisations for arbitrary repeated interaction sequences.
+
 ## To do
 
-None.
+511. Prove projection and correspondence for finite prefixes followed by arbitrary loops, including silent roles.
+
+512. Establish a compositional rule for labelled handshake branches and check concrete projected instances.
+
+513. Document the sufficient fragment, its assumptions and the remaining boundary.
