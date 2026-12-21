@@ -13,3 +13,4 @@ import Mpst.Connection.Menu
 import Mpst.Connection.Role
 import Mpst.Connection.Residual
 import Mpst.Connection.Output
+import Mpst.Connection.Causal

@@ -7,12 +7,16 @@ variable {n : Nat} {L : Type} {g : Global n L 0} {k : Capacity}
 
 open Cfsm (Channel)
 
-def outputs (r : Fin n) : Port n L → Option L
-  | .request peer l | .send peer l => if peer = r then some l else none
+/-- Tag handshakes with true and data with false. Equal payload labels
+    alone cannot justify matching an accept with a buffered send. -/
+def outputs (r : Fin n) : Port n L → Option (Bool × L)
+  | .request peer l => if peer = r then some (true,l) else none
+  | .send peer l => if peer = r then some (false,l) else none
   | _ => none
 
-def inputs (s : Fin n) : Port n L → Option L
-  | .accept peer l | .recv peer l => if peer = s then some l else none
+def inputs (s : Fin n) : Port n L → Option (Bool × L)
+  | .accept peer l => if peer = s then some (true,l) else none
+  | .recv peer l => if peer = s then some (false,l) else none
   | _ => none
 
 def Consistent (d : Demand n L) :=
@@ -26,7 +30,7 @@ def received (c : Channel n) (es : List (Event n L)) :=
 
 theorem balance_step {a : Event n L} {q q' : Buffer L} {c : Channel n}
     (h : QueueRule k a c q q') :
-    q.getD [] ++ sent c [a] = received c [a] ++ q'.getD [] := by
+    (q.getD []).map (Prod.mk false) ++ sent c [a] = received c [a] ++ (q'.getD []).map (Prod.mk false) := by
   have ne := c.distinct
   have send (e : Event n L) : sent c [e] = ((e.port c.sender).bind (outputs c.receiver)).toList := by
     simp only [sent, observed, List.filterMap_filterMap]; rw [List.filterMap_cons]; split <;> rename_i h <;> rw [h] <;> rfl
@@ -61,7 +65,7 @@ theorem balance_step {a : Event n L} {q q' : Buffer L} {c : Channel n}
       (repeat' split) <;> simp [inputs, outputs] <;> grind [Channel, Cfsm.Event.subject]
 
 theorem balance {q q' : Queues n L} (run : Run (Wire k) tr q q') (c : Channel n) :
-    (q c).getD [] ++ sent c tr = received c tr ++ (q' c).getD [] := by
+    ((q c).getD []).map (Prod.mk false) ++ sent c tr = received c tr ++ ((q' c).getD []).map (Prod.mk false) := by
   induction run with
   | empty => simp [received, sent, observed]
   | @cons e s m es t step _ ih =>
@@ -85,7 +89,7 @@ theorem paired (a : Interaction n L) (c : Channel n) :
 variable [DecidableEq L]
 
 theorem filter_rest {a : Interaction n L} {d} (ok : agrees a d) (r : Fin n)
-    (f : Port n L → Option L) :
+    (f : Port n L → Option (Bool × L)) :
     (rest a d r).filterMap f = if ((a.port r).bind f).isSome then
       ((d r).filterMap f).tail else (d r).filterMap f := by
   have h := List.all_eq_true.mp ok r (List.mem_finRange r)

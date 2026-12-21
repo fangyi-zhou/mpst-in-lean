@@ -14,12 +14,12 @@ def excludes (r : Fin n) (bad : L) : {d : Nat} → Local n L d → Bool
   | _, .branch _ p _ t .nil =>
     match outputs r p with
     | none => excludes r bad t
-    | some l => decide (l ≠ bad)
+    | some l => decide (l.2 ≠ bad)
   | _, _ => false
 
 theorem excludes_sound {r : Fin n} {bad : L} {u v : Local n L 0} {ps}
     (ok : excludes r bad u) (run : Run LocalStep ps u v) :
-    (ps.filterMap (outputs r)).head? ≠ some bad := by
+    (ps.filterMap (outputs r)).head?.map Prod.snd ≠ some bad := by
   induction run with
   | empty => simp
   | cons step _ ih =>

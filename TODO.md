@@ -815,9 +815,9 @@
 
 539. Derive output availability and input-peer constraints from role enabling at reachable global prefixes.
 
-## To do
-
 540. Track FIFO action kinds and the causal order of pending local observations.
+
+## To do
 
 541. Prove the reverse simulation and state correspondence with compilation as the sole premise.
 
