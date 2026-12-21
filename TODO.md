@@ -791,13 +791,13 @@
 
 527. Derive executable correspondence certificates from repaired compilation and check them on recursive and branching examples.
 
+531. Prove that forced receives commute with arbitrary competing session steps.
+
 ## To do
 
 528. Revisit one-bounded validation independently of the binder fix and verify a lifting rule that permits overflowing queues.
 
 529. Update the connection guide, example index and bibliography with the repairs and proven limits.
-
-531. Prove that forced receives commute with arbitrary competing session steps.
 
 532. Lift safety and all progress clauses by consuming excess queue entries and retaining the final message.
 
