@@ -219,15 +219,19 @@ peer follows the selected arm.
 [Closed.correspondence](Cyclic.lean) accepts a relation of global terms
 and local families at recursion points. For each related pair give a finite
 `Layer` derivation. It can unfold heads, consume prefixes, split choices, or
-finish with a `Fragment` proof. To return to the relation, **every role
-must have occurred since the last cut on that branch**. This condition is
-specific to the cyclic rule. A periodic leaf may omit roles.
+finish with a `Fragment` proof. A return to the relation must cross at least
+one global prefix. A role may skip an entire cycle, even repeatedly.
+Each nonterminated local control at the cut needs some finite global path
+to that role. [absent_project](Global.lean) derives this fact directly from
+projection. Different roles can have different witness paths.
 
-The proof inducts on a uniform bound on the lengths of the outstanding
-local histories. Consuming a prefix removes one port from each participating
-nonempty history. Every history is therefore shorter or already empty when
-the proof returns to a cut. This is a measure on finite observations, not
-a restriction on the number of iterations or the queue capacity.
+Forwards, induction counts the steps in a finite global path. Backwards,
+it counts the total number of outstanding local actions. If that number
+does not decrease, the proof follows a finite path to a role with work
+left and counts down its length. At a choice, a chooser with an outstanding
+action consumes it on either arm. If the chooser has no action left, the
+information check lets us follow the witness path. This argument needs
+neither a fairness assumption nor a bound on the number of skipped rounds.
 
 The conditions are checked on the syntax and its actual projections. In
 particular a recursive call must return to a certified pair of controls.

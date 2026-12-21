@@ -38,18 +38,23 @@ theorem needs_relay :
     let exit := fun r => line (view r stopArm)
     direct A back exit C = false ∧ informed A back exit C = true := by decide
 
+theorem supported : Supported decision controls := by
+  have eq : controls = guess decision := by funext r; revert r; decide
+  rw [eq]
+  exact guess_supported _
+
 theorem closed : Closed Nodes := by
   intro g ls node
   cases node with
   | initial =>
     exact .prefix (.connect ab true) (.prefix (.connect bc true)
-      (.again (by decide) .recur))
+      (.returnTo rfl supported .recur))
   | recur =>
     apply Layer.openHead
     refine Layer.fork (a := notifyB true) (b := notifyB false)
       (u := single (notifyC true) decision) (v := single (notifyC false) .end)
-      (x := back) (y := fun r => line (view r stopArm)) A ?_ (.done (.finite stopArm)) ?_ ?_
-    · exact .prefix (notifyB true) (.prefix (notifyC true) (.again (by decide) .recur))
+      (x := back) (y := fun r => line (view r stopArm)) A ?_ (.done (.finite stopArm)) ?_ ?_ rfl rfl
+    · exact .prefix (notifyB true) (.prefix (notifyC true) (.returnTo rfl supported .recur))
     · decide
     · decide
 

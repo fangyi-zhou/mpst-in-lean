@@ -12,6 +12,17 @@ variable [DecidableEq L]
 def guess (src : Global n L 0) : Family n L :=
   fun r => (projectAt r (fun _ => false) src).getD .end
 
+omit [DecidableEq L] in
+theorem guess_supported (src : Global n L 0) : Supported src (guess src) := by
+  intro r
+  by_cases hit : Visits r src
+  · exact .inr hit
+  left
+  unfold guess
+  cases eq : projectAt r (fun _ => false) src with
+  | none => rfl
+  | some t => exact absent_project hit eq
+
 def advance (a : Interaction n L) (x : Family n L) : Family n L :=
   fun r => match a.port r, x r with
     | some _, .branch _ _ _ next .nil => next
@@ -20,14 +31,14 @@ def advance (a : Interaction n L) (x : Family n L) : Family n L :=
 def AtCut (cuts : List (Global n L 0)) : Cut n L :=
   fun src x => src ∈ cuts ∧ x = guess src
 
-def backEdge (cuts : List (Global n L 0)) (seen : Fin n → Bool)
+def backEdge (cuts : List (Global n L 0)) (seen : Bool)
     (src : Global n L 0) (x : Family n L) :=
-  decide (src ∈ cuts) && decide (∀ r, seen r = true) &&
+  decide (src ∈ cuts) && seen &&
     decide (∀ r, expose (x r) = expose (guess src r))
 
 /-- Fuel limits derivation search, never the runs covered by a certificate. -/
 def walk (cuts : List (Global n L 0)) :
-    Nat → (Fin n → Bool) → Global n L 0 → Family n L → Bool
+    Nat → Bool → Global n L 0 → Family n L → Bool
   | 0, seen, src, x => backEdge cuts seen src x
   | f+1, seen, src, x => backEdge cuts seen src x || match src with
     | .end => decide (∀ r, x r = .end)
@@ -35,21 +46,22 @@ def walk (cuts : List (Global n L 0)) :
     | .mu b => walk cuts f seen b.unfold (fun r => expose (x r))
     | .branch _ a _ t .nil =>
       let y := advance a x
-      decide (∀ r, x r = prepend a y r) && walk cuts f (mark seen a) t y
+      decide (∀ r, x r = prepend a y r) && walk cuts f true t y
     | .branch _ a _ t (.cons b _ u .nil) =>
       let l := guess (single a t)
       let r := guess (single b u)
       let s := a.link.sender
-      decide (∀ i, join? (l i) (r i) = some (x i)) &&
+      (a.port s).isSome && (b.port s).isSome &&
+        decide (∀ i, join? (l i) (r i) = some (x i)) &&
         decide (∀ i, informed s l r i ∧ informed s r l i) &&
         walk cuts f seen (single a t) l && walk cuts f seen (single b u) r
     | .branch _ _ _ _ (.cons _ _ _ (.cons ..)) => false
 
-variable {cuts : List (Global n L 0)} {seen : Fin n → Bool}
+variable {cuts : List (Global n L 0)} {seen : Bool}
 
 theorem backEdge_sound (ok : backEdge cuts seen g ls) : Layer (AtCut cuts) seen g ls := by
   simp only [backEdge, Bool.and_eq_true, decide_eq_true_eq] at ok
-  exact .align ok.2 (.again ok.1.2 ⟨ok.1.1, rfl⟩)
+  exact .align ok.2 (.returnTo ok.1.2 (guess_supported g) ⟨ok.1.1, rfl⟩)
 
 private theorem noSorts (args : List Empty) : args = [] := by
   cases args with
@@ -85,7 +97,8 @@ theorem walk_sound {fuel} (ok : walk cuts fuel seen g ls) : Layer (AtCut cuts) s
         | cons => contradiction
         | nil =>
           simp only [Bool.and_eq_true, decide_eq_true_eq] at next
-          exact .fork a.link.sender (ih next.1.2) (ih next.2) next.1.1.1 next.1.1.2
+          exact .fork a.link.sender (ih next.1.2) (ih next.2) next.1.1.1.2 next.1.1.2
+            next.1.1.1.1.1 next.1.1.1.1.2
 
 /-- Collect the first binder on each branch. Nested calls are checked
     while walking the enclosing binder, with explicit cuts also supported. -/
@@ -96,7 +109,7 @@ def roots : {d : Nat} → Global n L d → List (Global n L d)
   | _, _ => []
 
 def verify (cuts : List (Global n L 0)) (fuel : Nat) :=
-  cuts.all fun src => walk cuts fuel (fun _ => false) src (guess src)
+  cuts.all fun src => walk cuts fuel false src (guess src)
 
 theorem verify_sound {fuel} (ok : verify cuts fuel) : Closed (AtCut cuts) := by
   rintro src x ⟨mem, rfl⟩
