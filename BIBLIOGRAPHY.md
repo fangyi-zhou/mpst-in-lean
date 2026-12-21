@@ -1,5 +1,18 @@
 # Bibliography
 
+The entries link source papers to the Lean definitions, proofs and
+counterexamples they informed. See the [theory guide](Mpst/README.md)
+for results organised by module and the [examples index](examples/README.md)
+for runnable protocols.
+
+- [Scribble and communicating automata](#scribble-and-communicating-automata)
+- [Projection and mechanisation](#projection-and-mechanisation)
+- [Subtyping, merge, and expressiveness](#subtyping-merge-and-expressiveness)
+- [Extension theories](#extension-theories)
+- [Earlier foundations and alternatives](#earlier-foundations-and-alternatives)
+- [Recent research comparisons](#recent-research-comparisons)
+- [Implementation reference](#implementation-reference)
+
 ## Scribble and communicating automata
 
 - Rumyana Neykova and Nobuko Yoshida. **Featherweight Scribble.** *Models, Languages,
@@ -435,10 +448,22 @@ under [projection and mechanisation](#projection-and-mechanisation).
   Figure 3 for [session steps](Mpst/Connection/Semantics.lean) and §3.2 for
   [safety and progress](Mpst/Connection/Safety.lean). The
   [capacity certificate](Mpst/Connection/Capacity.lean) uses an additional
-  no-overflow premise. The [checked counterexample](Mpst/Connection/Obstruction.lean)
-  depends on how Figure 2 handles outer jumps and how §3.2 scopes sender
-  silence. The [shared-path semantics](Mpst/Connection/Global.lean) is our
-  extension. See [proof scope](Mpst/Connection/README.md).
+  no-overflow premise. In our model, the [five-role counterexample](Mpst/Connection/Obstruction.lean)
+  refutes unrestricted lifting from capacity one, even with
+  [joint drainage](Mpst/Connection/Stable.lean). Applying this finding to
+  Theorem 1 depends on [how we read outer jumps in Figure 2 and sender
+  silence in §3.2](Mpst/Connection/README.md#why-the-capacity-matters).
+
+  We added [shared-path global execution](Mpst/Connection/Global.lean) and
+  an [exact criterion for two-way step correspondence](Mpst/Connection/Correspondence.lean).
+  Lean proves both directions at every capacity for [finite sequences](Mpst/Connection/Linear.lean),
+  [periodic loops](Mpst/Connection/Lasso.lean), [informed choices](Mpst/Connection/Fork.lean)
+  and [certified recursive choices](Mpst/Connection/Cyclic.lean).
+  The [relayed decision example](examples/Connection/Repeat.lean) uses
+  [FIFO histories](Mpst/Connection/History.lean) and [indirect branch information](Mpst/Connection/Tags.lean).
+  Both directions [fail in general](Mpst/Connection/Failures.lean) under this
+  semantics. The [classical CFSM comparison](Mpst/Comparison/Connection.lean)
+  separately covers data events with all links initially connected.
 - Fangyi Zhou, Francisco Ferreira, Raymond Hu, Rumyana Neykova, and Nobuko Yoshida.
   [Statically Verified Refinements for Multiparty Protocols](https://arxiv.org/abs/2009.06541).
   OOPSLA 2020. Silent bindings, refinement predicates and recursion parameters.

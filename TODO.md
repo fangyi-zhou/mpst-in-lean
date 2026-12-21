@@ -781,6 +781,8 @@
 
 523. Index the examples, repair damaged notation and update the dialect guides.
 
+524. Index the bibliography and connect the FASE entry to the correspondence proofs and checked limits.
+
 ## To do
 
 None.
