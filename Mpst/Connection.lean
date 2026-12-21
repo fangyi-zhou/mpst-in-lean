@@ -16,3 +16,4 @@ import Mpst.Connection.Global
 import Mpst.Connection.Search
 import Mpst.Connection.Correspondence
 import Mpst.Connection.Failures
+import Mpst.Connection.Linear
