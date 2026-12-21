@@ -749,6 +749,8 @@
 
 506. Prove an exact correspondence criterion and positive instances without weakening either direction.
 
+509. Extend both correspondence counterexamples to every positive capacity and unbounded queues.
+
 ## To do
 
 501. Document the proof scope and distinguish the paper’s hypotheses from any repairs.

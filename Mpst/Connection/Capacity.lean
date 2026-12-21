@@ -8,7 +8,8 @@ variable {n : Nat} {Label : Type} {S : Fin n → Type}
 variable {M : System n Label S} {k : Capacity} {s t : Session Label S}
   {e : Event n Label} {trace : List (Event n Label)}
 
-theorem Step.unbounded (step : Step M k e s t) : Step M none e s t := by
+theorem Step.widen {j : Capacity} (step : Step M k e s t)
+    (room : ∀ xs : List Label, Room k xs → Room j xs) : Step M j e s t := by
   refine ⟨step.controls, ?_⟩
   intro d
   have q := step.queues d
@@ -17,14 +18,21 @@ theorem Step.unbounded (step : Step M k e s t) : Step M none e s t := by
   | .data ⟨.send, c, l⟩ =>
     by_cases eq : d = c
     · subst d
-      obtain ⟨xs, before, _, after⟩ := step.send.2
-      simp [QueueRule, Room, before, after]
+      obtain ⟨xs, before, free, after⟩ := step.send.2
+      simp [QueueRule, before, after, room xs free]
     · simpa [QueueRule, eq] using q
 
-theorem unbound_run (path : Run (Step M k) trace s t) : Run (Step M none) trace s t := by
+theorem Step.unbounded (step : Step M k e s t) : Step M none e s t :=
+  step.widen (by simp [Room])
+
+theorem widen_run {j : Capacity} (path : Run (Step M k) trace s t)
+    (room : ∀ xs : List Label, Room k xs → Room j xs) : Run (Step M j) trace s t := by
   induction path with
   | empty => exact .empty
-  | cons step _ ih => exact .cons step.unbounded ih
+  | cons step _ ih => exact .cons (step.widen room) ih
+
+theorem unbound_run (path : Run (Step M k) trace s t) : Run (Step M none) trace s t :=
+  widen_run path (by simp [Room])
 
 theorem ProgressAt.unbounded (h : ProgressAt M k s) : ProgressAt M none s where
   role r active := by
