@@ -813,9 +813,9 @@
 
 538. Prove global-to-local simulation for every successful projection using open recursion environments.
 
-## To do
-
 539. Derive output availability and input-peer constraints from role enabling at reachable global prefixes.
+
+## To do
 
 540. Track FIFO action kinds and the causal order of pending local observations.
 
