@@ -723,6 +723,18 @@
 
 492. Document the connection theory, assumptions, examples and bibliography.
 
+495. Build a scoped test for recursion pruning and its effect on one-bounded validation.
+
 ## To do
 
-None.
+496. Check finite local transition tables against recursive projected types.
+
+497. Verify bounded session exploration, including safety and all three progress clauses.
+
+498. Establish the one-bounded implication or give a certified refutation at a compiled global type.
+
+499. Define global executions with a shared interaction path, FIFO effects and partially executed prefixes.
+
+500. Establish both directions of correspondence or isolate their exact obstructions with checked witnesses.
+
+501. Document the proof scope and distinguish the paper’s hypotheses from any repairs.

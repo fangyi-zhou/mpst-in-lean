@@ -4,3 +4,4 @@ import Mpst.Connection.Independence
 import Mpst.Connection.Safety
 import Mpst.Connection.Capacity
 import Mpst.Connection.Projection
+import Mpst.Connection.Splice
