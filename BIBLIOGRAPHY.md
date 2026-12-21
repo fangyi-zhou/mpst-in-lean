@@ -10,7 +10,7 @@
   [Author copy](https://mrg.cs.ox.ac.uk/publications/featherweight-scribble/paper.pdf) ·
   [Grammar](Mpst/Scribble/Grammar.lean) ·
   [Directed choice flattening and head unfolding (§4.1)](Mpst/Scribble/Lower.lean) ·
-  [Asynchronous source rules and comparison with Figure 3 and §§4.1–4.2](ASYNC_SCRIBBLE.md#relationship-to-featherweight-scribble) ·
+  [Asynchronous source rules and comparison with Figure 3 and §§4.1–4.2](Mpst/Scribble/README.md#relationship-to-featherweight-scribble) ·
   [Asynchronous lowering bisimulation](Mpst/Scribble/SurfaceAsyncCorrespondence.lean) ·
   [Synchronous source semantics and bisimulation](Mpst/Scribble/Surface.lean) ·
   [Guarded graph certificates and synchronous correspondence beyond the immediate-message clause](Mpst/Scribble/Graph.lean) ·

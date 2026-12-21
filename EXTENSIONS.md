@@ -11,10 +11,10 @@ The comparisons below are research questions unless explicitly marked as existin
 Keep one repository with multiple independently importable theories. Each theory
 owns its syntax, operational rules, typing, admissibility conditions and proofs.
 Share a construction when a second theory needs it. Extract a theorem only when
-its proof uses exactly the shared assumptions. Keep the classical proofs working
-while adding the first extension. A directory move can wait.
+its proof uses exactly the shared assumptions. Keep the classical proofs independent of each extension. The
+[current module guide](Mpst/README.md) lists the implemented entry points.
 
-| Proposed namespace | What belongs there |
+| Current or proposed namespace | What belongs there |
 | --- | --- |
 | `Mpst.Foundation` | Generic paths, relations, invariants, simulation, queue operations and binding lemmas justified by actual clients |
 | Existing `Scoped`, `Process`, `Theory` | Classical calculus and its executable algorithms. Keep current imports stable |

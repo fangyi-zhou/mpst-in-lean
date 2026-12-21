@@ -426,7 +426,7 @@
 
 344. Exercise independent actions and recursive choice translation and document the semantic boundary with Featherweight Scribble.
 
-345. Write the [asynchronous Scribble proof plan](ASYNC_SCRIBBLE.md) and split the work into independently checkable tasks.
+345. Write the [asynchronous Scribble proof plan](Mpst/Scribble/README.md#asynchronous-scribble-correspondence) and split the work into independently checkable tasks.
 
 354. Prove chooser-preserving graph certificates give a strong synchronous bisimulation, including independent steps.
 
@@ -777,8 +777,8 @@
 
 521. Group the Quote source with its walkthrough and refresh the checked-in parser snapshots.
 
-## To do
-
 522. Move the Scribble guide beside the frontend and organise the repository and theory READMEs.
+
+## To do
 
 523. Index the examples, repair damaged notation and update the dialect guides.

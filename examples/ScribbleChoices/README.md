@@ -129,5 +129,5 @@ recursive back edge before the first receive. Both projection modes admit
 that prefix and its completion with `fin`. The tests repeat the exchange
 with an idle role between S and C in declaration order.
 
-The [proof guide](../../ASYNC_SCRIBBLE.md) covers both lowering paths.
+The [proof guide](../../Mpst/Scribble/README.md#asynchronous-scribble-correspondence) covers both lowering paths.
 Completeness of the traversal's source-size bounds remains open.
