@@ -11,3 +11,4 @@ import Mpst.Connection.FaultCheck
 import Mpst.Connection.Witness
 import Mpst.Connection.Certificate
 import Mpst.Connection.Obstruction
+import Mpst.Connection.Stable

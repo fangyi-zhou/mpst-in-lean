@@ -84,8 +84,10 @@ theorem projected : compile source = some (endpoints locals) := by
   apply compile_iff.mpr
   native_decide
 
+theorem checked : graph.verify locals (some 1) 22 := by native_decide
+
 theorem bounded : Safe (endpoints locals) (some 1) ∧ Progress (endpoints locals) (some 1) :=
-  graph.verified (depth := 22) (by native_decide)
+  graph.verified checked
 
 theorem two : ¬ Safe (endpoints locals) (some 2) ∧ ¬ Progress (endpoints locals) (some 2) :=
   refuted (trace := stuckTrace) (by native_decide)

@@ -24,31 +24,33 @@ def verify (ls : Fin n → Ty n L) (k : Capacity) (depth : Nat) : Bool :=
     decide (g.Correct k i) && clean ls (g.state i) &&
       g.actions ls depth i && g.requests depth i && g.drains depth i
 
+theorem represented (ok : ∀ i, g.Correct k i)
+    (init : g.state g.start = initial (endpoints ls)) {s} (reach : Reach (endpoints ls) k (initial (endpoints ls)) s) :
+    ∃ i, g.state i = s := by
+  obtain ⟨_, run⟩ := reach
+  have base : ∃ i, g.state i = initial (endpoints ls) := ⟨_, init⟩
+  generalize initial (endpoints ls) = t at run base
+  induction run with
+  | empty => exact base
+  | cons step _ ih =>
+    obtain ⟨i, rfl⟩ := base
+    obtain ⟨j, _, eq⟩ := g.covers ok step
+    exact ih ⟨j, eq⟩
+
 theorem verified {depth} (pass : g.verify ls k depth) :
     Safe (endpoints ls) k ∧ Progress (endpoints ls) k := by
   simp only [verify, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
     List.mem_finRange, true_implies] at pass
   have ok (i) := (pass.2 i).1.1.1.1
   have progress (i) := g.progress ok (pass.2 i).1.1.2 (pass.2 i).1.2 (pass.2 i).2
-  have covered {s} (reach : Reach (endpoints ls) k (initial (endpoints ls)) s) :
-      ∃ i, g.state i = s := by
-    obtain ⟨_, run⟩ := reach
-    have base : ∃ i, g.state i = initial (endpoints ls) := ⟨_, pass.1⟩
-    generalize initial (endpoints ls) = t at run base
-    induction run with
-    | empty => exact base
-    | cons step _ ih =>
-      obtain ⟨i, rfl⟩ := base
-      obtain ⟨j, _, eq⟩ := g.covers ok step
-      exact ih ⟨j, eq⟩
   constructor
   · intro s reach err
-    obtain ⟨i, rfl⟩ := covered reach
+    obtain ⟨i, rfl⟩ := g.represented ok pass.1 reach
     rcases err with bad | ⟨stuck, r, active⟩
     · exact (ok i).1.no_fault (pass.2 i).1.1.1.2 bad
     · exact active ((progress i).finished stuck r)
   · intro s reach
-    obtain ⟨i, rfl⟩ := covered reach
+    obtain ⟨i, rfl⟩ := g.represented ok pass.1 reach
     exact progress i
 
 end Table

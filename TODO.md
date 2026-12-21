@@ -737,6 +737,8 @@
 
 498. Establish the one-bounded implication or give a certified refutation at a compiled global type.
 
+505. Verify stable-state reachability separately and audit the counterexample’s projection assumptions.
+
 ## To do
 
 499. Define global executions with a shared interaction path, FIFO effects and partially executed prefixes.
@@ -744,7 +746,5 @@
 500. Establish both directions of correspondence or isolate their exact obstructions with checked witnesses.
 
 501. Document the proof scope and distinguish the paper’s hypotheses from any repairs.
-
-505. Verify stable-state reachability separately and audit the counterexample’s projection assumptions.
 
 506. Prove an exact correspondence criterion and positive instances without weakening either direction.
