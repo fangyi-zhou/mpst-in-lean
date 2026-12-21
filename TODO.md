@@ -785,12 +785,20 @@
 
 525. Preserve outer recursion variables during projection, keeping the original binder policy for reproducible comparisons.
 
-## To do
-
 526. Check the hidden-jump rejection and a live nested outer call, and prove the binder substitution law.
+
+## To do
 
 527. Derive executable correspondence certificates from repaired compilation and check them on recursive and branching examples.
 
 528. Revisit one-bounded validation independently of the binder fix and verify a lifting rule that permits overflowing queues.
 
 529. Update the connection guide, example index and bibliography with the repairs and proven limits.
+
+530. Prove soundness of an executable cyclic checker that constructs its own recursion points.
+
+531. Prove that forced receives commute with arbitrary competing session steps.
+
+532. Lift safety and all progress clauses by consuming excess queue entries and retaining the final message.
+
+533. Exhibit a compiled protocol outside NoOverflow where the new bounded certificate applies.

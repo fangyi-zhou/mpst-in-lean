@@ -4,3 +4,4 @@ import Mpst.Connection.Cyclic
 
 import Mpst.Connection.Stable
 import Mpst.Connection.Failures
+import Mpst.Connection.Binding
