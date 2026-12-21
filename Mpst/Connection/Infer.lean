@@ -52,7 +52,7 @@ def walk (cuts : List (Global n L 0)) :
       let r := guess (single b u)
       let s := a.link.sender
       (a.port s).isSome && (b.port s).isSome &&
-        decide (∀ i, join? (l i) (r i) = some (x i)) &&
+        decide (∀ i, joins (l i) (r i) (x i) = true) &&
         decide (∀ i, informed s l r i ∧ informed s r l i) &&
         walk cuts f seen (single a t) l && walk cuts f seen (single b u) r
     | .branch _ _ _ _ (.cons _ _ _ (.cons ..)) => false

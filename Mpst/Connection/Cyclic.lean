@@ -5,10 +5,6 @@ namespace Mpst.Connection.Choreography
 variable {n : Nat} {L : Type} {g : Global n L 0} {k : Capacity}
   {ls : Fin n → Local n L 0} {tr : List (Event n L)}
 
-def expose {α : Type} : Term α → Term α
-  | .mu t => t.unfold
-  | t => t
-
 theorem route_expose {w} : Route (expose g) w ↔ Route g w := by
   cases g with
   | mu t =>
@@ -16,22 +12,6 @@ theorem route_expose {w} : Route (expose g) w ↔ Route g w := by
     intro p; cases p with
     | stop => exact .stop
     | unfold h => exact h
-  | _ => rfl
-
-theorem read_expose {t : Local n L 0} {d r} : Reads (expose t) r d ↔ Reads t r d := by
-  cases t with
-  | mu u =>
-    unfold Reads
-    generalize d r = ps
-    constructor
-    · rintro ⟨_, p⟩
-      cases p with
-      | empty => exact ⟨_, .empty⟩
-      | cons h tail => exact ⟨_, .cons (.unfold h) tail⟩
-    · rintro ⟨_, p⟩
-      cases p with
-      | empty => exact ⟨_, .empty⟩
-      | cons h tail => cases h; exact ⟨_, .cons (by assumption) tail⟩
   | _ => rfl
 
 abbrev Cut (n : Nat) (L : Type) := Global n L 0 → Family n L → Prop
@@ -124,6 +104,18 @@ theorem Budget.redirect {m k seen} {d : Demand n L} {a : Interaction n L} {u s}
     a, by simp, s, port, active⟩
 
 variable [DecidableEq L]
+/-- A skipped arm may retain the recursive control whose unfolding
+    exposes exactly the exit menu. -/
+def joins (u v t : Local n L 0) : Bool :=
+  decide (join? u v = some t) || decide (expose u = expose t ∧ expose v = expose t)
+
+theorem joins_reads {u v t : Local n L 0} {r : Fin n} {tr : Demand n L}
+    (ok : joins u v t) : Reads t r tr ↔ Reads u r tr ∨ Reads v r tr := by
+  simp only [joins, Bool.or_eq_true, decide_eq_true_eq] at ok
+  rcases ok with joined | ⟨l, h⟩
+  · exact join_reads joined
+  rw [← read_expose (t := u), ← read_expose (t := v), l, h, read_expose, or_self]
+
 /-- A finite derivation between recursive calls. The flag records whether
     at least one global prefix has been crossed since the last cut. -/
 inductive Layer (R : Cut n L) : Bool → Cut n L where
@@ -137,7 +129,7 @@ inductive Layer (R : Cut n L) : Bool → Cut n L where
       Layer R true src x → Layer R seen (single a src) (prepend a x)
   | fork {seen} {a b : Interaction n L} {u v} {x y z : Family n L} (s : Fin n) :
       Layer R seen (single a u) x → Layer R seen (single b v) y →
-      (∀ r, join? (x r) (y r) = some (z r)) →
+      (∀ r, joins (x r) (y r) (z r)) →
       (∀ r, informed s x y r ∧ informed s y x r) →
       (a.port s).isSome → (b.port s).isSome → Layer R seen (binary a u b v) z
 
@@ -171,7 +163,7 @@ theorem Layer.backward {m k seen} (layer : Layer R seen g ls)
     obtain ⟨_, path, fits⟩ := ih (co.rest good) budget.next more
     exact ⟨_, .choose .here path, fits_cons.mpr ⟨good, fits⟩⟩
   | fork s _ _ joined tags pa pb left right =>
-    have options (r) := (join_reads (r := r) (tr := d) (joined r)).mp (reads r)
+    have options (r) := (joins_reads (r := r) (tr := d) (joined r)).mp (reads r)
     have pick := budget.split
     by_cases active : d s = []
     · rcases pick with l | h
@@ -219,7 +211,7 @@ theorem Layer.forward {m seen} (layer : Layer R seen g ls)
         exact prepend_reads.mpr ⟨good, ih (co.rest good) path more (by omega) (by intros; omega)⟩
   | fork _ _ _ joined _ _ _ left right =>
     intro r
-    apply (join_reads (r := r) (tr := d) (joined r)).mpr
+    apply (joins_reads (r := r) (tr := d) (joined r)).mpr
     rcases fork_route.mp path with p | p
     · exact .inl (left co p fits size used r)
     · exact .inr (right co p fits size used r)

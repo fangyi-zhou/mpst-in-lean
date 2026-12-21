@@ -39,16 +39,37 @@ theorem excludes_sound {r : Fin n} {bad : L} {u v : Local n L 0} {ps}
 
 abbrev Family (n : Nat) (L : Type) := Fin n → Local n L 0
 
+def expose {α : Type} : Scoped.Term Unit α Empty 0 → Scoped.Term Unit α Empty 0
+  | .mu t => t.unfold
+  | t => t
+
 /-- For every other participant, either the two controls coincide, the
     other arm ends, or its first input distinguishes it from this arm. -/
 def direct (s : Fin n) (x y : Family n L) (r : Fin n) : Bool :=
-  decide (r = s) || decide (x r = y r) || match y r with
+  decide (r = s) || decide (expose (x r) = expose (y r)) || match y r with
     | .end => true
     | .branch _ (.accept peer l) _ _ .nil | .branch _ (.recv peer l) _ _ .nil => decide (peer = s) && excludes r l (x s)
     | _ => false
 
 def Reads (t : Local n L 0) (r : Fin n) (es : Demand n L) :=
   ∃ u, Run LocalStep (es r) t u
+
+omit [DecidableEq L] in
+theorem read_expose {t : Local n L 0} {d r} : Reads (expose t) r d ↔ Reads t r d := by
+  cases t with
+  | mu u =>
+    unfold Reads
+    generalize d r = ps
+    constructor
+    · rintro ⟨_, p⟩
+      cases p with
+      | empty => exact ⟨_, .empty⟩
+      | cons h tail => exact ⟨_, .cons (.unfold h) tail⟩
+    · rintro ⟨_, p⟩
+      cases p with
+      | empty => exact ⟨_, .empty⟩
+      | cons h tail => cases h; exact ⟨_, .cons (by assumption) tail⟩
+  | _ => rfl
 
 theorem direct_sound {s r : Fin n} {x y : Family n L} (ok : direct s x y r)
     (co : Consistent d) (actor : Reads (x s) s d) (other : Reads (y r) r d) : Reads (x r) r d := by
@@ -57,7 +78,9 @@ theorem direct_sound {s r : Fin n} {x y : Family n L} (ok : direct s x y r)
   simp only [direct, Bool.or_eq_true, decide_eq_true_eq] at ok
   rcases ok with (rfl | eq) | cond
   · exact actor
-  · rw [eq]; exact other
+  · apply read_expose.mp
+    rw [eq]
+    exact read_expose.mpr other
   obtain ⟨v, run⟩ := other
   unfold Reads
   generalize h : d r = ps at run ⊢

@@ -805,6 +805,8 @@
 
 535. Replace all-role cyclic coverage by finite routes witnessing local participation and prove both simulations.
 
+536. Certify an optional participant skipped on arbitrarily many iterations and document the revised rule.
+
 ## To do
 
-536. Certify an optional participant skipped on arbitrarily many iterations and document the revised rule.
+None.

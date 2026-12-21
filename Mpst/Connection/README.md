@@ -29,6 +29,7 @@ lake env lean examples/Connection/Validation.lean
 lake env lean examples/Connection/Relay.lean
 lake env lean examples/Connection/DataChoice.lean
 lake env lean examples/Connection/Repeat.lean
+lake env lean examples/Connection/Optional.lean
 lake env lean examples/Connection/Outer.lean
 lake env lean examples/Connection/Stream.lean
 ```
@@ -248,9 +249,25 @@ The checker is sufficient and does not decide correspondence in general.
 | [Relay](../../examples/Connection/Relay.lean) | Handshake choice between a periodic relay and a finite notification |
 | [DataChoice](../../examples/Connection/DataChoice.lean) | Buffered choice after setup, with B choosing the reply inside A's branch |
 | [Repeat](../../examples/Connection/Repeat.lean) | A chooses repeat or exit on each iteration, B forwards the decision to C |
+| [Optional](../../examples/Connection/Optional.lean) | The supplier skips any number of quotes and joins only on payment |
 
-All three examples prove compilation and both step directions using only
+All four examples prove compilation and both step directions using only
 standard Lean axioms. Run them with `lake env lean` after `lake build`.
+
+### Why unfolding before projection can fail
+
+In the binary [Optional](../../examples/Connection/Optional.lean) example the
+supplier projects to `μX. customer??pay.end`. In the quote arm the supplier
+has no action, so projection drops the unguarded jump. Unfold the global
+binder first and that arm now projects to a whole recursive type. Figure 2's
+menu rule cannot join it with the payment input. Lean proves that projection
+of the unfolded source fails for the supplier even though both simulations
+hold for the original source.
+
+The cyclic checker instead compares the two arm controls and the actual
+projected control after one local unfolding. If all three agree, they accept
+the same local histories. This rule changes the proof checker only. It does
+not broaden the projection algorithm.
 
 ## A hidden jump breaks both directions
 
