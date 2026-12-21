@@ -20,3 +20,4 @@ import Mpst.Connection.Linear
 import Mpst.Connection.Periodic
 import Mpst.Connection.Lasso
 import Mpst.Connection.Tags
+import Mpst.Connection.Fork

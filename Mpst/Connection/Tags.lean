@@ -30,13 +30,13 @@ variable [DecidableEq L]
 
 /-- A finite unary prefix suffices to rule out a particular first request.
     Reject unknown menus and recursion before the distinguishing action. -/
-def excludes (r : Fin n) (bad : L) : Local n L 0 → Bool
-  | .end => true
-  | .branch _ p _ t .nil =>
+def excludes (r : Fin n) (bad : L) : {d : Nat} → Local n L d → Bool
+  | _, .end => true
+  | _, .branch _ p _ t .nil =>
     match requests r p with
     | none => excludes r bad t
     | some l => decide (l ≠ bad)
-  | _ => false
+  | _, _ => false
 
 theorem excludes_sound {r : Fin n} {bad : L} {u v : Local n L 0} {ps}
     (ok : excludes r bad u) (run : Run LocalStep ps u v) :
