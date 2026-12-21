@@ -795,10 +795,10 @@
 
 528. Cover all unbounded runs by capacity-one states and forced receives, allowing overflowing queues.
 
+532. Lift safety and all progress clauses by consuming excess queue entries and retaining the final message.
+
 ## To do
 
 529. Update the connection guide, example index and bibliography with the repairs and proven limits.
-
-532. Lift safety and all progress clauses by consuming excess queue entries and retaining the final message.
 
 533. Exhibit a compiled protocol outside NoOverflow where the new bounded certificate applies.
