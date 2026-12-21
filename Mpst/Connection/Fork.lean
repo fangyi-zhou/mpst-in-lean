@@ -1,10 +1,10 @@
 import Mpst.Connection.Tags
-import Mpst.Connection.Lasso
+import Mpst.Connection.Periodic
 
 namespace Mpst.Connection.Choreography
 
 variable {n : Nat} {L : Type} {g : Global n L 0} {k : Capacity}
-  {ls : Fin n → Local n L 0} {tr : List (Event n L)}
+  {ls : Fin n → Local n L 0} {tr : Demand n L}
 
 abbrev Term (α : Type) := Scoped.Term Unit α Empty 0
 
@@ -20,7 +20,7 @@ def join? {α : Type} : Term α → Term α → Option (Term α)
 theorem reads_end {r : Fin n} (u : Local n L 0) (h : Reads .end r tr) : Reads u r tr := by
   obtain ⟨_, run⟩ := h
   unfold Reads
-  generalize observed r tr = ps at run ⊢
+  generalize tr r = ps at run ⊢
   cases run with
   | empty => exact ⟨_, .empty⟩
   | cons step _ => cases step
@@ -49,7 +49,7 @@ theorem join_reads {r : Fin n} {u v t : Local n L 0} (eq : join? u v = some t) :
   · exact ⟨Or.inl, fun h => h.elim id (reads_end _)⟩
   · unfold Reads
     rw [read_single, read_single]
-    generalize observed r tr = ps
+    generalize tr r = ps
     constructor
     · rintro ⟨_, run⟩
       cases run with
@@ -89,37 +89,82 @@ theorem fork_route {a b : Interaction n L} {u v w} :
       | there h => cases h
 
 def Exact (src : Global n L 0) (loc : Family n L) :=
-  ∀ es, Compatible src es ↔ Accepted loc es
+  ∀ d, Consistent d → ((∃ w, Route src w ∧ Fits d w) ↔ ∀ r, Reads (loc r) r d)
 
 variable [DecidableEq L]
 
-theorem choose_arm {s : Fin n} {x y : Family n L} (ok : ∀ r, informed s x y r)
+theorem choose_arm {s : Fin n} {x y : Family n L} (co : Consistent tr) (ok : ∀ r, informed s x y r)
     (reads : ∀ r, Reads (x r) r tr ∨ Reads (y r) r tr) (actor : Reads (x s) s tr) :
-    Accepted x tr := fun r => (reads r).elim id (informed_sound (ok r) actor)
+    ∀ r, Reads (x r) r tr := fun r => (reads r).elim id (informed_sound (ok r) co actor)
 
 theorem fork_exact {a b : Interaction n L} {u v} {x y z : Family n L} {s : Fin n}
     (left : Exact (single a u) x) (right : Exact (single b v) y)
     (joined : ∀ r, join? (x r) (y r) = some (z r))
     (tags : ∀ r, informed s x y r ∧ informed s y x r) : Exact (binary a u b v) z := by
-  intro es
+  intro es co
   constructor
   · rintro ⟨w, path, ok⟩ r
     apply (join_reads (r := r) (tr := es) (joined r)).mpr
     rcases fork_route.mp path with p | p
-    · exact .inl ((left es).mp ⟨w, p, ok⟩ r)
-    · exact .inr ((right es).mp ⟨w, p, ok⟩ r)
+    · exact .inl ((left es co).mp ⟨w, p, ok⟩ r)
+    · exact .inr ((right es co).mp ⟨w, p, ok⟩ r)
   · intro accepted
     have reads (r) := (join_reads (r := r) (tr := es) (joined r)).mp (accepted r)
     rcases reads s with l | h
-    · obtain ⟨w, path, ok⟩ := (left es).mpr (choose_arm (fun r => (tags r).1) reads l)
+    · obtain ⟨w, path, ok⟩ := (left es co).mpr (choose_arm co (fun r => (tags r).1) reads l)
       exact ⟨w, fork_route.mpr (.inl path), ok⟩
-    · obtain ⟨w, path, ok⟩ := (right es).mpr (choose_arm (fun r => (tags r).2)
+    · obtain ⟨w, path, ok⟩ := (right es co).mpr (choose_arm co (fun r => (tags r).2)
         (fun r => (reads r).symm) h)
       exact ⟨w, fork_route.mpr (.inr path), ok⟩
 
 theorem Exact.correspondence (exactness : Exact g ls) (compiled : compile g = some (endpoints ls))
     (bound : Capacity) : Forward g ls bound ∧ Backward g ls bound :=
-  (correspondence_iff compiled).mpr fun {_ _} _ => exactness _
+  (correspondence_iff compiled).mpr fun {_ _} wire => exactness _ (consistent wire)
+
+def prepend (a : Interaction n L) (x : Family n L) (r : Fin n) :=
+  match a.port r with
+  | none => x r
+  | some p => single p (x r)
+
+omit [DecidableEq L] in
+theorem blank {d : Demand n L} (h : Fits d []) (x : Family n L) : ∀ r, Reads (x r) r d := by
+  intro r
+  have nil : d r = [] := by simpa [view] using h r
+  unfold Reads
+  rw [nil]
+  exact ⟨_, .empty⟩
+
+theorem prepend_reads {a : Interaction n L} {d} {x : Family n L} :
+    (∀ r, Reads (prepend a x r) r d) ↔ agrees a d ∧ ∀ r, Reads (x r) r (rest a d) := by
+  simp only [agrees, List.all_eq_true, List.mem_finRange, true_implies, ← forall_and]
+  apply forall_congr'
+  intro r
+  unfold Reads prepend rest
+  cases h : a.port r with
+  | none => simp
+  | some p =>
+    simp only [single, read_single]
+    cases d r with
+    | nil => simp; exact ⟨_, .empty⟩
+    | cons l tail => simp [eq_comm, and_assoc]
+
+theorem Exact.prefix {a : Interaction n L} (ok : Exact g ls) :
+    Exact (single a g) (prepend a ls) := by
+  intro d co
+  constructor
+  · rintro ⟨w, path, fits⟩
+    cases path with
+    | stop => exact blank fits _
+    | choose sel path =>
+      cases sel with
+      | there h => cases h
+      | here =>
+        obtain ⟨good, more⟩ := fits_cons.mp fits
+        exact prepend_reads.mpr ⟨good, (ok _ (co.rest good)).mp ⟨_, path, more⟩⟩
+  · intro reads
+    obtain ⟨good, more⟩ := prepend_reads.mp reads
+    obtain ⟨_, path, fits⟩ := (ok _ (co.rest good)).mpr more
+    exact ⟨_, .choose .here path, fits_cons.mpr ⟨good, fits⟩⟩
 
 /-- A syntax-directed sufficient fragment. Membership has no trace,
     queue, reachability or semantic inclusion premises. -/
@@ -127,6 +172,7 @@ inductive Fragment : Global n L 0 → Family n L → Prop where
   | finite (w : List (Interaction n L)) : Fragment (line w) (fun r => line (view r w))
   | repeating (ys : List (Interaction n L)) (a : Interaction n L) (xs : List (Interaction n L)) :
       Fragment (periodic ys (a :: xs)) (periodicLocals ys (a :: xs))
+  | prefix (a : Interaction n L) {src x} : Fragment src x → Fragment (single a src) (prepend a x)
   | fork {a b : Interaction n L} {u v} {x y z : Family n L} (s : Fin n) :
       Fragment (single a u) x → Fragment (single b v) y →
       (∀ r, join? (x r) (y r) = some (z r)) →
@@ -135,8 +181,9 @@ inductive Fragment : Global n L 0 → Family n L → Prop where
 
 theorem Fragment.exactness (h : Fragment g ls) : Exact g ls := by
   induction h with
-  | finite w => exact fun _ => agreement w
-  | repeating ys a xs => exact fun _ => periodic_agreement ys (a :: xs)
+  | finite w => exact fun d _ => agreement_views w d
+  | repeating ys a xs => exact fun d _ => periodic_agreement_views ys (a :: xs) d
+  | «prefix» _ _ ih => exact ih.prefix
   | fork _ _ _ joined tags left right => exact fork_exact left right joined tags
 
 theorem Fragment.correspondence (h : Fragment g ls) (compiled : compile g = some (endpoints ls))

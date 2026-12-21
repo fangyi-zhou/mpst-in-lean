@@ -157,12 +157,13 @@ def periodic (ys xs : List (Interaction n L)) := chain ys (loop xs)
 def periodicLocals (ys xs : List (Interaction n L)) (r : Fin n) :=
   chain (view r ys) (cycleAt (view r xs))
 
-theorem periodic_agreement (ys xs : List (Interaction n L)) :
-    Compatible (periodic ys xs) tr ↔ Accepted (periodicLocals ys xs) tr := by
+theorem periodic_agreement_views (ys xs : List (Interaction n L)) (d : Fin n → List (Port n L)) :
+    (∃ v, Route (periodic ys xs) v ∧ ∀ r, (d r).IsPrefix (view r v)) ↔
+      ∀ r, ∃ t, Run LocalStep (d r) ((periodicLocals ys xs) r) t := by
   constructor
   · rintro ⟨v, path, fits⟩ r
     obtain ⟨i, tail, eq⟩ := route_bound path xs ys rfl
-    have p : (observed r tr).IsPrefix (view r ys ++ rounds (view r xs) i) := by
+    have p : (d r).IsPrefix (view r ys ++ rounds (view r xs) i) := by
       apply (fits r).trans
       exact ⟨view r tail, by rw [← view_rounds]; simpa [view] using congrArg (view r) eq⟩
     obtain ⟨suffix, eq'⟩ := p
@@ -180,5 +181,9 @@ theorem periodic_agreement (ys xs : List (Interaction n L)) :
     apply (each r).choose_spec.trans
     obtain ⟨tail, e⟩ := rounds_mono (view r xs) (bound r)
     exact ⟨tail, by simp [← e]⟩
+
+theorem periodic_agreement (ys xs : List (Interaction n L)) :
+    Compatible (periodic ys xs) tr ↔ Accepted (periodicLocals ys xs) tr :=
+  periodic_agreement_views ys xs (fun r => observed r tr)
 
 end Mpst.Connection.Choreography

@@ -763,8 +763,8 @@
 
 515. Prove FIFO consistency for per-peer label histories and preserve it when consuming a global prefix.
 
+516. Extend the fragment to arbitrary prefixes, nested choices and buffered data labels, with a checked example.
+
 ## To do
 
 513. Document the sufficient fragment, its assumptions and the remaining boundary.
-
-516. Extend the fragment to arbitrary prefixes, nested choices and buffered data labels, with a checked example.

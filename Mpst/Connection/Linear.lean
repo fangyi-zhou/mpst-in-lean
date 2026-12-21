@@ -49,13 +49,18 @@ theorem local_line {w v : List (Port n L)} :
         obtain ⟨_, run⟩ := ih.mpr h
         exact ⟨_, .cons (.choose .here) run⟩
 
-theorem agreement (w : List (Interaction n L)) :
-    Compatible (line w) tr ↔ Accepted (fun r => line (view r w)) tr := by
+theorem agreement_views (w : List (Interaction n L)) (d : Fin n → List (Port n L)) :
+    (∃ v, Route (line w) v ∧ ∀ r, (d r).IsPrefix (view r v)) ↔
+      ∀ r, ∃ t, Run LocalStep (d r) ((fun r => line (view r w)) r) t := by
   constructor
   · rintro ⟨v, path, ok⟩ r
     obtain ⟨tail, rfl⟩ := line_prefix path
     exact local_line.mpr ((ok r).trans ⟨view r tail, by simp [view]⟩)
   · exact fun h => ⟨w, route_line w, fun r => local_line.mp (h r)⟩
+
+theorem agreement (w : List (Interaction n L)) :
+    Compatible (line w) tr ↔ Accepted (fun r => line (view r w)) tr :=
+  agreement_views w (fun r => observed r tr)
 
 theorem line_project (r : Fin n) (w : List (Interaction n L)) (flags : Fin 0 → Bool) :
     projectAt r flags (line w) = some (line (view r w)) := by
