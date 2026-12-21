@@ -57,9 +57,8 @@ FASE 2017, extended draft.
 * Closing a binder removes a self-loop with no action but preserves jumps
   to enclosing binders. [BinderPolicy.projected_step](Binding.lean) proves
   that, under any closing substitution, unfolding the projected binder
-  preserves exactly the same local actions and successors. This is a local
-  unfolding law. It leaves open whether all successful projections satisfy
-  global correspondence. [Outer](../../examples/Connection/Outer.lean)
+  preserves exactly the same local actions and successors. The [general correspondence
+  proof](Complete.lean) uses this local law. [Outer](../../examples/Connection/Outer.lean)
   exercises a return through a nested binder.
 * `compile_iff` characterises successful compilation by the source checks
   and each role's computed projection. `project_valid` proves guardedness
@@ -167,12 +166,50 @@ messages and disconnects at any capacity, including unbounded queues.
 This result allows concurrent schedules. It makes no safety assumption and
 does not guarantee that a sequence can finish.
 
-## A sufficient fragment for both directions
+## Correspondence from projection
 
-The following rules give **same-event step correspondence at every capacity**,
-including unbounded queues. They concern the shared-path semantics above.
-They do not imply safety, progress or a capacity bound. The rules are
-sufficient. No maximality result is claimed.
+[Complete.lean](Complete.lean) proves both step simulations for **every
+successfully projected global type** under the default binder rule, at every
+capacity. No additional certificate, search fuel or safety hypothesis is needed.
+
+```lean
+import Mpst.Connection.Complete
+open Mpst.Connection Mpst.Connection.Choreography
+
+example {n : Nat} {L : Type} [DecidableEq L] {g : Global n L 0}
+    {ls : Fin n → Local n L 0} (proj : ∀ r, project g r = some (ls r))
+    (k : Capacity) : Forward g ls k ∧ Backward g ls k :=
+  of_projection proj k
+```
+
+Use `projected_correspondence` given `compile g = some (endpoints ls)`.
+The executable `verifiedCompile g` returns a family with the compilation
+equation and both proofs. `verifiedCompile_isSome` proves it accepts exactly
+the same sources as `compile`.
+
+* **Global to local.** [Residual](Residual.lean) keeps the open global and
+  local terms with their closing substitutions. Each global arm projects to a
+  local step for its participants. A skipped role may retain extra inputs
+  or return to a remembered binder. This avoids projecting unfolded sources.
+* **Local to global.** [Role enabling](Role.lean) and [menu projection](Menu.lean)
+  force an output at a decision to select an actual global arm. [Output](Output.lean)
+  also proves that a receiving role can only listen to the expected peer.
+  FIFO histories distinguish handshakes from data even with the same label.
+  [Causal prefixes](Causal.lean) ensure a nonempty residual history has an
+  output or disconnect at some role. Follow a finite path to that participant
+  until a pending action is consumed, then induct on the number left.
+
+[Travel](../../examples/Connection/Travel.lean) handles a three-way recursive
+choice. [Validation](../../examples/Connection/Validation.lean) reuses a label
+for a handshake and a message. Both prove that the earlier checker fails
+for every fuel value. The latter also illustrates why correspondence alone
+does not ensure safe communication.
+
+## Earlier structural proofs
+
+The following independent arguments remain useful for deriving compilation
+and for studying agreement on abstract FIFO histories. The binary checker
+is optional and is not a premise of the general theorem.
 
 ### Finite prefixes and periodic behaviour
 
@@ -208,7 +245,7 @@ returns exactly that family. The derivation uses these checks.
    as many links as there are roles.
 
 The proof uses [FIFO consistency](History.lean). On each directed link the
-input labels form a prefix of the output labels. Handshakes count on both
+tagged inputs form a prefix of the tagged outputs. Handshakes count on both
 sides, and the unmatched suffix is the current FIFO. Closing an empty
 direction and reconnecting preserve this equation. Consuming a global
 prefix preserves the prefix property even when one endpoint has yet to
@@ -236,13 +273,12 @@ neither a fairness assumption nor a bound on the number of skipped rounds.
 
 The conditions are checked on the syntax and its actual projections. In
 particular a recursive call must return to a certified pair of controls.
-Merely banning jumps to an outer binder has not been shown sufficient.
 [certifiedCompile](Infer.lean) takes a source and search fuel. Success
 returns the projected family, proof of compilation and both step simulations
 at every capacity. The checker guesses recursion points and verifies their
 derivations. Fuel bounds proof search only. Failure can mean that projection
 failed, the search ran out of fuel or the rules do not cover the protocol.
-The checker is sufficient and does not decide correspondence in general.
+Use `verifiedCompile` for the full projection domain.
 
 | Checked example | What it exercises |
 | --- | --- |
@@ -340,6 +376,9 @@ run `lake build`, then check these declarations in Lean.
 ```lean
 import Mpst.Connection
 open Mpst.Connection
+#print axioms Choreography.of_projection
+#print axioms Choreography.projected_correspondence
+#print axioms Choreography.verifiedCompile_isSome
 #print axioms Choreography.correspondence_iff
 #print axioms Choreography.linear_correspondence
 #print axioms Choreography.periodic_correspondence

@@ -1,4 +1,5 @@
 import Mpst.Connection.Infer
+import Mpst.Connection.Complete
 
 namespace Mpst.Connection.Examples.Optional
 open Choreography
@@ -31,9 +32,9 @@ theorem compiled : compile protocol = some (endpoints (guess protocol)) := by
 
 theorem correspondence (k : Capacity) :
     Forward protocol (guess protocol) k ∧ Backward protocol (guess protocol) k :=
-  certifies_sound (fuel := 12) compiled (by decide) k
+  projected_correspondence compiled k
 
-example : (certifiedCompile protocol 12).isSome := by decide
+example : (verifiedCompile protocol).isSome := by decide
 
 -- Syntactic re-projection after unfolding need not recover the local control.
 theorem unfolded_projection_fails : project (expose offers) 2 = none := by decide

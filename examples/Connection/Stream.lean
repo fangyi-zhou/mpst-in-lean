@@ -1,5 +1,6 @@
 import Mpst.Connection.PromptCheck
 import Mpst.Connection.Infer
+import Mpst.Connection.Complete
 
 namespace Mpst.Connection.Examples.Stream
 open Check Choreography
@@ -18,7 +19,7 @@ theorem compiled : compile source = some (endpoints locals) := by
   decide
 
 theorem correspondence (k : Capacity) : Forward source locals k ∧ Backward source locals k :=
-  certifies_sound (fuel := 5) compiled (by decide) k
+  projected_correspondence compiled k
 
 abbrev M := endpoints locals
 def connected (m : Nat) : Check.State 2 Bool :=

@@ -1,5 +1,6 @@
 import Mpst.Connection.Binding
 import Mpst.Connection.Infer
+import Mpst.Connection.Complete
 
 namespace Mpst.Connection.Examples.Outer
 open Choreography
@@ -35,8 +36,8 @@ theorem arbitrary_rounds (m : Nat) :
 
 theorem outer_correspondence (k : Capacity) :
     Forward protocol controls k ∧ Backward protocol controls k :=
-  certifies_sound (fuel := 12) compiled (by decide) k
+  projected_correspondence compiled k
 
-example : (certifiedCompile protocol 0).isNone := by decide
+example : (verifiedCompile protocol).isSome := by decide
 
 end Mpst.Connection.Examples.Outer

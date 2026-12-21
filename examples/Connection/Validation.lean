@@ -42,4 +42,22 @@ def duplicate : Global 2 Bool 0 :=
 
 example : (compile duplicate).isSome = false := by decide
 
+open Choreography
+
+-- Even an unsafe protocol can have matching global and local behaviour.
+example (k : Capacity) : Forward missing locals k ∧ Backward missing locals k :=
+  projected_correspondence missing_handshake.1 k
+
+-- The input label alone cannot distinguish accept from receive.
+-- This deliberately tests correspondence independently of connectivity.
+def reuse : Global 2 Bool 0 :=
+  binary (.connect ab true) .end (.message ab true) .end
+
+example : (verifiedCompile reuse).isSome := by decide
+example (k : Capacity) : Forward reuse (guess reuse) k ∧ Backward reuse (guess reuse) k :=
+  projected_correspondence (compile_iff.mpr (by decide)) k
+
+theorem outside_label_check (fuel : Nat) : certifies reuse fuel = false := by
+  cases fuel <;> rfl
+
 end Example.Connection.Validation

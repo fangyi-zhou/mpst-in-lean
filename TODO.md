@@ -819,6 +819,8 @@
 
 541. Prove the reverse simulation and state correspondence with compilation as the sole premise.
 
+542. Exercise the unrestricted theorem on protocols outside the old checker and update the guide.
+
 ## To do
 
-542. Exercise the unrestricted theorem on protocols outside the old checker and update the guide.
+None.

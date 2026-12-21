@@ -458,15 +458,15 @@ under [projection and mechanisation](#projection-and-mechanisation).
 
   We added [shared-path global execution](Mpst/Connection/Global.lean) and
   an [exact criterion for two-way step correspondence](Mpst/Connection/Correspondence.lean).
-  Lean proves both directions at every capacity for [finite sequences](Mpst/Connection/Linear.lean),
-  [periodic loops](Mpst/Connection/Lasso.lean), [informed choices](Mpst/Connection/Fork.lean)
-  and [certified recursive choices](Mpst/Connection/Cyclic.lean).
+  The [general theorem](Mpst/Connection/Complete.lean) proves both directions
+  at every capacity for every successful projection under the revised binder
+  rule. It uses [role enabling](Mpst/Connection/Role.lean), [open projections](Mpst/Connection/Residual.lean)
+  and [causal FIFO histories](Mpst/Connection/Causal.lean).
   The [relayed decision example](examples/Connection/Repeat.lean) uses
   [FIFO histories](Mpst/Connection/History.lean) and [indirect branch information](Mpst/Connection/Tags.lean).
   Both directions [fail](Mpst/Connection/Failures.lean) with the draft binder
   policy. Our [revised binder rule](Mpst/Connection/Binding.lean) preserves
-  outer jumps and rejects that witness. The [checker](Mpst/Connection/Infer.lean)
-  certifies both directions for accepted sources. The [classical CFSM comparison](Mpst/Comparison/Connection.lean)
+  outer jumps and rejects that witness. The [classical CFSM comparison](Mpst/Comparison/Connection.lean)
   separately covers data events with all links initially connected.
 - Fangyi Zhou, Francisco Ferreira, Raymond Hu, Rumyana Neykova, and Nobuko Yoshida.
   [Statically Verified Refinements for Multiparty Protocols](https://arxiv.org/abs/2009.06541).

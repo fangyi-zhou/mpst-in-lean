@@ -57,7 +57,7 @@ directly in Lean.
 | --- | --- | --- |
 | `(*# Classical #*)` | `Mpst` | [Finite FIFO trace equality](Mpst/Scribble/README.md#asynchronous-scribble-correspondence) from successfully compiled, expanded Scribble to CFSMs. |
 | `(*# CrashStop #*)` | `Mpst.CrashStop.Sync`, `Mpst.CrashStop.Async` | [Safety and liveness](Mpst/CrashStop/README.md) and the [pending-send rule and repair](Mpst/CrashStop/PENDING.md). |
-| `(*# Connection #*)` | `Mpst.Connection` | [Two-way step correspondence](Mpst/Connection/README.md#a-sufficient-fragment-for-both-directions) for a certified fragment and [unbounded validation](Mpst/Connection/README.md#allowing-unbounded-queues) under a ready-receiver condition. The default compiler rejects the [draft-policy counterexample](Mpst/Connection/README.md#a-hidden-jump-breaks-both-directions). |
+| `(*# Connection #*)` | `Mpst.Connection` | [Two-way step correspondence](Mpst/Connection/README.md#correspondence-from-projection) for every successful projection and [unbounded validation](Mpst/Connection/README.md#allowing-unbounded-queues) under a ready-receiver condition. The default compiler rejects the [draft-policy counterexample](Mpst/Connection/README.md#a-hidden-jump-breaks-both-directions). |
 
 See the [theory guide](Mpst/README.md) for projection, subtyping, processes,
 association, compilation and the precise hypotheses of each result.

@@ -239,9 +239,8 @@ endpoints? The second direction needs a separate construction and proof.
    and [multiparty projection guarantees](Mpst/CrashStop/Async/Guarantees.lean).
 4. [Explicit connections](Mpst/Connection/README.md) have scoped projection,
    bounded and unbounded reduction, and a [classical CFSM comparison](Mpst/Comparison/Connection.lean).
-   Both step correspondences hold for finite sequences, periodic loops and
-   [certified informed choices](Mpst/Connection/README.md#a-sufficient-fragment-for-both-directions).
-   A recursive
+   Both directions of [step correspondence](Mpst/Connection/README.md#correspondence-from-projection)
+   hold for every successful projection at every capacity. A recursive
    [counterexample](Mpst/Connection/README.md#why-the-capacity-matters) refutes
    unrestricted lifting under the draft binder policy. The default compiler
    preserves outer jumps and rejects that witness. [Prompt inputs](Mpst/Connection/Prompt.lean)

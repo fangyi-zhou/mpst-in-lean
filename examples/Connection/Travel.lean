@@ -3,7 +3,7 @@ import Mpst.Connection
 
 namespace Example.Connection.Travel
 
-open Mpst Mpst.Connection
+open Mpst Mpst.Connection Mpst.Connection.Choreography
 
 -- The optional supplier skips the recursive quote branch entirely.
 def ca : Cfsm.Channel 3 := ⟨0, 1, by decide⟩
@@ -16,7 +16,28 @@ def travel : Global 3 String 0 :=
 
 def supplier : Local 3 String 0 := .mu (.branch () (.accept 0 "pay") [] .end .nil)
 
-example : (compile travel).isSome := by decide
+def locals (r : Fin 3) := (project travel r).getD .end
+
+theorem projected (r : Fin 3) : project travel r = some (locals r) := by
+  revert r; decide
+
+theorem travel_correspondence (k : Capacity) :
+    Forward travel locals k ∧ Backward travel locals k :=
+  of_projection projected k
+
+example : (verifiedCompile travel).isSome := by decide
+
+-- Increasing the old search bound cannot add its missing three-way rule.
+theorem outside_binary_checker (fuel : Nat) : certifies travel fuel = false := by
+  cases fuel with
+  | zero => rfl
+  | succ f =>
+    cases f with
+    | zero => rfl
+    | succ f =>
+      cases f with
+      | zero => rfl
+      | succ => rfl
 example : project travel 2 = some supplier := by decide
 
 theorem optional {locals : Fin 3 → Local 3 String 0}
