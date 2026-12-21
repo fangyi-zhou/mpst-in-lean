@@ -239,8 +239,10 @@ endpoints? The second direction needs a separate construction and proof.
    and [multiparty projection guarantees](Mpst/CrashStop/Async/Guarantees.lean).
 4. [Explicit connections](Mpst/Connection/README.md) have scoped projection,
    bounded and unbounded reduction, and a [classical CFSM comparison](Mpst/Comparison/Connection.lean).
-   The lifting proof uses a separate capacity certificate. The general
-   one-bounded soundness theorem remains open. Develop refinements independently.
+   Both step correspondences hold for finite sequences. A recursive
+   [counterexample](Mpst/Connection/README.md#why-the-capacity-matters) refutes
+   unrestricted lifting in this model. The capacity certificate still suffices.
+   Develop refinements independently.
 5. For choice, start with sender-driven and synchronous mixed examples.
    Select the asynchronous account according to the desired theorem. Keep the
    other as a comparison target until a second implementation is justified.

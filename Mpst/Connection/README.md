@@ -102,8 +102,111 @@ Bounded safety and progress then transfer.
 
 [loop_verified](../../examples/Connection/Reconnect.lean) combines actual
 projection, closure of a seven-state invariant at capacity one, the
-no-overflow proof, and the lifting theorem. The invariant is a Lean proof,
-not an automatic state-space search. **The general FASE Theorem 1 remains
-open.** Its hypotheses do not include our capacity certificate. A protocol
-that can send two messages in a row before the receiver reads the first
-can fail that certificate at capacity one even when it is safe.
+no-overflow proof, and the lifting theorem. This example proves its
+invariant directly. Dropping the extra lifting premise fails in this model.
+
+## Global and endpoint correspondence
+
+[Global.lean](Global.lean) defines an independent global semantics for this
+repository. The FASE draft gives session reduction in Figure 3. The following
+shared-path account is an additional design choice.
+
+* A `Route` follows a finite path through the global syntax, unfolding
+  recursion and selecting one alternative at a time. It can stop at any node.
+* A history is `Compatible` if there is **one** route on which every role's
+  observed ports form a prefix of its view. Roles can be at different positions.
+  The witness may change when a history grows. There is no observable branch
+  decision beyond the recorded actions.
+* A `Move` appends one event, checks compatibility and updates the queues.
+  This permits independent actions to run ahead and sends to remain in flight.
+  The global check never calls projection. Both semantics use `QueueRule`.
+
+[Correspondence.lean](Correspondence.lean) relates a global history to
+endpoint states reached by exactly that history with identical queues.
+`Forward` and `Backward` require a matching **single event** preserving the
+relation. The initial pair is related. For a successful compilation,
+`correspondence_iff` proves the two conditions together are equivalent to
+the following test on every history executable by the queues alone.
+
+> A common global route exists exactly when every projected endpoint can
+> execute its own observed port sequence.
+
+The proof uses determinism of projected controls to recover the very same
+endpoint state at a prefix. [Linear.lean](Linear.lean) proves successful
+compilation and both directions for **every finite sequence** of handshakes,
+messages and disconnects at any capacity, including unbounded queues.
+This result allows concurrent schedules. It makes no safety assumption and
+does not guarantee that a sequence can finish.
+
+## A hidden jump breaks both directions
+
+[Splice.lean](Splice.lean) gives a five-role protocol. After nine handshakes,
+H chooses between two programs. Here is the control flow, omitting the
+program bodies. A pair of labels means the first goes to A and C and the
+second to B and D, in role order A, B, C, D.
+
+```text
+X = 10/10 → writers   | 11/11 → Z
+Z = 12/10 → readers   | 13/11 → Z
+  | 14 to A,C → μY. 15 to A,C → X
+```
+
+All five roles occur, links have distinct endpoints and the source is closed
+and guarded. The enabling check stops at jumps, as in the draft's replacement
+of bound variables by end for this check. The computed projections have
+distinct actions. The key issue is Figure 2's binder case. We read the
+printed variable X′ as **any** variable. For B and D the body of μY projects
+to the outer variable X. The binder therefore projects to end, and the
+choice drops that alternative. Y itself is unused. Rejecting vacuous binders
+or preserving outer jumps would change this example.
+
+Follow 11, then 14 and 15, then 10. Globally the jump returns to X and
+selects writers. A, C and H follow that path. B and D are still at Z, where
+10 means readers. [Failures.lean](Failures.lean) checks two mismatches.
+
+| Direction | Common prefix and unmatched event |
+| --- | --- |
+| Global to endpoints | A sends 6 to D and 1 to B. The global history permits B to receive 1. Its endpoint expects to send 6 to C first. |
+| Endpoints to global | Immediately after the final broadcast, B can send 6 to C. No shared route permits that event there. |
+
+Both fail at every positive capacity and without a bound. Even at capacity
+one the projected system is safe and satisfies progress. [Search.lean](Search.lean)
+checks route witnesses and exclusions with opposite defaults at the search
+limit. Exhaustion alone establishes neither answer.
+
+## Why the capacity matters
+
+[Obstruction.lean](Obstruction.lean) checks a transition table of 1,968
+states at capacity one. [Table.verified](Certificate.lean) proves the initial
+state is covered, all legal successors are covered, and the safety and
+progress checks suffice. The table generator need not be trusted.
+[Stable.lean](Stable.lean) also proves that from every reachable state one
+execution can empty all queues together, allowing disconnected directions.
+
+After the same final broadcast, deliver 6 from A to D and B to C. Send 1
+along A→B, B→C, C→D and D→A without receiving. At capacity two, A→B
+and C→D can each send 2 as well. Now A and C await acknowledgements,
+B and D await flags, and H has finished. No step is possible. Capacity one
+blocks those second sends. `stuckTrace` checks the entire 43-event execution
+at capacity two and without a bound.
+
+This refutes the implication in the Lean model. Relating it to
+[Theorem 1 of the extended draft](https://www.doc.ic.ac.uk/~rhu/scribble/fase17-long-draft.pdf#page=9)
+depends on the binder reading above and the scope of the sender restriction
+in eventual reception. Joint drainage and per-channel sender silence are
+proved separately. We do not require a single draining run on which every
+sender is silent. These results make no claim about the Scribble implementation.
+
+The generic proofs use standard Lean axioms. The concrete checks use
+`native_decide`, so they also trust Lean's native compiler. To inspect them,
+run `lake build`, then check these declarations in Lean.
+
+```lean
+import Mpst.Connection
+open Mpst.Connection
+#print axioms Choreography.correspondence_iff
+#print axioms Choreography.linear_correspondence
+#print axioms Splice.separation
+#print axioms Splice.unbounded_separation
+#print axioms Splice.counterexample
+```

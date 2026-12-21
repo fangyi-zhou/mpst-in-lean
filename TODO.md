@@ -751,6 +751,8 @@
 
 509. Extend both correspondence counterexamples to every positive capacity and unbounded queues.
 
+501. Document the proof scope and distinguish the paper’s hypotheses from any repairs.
+
 ## To do
 
-501. Document the proof scope and distinguish the paper’s hypotheses from any repairs.
+None.

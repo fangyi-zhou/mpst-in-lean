@@ -435,7 +435,10 @@ under [projection and mechanisation](#projection-and-mechanisation).
   Figure 3 for [session steps](Mpst/Connection/Semantics.lean) and §3.2 for
   [safety and progress](Mpst/Connection/Safety.lean). The
   [capacity certificate](Mpst/Connection/Capacity.lean) uses an additional
-  no-overflow premise. See [proof scope](Mpst/Connection/README.md).
+  no-overflow premise. The [checked counterexample](Mpst/Connection/Obstruction.lean)
+  depends on how Figure 2 handles outer jumps and how §3.2 scopes sender
+  silence. The [shared-path semantics](Mpst/Connection/Global.lean) is our
+  extension. See [proof scope](Mpst/Connection/README.md).
 - Fangyi Zhou, Francisco Ferreira, Raymond Hu, Rumyana Neykova, and Nobuko Yoshida.
   [Statically Verified Refinements for Multiparty Protocols](https://arxiv.org/abs/2009.06541).
   OOPSLA 2020. Silent bindings, refinement predicates and recursion parameters.
