@@ -67,7 +67,7 @@ theorem line_project (r : Fin n) (w : List (Interaction n L)) (flags : Fin 0 →
   induction w generalizing flags with
   | nil => rfl
   | cons a w ih =>
-    simp [line, projectAt, projectRest, ih]
+    simp [line, projectAt, BinderPolicy.projectAt, BinderPolicy.projectRest, ih]
     change ((match a.port r with
       | none => some (line (view r w))
       | some p => some (Scoped.Term.branch () p [] (line (view r w)) .nil)).bind (fun x => some x)) =
@@ -96,7 +96,7 @@ theorem line_distinct (w : List (Port n L)) : (line w).distinctLabels := by
 theorem compiled_line (w : List (Interaction n L)) :
     compile (line w) = some (endpoints fun r => line (view r w)) := by
   refine compile_iff.mpr ⟨line_guarded _, line_enabled _, fun r => ?_⟩
-  simp [project, line_guarded, line_enabled, line_project, line_distinct]
+  simp [project, BinderPolicy.project, line_guarded, line_enabled, line_project, line_distinct]
 
 theorem linear_correspondence (w : List (Interaction n L)) (bound : Capacity) :
     Forward (line w) (fun r => line (view r w)) bound ∧

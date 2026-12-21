@@ -14,7 +14,7 @@ theorem chain_project (r : Fin n) (ys : List (Interaction n L)) {t : Global n L 
   | nil => exact base flags
   | cons a ys ih =>
     change projectAt r flags (.branch () a [] (chain ys t) .nil) = _
-    simp [projectAt, projectRest, ih]
+    simp [projectAt, BinderPolicy.projectAt, BinderPolicy.projectRest, ih]
     change ((match a.port r with
       | none => some (chain (view r ys) u)
       | some p => some (Scoped.Term.branch () p [] (chain (view r ys) u) .nil)).bind
@@ -24,7 +24,7 @@ theorem chain_project (r : Fin n) (ys : List (Interaction n L)) {t : Global n L 
 theorem loop_project (r : Fin n) (xs : List (Interaction n L)) (flags : Fin 0 → Bool) :
     projectAt r flags (loop xs) = some (cycleAt (view r xs)) := by
   have h := chain_project r xs (t := .var (0 : Fin 1)) (u := .var 0) (fun _ => rfl)
-  simp only [loop, body, projectAt, h]
+  simp only [loop, body, projectAt, BinderPolicy.projectAt, h]
   cases view r xs <;> rfl
 
 theorem chain_guarded (ys : List α) {t : Scoped.Term Unit α Empty d} (ok : t.guarded) :
@@ -67,7 +67,7 @@ theorem compiled_periodic (ys : List (Interaction n L)) (a : Interaction n L)
     | cons p ps => exact ⟨loop_guarded p ps, chain_distinct (p :: ps) (t := .var (0 : Fin 1)) rfl⟩
   obtain ⟨guarded, distinct⟩ := valid (view r (a :: xs))
   unfold periodic at en ⊢
-  simp [project, gd, en, proj, periodicLocals, chain_guarded _ guarded, chain_distinct _ distinct]
+  simp [project, BinderPolicy.project, gd, en, proj, periodicLocals, chain_guarded _ guarded, chain_distinct _ distinct]
 
 theorem periodic_correspondence (ys : List (Interaction n L)) (a : Interaction n L)
     (xs : List (Interaction n L)) (bound : Capacity) :

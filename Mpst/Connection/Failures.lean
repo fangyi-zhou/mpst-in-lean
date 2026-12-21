@@ -69,7 +69,7 @@ theorem no_backward {k : Capacity} (positive : k ≠ some 0) : ¬ Backward sourc
   obtain ⟨_, move, _⟩ := b h step
   exact forbidden (move.record ▸ move.path)
 
-theorem separation : compile source = some (endpoints locals) ∧
+theorem separation : BinderPolicy.draft.compile source = some (endpoints locals) ∧
     Safe (endpoints locals) (some 1) ∧ Progress (endpoints locals) (some 1) ∧
     ¬ Forward source locals (some 1) ∧ ¬ Backward source locals (some 1) :=
   ⟨projected, bounded.1, bounded.2, no_forward (by decide), no_backward (by decide)⟩

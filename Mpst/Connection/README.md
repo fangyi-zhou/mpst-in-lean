@@ -221,6 +221,11 @@ standard Lean axioms. Run them with `lake env lean` after `lake build`.
 
 ## A hidden jump breaks both directions
 
+The default `compile` preserves outer jumps. `BinderPolicy.draft.compile`
+retains the earlier reading for comparison. The negative results below
+use that draft policy. The default compiler rejects the witness because
+B and D cannot silently discard a guarded jump to the outer choice.
+
 [Splice.lean](Splice.lean) gives a five-role protocol. After nine handshakes,
 H chooses between two programs. Here is the control flow, omitting the
 program bodies. A pair of labels means the first goes to A and C and the
@@ -235,7 +240,7 @@ Z = 12/10 → readers   | 13/11 → Z
 All five roles occur, links have distinct endpoints and the source is closed
 and guarded. The enabling check stops at jumps, as in the draft's replacement
 of bound variables by end for this check. The computed projections have
-distinct actions. The key issue is Figure 2's binder case. We read the
+distinct actions. The key issue is Figure 2's binder case. The draft policy reads the
 printed variable X′ as **any** variable. For B and D the body of μY projects
 to the outer variable X. The binder therefore projects to end, and the
 choice drops that alternative. Y itself is unused. Rejecting vacuous binders
@@ -271,7 +276,7 @@ B and D await flags, and H has finished. No step is possible. Capacity one
 blocks those second sends. `stuckTrace` checks the entire 43-event execution
 at capacity two and without a bound.
 
-This refutes the implication in the Lean model. Relating it to
+This refutes the implication under the draft policy. Relating it to
 [Theorem 1 of the extended draft](https://www.doc.ic.ac.uk/~rhu/scribble/fase17-long-draft.pdf#page=9)
 depends on the binder reading above and the scope of the sender restriction
 in eventual reception. Joint drainage and per-channel sender silence are

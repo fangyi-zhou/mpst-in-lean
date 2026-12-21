@@ -44,7 +44,7 @@ def readers : G d :=
 def notify (l m : Nat) (g : G d) : G d :=
   msg H B m (msg H C l (msg H D m g))
 
--- The third branch skips B and D. Its inner binder projects to end
+-- The third branch skips B and D. Under the draft policy its inner binder projects to end
 -- at both, although the back edge returns to the outer choice.
 def stage : G 1 :=
   .mu (.branch () (.message ⟨H,A,by decide⟩ 12) [] (notify 12 10 readers)
@@ -57,6 +57,12 @@ def source : G 0 :=
   link H A <| link H B <| link H C <| link H D <|
   .mu (alt H A 10 (notify 10 10 writers) A 11 (notify 11 11 stage))
 
-theorem accepted : (compile source).isSome := by native_decide
+theorem draft_accepted : (BinderPolicy.draft.compile source).isSome := by native_decide
+
+theorem rejected : compile source = none := by
+  have h : (compile source).isNone := by native_decide
+  exact Option.isNone_iff_eq_none.mp h
+
+theorem blocked_jumps : project source B = none ∧ project source D = none := by native_decide
 
 end Mpst.Connection.Splice

@@ -6,7 +6,7 @@ namespace Mpst.Connection.Splice
 
 open Check
 abbrev World := State 5 Nat
-def locals (r : R) : T := (project source r).getD .end
+def locals (r : R) : T := (BinderPolicy.draft.project source r).getD .end
 def start : World := initial (endpoints locals)
 
 /-- Materialise pointwise updates so lookup cost does not grow with the path. -/
@@ -80,8 +80,8 @@ def stuckTrace : List E :=
   switchPath ++ transmit ⟨A,D,by decide⟩ 6 ++ transmit ⟨B,C,by decide⟩ 6 ++
     [write A B 1, write B C 1, write C D 1, write D A 1, write A B 2, write C D 2]
 
-theorem projected : compile source = some (endpoints locals) := by
-  apply compile_iff.mpr
+theorem projected : BinderPolicy.draft.compile source = some (endpoints locals) := by
+  apply (BinderPolicy.compile_iff .draft).mpr
   native_decide
 
 theorem checked : graph.verify locals (some 1) 22 := by native_decide
@@ -96,7 +96,7 @@ theorem unbounded : ¬ Safe (endpoints locals) none ∧ ¬ Progress (endpoints l
   refuted (trace := stuckTrace) (by native_decide)
 
 theorem counterexample :
-    ∃ g : G 0, ∃ M, compile g = some M ∧ Safe M (some 1) ∧ Progress M (some 1) ∧
+    ∃ g : G 0, ∃ M, BinderPolicy.draft.compile g = some M ∧ Safe M (some 1) ∧ Progress M (some 1) ∧
       ¬ Safe M none ∧ ¬ Progress M none :=
   ⟨source, _, projected, bounded.1, bounded.2, unbounded⟩
 

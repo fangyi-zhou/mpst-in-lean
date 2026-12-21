@@ -66,15 +66,31 @@ private def prefixAt (r : Fin n) (delta : Fin d → Bool) (a : Interaction n Lab
   | none => next delta
   | some p => return .branch () p [] (← next (fun _ => false)) .nil
 
+/-- The draft reading erases every variable at a binder. The repaired
+    projection erases only a jump to the binder being closed. -/
+inductive BinderPolicy where
+  | draft
+  | preserve
+
+namespace BinderPolicy
+
+variable (policy : BinderPolicy)
+
+def close (t : Local n Label (d+1)) : Local n Label d :=
+  match t with
+  | .end => .end
+  | .var i => match policy with
+    | .draft => .end
+    | .preserve => Fin.cases .end (fun j => .var j) i
+  | other => .mu other
+
 mutual
   def projectAt (r : Fin n) : {d : Nat} → (Fin d → Bool) → Global n Label d →
       Option (Local n Label d)
     | _, _, .end => some .end
     | _, _, .var i => some (.var i)
     | _, delta, .mu body => do
-      match ← projectAt r (Fin.cases true delta) body with
-      | .end | .var _ => return .end
-      | t => return .mu t
+      return policy.close (← projectAt r (Fin.cases true delta) body)
     | _, delta, .branch _ a _ g gs => do
       let first ← prefixAt r delta a (fun flags => projectAt r flags g)
       merge delta first (← projectRest r delta gs)
@@ -86,6 +102,11 @@ mutual
       let first ← prefixAt r delta a (fun flags => projectAt r flags g)
       return first :: (← projectRest r delta gs)
 end
+
+end BinderPolicy
+
+abbrev projectAt := @BinderPolicy.projectAt n Label .preserve
+abbrev projectRest := @BinderPolicy.projectRest n Label .preserve
 
 /-- A choice resets the set of enabled roles to the choosing sender
     and its branch-specific peer. Ordinary prefixes extend that set. -/
@@ -126,18 +147,22 @@ def endpoints (locals : Fin n → Local n Label 0) :
 
 variable [DecidableEq Label]
 
+namespace BinderPolicy
+
+variable (policy : BinderPolicy)
+
 def project (g : Global n Label 0) (r : Fin n) : Option (Local n Label 0) := do
   if !(g.guarded && enabled (fun _ => true) g) then none
   else
-    let t ← projectAt r (fun _ => false) g
+    let t ← policy.projectAt r (fun _ => false) g
     if t.guarded && t.distinctLabels then some t else none
 
 def compile (g : Global n Label 0) : Option (System n Label (fun _ => Local n Label 0)) :=
-  if h : g.guarded = true ∧ enabled (fun _ => true) g = true ∧ ∀ r, (project g r).isSome then
-    some (endpoints fun r => (project g r).get (h.2.2 r))
+  if h : g.guarded = true ∧ enabled (fun _ => true) g = true ∧ ∀ r, (policy.project g r).isSome then
+    some (endpoints fun r => (policy.project g r).get (h.2.2 r))
   else none
 
-theorem project_valid {g : Global n Label 0} {r t} (ok : project g r = some t) :
+theorem project_valid {g : Global n Label 0} {r t} (ok : policy.project g r = some t) :
     t.guarded ∧ t.distinctLabels := by
   unfold project at ok
   split at ok
@@ -150,8 +175,8 @@ theorem project_valid {g : Global n Label 0} {r t} (ok : project g r = some t) :
   · cases check
 
 theorem compile_iff {g : Global n Label 0} {locals : Fin n → Local n Label 0} :
-    compile g = some (endpoints locals) ↔
-      g.guarded ∧ enabled (fun _ => true) g ∧ ∀ r, project g r = some (locals r) := by
+    policy.compile g = some (endpoints locals) ↔
+      g.guarded ∧ enabled (fun _ => true) g ∧ ∀ r, policy.project g r = some (locals r) := by
   unfold compile
   split
   · rename_i h
@@ -160,7 +185,7 @@ theorem compile_iff {g : Global n Label 0} {locals : Fin n → Local n Label 0} 
       have starts := congrArg System.start (Option.some.inj eq)
       refine ⟨h.1, h.2.1, ?_⟩
       intro r
-      have atRole : (project g r).get (h.2.2 r) = locals r := congrFun starts r
+      have atRole : (policy.project g r).get (h.2.2 r) = locals r := congrFun starts r
       rw [← atRole, Option.some_get]
     · rintro ⟨_, _, pr⟩
       congr 2
@@ -171,5 +196,19 @@ theorem compile_iff {g : Global n Label 0} {locals : Fin n → Local n Label 0} 
     · intro eq; cases eq
     · rintro ⟨gd, en, pr⟩
       exact (bad ⟨gd, en, fun r => by simp [pr r]⟩).elim
+
+end BinderPolicy
+
+abbrev project := @BinderPolicy.project n Label _ .preserve
+abbrev compile := @BinderPolicy.compile n Label _ .preserve
+
+theorem project_valid {g : Global n Label 0} {r t} (ok : project g r = some t) :
+    t.guarded ∧ t.distinctLabels :=
+  BinderPolicy.project_valid .preserve ok
+
+theorem compile_iff {g : Global n Label 0} {locals : Fin n → Local n Label 0} :
+    compile g = some (endpoints locals) ↔
+      g.guarded ∧ enabled (fun _ => true) g ∧ ∀ r, project g r = some (locals r) :=
+  BinderPolicy.compile_iff .preserve
 
 end Mpst.Connection

@@ -783,6 +783,14 @@
 
 524. Index the bibliography and connect the FASE entry to the correspondence proofs and checked limits.
 
+525. Preserve outer recursion variables during projection, keeping the original binder policy for reproducible comparisons.
+
 ## To do
 
-None.
+526. Check the hidden-jump rejection and a live nested outer call, and prove the binder substitution law.
+
+527. Derive executable correspondence certificates from repaired compilation and check them on recursive and branching examples.
+
+528. Revisit one-bounded validation independently of the binder fix and verify a lifting rule that permits overflowing queues.
+
+529. Update the connection guide, example index and bibliography with the repairs and proven limits.
