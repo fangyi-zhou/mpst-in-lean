@@ -88,8 +88,11 @@ theorem fork_route {a b : Interaction n L} {u v w} :
       | here => first | exact .choose .here tail | exact .choose (.there .here) tail
       | there h => cases h
 
+def Matches (src : Global n L 0) (loc : Family n L) (d : Demand n L) :=
+  (∃ w, Route src w ∧ Fits d w) ↔ ∀ r, Reads (loc r) r d
+
 def Exact (src : Global n L 0) (loc : Family n L) :=
-  ∀ d, Consistent d → ((∃ w, Route src w ∧ Fits d w) ↔ ∀ r, Reads (loc r) r d)
+  ∀ d, Consistent d → Matches src loc d
 
 variable [DecidableEq L]
 
@@ -97,23 +100,22 @@ theorem choose_arm {s : Fin n} {x y : Family n L} (co : Consistent tr) (ok : ∀
     (reads : ∀ r, Reads (x r) r tr ∨ Reads (y r) r tr) (actor : Reads (x s) s tr) :
     ∀ r, Reads (x r) r tr := fun r => (reads r).elim id (informed_sound (ok r) co actor)
 
-theorem fork_exact {a b : Interaction n L} {u v} {x y z : Family n L} {s : Fin n}
-    (left : Exact (single a u) x) (right : Exact (single b v) y)
+theorem fork_matches {a b : Interaction n L} {u v} {x y z : Family n L} {s : Fin n}
+    {es} (co : Consistent es) (left : Matches (single a u) x es) (right : Matches (single b v) y es)
     (joined : ∀ r, join? (x r) (y r) = some (z r))
-    (tags : ∀ r, informed s x y r ∧ informed s y x r) : Exact (binary a u b v) z := by
-  intro es co
+    (tags : ∀ r, informed s x y r ∧ informed s y x r) : Matches (binary a u b v) z es := by
   constructor
   · rintro ⟨w, path, ok⟩ r
     apply (join_reads (r := r) (tr := es) (joined r)).mpr
     rcases fork_route.mp path with p | p
-    · exact .inl ((left es co).mp ⟨w, p, ok⟩ r)
-    · exact .inr ((right es co).mp ⟨w, p, ok⟩ r)
+    · exact .inl (left.mp ⟨w, p, ok⟩ r)
+    · exact .inr (right.mp ⟨w, p, ok⟩ r)
   · intro accepted
     have reads (r) := (join_reads (r := r) (tr := es) (joined r)).mp (accepted r)
     rcases reads s with l | h
-    · obtain ⟨w, path, ok⟩ := (left es co).mpr (choose_arm co (fun r => (tags r).1) reads l)
+    · obtain ⟨w, path, ok⟩ := left.mpr (choose_arm co (fun r => (tags r).1) reads l)
       exact ⟨w, fork_route.mpr (.inl path), ok⟩
-    · obtain ⟨w, path, ok⟩ := (right es co).mpr (choose_arm co (fun r => (tags r).2)
+    · obtain ⟨w, path, ok⟩ := right.mpr (choose_arm co (fun r => (tags r).2)
         (fun r => (reads r).symm) h)
       exact ⟨w, fork_route.mpr (.inr path), ok⟩
 
@@ -148,9 +150,9 @@ theorem prepend_reads {a : Interaction n L} {d} {x : Family n L} :
     | nil => simp; exact ⟨_, .empty⟩
     | cons l tail => simp [eq_comm, and_assoc]
 
-theorem Exact.prefix {a : Interaction n L} (ok : Exact g ls) :
-    Exact (single a g) (prepend a ls) := by
-  intro d co
+theorem prefix_matches {a : Interaction n L} {d}
+    (ok : agrees a d → Matches g ls (rest a d)) :
+    Matches (single a g) (prepend a ls) d := by
   constructor
   · rintro ⟨w, path, fits⟩
     cases path with
@@ -160,10 +162,10 @@ theorem Exact.prefix {a : Interaction n L} (ok : Exact g ls) :
       | there h => cases h
       | here =>
         obtain ⟨good, more⟩ := fits_cons.mp fits
-        exact prepend_reads.mpr ⟨good, (ok _ (co.rest good)).mp ⟨_, path, more⟩⟩
+        exact prepend_reads.mpr ⟨good, (ok good).mp ⟨_, path, more⟩⟩
   · intro reads
     obtain ⟨good, more⟩ := prepend_reads.mp reads
-    obtain ⟨_, path, fits⟩ := (ok _ (co.rest good)).mpr more
+    obtain ⟨_, path, fits⟩ := (ok good).mpr more
     exact ⟨_, .choose .here path, fits_cons.mpr ⟨good, fits⟩⟩
 
 /-- A syntax-directed sufficient fragment. Membership has no trace,
@@ -183,8 +185,9 @@ theorem Fragment.exactness (h : Fragment g ls) : Exact g ls := by
   induction h with
   | finite w => exact fun d _ => agreement_views w d
   | repeating ys a xs => exact fun d _ => periodic_agreement_views ys (a :: xs) d
-  | «prefix» _ _ ih => exact ih.prefix
-  | fork _ _ _ joined tags left right => exact fork_exact left right joined tags
+  | «prefix» _ _ ih => exact fun _ co => prefix_matches fun ok => ih _ (co.rest ok)
+  | fork _ _ _ joined tags left right =>
+    exact fun _ co => fork_matches co (left _ co) (right _ co) joined tags
 
 theorem Fragment.correspondence (h : Fragment g ls) (compiled : compile g = some (endpoints ls))
     (bound : Capacity) : Forward g ls bound ∧ Backward g ls bound :=

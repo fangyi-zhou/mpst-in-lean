@@ -22,3 +22,4 @@ import Mpst.Connection.Lasso
 import Mpst.Connection.Tags
 import Mpst.Connection.Fork
 import Mpst.Connection.History
+import Mpst.Connection.Cyclic
