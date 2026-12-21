@@ -29,6 +29,8 @@ lake env lean examples/Connection/Validation.lean
 lake env lean examples/Connection/Relay.lean
 lake env lean examples/Connection/DataChoice.lean
 lake env lean examples/Connection/Repeat.lean
+lake env lean examples/Connection/Outer.lean
+lake env lean examples/Connection/Stream.lean
 ```
 
 ## From global syntax to sessions
@@ -51,6 +53,13 @@ FASE 2017, extended draft.
   rules. It does not flatten nested menus. A vacuous binder may remain
   around an observable body. [Travel.lean](../../examples/Connection/Travel.lean)
   shows why inactivity uses the accept menu exposed by unfolding.
+* Closing a binder removes a self-loop with no action but preserves jumps
+  to enclosing binders. [BinderPolicy.projected_step](Binding.lean) proves
+  that, under any closing substitution, unfolding the projected binder
+  preserves exactly the same local actions and successors. This is a local
+  unfolding law. It leaves open whether all successful projections satisfy
+  global correspondence. [Outer](../../examples/Connection/Outer.lean)
+  exercises a return through a nested binder.
 * `compile_iff` characterises successful compilation by the source checks
   and each role's computed projection. `project_valid` proves guardedness
   and distinct local actions. [Validation.lean](../../examples/Connection/Validation.lean)
@@ -106,7 +115,23 @@ Bounded safety and progress then transfer.
 [loop_verified](../../examples/Connection/Reconnect.lean) combines actual
 projection, closure of a seven-state invariant at capacity one, the
 no-overflow proof, and the lifting theorem. This example proves its
-invariant directly. Dropping the extra lifting premise fails in this model.
+invariant directly. The draft policy below shows why a
+capacity-one check alone needs justification.
+
+### Allowing unbounded queues
+
+[Prompt.lift](Prompt.lean) transfers safety and progress from capacity one
+when every queued head in every capacity-one reachable state has a
+[ready receiver](Eager.lean). The receiver must be active, accept that
+head with a unique successor and offer only inputs from that sender.
+This is a constraint on the available actions, not a scheduling assumption.
+
+[The proof](Cover.lean) commutes forced receives past competing steps.
+It relates an unbounded state to a capacity-one reachable state by consuming
+excess messages while retaining the last message on each nonempty FIFO.
+[Table.unbounded](PromptCheck.lean) checks the premises with a finite table.
+[Stream](../../examples/Connection/Stream.lean) needs three states even though
+every finite backlog is reachable and `NoOverflow` fails.
 
 ## Global and endpoint correspondence
 
@@ -207,8 +232,12 @@ a restriction on the number of iterations or the queue capacity.
 The conditions are checked on the syntax and its actual projections. In
 particular a recursive call must return to a certified pair of controls.
 Merely banning jumps to an outer binder has not been shown sufficient.
-The certificates are supplied in Lean. There is no automatic completeness
-test for arbitrary sources.
+[certifiedCompile](Infer.lean) takes a source and search fuel. Success
+returns the projected family, proof of compilation and both step simulations
+at every capacity. The checker guesses recursion points and verifies their
+derivations. Fuel bounds proof search only. Failure can mean that projection
+failed, the search ran out of fuel or the rules do not cover the protocol.
+The checker is sufficient and does not decide correspondence in general.
 
 | Checked example | What it exercises |
 | --- | --- |

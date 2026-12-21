@@ -448,7 +448,9 @@ under [projection and mechanisation](#projection-and-mechanisation).
   Figure 3 for [session steps](Mpst/Connection/Semantics.lean) and §3.2 for
   [safety and progress](Mpst/Connection/Safety.lean). The
   [capacity certificate](Mpst/Connection/Capacity.lean) uses an additional
-  no-overflow premise. In our model, the [five-role counterexample](Mpst/Connection/Obstruction.lean)
+  no-overflow premise. Our [alternative lifting theorem](Mpst/Connection/Prompt.lean)
+  permits unbounded backlogs under a ready-receiver condition.
+  With the draft binder policy, the [five-role counterexample](Mpst/Connection/Obstruction.lean)
   refutes unrestricted lifting from capacity one, even with
   [joint drainage](Mpst/Connection/Stable.lean). Applying this finding to
   Theorem 1 depends on [how we read outer jumps in Figure 2 and sender
@@ -461,8 +463,10 @@ under [projection and mechanisation](#projection-and-mechanisation).
   and [certified recursive choices](Mpst/Connection/Cyclic.lean).
   The [relayed decision example](examples/Connection/Repeat.lean) uses
   [FIFO histories](Mpst/Connection/History.lean) and [indirect branch information](Mpst/Connection/Tags.lean).
-  Both directions [fail in general](Mpst/Connection/Failures.lean) under this
-  semantics. The [classical CFSM comparison](Mpst/Comparison/Connection.lean)
+  Both directions [fail](Mpst/Connection/Failures.lean) with the draft binder
+  policy. Our [revised binder rule](Mpst/Connection/Binding.lean) preserves
+  outer jumps and rejects that witness. The [checker](Mpst/Connection/Infer.lean)
+  certifies both directions for accepted sources. The [classical CFSM comparison](Mpst/Comparison/Connection.lean)
   separately covers data events with all links initially connected.
 - Fangyi Zhou, Francisco Ferreira, Raymond Hu, Rumyana Neykova, and Nobuko Yoshida.
   [Statically Verified Refinements for Multiparty Protocols](https://arxiv.org/abs/2009.06541).

@@ -243,7 +243,9 @@ endpoints? The second direction needs a separate construction and proof.
    [certified informed choices](Mpst/Connection/README.md#a-sufficient-fragment-for-both-directions).
    A recursive
    [counterexample](Mpst/Connection/README.md#why-the-capacity-matters) refutes
-   unrestricted lifting in this model. The capacity certificate still suffices.
+   unrestricted lifting under the draft binder policy. The default compiler
+   preserves outer jumps and rejects that witness. [Prompt inputs](Mpst/Connection/Prompt.lean)
+   suffice for lifting even with unbounded backlogs.
    Develop refinements independently.
 5. For choice, start with sender-driven and synchronous mixed examples.
    Select the asynchronous account according to the desired theorem. Keep the

@@ -799,6 +799,8 @@
 
 533. Exhibit a compiled protocol outside NoOverflow where the new bounded certificate applies.
 
+529. Update the connection guide, example index and bibliography with the repairs and proven limits.
+
 ## To do
 
-529. Update the connection guide, example index and bibliography with the repairs and proven limits.
+None.
