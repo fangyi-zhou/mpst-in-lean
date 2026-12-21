@@ -1,4 +1,4 @@
-import Mpst.Connection.Cyclic
+import Mpst.Connection.Infer
 
 namespace Mpst.Connection.Examples.Repeat
 open Choreography
@@ -56,5 +56,7 @@ theorem closed : Closed Nodes := by
 theorem repeat_correspondence (k : Capacity) :
     Forward protocol locals k ∧ Backward protocol locals k :=
   closed.correspondence .initial compiled k
+
+example : (certifiedCompile protocol 18).isSome := by decide
 
 end Mpst.Connection.Examples.Repeat

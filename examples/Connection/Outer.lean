@@ -1,5 +1,5 @@
 import Mpst.Connection.Binding
-import Mpst.Connection.Cyclic
+import Mpst.Connection.Infer
 
 namespace Mpst.Connection.Examples.Outer
 open Choreography
@@ -32,5 +32,11 @@ theorem arbitrary_rounds (m : Nat) :
   | succ m ih =>
     rw [List.replicate_succ]
     exact .cons (.unfold (.choose .here)) ih
+
+theorem outer_correspondence (k : Capacity) :
+    Forward protocol controls k ∧ Backward protocol controls k :=
+  certifies_sound (fuel := 12) compiled (by decide) k
+
+example : (certifiedCompile protocol 0).isNone := by decide
 
 end Mpst.Connection.Examples.Outer

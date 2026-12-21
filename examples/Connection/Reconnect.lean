@@ -385,4 +385,9 @@ theorem validated : Safe machine none ∧ Progress machine none := by
 theorem loop_verified : ∃ M, compile loop = some M ∧ Safe M none ∧ Progress M none :=
   ⟨machine, projected, validated⟩
 
+theorem reconnect_correspondence (k : Capacity) :
+    Choreography.Forward loop (roles client server) k ∧
+    Choreography.Backward loop (roles client server) k :=
+  Choreography.certifies_sound (fuel := 8) projected (by decide) k
+
 end Example.Connection

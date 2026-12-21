@@ -1,4 +1,4 @@
-import Mpst.Connection.Fork
+import Mpst.Connection.Infer
 
 namespace Mpst.Connection.Examples.DataChoice
 open Choreography
@@ -50,5 +50,7 @@ theorem nested_correspondence (k : Capacity) :
   have h : Fragment protocol locals :=
     .prefix (.connect ab true) (.prefix (.connect ac true) (.prefix (.connect bc true) request_member))
   exact h.correspondence compiled k
+
+example : (certifiedCompile protocol 18).isSome := by decide
 
 end Mpst.Connection.Examples.DataChoice

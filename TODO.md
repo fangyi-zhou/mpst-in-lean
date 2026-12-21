@@ -789,9 +789,9 @@
 
 530. Prove soundness of an executable cyclic checker that constructs its own recursion points.
 
-## To do
-
 527. Derive executable correspondence certificates from repaired compilation and check them on recursive and branching examples.
+
+## To do
 
 528. Revisit one-bounded validation independently of the binder fix and verify a lifting rule that permits overflowing queues.
 

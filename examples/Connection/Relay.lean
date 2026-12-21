@@ -1,4 +1,4 @@
-import Mpst.Connection.Fork
+import Mpst.Connection.Infer
 
 namespace Mpst.Connection.Examples
 open Choreography
@@ -38,5 +38,7 @@ theorem member : Fragment relay participants := by
 theorem relay_correspondence (k : Capacity) :
     Forward relay participants k ∧ Backward relay participants k :=
   member.correspondence compiled k
+
+example : (certifiedCompile relay 18).isSome := by decide
 
 end Mpst.Connection.Examples
