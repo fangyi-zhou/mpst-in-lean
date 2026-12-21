@@ -1,25 +1,25 @@
 # Output inversion depends on the selected label
 
 Consider the following local types. Each branch ends after its second send,
-and (p) and (q) are distinct peers.
+and `p` and `q` are distinct peers.
 
 ```text
 S = p!{ a . q!x . end, b . q!y . end }
 T = q!{ x . p!a . end, y . p!b . end }
 ```
 
-The precise asynchronous subtyping judgment (S leq_a T) holds. An
-output pruning of (S) selects either (a) or (b). The corresponding
-path of (T) selects (x) or (y) respectively, and the two sends can
+The precise asynchronous subtyping judgment `S ≤ₐ T` holds. An
+output pruning of `S` selects either `a` or `b`. The corresponding
+path of `T` selects `x` or `y` respectively, and the two sends can
 be reordered because they have different recipients. Neither type has
 inputs, so input pruning preserves every send choice.
 
-There is no reachable send menu in (T) offering both (a) and (b).
+There is no reachable send menu in `T` offering both `a` and `b`.
 Consequently the output inversion in Lemma 16(1) cannot give a context
 with a nonempty set of retained holes that each offer all the initial
-labels of (S). An empty retained set would give no matching send.
-For a step that chooses (a), the matching context retains (x).
-For a step that chooses (b), it retains (y).
+labels of `S`. An empty retained set would give no matching send.
+For a step that chooses `a`, the matching context retains `x`.
+For a step that chooses `b`, it retains `y`.
 [Journal manuscript, §5.1](https://arxiv.org/html/2505.17676v4#S5.SS1)
 
 Lean checks the subtyping judgment on scoped local types and proves
@@ -40,17 +40,17 @@ S = r!Result . q!Exit . end
 T = μt. q!{ Again . t, Exit . r!Result . end }
 ```
 
-Lean checks that (S leq_a T). A reference path can take (Exit) immediately,
-so it can match the anticipated (Result) and the remaining (Exit).
-The (Again) branch can also reach (Result), by taking (Exit) on a subsequent
-iteration. Keeping all branches that can supply (Result) would retain
-(Again) at every unfolding, so Lean proves that no finite cut with that
+Lean checks that `S ≤ₐ T`. A reference path can take `Exit` immediately,
+so it can match the anticipated `Result` and the remaining `Exit`.
+The `Again` branch can also reach `Result`, by taking `Exit` on a subsequent
+iteration. Keeping all branches that can supply `Result` would retain
+`Again` at every unfolding, so Lean proves that no finite cut with that
 retention condition exists.
 
-Lean also checks a finite cut that keeps only (Exit). The history of any
-path taking (Again) records (Again) as its first output to (q). Every
-single-output pruning of the continuation of (S) starts its stream to (q)
-with (Exit), so the two FIFO label prefixes cannot agree. The cancellation
+Lean also checks a finite cut that keeps only `Exit`. The history of any
+path taking `Again` records `Again` as its first output to `q`. Every
+single-output pruning of the continuation of `S` starts its stream to `q`
+with `Exit`, so the two FIFO label prefixes cannot agree. The cancellation
 theorem uses this incompatibility to prove subtyping after the send.
 [Checked example](SendContext.lean) ·
 [Continuation-sensitive cancellation](../../Mpst/Scoped/AsyncAssociationSendContext.lean)

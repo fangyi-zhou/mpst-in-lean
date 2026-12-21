@@ -2,9 +2,10 @@
 
 ## Synchronous fragment
 
-The first implementation targets [CONCUR 2022](../../BIBLIOGRAPHY.md#extension-theories),
-Definitions 5–8 and the single-session subject reduction argument. Track progress
-in [TODO.md](../../TODO.md), items 380–385.
+The synchronous model covers [CONCUR 2022](../../BIBLIOGRAPHY.md#extension-theories),
+Definitions 5–8 and single-session subject reduction. The
+[asynchronous fragment](#asynchronous-fragment) covers buffered sessions,
+including the [committed repair](#general-correspondence-for-the-committed-repair).
 
 ### Opting in
 
@@ -31,41 +32,25 @@ removing the recovery branch.
   no scheduling guarantee.
 - [Classical](Sync/Classical.lean) proves
   `step_classical_iff` and `typeStep_classical_iff` from all-live states.
-- [Lexer](../../Mpst/Scribble/Lexer.lean) proves `tokenizeDialect_sound` for
+- [Lexer](../Scribble/Lexer.lean) proves `tokenizeDialect_sound` for
   the existing lexical grammar. Dialect selection is regression-tested.
   The grammar itself treats directives as comments.
 
-### Model and proof obligations
+### Model and limits
 
-1. Fix a single session with participants `Fin n`, a predicate of reliable
-   roles and a reserved recovery label. Reuse scoped recursive local types,
-   value-dependent input continuations and exact payload sorts. A missing endpoint
-   denotes permanent failure. A live endpoint exposing end has completed normally.
-2. Instantiate one reduction relation at processes and types (Figure 3).
-   A matching pair advances together. An unreliable, unfinished endpoint can
-   crash. An output to a stopped peer advances only the sender. An input from
-   a stopped peer can take only the empty-payload recovery branch. Use the
-   same transmission event for delivered and discarded sends. Prove permanence.
-3. Instantiate Definition 8 with an arbitrary invariant. Require matching
-   receives for facing outputs, recovery for inputs facing a stopped peer,
-   and closure under all permitted reductions. Exclude reserved outputs and
-   payload-bearing recovery branches from admissible contexts. Prove preservation
-   under event erasure and lift both compatibility obligations to processes
-   after every finite run. Do not assume progress or fairness.
-4. With all roles reliable and no reserved label, prove both directions of
-   the step correspondence from all-live states, including the shape of every
-   successor. Check both process and type instantiations.
-5. Exercise normal delivery, loss, recovery, forbidden reliable crashes and a
-   missing handler after a reachable failure. Check pragma handling through
-   the public frontend, build the package and audit proof dependencies.
+A single session has participants in `Fin n`, a reliability predicate and a
+reserved recovery label. A missing endpoint denotes permanent failure. A
+live endpoint exposing end has completed normally. The process and type
+semantics share the same reduction rules. An unreliable unfinished endpoint
+can crash. A send to a failed peer advances only the sender, while an input
+from that peer can take only an empty-payload recovery branch.
 
-### Boundaries
-
-No delegation, multiple sessions, general subsumption or process restrictions.
-The existing exact input typing admits singleton recovery menus. The special
-subtyping rule for those menus needs separate work before adding subsumption.
-For liveness, distinguish reductions without new crashes from reductions under
-reliability assumptions and specify fairness and pure recovery explicitly.
+The safety invariant requires matching receives, recovery from stopped
+senders and closure under all permitted reductions. Admissible contexts
+exclude reserved outputs and recovery branches with payloads. These
+conditions imply neither progress nor fairness. The synchronous model
+excludes delegation, multiple sessions, arbitrary session restrictions and
+general subsumption. Exact input typing permits singleton recovery menus.
 
 ## Asynchronous fragment
 
@@ -85,7 +70,7 @@ output to a failed receiver.
 ### Checked results
 
 The [ECOOP 2023 paper](../../BIBLIOGRAPHY.md#extension-theories) numbers the
-definitions and theorems below. See [tasks 387–393](../../TODO.md).
+definitions and theorems below. The table concerns the two-role stream fragment.
 
 | Paper | Lean result |
 | --- | --- |
@@ -95,7 +80,7 @@ definitions and theorems below. See [tasks 387–393](../../TODO.md).
 | Theorems 11–12 | [Association](Async/Association.lean) proves `complete` from configuration to global and `sound` from global to configuration. Exact projection permits matching each action in both directions. `runs_iff` relates finite runs including their final states. |
 | Lemma 18, Theorem 19 | [Properties](Async/Properties.lean) proves safety, deadlock freedom and liveness for all stream projections, including runtime states. `Stream.by_projection` packages the three initial guarantees. |
 
-### Scope of the projection proofs
+### Scope of stream projection
 
 A stream has one unreliable sender and one reliable receiver. Other participants
 are ended. Each interaction offers one data message and a terminating crash
@@ -167,7 +152,7 @@ Read [the pending-send analysis](PENDING.md) before using the alternative
 rules. [Independent.lean](Async/Independent.lean) shows why changing only the
 pending transition and queue rules is insufficient with four participants.
 [Committed projection](Async/Committed.lean) and [reduction](Async/CommittedStep.lean)
-now provide an opt-in candidate semantics. The [checked examples](Async/CommittedExamples.lean)
+provide an opt-in alternative to the published rule. The [checked examples](Async/CommittedExamples.lean)
 cover both witnesses, recursion, sender failure and receiver failure. [Correspondence.lean](Async/Correspondence.lean)
 proves both directions for well-formed states with an associated configuration.
 Every local step has a global match with the same action. Global reducibility

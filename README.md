@@ -62,19 +62,12 @@ directly in Lean.
 See the [theory guide](Mpst/README.md) for projection, subtyping, processes,
 association, compilation and the precise hypotheses of each result.
 
-## Examples
+## Examples and tests
 
-| Example | What it shows |
-| --- | --- |
-| [Two Buyer](examples/TwoBuyer/README.md) | Scribble, surface AST, global type, local projections, and three compiled endpoint machines. |
-| [Scribble choices](examples/ScribbleChoices/README.md) | Independent actions across choices and guarded jumps through nested loops. |
-| [Recursive Quote](examples/RecursiveQuote/README.md) | A request/reply loop, an exit branch, and the resulting CFSM back edges. |
-| [Independent loops](examples/IndependentLoops/Proof.lean) | Two disjoint communication pairs can interleave under a shared recursion binder, subject to per-channel FIFO order. |
-| [Full merge](examples/FullMerge/README.md) | Checked counterexamples for pruning outputs and for a wider coinductive projection that admits an extra finite prefix. |
-| [Recursive process round trip](examples/ProcessRoundTrip/RoundTrip.lean) | A server computes its response from a received value. Lean checks both responses, two successive rounds, and FIFO ordering for messages with the same label and sorts. |
-| [Branch-dependent payloads](examples/AsyncAssociation/PayloadBranching.lean) | A worker sends an integer before the controller selects a branch. Lean verifies global correspondence and process liveness. A separate execution checks coercion to a receiver’s rational value. |
-| [Control and data](examples/AsyncPreciseness/ControlAndData.lean) | Alternating control labels refute asynchronous subtyping, while every typed replacement preserves fair FIFO liveness. |
-| [Nonregular output witness](examples/AsyncPreciseness/NonregularOutput.md) | A Thue–Morse output policy refutes asynchronous subtyping even though every finite-state output policy has a match. |
+Start with [Two Buyer](examples/TwoBuyer/README.md) or
+[Recursive Quote](examples/RecursiveQuote/README.md) to compare the source,
+AST, global type, projections and machines. The [examples index](examples/README.md)
+also covers subtyping counterexamples and both extension dialects.
 
 Run the recursive pipeline walkthrough, check the process example, and run the
 regression tests.

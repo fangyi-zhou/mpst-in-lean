@@ -26,6 +26,9 @@ lake build
 lake env lean examples/Connection/Reconnect.lean
 lake env lean examples/Connection/Travel.lean
 lake env lean examples/Connection/Validation.lean
+lake env lean examples/Connection/Relay.lean
+lake env lean examples/Connection/DataChoice.lean
+lake env lean examples/Connection/Repeat.lean
 ```
 
 ## From global syntax to sessions
@@ -275,7 +278,7 @@ in eventual reception. Joint drainage and per-channel sender silence are
 proved separately. We do not require a single draining run on which every
 sender is silent. These results make no claim about the Scribble implementation.
 
-The generic proofs use standard Lean axioms. The concrete checks use
+The generic proofs use standard Lean axioms. The five-role counterexample checks use
 `native_decide`, so they also trust Lean's native compiler. To inspect them,
 run `lake build`, then check these declarations in Lean.
 

@@ -11,9 +11,9 @@ A → P {
 }
 ```
 
-Role (B) learns the branch from (A) before receiving `Result`, so its
+Role `B` learns the branch from `A` before receiving `Result`, so its
 two projections merge on the distinct receive labels `L` and `R`.
-Role (P)'s projection and its optimized local type are as follows.
+Role `P`'s projection and its optimized local type are as follows.
 
 ```text
 Projected   A?{ L(int). B!Result(int). end, R(int). B!Result(real). end }
@@ -27,10 +27,10 @@ payloads. The other endpoints are unchanged and all queues start empty.
 The context can therefore send `Result(int)` immediately.
 [Journal manuscript, Definitions 4–6 and 9](https://arxiv.org/html/2505.17676v4)
 
-The only global rule that could advance (P)'s send under the first
+The only global rule that could advance `P`'s send under the first
 unresolved choice is GR-Ctx-I. It requires one identical transition label
 in every branch. The left branch can send `Result(int)` and the right
-branch can send `Result(real)`. Because (P) is the receiver of the
+branch can send `Result(real)`. Because `P` is the receiver of the
 outer choice, the sender's branch-discarding rule does not apply.
 Definition 6 can compare the local label with either global label, but
 Definition 7 derives neither label from the whole global type.
@@ -52,7 +52,7 @@ payloads the variant gives exactly the journal's original transitions.
 
 For this example, both branches now admit `Result(int)`. The repaired
 global step enqueues that payload once, and the resulting global type is
-associated with the residual context. In the right branch, (B)'s
+associated with the residual context. In the right branch, `B`'s
 endpoint still accepts `real`, a valid contravariant refinement of the
 projected receive of `int`. The example uses the general Lean theorem
 that asynchronous subtyping is preserved when the reference endpoint is

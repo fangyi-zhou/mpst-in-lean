@@ -6,16 +6,16 @@ roles. The context may contain extra entries, and the displayed condition
 places no constraint on them. Theorem 11 quantifies over every transition of
 an associated context. [Journal manuscript, §5](https://arxiv.org/html/2505.17676v4#S5)
 
-Take (G = mathrm{end}) and give the context two entries with empty queues.
-Endpoint (p) can send the message (mathrm{Stray}) to (q) and then
-terminate. Endpoint (q) is already at (mathrm{end}).
+Take `G = end` and give the context two entries with empty queues.
+Endpoint `p` can send the message `Stray` to `q` and then
+terminate. Endpoint `q` is already at `end`.
 
-- (G) is guarded, balanced, and has zero en-route messages.
-- (operatorname{roles}(G)=arnothing), so the context satisfies
+- `G` is guarded, balanced, and has zero en-route messages.
+- `roles(G) = ∅`, so the context satisfies
   Definition 21.
-- The send rule of Definition 9 lets (p) enqueue (mathrm{Stray}).
+- The send rule of Definition 9 lets `p` enqueue `Stray`.
   A send needs only the sender's context entry.
-- (G) has no global transition.
+- `G` has no global transition.
 
 The expected matching step in Theorem 11 therefore does not exist under the
 printed association. The Lean example proves the failure before the action

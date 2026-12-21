@@ -779,6 +779,8 @@
 
 522. Move the Scribble guide beside the frontend and organise the repository and theory READMEs.
 
+523. Index the examples, repair damaged notation and update the dialect guides.
+
 ## To do
 
-523. Index the examples, repair damaged notation and update the dialect guides.
+None.
