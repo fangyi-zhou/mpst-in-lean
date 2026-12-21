@@ -769,6 +769,8 @@
 
 518. Check a recursive three-party data choice with both repeat and exit branches.
 
+519. Propagate branch labels through informed peers and verify an indirect recurring choice.
+
 ## To do
 
 513. Document the sufficient fragment, its assumptions and the remaining boundary.

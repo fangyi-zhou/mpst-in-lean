@@ -98,7 +98,7 @@ variable [DecidableEq L]
 
 theorem choose_arm {s : Fin n} {x y : Family n L} (co : Consistent tr) (ok : ∀ r, informed s x y r)
     (reads : ∀ r, Reads (x r) r tr ∨ Reads (y r) r tr) (actor : Reads (x s) s tr) :
-    ∀ r, Reads (x r) r tr := fun r => (reads r).elim id (informed_sound (ok r) co actor)
+    ∀ r, Reads (x r) r tr := fun r => via_sound co reads actor (ok r)
 
 theorem fork_matches {a b : Interaction n L} {u v} {x y z : Family n L} {s : Fin n}
     {es} (co : Consistent es) (left : Matches (single a u) x es) (right : Matches (single b v) y es)

@@ -41,7 +41,7 @@ abbrev Family (n : Nat) (L : Type) := Fin n → Local n L 0
 
 /-- For every other participant, either the two controls coincide, the
     other arm ends, or its first input distinguishes it from this arm. -/
-def informed (s : Fin n) (x y : Family n L) (r : Fin n) : Bool :=
+def direct (s : Fin n) (x y : Family n L) (r : Fin n) : Bool :=
   decide (r = s) || decide (x r = y r) || match y r with
     | .end => true
     | .branch _ (.accept peer l) _ _ .nil | .branch _ (.recv peer l) _ _ .nil => decide (peer = s) && excludes r l (x s)
@@ -50,11 +50,11 @@ def informed (s : Fin n) (x y : Family n L) (r : Fin n) : Bool :=
 def Reads (t : Local n L 0) (r : Fin n) (es : Demand n L) :=
   ∃ u, Run LocalStep (es r) t u
 
-theorem informed_sound {s r : Fin n} {x y : Family n L} (ok : informed s x y r)
+theorem direct_sound {s r : Fin n} {x y : Family n L} (ok : direct s x y r)
     (co : Consistent d) (actor : Reads (x s) s d) (other : Reads (y r) r d) : Reads (x r) r d := by
   by_cases ne : s = r
   · subst r; exact actor
-  simp only [informed, Bool.or_eq_true, decide_eq_true_eq] at ok
+  simp only [direct, Bool.or_eq_true, decide_eq_true_eq] at ok
   rcases ok with (rfl | eq) | cond
   · exact actor
   · rw [eq]; exact other
@@ -83,5 +83,30 @@ theorem informed_sound {s r : Fin n} {x y : Family n L} (ok : informed s x y r)
             apply excludes_sound avoid actor.choose_spec
             rw [← eq]
             simp [h, inputs]
+
+/-- Follow the other arm's first input back towards the deciding role.
+    A simple path needs at most n hops. Cycles cannot certify themselves. -/
+def via (s : Fin n) (x y : Family n L) : Nat → Fin n → Bool
+  | 0, r => direct s x y r
+  | fuel+1, r => direct s x y r || match y r with
+    | .branch _ p _ _ .nil => p.inputPeer.any fun q => direct q x y r && via s x y fuel q
+    | _ => false
+
+def informed (s : Fin n) (x y : Family n L) := via s x y n
+
+theorem via_sound {s : Fin n} {x y : Family n L} (co : Consistent d)
+    (reads : ∀ r, Reads (x r) r d ∨ Reads (y r) r d) (actor : Reads (x s) s d)
+    {fuel r} (ok : via s x y fuel r) : Reads (x r) r d := by
+  induction fuel generalizing r with
+  | zero => exact (reads r).elim id (direct_sound ok co actor)
+  | succ fuel ih =>
+    rw [via, Bool.or_eq_true] at ok
+    rcases ok with directOK | forwarded
+    · exact (reads r).elim id (direct_sound directOK co actor)
+    split at forwarded <;> try contradiction
+    simp only [Option.any] at forwarded
+    split at forwarded <;> try contradiction
+    obtain ⟨edge, path⟩ := Bool.and_eq_true_iff.mp forwarded
+    exact (reads r).elim id (direct_sound edge co (ih path))
 
 end Mpst.Connection.Choreography
