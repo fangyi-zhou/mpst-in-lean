@@ -811,9 +811,9 @@
 
 543. Prove that skipped roles may retain extra inputs only, using the role-enabling rules.
 
-## To do
-
 538. Prove global-to-local simulation for every successful projection using open recursion environments.
+
+## To do
 
 539. Derive output availability and input-peer constraints from role enabling at reachable global prefixes.
 

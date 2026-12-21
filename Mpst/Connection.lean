@@ -11,3 +11,4 @@ import Mpst.Connection.Cover
 import Mpst.Connection.PromptCheck
 import Mpst.Connection.Menu
 import Mpst.Connection.Role
+import Mpst.Connection.Residual
