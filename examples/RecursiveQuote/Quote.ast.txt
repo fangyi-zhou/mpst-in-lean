@@ -29,4 +29,5 @@
                                     { text := "Leave", pos := { line := 12, column := 7 } }
                                     []
                                     { text := "Buyer", pos := { line := 12, column := 20 } }
-                                    [{ text := "Seller", pos := { line := 12, column := 29 } }]]]]] }] }
+                                    [{ text := "Seller", pos := { line := 12, column := 29 } }]]]]],
+                  isAux := false }] }

@@ -47,4 +47,5 @@
                                  { text := "Reject", pos := { line := 13, column := 5 } }
                                  []
                                  { text := "Buyer2", pos := { line := 13, column := 19 } }
-                                 [{ text := "Seller", pos := { line := 13, column := 29 } }]]]] }] }
+                                 [{ text := "Seller", pos := { line := 13, column := 29 } }]]]],
+                  isAux := false }] }

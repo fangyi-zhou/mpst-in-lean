@@ -1,6 +1,6 @@
 # Recursive Quote
 
-In [Quote.scr](../Quote.scr), Buyer can request a quote and repeat after Seller
+In [Quote.scr](Quote.scr), Buyer can request a quote and repeat after Seller
 replies, or send Leave to end the protocol.
 
 - [Quote.ast.txt](Quote.ast.txt) retains the binder name `Again` and source positions.
@@ -19,7 +19,7 @@ Run these commands from the repository root to regenerate the outputs.
 
 ```sh
 lake build
-lake exe mpst parse examples/Quote.scr > examples/RecursiveQuote/Quote.ast.txt
-lake exe mpst lower examples/Quote.scr > examples/RecursiveQuote/Quote.core.txt
+lake exe mpst parse examples/RecursiveQuote/Quote.scr > examples/RecursiveQuote/Quote.ast.txt
+lake exe mpst lower examples/RecursiveQuote/Quote.scr > examples/RecursiveQuote/Quote.core.txt
 lake env lean --run examples/RecursiveQuote/Walkthrough.lean > examples/RecursiveQuote/Quote.stages.txt
 ```

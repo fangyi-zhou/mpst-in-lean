@@ -17,7 +17,7 @@ example : Scoped.Global.Step leave quote .end :=
   .unfold (.selectTail .here)
 
 def main : IO Unit := do
-  let source ← IO.FS.readFile "examples/Quote.scr"
+  let source ← IO.FS.readFile "examples/RecursiveQuote/Quote.scr"
   let .ok (tokens, eof) := tokenize source
     | throw (IO.userError "lexing failed")
   IO.println s!"TOKENS {tokens.size}, EOF {eof}"

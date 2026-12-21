@@ -775,9 +775,9 @@
 
 520. Trim redundant umbrella imports while preserving the reachable module sets.
 
-## To do
-
 521. Group the Quote source with its walkthrough and refresh the checked-in parser snapshots.
+
+## To do
 
 522. Move the Scribble guide beside the frontend and organise the repository and theory READMEs.
 

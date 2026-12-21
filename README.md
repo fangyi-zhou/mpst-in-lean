@@ -13,15 +13,15 @@ of the recursive Quote protocol.
 
 ```sh
 lake build
-lake exe mpst parse examples/Quote.scr
-lake exe mpst lower examples/Quote.scr
+lake exe mpst parse examples/RecursiveQuote/Quote.scr
+lake exe mpst lower examples/RecursiveQuote/Quote.scr
 ```
 
 Get the projected endpoints and CFSMs as JSON.
 
 ```sh
-lake exe mpst project examples/Quote.scr
-lake exe mpst cfsm examples/Quote.scr
+lake exe mpst project examples/RecursiveQuote/Quote.scr
+lake exe mpst cfsm examples/RecursiveQuote/Quote.scr
 ```
 
 Both commands use full merge by default and accept `--plain` before the filename.
