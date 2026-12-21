@@ -16,34 +16,6 @@ theorem route_expose {w} : Route (expose g) w ↔ Route g w := by
 
 abbrev Cut (n : Nat) (L : Type) := Global n L 0 → Family n L → Prop
 
-def mass (d : Demand n L) := ((List.finRange n).map fun r => (d r).length).sum
-
-theorem mass_drop (a : Interaction n L) (d : Demand n L) :
-    mass (rest a d) ≤ mass d ∧
-    ∀ r, (a.port r).isSome → d r ≠ [] → mass (rest a d) < mass d := by
-  suffices ∀ rs : List (Fin n),
-      let weight := fun (v : Demand n L) => (rs.map fun r => (v r).length).sum
-      weight (rest a d) ≤ weight d ∧
-        ∀ r ∈ rs, (a.port r).isSome → d r ≠ [] → weight (rest a d) < weight d by
-    have h := this (List.finRange n)
-    exact ⟨h.1, fun r => h.2 r (List.mem_finRange r)⟩
-  intro rs
-  induction rs with
-  | nil => simp
-  | cons i rs ih =>
-    simp only [List.map_cons, List.sum_cons, List.mem_cons] at *
-    obtain ⟨le, lt⟩ := ih
-    have small : (rest a d i).length ≤ (d i).length := by
-      unfold rest; split <;> simp
-    refine ⟨Nat.add_le_add small le, ?_⟩
-    intro r pos somePort active
-    rcases pos with rfl | mem
-    · have e : rest a d r = (d r).tail := by simp [rest, somePort]
-      rw [e]
-      have : (d r).length > 0 := List.length_pos_iff.mpr active
-      simp only [List.length_tail] at this ⊢; omega
-    · exact Nat.add_lt_add_of_le_of_lt small (lt r mem somePort active)
-
 /-- A guide need only reach one role with an outstanding observation.
     It need not realise the observation, nor visit all participants. -/
 def Guide (g : Global n L 0) (d : Demand n L) (k : Nat) :=
@@ -134,8 +106,6 @@ inductive Layer (R : Cut n L) : Bool → Cut n L where
       (a.port s).isSome → (b.port s).isSome → Layer R seen (binary a u b v) z
 
 variable {R : Cut n L}
-
-def Realised (g : Global n L 0) (d : Demand n L) := ∃ w, Route g w ∧ Fits d w
 
 /-- When the chooser has no observation, follow the guide. Otherwise
     the chooser's first action consumes demand on whichever arm it selects. -/

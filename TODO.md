@@ -817,8 +817,8 @@
 
 540. Track FIFO action kinds and the causal order of pending local observations.
 
-## To do
-
 541. Prove the reverse simulation and state correspondence with compilation as the sole premise.
+
+## To do
 
 542. Exercise the unrestricted theorem on protocols outside the old checker and update the guide.

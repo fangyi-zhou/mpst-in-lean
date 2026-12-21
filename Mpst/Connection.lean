@@ -14,3 +14,4 @@ import Mpst.Connection.Role
 import Mpst.Connection.Residual
 import Mpst.Connection.Output
 import Mpst.Connection.Causal
+import Mpst.Connection.Complete
