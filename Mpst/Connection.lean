@@ -18,3 +18,4 @@ import Mpst.Connection.Correspondence
 import Mpst.Connection.Failures
 import Mpst.Connection.Linear
 import Mpst.Connection.Periodic
+import Mpst.Connection.Lasso

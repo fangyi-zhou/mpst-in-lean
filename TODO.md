@@ -755,9 +755,9 @@
 
 510. Prove global and local path characterisations for arbitrary repeated interaction sequences.
 
-## To do
-
 511. Prove projection and correspondence for finite prefixes followed by arbitrary loops, including silent roles.
+
+## To do
 
 512. Establish a compositional rule for labelled handshake branches and check concrete projected instances.
 
