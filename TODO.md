@@ -757,6 +757,8 @@
 
 511. Prove projection and correspondence for finite prefixes followed by arbitrary loops, including silent roles.
 
+514. Prove a local syntactic test excludes inconsistent branch selections using the first handshake on each link.
+
 ## To do
 
 512. Establish a compositional rule for labelled handshake branches and check concrete projected instances.
