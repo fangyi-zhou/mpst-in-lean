@@ -773,6 +773,12 @@
 
 513. Document the sufficient fragment, its assumptions and the remaining boundary.
 
+520. Trim redundant umbrella imports while preserving the reachable module sets.
+
 ## To do
 
-None.
+521. Group the Quote source with its walkthrough and refresh the checked-in parser snapshots.
+
+522. Move the Scribble guide beside the frontend and organise the repository and theory READMEs.
+
+523. Index the examples, repair damaged notation and update the dialect guides.
