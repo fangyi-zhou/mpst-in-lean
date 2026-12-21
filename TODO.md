@@ -745,9 +745,9 @@
 
 508. Relate same-event bisimulation to the two path inclusions for compiled endpoints.
 
-## To do
-
 500. Establish both directions of correspondence or isolate their exact obstructions with checked witnesses.
+
+## To do
 
 501. Document the proof scope and distinguish the paper’s hypotheses from any repairs.
 
