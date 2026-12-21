@@ -801,6 +801,10 @@
 
 529. Update the connection guide, example index and bibliography with the repairs and proven limits.
 
+534. Prove that every nonterminated projection has a finite global route to that participant.
+
 ## To do
 
-None.
+535. Replace all-role cyclic coverage by finite routes witnessing local participation and prove both simulations.
+
+536. Certify an optional participant skipped on arbitrarily many iterations and document the revised rule.

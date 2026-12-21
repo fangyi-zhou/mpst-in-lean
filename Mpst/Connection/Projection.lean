@@ -60,11 +60,49 @@ private def merge (delta : Fin d → Bool) (first : Local n Label d)
   guard (tail.all fun pair => pair.1.inputPeer == p.inputPeer)
   return .branch () p [] u (tail.foldr (fun pair bs => .cons pair.1 [] pair.2 bs) .nil)
 
+def Silent : Local n Label d → Prop
+  | .end | .var _ => True
+  | _ => False
+
+private theorem collect_silent {delta : Fin d → Bool} {ts : List (Local n Label d)}
+    (h : ∀ t ∈ ts, Silent t) (xs) (eq : collect delta ts = some xs) : xs = [] := by
+  induction ts with
+  | nil => simpa [collect] using eq.symm
+  | cons t ts ih =>
+    have head := h t (by simp)
+    have tail := ih (fun u mem => h u (by simp [mem]))
+    cases t with
+    | «end» => exact tail eq
+    | var i =>
+      simp only [collect] at eq
+      split at eq
+      · exact tail eq
+      · contradiction
+    | _ => contradiction
+
+theorem merge_silent {delta : Fin d → Bool} {t u : Local n Label d} {ts}
+    (head : Silent t) (tail : ∀ v ∈ ts, Silent v) (eq : merge delta t ts = some u) : Silent u := by
+  have empty := collect_silent (delta := delta) (ts := t :: ts)
+    (by intro v mem; rcases List.mem_cons.mp mem with rfl | pos; assumption; exact tail v pos)
+  unfold merge at eq
+  cases t <;> try contradiction
+  all_goals
+    simp only [Option.bind_eq_bind, Option.bind] at eq
+    repeat' first | split at eq | contradiction | cases eq | trivial
+    all_goals
+      rename_i xs got
+      rw [empty xs got] at eq
+      contradiction
+
 private def prefixAt (r : Fin n) (delta : Fin d → Bool) (a : Interaction n Label)
     (next : (Fin d → Bool) → Option (Local n Label d)) : Option (Local n Label d) :=
   match a.port r with
   | none => next delta
   | some p => return .branch () p [] (← next (fun _ => false)) .nil
+
+theorem prefixAt_skip {r : Fin n} {delta : Fin d → Bool} {a : Interaction n Label}
+    {next : (Fin d → Bool) → Option (Local n Label d)} (h : a.port r = none) :
+    prefixAt r delta a next = next delta := by simp [prefixAt, h]
 
 /-- The draft reading erases every variable at a binder. The repaired
     projection erases only a jump to the binder being closed. -/
