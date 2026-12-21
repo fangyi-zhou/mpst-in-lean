@@ -49,6 +49,8 @@ variable [DecidableEq L]
 inductive Layer (R : Cut n L) : (Fin n → Bool) → Cut n L where
   | done {seen src x} : Fragment src x → Layer R seen src x
   | again {seen src x} : (∀ r, seen r = true) → R src x → Layer R seen src x
+  | align {seen src x y} :
+      (∀ r, expose (x r) = expose (y r)) → Layer R seen src y → Layer R seen src x
   | openHead {seen src x} :
       Layer R seen (expose src) (fun r => expose (x r)) → Layer R seen src x
   | prefix {seen src x} (a : Interaction n L) :
@@ -78,6 +80,10 @@ theorem Layer.sound {m seen} (layer : Layer R seen g ls)
   induction layer generalizing d with
   | done h => exact h.exactness _ co
   | again allSeen h => exact back h d co (fun r => by simpa [allSeen r] using size r)
+  | align eq _ ih =>
+    have same (r : Fin n) := congrArg (fun t => Reads t r d) (eq r)
+    simp only [read_expose] at same
+    simpa only [Matches, same] using ih co size
   | openHead _ ih => exact expose_matches (ih co size)
   | «prefix» a _ ih =>
     exact prefix_matches (fun ok => ih (co.rest ok) (size.next a))

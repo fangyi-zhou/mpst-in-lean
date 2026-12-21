@@ -787,6 +787,8 @@
 
 526. Check the hidden-jump rejection and a live nested outer call, and prove the binder substitution law.
 
+530. Prove soundness of an executable cyclic checker that constructs its own recursion points.
+
 ## To do
 
 527. Derive executable correspondence certificates from repaired compilation and check them on recursive and branching examples.
@@ -794,8 +796,6 @@
 528. Revisit one-bounded validation independently of the binder fix and verify a lifting rule that permits overflowing queues.
 
 529. Update the connection guide, example index and bibliography with the repairs and proven limits.
-
-530. Prove soundness of an executable cyclic checker that constructs its own recursion points.
 
 531. Prove that forced receives commute with arbitrary competing session steps.
 
