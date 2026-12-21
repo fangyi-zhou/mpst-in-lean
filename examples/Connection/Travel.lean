@@ -27,17 +27,6 @@ theorem travel_correspondence (k : Capacity) :
 
 example : (verifiedCompile travel).isSome := by decide
 
--- Increasing the old search bound cannot add its missing three-way rule.
-theorem outside_binary_checker (fuel : Nat) : certifies travel fuel = false := by
-  cases fuel with
-  | zero => rfl
-  | succ f =>
-    cases f with
-    | zero => rfl
-    | succ f =>
-      cases f with
-      | zero => rfl
-      | succ => rfl
 example : project travel 2 = some supplier := by decide
 
 theorem optional {locals : Fin 3 → Local 3 String 0}

@@ -462,8 +462,8 @@ under [projection and mechanisation](#projection-and-mechanisation).
   at every capacity for every successful projection under the revised binder
   rule. It uses [role enabling](Mpst/Connection/Role.lean), [open projections](Mpst/Connection/Residual.lean)
   and [causal FIFO histories](Mpst/Connection/Causal.lean).
-  The [relayed decision example](examples/Connection/Repeat.lean) uses
-  [FIFO histories](Mpst/Connection/History.lean) and [indirect branch information](Mpst/Connection/Tags.lean).
+  [FIFO histories](Mpst/Connection/History.lean) distinguish data from
+  handshakes even when they use the same label.
   Both directions [fail](Mpst/Connection/Failures.lean) with the draft binder
   policy. Our [revised binder rule](Mpst/Connection/Binding.lean) preserves
   outer jumps and rejects that witness. The [classical CFSM comparison](Mpst/Comparison/Connection.lean)

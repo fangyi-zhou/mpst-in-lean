@@ -1,5 +1,4 @@
 import Mpst.Connection.PromptCheck
-import Mpst.Connection.Infer
 import Mpst.Connection.Complete
 
 namespace Mpst.Connection.Examples.Stream

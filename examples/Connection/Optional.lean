@@ -1,4 +1,3 @@
-import Mpst.Connection.Infer
 import Mpst.Connection.Complete
 
 namespace Mpst.Connection.Examples.Optional
@@ -26,12 +25,14 @@ theorem skipped (rounds : Nat) :
     simp only [List.replicate_succ]
     exact ⟨.unfold (.choose .here ih.1), ih.2⟩
 
-theorem compiled : compile protocol = some (endpoints (guess protocol)) := by
+def locals (r : Fin 3) := (project protocol r).getD .end
+
+theorem compiled : compile protocol = some (endpoints locals) := by
   apply compile_iff.mpr
   decide
 
 theorem correspondence (k : Capacity) :
-    Forward protocol (guess protocol) k ∧ Backward protocol (guess protocol) k :=
+    Forward protocol locals k ∧ Backward protocol locals k :=
   projected_correspondence compiled k
 
 example : (verifiedCompile protocol).isSome := by decide

@@ -54,10 +54,9 @@ def reuse : Global 2 Bool 0 :=
   binary (.connect ab true) .end (.message ab true) .end
 
 example : (verifiedCompile reuse).isSome := by decide
-example (k : Capacity) : Forward reuse (guess reuse) k ∧ Backward reuse (guess reuse) k :=
-  projected_correspondence (compile_iff.mpr (by decide)) k
+def reuseLocals (r : Fin 2) := (project reuse r).getD .end
 
-theorem outside_label_check (fuel : Nat) : certifies reuse fuel = false := by
-  cases fuel <;> rfl
+example (k : Capacity) : Forward reuse reuseLocals k ∧ Backward reuse reuseLocals k :=
+  of_projection (by decide) k
 
 end Example.Connection.Validation

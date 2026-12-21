@@ -1,4 +1,5 @@
-import Mpst.Connection.Infer
+import Mpst.Connection.Complete
+import Mpst.Connection.Periodic
 
 namespace Mpst.Connection.Examples
 open Choreography
@@ -11,15 +12,15 @@ def ac : Cfsm.Channel 3 := ⟨A,C,by decide⟩
 def bc : Cfsm.Channel 3 := ⟨B,C,by decide⟩
 
 abbrev I := Interaction 3 Bool
-def setup : List I := [.connect ab true, .connect ac true, .connect bc true]
+def setup : List I := [.connect ac true, .connect bc true]
 def tick : I := .message ab false
 def restOfRound : List I := [.message bc true, .message (reverse ac) false]
-def quit : List I := [.connect ab false, .connect ac false, .message ac true]
+def quit : List I := [.connect ac false, .message ac true]
 
 /-- A invites both peers to a repeating relay or a single final notification. -/
 def relay : Global 3 Bool 0 :=
-  binary (.connect ab true) (periodic setup.tail (tick :: restOfRound))
-    (.connect ab false) (line quit.tail)
+  binary (.connect ab true) (periodic setup (tick :: restOfRound))
+    (.connect ab false) (line quit)
 
 def participants : Family 3 Bool := fun r => (project relay r).getD .end
 
@@ -27,18 +28,10 @@ theorem compiled : compile relay = some (endpoints participants) := by
   apply compile_iff.mpr
   decide
 
-theorem member : Fragment relay participants := by
-  refine Fragment.fork (a := .connect ab true) (b := .connect ab false)
-    (u := periodic setup.tail (tick :: restOfRound)) (v := line quit.tail)
-    (x := periodicLocals setup (tick :: restOfRound)) (y := fun r => line (view r quit))
-    A (.repeating setup tick restOfRound) (.finite quit) ?_ ?_
-  · decide
-  · decide
-
 theorem relay_correspondence (k : Capacity) :
     Forward relay participants k ∧ Backward relay participants k :=
-  member.correspondence compiled k
+  projected_correspondence compiled k
 
-example : (certifiedCompile relay 18).isSome := by decide
+example : (verifiedCompile relay).isSome := by decide
 
 end Mpst.Connection.Examples

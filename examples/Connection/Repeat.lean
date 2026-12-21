@@ -1,4 +1,4 @@
-import Mpst.Connection.Infer
+import Mpst.Connection.Complete
 
 namespace Mpst.Connection.Examples.Repeat
 open Choreography
@@ -20,48 +20,20 @@ def decision : Global 3 Bool 0 :=
     (.cons (notifyB false) [] (.branch () (notifyC false) [] .end .nil) .nil))
 
 def protocol := single (.connect ab true) (single (.connect bc true) decision)
-def controls : Family 3 Bool := fun r => (project decision r).getD .end
-def locals := prepend (.connect ab true) (prepend (.connect bc true) controls)
+def locals (r : Fin 3) := (project protocol r).getD .end
+
+-- C learns the choice solely from B.
+example : project decision C = some (.mu (.branch () (.recv B true) [] (.var 0)
+    (.cons (.recv B false) [] .end .nil))) := by decide
 
 theorem compiled : compile protocol = some (endpoints locals) := by
   apply compile_iff.mpr
   decide
 
-inductive Nodes : Cut 3 Bool where
-  | initial : Nodes protocol locals
-  | recur : Nodes decision controls
-
-def stopArm : List I := [notifyB false, notifyC false]
-def back := prepend (notifyB true) (prepend (notifyC true) controls)
-
-theorem needs_relay :
-    let exit := fun r => line (view r stopArm)
-    direct A back exit C = false ∧ informed A back exit C = true := by decide
-
-theorem supported : Supported decision controls := by
-  have eq : controls = guess decision := by funext r; revert r; decide
-  rw [eq]
-  exact guess_supported _
-
-theorem closed : Closed Nodes := by
-  intro g ls node
-  cases node with
-  | initial =>
-    exact .prefix (.connect ab true) (.prefix (.connect bc true)
-      (.returnTo rfl supported .recur))
-  | recur =>
-    apply Layer.openHead
-    refine Layer.fork (a := notifyB true) (b := notifyB false)
-      (u := single (notifyC true) decision) (v := single (notifyC false) .end)
-      (x := back) (y := fun r => line (view r stopArm)) A ?_ (.done (.finite stopArm)) ?_ ?_ rfl rfl
-    · exact .prefix (notifyB true) (.prefix (notifyC true) (.returnTo rfl supported .recur))
-    · decide
-    · decide
-
 theorem repeat_correspondence (k : Capacity) :
     Forward protocol locals k ∧ Backward protocol locals k :=
-  closed.correspondence .initial compiled k
+  projected_correspondence compiled k
 
-example : (certifiedCompile protocol 18).isSome := by decide
+example : (verifiedCompile protocol).isSome := by decide
 
 end Mpst.Connection.Examples.Repeat

@@ -821,6 +821,12 @@
 
 542. Exercise the unrestricted theorem on protocols outside the old checker and update the guide.
 
+544. Retire the binary correspondence checker and migrate its examples and documentation to the unrestricted theorem.
+
 ## To do
 
-None.
+545. Consolidate the duplicate proofs of participation and branch substitution.
+
+546. Share FIFO input matching and simplify the correspondence proof interface.
+
+547. Audit connection imports, references, proof dependencies and examples from a clean build.

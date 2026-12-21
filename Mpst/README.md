@@ -12,7 +12,7 @@ classical proof modules. The two dialects have separate imports and assumptions.
 | [Processes](Process/Syntax.lean) | Endpoint syntax, typing and [network reduction](Process/Network.lean). |
 | [Automata](Theory/CompileCfsm.lean) | Local compilation and [multiparty compatibility](Theory/Compatibility.lean). |
 | [Crash-stop](CrashStop/README.md) | `Mpst.CrashStop.Sync` and `Mpst.CrashStop.Async`. See the [pending-send counterexample and repair](CrashStop/PENDING.md). |
-| [Explicit connections](Connection/README.md) | `Mpst.Connection` for projection, FIFO execution and [correspondence certificates](Connection/Cyclic.lean). `Mpst.Comparison.Connection` for the [classical comparison](Comparison/Connection.lean). |
+| [Explicit connections](Connection/README.md) | `Mpst.Connection` for projection, FIFO execution and [two-way step correspondence](Connection/Complete.lean). `Mpst.Comparison.Connection` for the [classical comparison](Comparison/Connection.lean). |
 
 ## Verified results
 

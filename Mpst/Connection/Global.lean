@@ -5,6 +5,18 @@ namespace Mpst.Connection.Choreography
 variable {n : Nat} {L : Type} {g : Global n L 0} {k : Capacity}
   {ls : Fin n → Local n L 0} {tr : List (Event n L)}
 
+abbrev Family (n : Nat) (L : Type) := Fin n → Local n L 0
+
+def expose {α : Type} : Scoped.Term Unit α Empty 0 → Scoped.Term Unit α Empty 0
+  | .mu t => t.unfold
+  | t => t
+
+abbrev Term (α : Type) := Scoped.Term Unit α Empty 0
+
+def single {α : Type} (a : α) (u : Term α) : Term α := .branch () a [] u .nil
+def binary {α : Type} (a : α) (u : Term α) (b : α) (v : Term α) : Term α :=
+  .branch () a [] u (.cons b [] v .nil)
+
 /-- One finite prefix through the actual global syntax, shared by all roles. -/
 inductive Route : Global n L 0 → List (Interaction n L) → Prop where
   | stop {source} : Route source []

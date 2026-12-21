@@ -201,17 +201,10 @@ the same sources as `compile`.
 
 [Travel](../../examples/Connection/Travel.lean) handles a three-way recursive
 choice. [Validation](../../examples/Connection/Validation.lean) reuses a label
-for a handshake and a message. Both prove that the earlier checker fails
-for every fuel value. The latter also illustrates why correspondence alone
-does not ensure safe communication.
+for a handshake and a message. The latter illustrates why correspondence
+alone does not ensure safe communication.
 
-## Earlier structural proofs
-
-The following independent arguments remain useful for deriving compilation
-and for studying agreement on abstract FIFO histories. The binary checker
-is optional and is not a premise of the general theorem.
-
-### Finite prefixes and periodic behaviour
+## Finite prefixes and periodic behaviour
 
 [Lasso.lean](Lasso.lean) proves successful compilation and both directions
 for every protocol of the form `P · μX. W · X`, where P and W are finite
@@ -224,61 +217,7 @@ One pair may execute many rounds while the other is idle. Each finite local
 history fits into some number of copies of its own view of W. The maximum
 over roles gives one common global path. No barrier is inserted.
 
-### Informed choices
-
-[Fragment.correspondence](Fork.lean) closes finite and periodic behaviours
-under ordinary prefixes and binary choices, including nested choices. Supply
-a derivation for the source and endpoint family and prove that `compile`
-returns exactly that family. The derivation uses these checks.
-
-1. Split the global choice into two single alternatives. Derive each arm
-   separately. At each role, `join?` drops termination alongside another
-   control or combines two singleton menus, retaining their continuations.
-2. Pick a deciding role. For each possible arm, check every other role
-   against the opposite arm. Equal controls and an opposite arm that ends
-   are immediate. Otherwise the opposite arm must start with an input.
-3. [The label check](Tags.lean) follows that input back to its peer. The
-   peer's control in the selected arm must exclude the opposite label as
-   its first output to this role. The peer must itself be informed. A chain
-   can reach the deciding role through intermediaries. A circular dependency
-   alone cannot pass. The search inspects unary prefixes and follows at most
-   as many links as there are roles.
-
-The proof uses [FIFO consistency](History.lean). On each directed link the
-tagged inputs form a prefix of the tagged outputs. Handshakes count on both
-sides, and the unmatched suffix is the current FIFO. Closing an empty
-direction and reconnecting preserve this equation. Consuming a global
-prefix preserves the prefix property even when one endpoint has yet to
-act. So a role cannot take the other arm's distinguishing input once its
-peer follows the selected arm.
-
-### Choices inside recursion
-
-[Closed.correspondence](Cyclic.lean) accepts a relation of global terms
-and local families at recursion points. For each related pair give a finite
-`Layer` derivation. It can unfold heads, consume prefixes, split choices, or
-finish with a `Fragment` proof. A return to the relation must cross at least
-one global prefix. A role may skip an entire cycle, even repeatedly.
-Each nonterminated local control at the cut needs some finite global path
-to that role. [absent_project](Global.lean) derives this fact directly from
-projection. Different roles can have different witness paths.
-
-Forwards, induction counts the steps in a finite global path. Backwards,
-it counts the total number of outstanding local actions. If that number
-does not decrease, the proof follows a finite path to a role with work
-left and counts down its length. At a choice, a chooser with an outstanding
-action consumes it on either arm. If the chooser has no action left, the
-information check lets us follow the witness path. This argument needs
-neither a fairness assumption nor a bound on the number of skipped rounds.
-
-The conditions are checked on the syntax and its actual projections. In
-particular a recursive call must return to a certified pair of controls.
-[certifiedCompile](Infer.lean) takes a source and search fuel. Success
-returns the projected family, proof of compilation and both step simulations
-at every capacity. The checker guesses recursion points and verifies their
-derivations. Fuel bounds proof search only. Failure can mean that projection
-failed, the search ran out of fuel or the rules do not cover the protocol.
-Use `verifiedCompile` for the full projection domain.
+## Branching examples
 
 | Checked example | What it exercises |
 | --- | --- |
@@ -300,10 +239,9 @@ menu rule cannot join it with the payment input. Lean proves that projection
 of the unfolded source fails for the supplier even though both simulations
 hold for the original source.
 
-The cyclic checker instead compares the two arm controls and the actual
-projected control after one local unfolding. If all three agree, they accept
-the same local histories. This rule changes the proof checker only. It does
-not broaden the projection algorithm.
+The [residual proof](Residual.lean) keeps the original projected control
+and its closing substitution as it follows each global path. It never has
+to merge that unfolded choice again.
 
 ## A hidden jump breaks both directions
 
@@ -382,8 +320,6 @@ open Mpst.Connection
 #print axioms Choreography.correspondence_iff
 #print axioms Choreography.linear_correspondence
 #print axioms Choreography.periodic_correspondence
-#print axioms Choreography.Fragment.correspondence
-#print axioms Choreography.Closed.correspondence
 #print axioms Splice.separation
 #print axioms Splice.unbounded_separation
 #print axioms Splice.counterexample

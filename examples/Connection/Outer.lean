@@ -1,5 +1,3 @@
-import Mpst.Connection.Binding
-import Mpst.Connection.Infer
 import Mpst.Connection.Complete
 
 namespace Mpst.Connection.Examples.Outer
