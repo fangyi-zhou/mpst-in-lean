@@ -823,9 +823,9 @@
 
 544. Retire the binary correspondence checker and migrate its examples and documentation to the unrestricted theorem.
 
-## To do
-
 545. Consolidate the duplicate proofs of participation and branch substitution.
+
+## To do
 
 546. Share FIFO input matching and simplify the correspondence proof interface.
 

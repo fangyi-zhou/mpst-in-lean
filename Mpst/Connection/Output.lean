@@ -8,15 +8,8 @@ variable {n d : Nat} {L : Type} {r : Fin n} {δ : Fin d → Bool}
   {x y : Local n L 0} {τ : Fin d → Local n L 0} {σ : Fin d → Global n L 0}
   {src : Global n L 0}
 
-theorem select_subst (σ : Fin d → Global n L 0) (sel : Scoped.Branches.Selects b [] u bs) :
-    Scoped.Branches.Selects b [] (u.substitute σ) (bs.substitute σ) := by
-  induction sel with
-  | here => exact .here
-  | there _ ih => exact .there ih
-
-private theorem small (sel : Scoped.Branches.Selects b [] u bs) : sizeOf u < sizeOf bs := by
-  induction sel <;> simp <;> omega
-
+/-- A skipped open term can only terminate or jump to a binder
+    whose closing global term also omits this role. -/
 private theorem absent {d : Nat} {g : Global n L d} {t : Local n L d} {δ : Fin d → Bool}
     {σ : Fin d → Global n L 0} (no : ¬ Visits r (g.substitute σ))
     (proj : projectAt r δ g = some t) :
@@ -43,7 +36,7 @@ private theorem absent {d : Nat} {g : Global n L d} {t : Local n L d} {δ : Fin 
       have first (b : Interaction n L) (u : Global n L _) (sel : Scoped.Branches.Selects b [] u (.cons a [] g bs))
           (z : Local n L _) (arm : Arm r δ b u = some z) :
           z = .end ∨ ∃ i, z = .var i ∧ ¬ Visits r (σ i) := by
-        have sub : Scoped.Branches.Selects b [] (u.substitute σ) ((Scoped.Branches.cons a [] g bs).substitute σ) := select_subst σ sel
+        have sub := sel.substitute σ
         have miss : b.port r = none := by
           cases e : b.port r with
           | none => rfl
@@ -62,8 +55,14 @@ termination_by sizeOf g
 decreasing_by
   all_goals
     subst_vars
-    try have := small sel
+    try have := selected_size sel
     simp at *; omega
+
+theorem absent_project {flags} (missing : ¬ Visits r src)
+    (ok : projectAt r flags src = some x) : x = .end := by
+  rcases absent (σ := Fin.elim0) (by simpa using missing) ok with done | ⟨i,_⟩
+  · exact done
+  · exact Fin.elim0 i
 
 theorem Residual.visit (h : Residual r src x) (step : LocalStep p x y)
     (out : p.inputPeer = none) : Visits r src := by
@@ -140,7 +139,7 @@ theorem Residual.options (h : Residual r (.branch () a args w us) x)
   · obtain ⟨v,hd,_⟩ := head_of_step (head_branch info.1) ((@same q y).mpr act)
     refine ⟨info.2 hd info.1, fun out => ?_⟩
     obtain ⟨c,z,t',sub,arm,head⟩ := head_arm proj hd
-    refine ⟨_,_,select_subst σ sub,?_⟩
+    refine ⟨_,_,sub.substitute σ,?_⟩
     exact (arm_head arm head).resolve_right (fun bad => all_act en pos port out sub bad.1)
   exact ⟨uni act take,fun out => False.elim (wait take out)⟩
 

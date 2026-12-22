@@ -7,11 +7,11 @@ variable {n : Nat} {L : Type} {g : Global n L 0} {k : Capacity}
 
 abbrev Family (n : Nat) (L : Type) := Fin n → Local n L 0
 
-def expose {α : Type} : Scoped.Term Unit α Empty 0 → Scoped.Term Unit α Empty 0
+abbrev Term (α : Type) := Scoped.Term Unit α Empty 0
+
+def expose {α : Type} : Term α → Term α
   | .mu t => t.unfold
   | t => t
-
-abbrev Term (α : Type) := Scoped.Term Unit α Empty 0
 
 def single {α : Type} (a : α) (u : Term α) : Term α := .branch () a [] u .nil
 def binary {α : Type} (a : α) (u : Term α) (b : α) (v : Term α) : Term α :=
@@ -28,74 +28,6 @@ inductive Route : Global n L 0 → List (Interaction n L) → Prop where
     arbitrarily many other paths skip it. -/
 def Visits (r : Fin n) (g : Global n L 0) :=
   ∃ w, Route g w ∧ ∃ a ∈ w, (a.port r).isSome
-
-private theorem no_visit {src : Global n L 0} {r : Fin n} {g : Global n L 0} {a : Interaction n L}
-    (step : ∀ {w}, Route g w → Route src (a :: w)) (absent : ¬ Visits r src) :
-    a.port r = none ∧ ¬ Visits r g := by
-  constructor
-  · cases eq : a.port r with
-    | none => rfl
-    | some p => exact False.elim (absent ⟨_, step .stop, a, by simp, by simp [eq]⟩)
-  · rintro ⟨w, path, b, pos, ok⟩
-    exact absent ⟨_, step path, b, List.mem_cons_of_mem _ pos, ok⟩
-
-private def Absent (r : Fin n) (ts : Alternatives n L 0) :=
-  ∀ {a t}, Scoped.Branches.Selects a [] t ts → a.port r = none ∧ ¬ Visits r t
-
-mutual
-  private theorem silentAt (r : Fin n) : ∀ {d} (src : Global n L d) (env : Fin d → Global n L 0)
-      {flags t}, ¬ Visits r (src.substitute env) → projectAt r flags src = some t → Silent t := by
-    intro d src env flags t absent eq
-    cases src with
-    | «end» | var => simp [projectAt, BinderPolicy.projectAt] at eq; subst t; trivial
-    | mu b =>
-      obtain ⟨u, hu, h⟩ := Option.bind_eq_some_iff.mp eq
-      cases h
-      have silent := silentAt r b (Fin.cases ((Scoped.Term.mu b).substitute env) env)
-        (by intro hit; apply absent; obtain ⟨w, path, rest⟩ := hit
-            refine ⟨w, .unfold ?_, rest⟩
-            rwa [Scoped.Term.unfold_liftSubstitution]) hu
-      cases u with
-      | var i => cases i using Fin.cases <;> simp [BinderPolicy.close, Silent]
-      | «end» => trivial
-      | _ => contradiction
-    | branch guardVal a args b bs =>
-      cases guardVal
-      have nil : args = [] := by cases args with | nil => rfl | cons x _ => cases x
-      subst args
-      obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.mp eq
-      obtain ⟨ts, ht, hm⟩ := Option.bind_eq_some_iff.mp h
-      have skip := no_visit (g := b.substitute env) (a := a) (fun p => .choose .here p) absent
-      apply merge_silent _ _ hm
-      · exact silentAt r b env skip.2 (by rwa [prefixAt_skip skip.1] at hp)
-      · exact silentRest r bs env (fun sel => no_visit (fun p => .choose (.there sel) p) absent) ht
-
-  private theorem silentRest (r : Fin n) : ∀ {d} (bs : Alternatives n L d)
-      (env : Fin d → Global n L 0) {flags ts}, Absent r (bs.substitute env) →
-      projectRest r flags bs = some ts → ∀ v ∈ ts, Silent v := by
-    intro d bs env flags ts absent eq
-    cases bs with
-    | nil => simp [projectRest, BinderPolicy.projectRest] at eq; subst ts; simp
-    | cons a args b bs =>
-      have nil : args = [] := by cases args with | nil => rfl | cons x _ => cases x
-      subst args
-      obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.mp eq
-      obtain ⟨us, hu, hh⟩ := Option.bind_eq_some_iff.mp h
-      cases hh
-      have skip := absent .here
-      intro v mem
-      rcases List.mem_cons.mp mem with rfl | pos
-      · exact silentAt r b env skip.2 (by rwa [prefixAt_skip skip.1] at hp)
-      · exact silentRest r bs env (fun sel => absent (.there sel)) hu v pos
-end
-
-theorem absent_project {r : Fin n} {t : Local n L 0} {flags}
-    (missing : ¬ Visits r g) (ok : projectAt r flags g = some t) : t = .end := by
-  have quiet := silentAt r g Fin.elim0 (by simpa using missing) ok
-  cases t with
-  | «end» => rfl
-  | var i => exact Fin.elim0 i
-  | _ => contradiction
 
 def observed (r : Fin n) (es : List (Event n L)) := es.filterMap fun e => e.port r
 def view (r : Fin n) (w : List (Interaction n L)) := w.filterMap (Interaction.port r)

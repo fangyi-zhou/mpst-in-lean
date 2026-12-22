@@ -95,6 +95,9 @@ theorem two : ¬ Safe (endpoints locals) (some 2) ∧ ¬ Progress (endpoints loc
 theorem unbounded : ¬ Safe (endpoints locals) none ∧ ¬ Progress (endpoints locals) none :=
   refuted (trace := stuckTrace) (by native_decide)
 
+theorem draft_accepted : (BinderPolicy.draft.compile source).isSome := by
+  rw [projected]; rfl
+
 theorem counterexample :
     ∃ g : G 0, ∃ M, BinderPolicy.draft.compile g = some M ∧ Safe M (some 1) ∧ Progress M (some 1) ∧
       ¬ Safe M none ∧ ¬ Progress M none :=

@@ -83,7 +83,7 @@ theorem head_arm (proj : projectAt r δ (.branch () a [] g bs) = some t) (hd : H
   obtain ⟨b,u,sel,e⟩ := j _ (back hd)
   exact ⟨_,_,_,sel,e,Scoped.Branches.Selects.here⟩
 
-private theorem smaller {ts : Alternatives n L d} (sel : Scoped.Branches.Selects b [] u ts) :
+theorem selected_size {ts : Alternatives n L d} (sel : Scoped.Branches.Selects b [] u ts) :
     sizeOf u < sizeOf ts := by
   induction sel <;> simp <;> omega
 
@@ -107,7 +107,7 @@ theorem disabled_input {g : Global n L d} {α : Fin n → Bool} {t : Local n L d
     · exact ok.input off port
     exact disabled_input ok.more (by cases bs <;> simp [afterArm, off, silent_port miss]) more head
 termination_by sizeOf g
-decreasing_by subst_vars; have := smaller sel; simp at *; omega
+decreasing_by subst_vars; have := selected_size sel; simp at *; omega
 
 theorem nonchooser (en : enabled α (.branch () a [] g bs)) (ne : r ≠ a.link.sender)
     (choice : bs ≠ .nil) (proj : projectAt r δ (.branch () a [] g bs) = some t)
@@ -155,13 +155,6 @@ theorem FitsControl.change {active} (fit : FitsControl active δ τ t x) (eq : S
   · exact .inl drop
   exact .inr ⟨p,v,h,eq.mp step⟩
 
-theorem subst_select {ts : Scoped.Branches Unit (Port n L) Empty d}
-    (sel : Scoped.Branches.Selects p [] v ts) :
-    Scoped.Branches.Selects p [] (v.substitute τ) (ts.substitute τ) := by
-  induction sel with
-  | here => exact .here
-  | there _ ih => exact .there ih
-
 theorem unsubst_select {A : Type} {ts : Scoped.Branches Unit A Empty d}
     {env : Fin d → Scoped.Term Unit A Empty 0} {a w}
     (sel : Scoped.Branches.Selects a [] w (ts.substitute env)) :
@@ -182,7 +175,8 @@ theorem FitsControl.head {active} (fit : FitsControl active δ τ t x)
     cases t with
     | branch s a args b bs =>
       cases s
-      exact .choose (subst_select (ts := .cons a args b bs) hd)
+      change Scoped.Branches.Selects p [] v (.cons a args b bs) at hd
+      exact .choose (hd.substitute τ)
     | _ => contradiction
   · rcases drop with rfl | ⟨_,rfl,_⟩ <;> contradiction
   · change Scoped.Branches.Selects _ _ _ _ at hd

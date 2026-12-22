@@ -57,12 +57,15 @@ def source : G 0 :=
   link H A <| link H B <| link H C <| link H D <|
   .mu (alt H A 10 (notify 10 10 writers) A 11 (notify 11 11 stage))
 
-theorem draft_accepted : (BinderPolicy.draft.compile source).isSome := by native_decide
+theorem blocked_jumps : project source B = none ∧ project source D = none := by native_decide
 
 theorem rejected : compile source = none := by
-  have h : (compile source).isNone := by native_decide
-  exact Option.isNone_iff_eq_none.mp h
-
-theorem blocked_jumps : project source B = none ∧ project source D = none := by native_decide
+  unfold compile BinderPolicy.compile
+  split
+  · rename_i h
+    have ok : (project source B).isSome := h.2.2 B
+    rw [blocked_jumps.1] at ok
+    contradiction
+  · rfl
 
 end Mpst.Connection.Splice
