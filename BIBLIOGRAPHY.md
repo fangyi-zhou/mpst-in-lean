@@ -441,6 +441,12 @@ under [projection and mechanisation](#projection-and-mechanisation).
   uses the [revised pending rule and association](Mpst/CrashStop/PENDING.md#committed-runtime-semantics).
   The [multiparty projection guarantees](Mpst/CrashStop/Async/Guarantees.lean)
   establish safety, deadlock freedom and fair liveness under that repair.
+- Adam D. Barwell, Ping Hou, Nobuko Yoshida, and Fangyi Zhou.
+  [Crash-Stop Failures in Asynchronous Multiparty Session Types](https://lmcs.episciences.org/15526).
+  LMCS 21(2), article 5, 2025. [Live local types](Mpst/CrashStop/Async/JournalMerge.lean)
+  model the merge and subtyping rules of §4.1. See the
+  [analysis of Lemmas 4.6–4.8](Mpst/CrashStop/README.md#journal-merge-laws)
+  and [checked counterexamples](examples/CrashStop/JournalMerge.lean).
 - Raymond Hu and Nobuko Yoshida.
   [Explicit Connection Actions in Multiparty Session Types](https://www.doc.ic.ac.uk/~rhu/scribble/explicit.html).
   FASE 2017. The [extended draft](https://www.doc.ic.ac.uk/~rhu/scribble/fase17-long-draft.pdf#page=7)

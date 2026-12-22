@@ -88,6 +88,44 @@ branch. Arbitrarily many messages can be in flight. Local labels use `some l`
 for ordinary data and `none` for recovery. The sender never projects a recovery output.
 The LTS uses exposed termination for the crash guard and exact payload sorts.
 
+### Journal merge laws
+
+[Section 4.1 of the LMCS version](https://lmcs.episciences.org/15526/pdf#page=11)
+combines full input union with a restriction on input subtyping. A subtype
+may accept extra ordinary messages but cannot add a crash handler.
+[JournalMerge](Async/JournalMerge.lean) models Definitions 4.3–4.4 on live
+scoped local types. It compares unfolded heads coinductively, so recursive
+merge is semantic rather than binder-by-binder. It checks distinct labels,
+ordinary outputs and a non-crash alternative at observed input heads.
+Here `stop` is outside the live syntax. `Journal.Sub.structural` forgets the
+crash constraint. The existing correspondence proofs still use `Async.Below`.
+
+* **4.6.** Write `P = p&{a.end}` and `H = p&{a.end, crash.end}`.
+  The merge of H and P is H, yet H ≰ P by [Sub-&]. For a given merge and
+  operand, `lower_iff` characterises exactly when the bound holds.
+  At every pair of menus reached along a shared label path, both must
+  agree on whether crash is offered (`Agree`).
+* **4.7.** `greatest` proves that any common lower bound is below the
+  merge, with no extra agreement premise. In the example above there is
+  no common lower bound, so this does not imply 4.6.
+* **4.8.** Take the two rows below. Each left operand is below the
+  corresponding right operand. The extra ordinary input a in the first
+  row contributes H to the left merge. Comparing the results at a would
+  require H ≤ P. The proof of `monotone_indexed` uses agreement between
+  the left merge and each left operand only.
+
+| | Left | Right |
+|---|---|---|
+| 1 | `p&{b.end, a.H}` | `p&{b.end}` |
+| 2 | `p&{a.P}` | `p&{a.P}` |
+| Merge | `p&{b.end, a.H}` | `p&{b.end, a.P}` |
+
+Run `lake env lean examples/CrashStop/JournalMerge.lean` after building to
+check [both witnesses](../../examples/CrashStop/JournalMerge.lean).
+They concern the unrestricted local-type statements. Whether these
+families can arise from projection under a fixed reliability set is a
+separate question.
+
 ### Multiparty protocols and processes
 
 The [general examples](../../examples/CrashStop/General.lean) check a three-role

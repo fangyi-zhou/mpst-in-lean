@@ -835,6 +835,8 @@
 
 550. Prove Lemma 4.7 for unrestricted full merge and derive a repaired monotonicity law for Lemma 4.8.
 
+551. Check counterexamples to the unqualified Lemmas 4.6 and 4.8 and document the distinction from the existing crash-stop proofs.
+
 ## To do
 
-551. Check counterexamples to the unqualified Lemmas 4.6 and 4.8 and document the distinction from the existing crash-stop proofs.
+None.
