@@ -851,6 +851,8 @@
 
 562. Expose participant traversal for open and selected menus and unfolding.
 
+563. Prove that committed steps, including role removal and unfolding, introduce no participants.
+
 ## To do
 
 558. Prove no revival, failure provenance and well-annotation preservation for the committed semantics.
