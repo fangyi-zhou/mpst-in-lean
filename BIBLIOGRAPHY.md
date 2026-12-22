@@ -443,7 +443,10 @@ under [projection and mechanisation](#projection-and-mechanisation).
   establish safety, deadlock freedom and fair liveness under that repair.
 - Adam D. Barwell, Ping Hou, Nobuko Yoshida, and Fangyi Zhou.
   [Crash-Stop Failures in Asynchronous Multiparty Session Types](https://lmcs.episciences.org/15526).
-  LMCS 21(2), article 5, 2025. [Live local types](Mpst/CrashStop/Async/JournalMerge.lean)
+  LMCS 21(2), article 5, 2025. The [theorem map](Mpst/CrashStop/LMCS.md)
+  covers the proof dependencies, [role annotations](Mpst/CrashStop/Async/Annotations.lean)
+  and [NBAC case study](examples/CrashStop/NBAC.lean).
+  [Live local types](Mpst/CrashStop/Async/JournalMerge.lean)
   model the merge and subtyping rules of §4.1. See the
   [analysis of Lemmas 4.6–4.8](Mpst/CrashStop/README.md#journal-merge-laws)
   and [checked counterexamples](examples/CrashStop/JournalMerge.lean).

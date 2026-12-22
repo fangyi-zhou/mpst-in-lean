@@ -1,5 +1,9 @@
 # Crash-stop MPST
 
+See the [LMCS theorem map](LMCS.md) for the journal results, the
+[crash invariants](Async/Annotations.lean), proof dependencies and the
+[NBAC case study](LMCS.md#section-6-and-reproducibility).
+
 ## Synchronous fragment
 
 The synchronous model covers [CONCUR 2022](../../BIBLIOGRAPHY.md#extension-theories),
@@ -97,8 +101,11 @@ may accept extra ordinary messages but cannot add a crash handler.
 scoped local types. It compares unfolded heads coinductively, so recursive
 merge is semantic rather than binder-by-binder. It checks distinct labels,
 ordinary outputs and a non-crash alternative at observed input heads.
-Here `stop` is outside the live syntax. `Journal.Sub.structural` forgets the
-crash constraint. The existing correspondence proofs still use `Async.Below`.
+Here `stop` is outside the live syntax. [JournalBridge](Async/JournalBridge.lean)
+proves reflexivity on well-formed endpoints and embeds journal subtyping
+into `Async.Below`. We use structural refinement throughout correspondence.
+[Detection](Async/Detection.lean) proves that it preserves exactly the enabled
+detections along matching runs from a safe reference.
 
 * **4.6.** Write `P = p&{a.end}` and `H = p&{a.end, crash.end}`.
   The merge of H and P is H, yet H ≰ P by [Sub-&]. For a given merge and
@@ -122,9 +129,9 @@ crash constraint. The existing correspondence proofs still use `Async.Below`.
 
 Run `lake env lean examples/CrashStop/JournalMerge.lean` after building to
 check [both witnesses](../../examples/CrashStop/JournalMerge.lean).
-They concern the unrestricted local-type statements. Whether these
-families can arise from projection under a fixed reliability set is a
-separate question.
+The same file proves [a reachable failure of the journal bound](LMCS.md#why-structural-subtyping-is-used)
+under a fixed reliability policy. An uninvolved role retains a handler for
+a reliable sender when a crash elsewhere selects the plain continuation.
 
 ### Multiparty protocols and processes
 
