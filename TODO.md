@@ -843,6 +843,8 @@
 
 554. Prove session liveness for checked crash-stop projections and document the scope of Definition 5.6.
 
+555. Connect process subject reduction, fidelity and deadlock freedom to the committed global semantics.
+
 ## To do
 
-555. Connect process subject reduction, fidelity and deadlock freedom to the committed global semantics.
+None.

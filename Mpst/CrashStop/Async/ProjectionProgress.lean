@@ -19,20 +19,23 @@ theorem Exposure.progress (seen : Exposure r g) (shape : Shape R f false g)
   | loop _ ih => exact ih shape.opened.relax valid.opened (ok.unfold (shape.opens_valid valid))
   | _ => exact no_branch shape ok stuck
 
-theorem Realized.complete (realized : Realized R s) (normal : CanonicalEnds s)
-    (stuck : ∀ e, ¬ Enabled R s e) : Complete s := by
+theorem Realized.quiescent (realized : Realized R s)
+    (stuck : ∀ e, ¬ Enabled R s e) :
+    Available s ∧ (∀ i a, s.endpoint i = some a → Scoped.Local.Exposes a .end) ∧
+      ∀ c, s.queue c = none ∨ s.queue c = some [] := by
   obtain ⟨f, g, shape, valid, ok⟩ := realized
   refine ⟨ok.available, ?_, ?_⟩
-  · intro i
+  · intro i a live
     cases status : f i with
-    | true => exact .inl ((ok.stopped i).mpr status)
+    | true => rw [(ok.stopped i).mpr status] at live; cases live
     | false =>
       obtain ⟨_, b, on, pr, sub⟩ := ok.implements status
       have done : Scoped.Local.Exposes b .end := by
         apply Classical.byContradiction
         intro running
         exact ((candidate_of_project pr).exposure shape valid running).progress shape valid ok stuck
-      exact .inr (on.trans (congrArg some (normal on (sub.ended done))))
+      cases Option.some.inj (live.symm.trans on)
+      exact sub.ended done
   · intro c
     cases status : f c.receiver with
     | true => exact .inl ((ok.available c).mpr ((ok.stopped _).mpr status))
@@ -41,6 +44,15 @@ theorem Realized.complete (realized : Realized R s) (normal : CanonicalEnds s)
       cases ok.queues with
       | done empty | loop empty => exact empty c status
       | _ => exact (no_branch shape ok stuck).elim
+
+theorem Realized.complete (realized : Realized R s) (normal : CanonicalEnds s)
+    (stuck : ∀ e, ¬ Enabled R s e) : Complete s := by
+  obtain ⟨available, ends, queues⟩ := realized.quiescent stuck
+  refine ⟨available, ?_, queues⟩
+  intro i
+  cases on : s.endpoint i with
+  | none => exact .inl rfl
+  | some a => exact .inr (congrArg some (normal on (ends i a on)))
 
 theorem Realized.deadlockFree (ok : Realized R s) (normal : Always R CanonicalEnds s) :
     DeadlockFree R s :=

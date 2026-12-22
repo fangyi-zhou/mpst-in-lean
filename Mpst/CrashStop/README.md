@@ -228,6 +228,21 @@ and a recursive sender that can keep sending before its peer reads.
 Deadlock freedom additionally needs `Always R CanonicalEnds` on the
 implementation because a subtype can introduce `μt.end`.
 
+### Governing a process network
+
+[ProcessSession](Async/ProcessSession.lean) defines `Committed.Session`
+using runtime shape, validity, association and network typing. A checked
+source and a network typed at its projections yield `Checked.session`.
+The following results use the committed repair and the process calculus
+described above.
+
+| [LMCS §5.2](https://lmcs.episciences.org/15526/pdf#page=25) | Lean result |
+|---|---|
+| 5.2 | `Session.subject_reduction` matches each concrete step with a global step carrying the same action and preserves session typing. Internal evaluation is folded into the step. |
+| 5.3 | `Session.fidelity` finds a common next action when the global type can move. The program may resolve an internal choice differently. |
+| 5.5 | `Session.deadlock_free` proves that every surviving program terminates at a stuck state and its incoming queues are empty. Incoming queues are unavailable exactly for crashed receivers. This uses exposure of end and needs no canonical-end hypothesis. |
+| 5.7 | `Session.live` gives the finite continuations below. |
+
 ### Session liveness with crashes
 
 [Definition 5.6 and Theorem 5.7](https://lmcs.episciences.org/15526/pdf#page=26)
