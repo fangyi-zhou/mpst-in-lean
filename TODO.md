@@ -841,6 +841,8 @@
 
 553. Lift fair process executions to fair configuration paths after arbitrary finite crash prefixes.
 
+554. Prove session liveness for checked crash-stop projections and document the scope of Definition 5.6.
+
 ## To do
 
-554. Prove session liveness for checked crash-stop projections and document the scope of Definition 5.6.
+555. Connect process subject reduction, fidelity and deadlock freedom to the committed global semantics.

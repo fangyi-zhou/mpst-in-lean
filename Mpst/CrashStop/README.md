@@ -227,3 +227,31 @@ and a recursive sender that can keep sending before its peer reads.
 `Checked.refinement` transfers safety and fair liveness to all refinements.
 Deadlock freedom additionally needs `Always R CanonicalEnds` on the
 implementation because a subtype can introduce `μt.end`.
+
+### Session liveness with crashes
+
+[Definition 5.6 and Theorem 5.7](https://lmcs.episciences.org/15526/pdf#page=26)
+ask for a finite continuation from each reachable session, including
+sessions reached through crashes. [ProcessLiveness](Async/ProcessLiveness.lean)
+proves this for the committed model. `Realized.session_liveness` handles
+runtime configurations. `Checked.session_liveness` and
+`Checked.refined_session_liveness` start from checked source projections
+and their refinements. Each requires a network typed at that configuration.
+See `live_net` in the [value-carrying example](../../examples/CrashStop/General.lean).
+
+1. [ProcessSchedule](Async/ProcessSchedule.lean) proves that a non-crashing
+   step preserves unrelated enabled actions. Detection competes as an
+   input on a drained channel. The FIFO scheduler supplies a fair suffix.
+2. [ProcessFairness](Async/ProcessFairness.lean) lifts each such execution
+   to a fair configuration path. An implementation can choose its own
+   permitted output. Receives and detection match exactly after erasure.
+3. `Network.session_liveness` extracts finite witnesses. A waiting program
+   takes an actual branch with a payload or the recovery signal. A queued
+   head is consumed with its original value, even if a later message
+   has the same erased signature.
+
+The model uses one FIFO per ordered pair. In clause (i) the remaining
+queue is the original tail followed by any intervening appends. The proof
+does not assert literal equality with the old tail as printed in §5.2.
+Crashes may occur anywhere in the finite prefix. The witnessing suffix
+needs no further crashes.

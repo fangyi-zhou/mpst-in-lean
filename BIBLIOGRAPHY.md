@@ -447,6 +447,8 @@ under [projection and mechanisation](#projection-and-mechanisation).
   model the merge and subtyping rules of §4.1. See the
   [analysis of Lemmas 4.6–4.8](Mpst/CrashStop/README.md#journal-merge-laws)
   and [checked counterexamples](examples/CrashStop/JournalMerge.lean).
+  [Session liveness](Mpst/CrashStop/Async/ProcessLiveness.lean) adapts
+  Definition 5.6 and Theorem 5.7 to the [committed model](Mpst/CrashStop/README.md#session-liveness-with-crashes).
 - Raymond Hu and Nobuko Yoshida.
   [Explicit Connection Actions in Multiparty Session Types](https://www.doc.ic.ac.uk/~rhu/scribble/explicit.html).
   FASE 2017. The [extended draft](https://www.doc.ic.ac.uk/~rhu/scribble/fase17-long-draft.pdf#page=7)

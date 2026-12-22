@@ -129,4 +129,21 @@ example : Run (Network.Reduces (fun _ => False)) [.crash 0, .detect link] net
     (.cons (.detect rfl (show (net.fail 0).program 1 = some reader from rfl)
       rfl (.recv (.there .here))) .empty)
 
+def transfer : Global 2 Bool Unit 0 :=
+  .branch ⟨0,1,by decide⟩ (some true) [()] .end (.cons none [] .end .nil)
+
+theorem live_net : Network.SessionLive (fun _ => False) net := by
+  have ok : Committed.Checked (fun _ => false) transfer := by
+    refine ⟨rfl, by decide, rfl, ?_⟩
+    decide
+  have eq : Committed.initialConfig (fun _ => false) transfer = types := by
+    unfold Committed.initialConfig types
+    congr 1
+    funext i
+    match i with
+    | ⟨0,_⟩ => rfl
+    | ⟨1,_⟩ => rfl
+  rw [show (fun _ : Fin 2 => False) = (fun _ => false = true) by simp]
+  exact ok.session_liveness (s := net) (by rw [eq]; exact typed)
+
 end Example.CrashStop.General
