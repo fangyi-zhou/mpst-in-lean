@@ -865,6 +865,8 @@
 
 566. Expose the existing all-guards unfolding lemma for use with global runtime syntax.
 
+567. Check whether a fixed reliability policy can expose the journal merge obstruction after a reachable crash.
+
 ## To do
 
 561. Map LMCS definitions, theorems and proof dependencies to checked results and document the repairs.
