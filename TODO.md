@@ -845,6 +845,16 @@
 
 555. Connect process subject reduction, fidelity and deadlock freedom to the committed global semantics.
 
+556. Prove journal reflexivity and embed journal subtyping and full merge into structural refinement.
+
 ## To do
 
-None.
+557. Prove detection equivalence along structural refinements and transfer checked guarantees to journal implementations.
+
+558. Prove no revival, failure provenance and well-annotation preservation for the committed semantics.
+
+559. Encode the recursive four-role NBAC global type and check all projections and guarantees.
+
+560. Check NBAC normal and crash-recovery executions with FIFO and failure assertions.
+
+561. Map LMCS definitions, theorems and proof dependencies to checked results and document the repairs.

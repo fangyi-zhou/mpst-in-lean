@@ -1,4 +1,4 @@
-import Mpst.CrashStop.Async.JournalMerge
+import Mpst.CrashStop.Async.JournalBridge
 
 /- (*# CrashStop #*) -/
 /- LMCS 2025, Lemmas 4.6 and 4.8. Peer 0 sends a (true) or b (false).
@@ -98,6 +98,10 @@ private theorem failure : ¬ Sub (both handled) (both plain) := by
   | receive accepts =>
     have bad := accepts ⟨some true,[],plain⟩ (by simp [Scoped.Branches.alternatives])
     simp [Scoped.Branches.alternatives, incompatible] at bad
+
+/-- The two preorders genuinely differ on finite, ordinary input menus. -/
+theorem strict_extension : Below handled plain ∧ ¬ Sub handled plain :=
+  ⟨merge_below mixed (by simp),incompatible⟩
 
 theorem lemma46_counterexample :
     Merge [handled,plain] handled ∧ plain ∈ [handled,plain] ∧ ¬ Sub handled plain :=
