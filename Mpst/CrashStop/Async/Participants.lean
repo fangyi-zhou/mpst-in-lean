@@ -36,22 +36,18 @@ private theorem allOff {gs : Menu n L S d} (off : hasParticipantIn p gs = false)
     | succ j => exact ih b j
   | _ => trivial
 
-private theorem selectedOff {gs : Menu n L S d} {g : Runtime n L S d} {j}
-    (idx : atIndex j gs = some g) (off : hasParticipantAt p j gs = false) :
-    hasParticipant p g = false := by
-  cases gs with
-  | nil => simp [atIndex] at idx
-  | cons _ _ _ rest =>
-    cases j with
-    | zero => cases idx; exact off
-    | succ j => exact selectedOff (gs := rest) (j := j) idx off
-
 private theorem childOff {gs : Menu n L S d} {g : Runtime n L S d} {j l args}
     (pos : At l args g j gs) (off : hasParticipantAt p j gs = false) :
     hasParticipant p g = false := by
   induction pos with
   | here => exact off
   | there _ ih => exact ih off
+
+private theorem selectedOff {gs : Menu n L S d} {g : Runtime n L S d} {j}
+    (idx : atIndex j gs = some g) (off : hasParticipantAt p j gs = false) :
+    hasParticipant p g = false := by
+  obtain ⟨_, _, pos⟩ := at_of_index idx
+  exact childOff pos off
 
 mutual
   private theorem removedOff {d} {g h : Runtime n L S d}
@@ -60,65 +56,48 @@ mutual
     cases g with
     | «end» | var => cases cut; rfl
     | mu body =>
-      cases eq : remove f r body with
-      | none => simp [remove,eq] at cut
-      | some u =>
-        simp [remove,eq] at cut
-        subst h
-        unfold collapse
-        split
-        · exact removedOff (g := body) (h := u) eq off
-        · rfl
+      obtain ⟨u, eq, rfl⟩ := remove_mu_inv cut
+      unfold collapse
+      split
+      · exact removedOff (g := body) (h := u) eq off
+      · rfl
     | branch phase l args g gs =>
-      cases eq : remove f r g with
-      | none => simp [remove,eq] at cut
-      | some u =>
-        cases tail : removeRest f r gs with
-        | none => simp [remove,eq,tail] at cut
-        | some us =>
-          have keep : Keeps p (.cons l args g gs) (.cons l args u us) :=
-            keepCons (removedOff eq) (removedMenu tail)
-          simp [remove,eq,tail] at cut
-          cases phase with
-          | ready c =>
-            rw [hasParticipant_ready, Bool.or_eq_false_iff] at off
-            have all := keep.1 off.2
-            by_cases who : r = c.sender
-            · cases recov : recoveryIndex (.cons l args u us) with
-              | none => simp [who,recov] at cut
-              | some j =>
-                cases alive : f c.receiver <;> simp [who,recov,alive] at cut
-                · subst h
-                  rw [hasParticipant_pending]
-                  exact Bool.or_eq_false_iff.mpr ⟨off.1,allOff all _⟩
-                · exact selectedOff cut (allOff all _)
-            · simp [who] at cut
-              subst h
-              rw [hasParticipant_ready]
-              exact Bool.or_eq_false_iff.mpr ⟨off.1,all⟩
-          | pending c j =>
-            rw [hasParticipant_pending, Bool.or_eq_false_iff] at off
-            have sel := keep.2 j off.2
-            by_cases who : r = c.receiver <;> simp [who] at cut
-            · exact selectedOff cut sel
-            · subst h
-              rw [hasParticipant_pending]
-              exact Bool.or_eq_false_iff.mpr ⟨off.1,sel⟩
+      simp only [remove, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def] at cut
+      obtain ⟨u, eq, us, tail, cut⟩ := cut
+      have keep : Keeps p (.cons l args g gs) (.cons l args u us) :=
+        keepCons (removedOff eq) (removedMenu tail)
+      cases phase with
+      | ready c =>
+        rw [hasParticipant_ready, Bool.or_eq_false_iff] at off
+        have all := keep.1 off.2
+        by_cases who : r = c.sender
+        · simp only [who, ↓reduceIte, Option.bind_eq_some_iff] at cut
+          obtain ⟨j, _, result⟩ := cut
+          split at result
+          · exact selectedOff result (allOff all j)
+          · cases result
+            rw [hasParticipant_pending]
+            exact Bool.or_eq_false_iff.mpr ⟨off.1, allOff all j⟩
+        · simp [who] at cut
+          subst h
+          rw [hasParticipant_ready]
+          exact Bool.or_eq_false_iff.mpr ⟨off.1,all⟩
+      | pending c j =>
+        rw [hasParticipant_pending, Bool.or_eq_false_iff] at off
+        have sel := keep.2 j off.2
+        by_cases who : r = c.receiver <;> simp [who] at cut
+        · exact selectedOff cut sel
+        · subst h
+          rw [hasParticipant_pending]
+          exact Bool.or_eq_false_iff.mpr ⟨off.1,sel⟩
 
   private theorem removedMenu {d} {gs hs : Menu n L S d}
       (cut : removeRest f r gs = some hs) : Keeps p gs hs := by
     cases gs with
     | nil => cases cut; exact keepSame _ _
-    | cons l args g gs =>
-      cases eq : remove f r g with
-      | none => simp [removeRest,eq] at cut
-      | some u =>
-        cases tail : removeRest f r gs with
-        | none => simp [removeRest,eq,tail] at cut
-        | some us =>
-          simp [removeRest,eq,tail] at cut
-          subst hs
-          exact keepCons (removedOff eq) (removedMenu tail)
+    | cons =>
+      obtain ⟨_, eq, _, tail, rfl⟩ := remove_cons_inv cut
+      exact keepCons (removedOff eq) (removedMenu tail)
 end
 
 variable {g h : Runtime n L S 0}

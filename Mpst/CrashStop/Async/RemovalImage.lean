@@ -113,9 +113,7 @@ mutual
     cases gs with
     | nil => cases removed; exact .nil
     | cons l sorts a gs =>
-      simp only [removeRest, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
-        Option.some.injEq] at removed
-      obtain ⟨_, first, _, tail, rfl⟩ := removed
+      obtain ⟨_, first, _, tail, rfl⟩ := remove_cons_inv removed
       obtain ⟨va, vs⟩ := valid_cons.mp valid
       exact .cons (survives_removal shape.2.1 va unreliable live other first)
         (survives_rest shape.2.2 vs unreliable live other tail)

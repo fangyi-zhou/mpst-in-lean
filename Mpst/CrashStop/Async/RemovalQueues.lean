@@ -22,14 +22,10 @@ private theorem removed_index (pos : Scoped.Async.At l args g j gs)
     Tagged g ∧ ∃ u, remove f r g = some u ∧ Scoped.Async.At l args u j hs ∧ atIndex j hs = some u := by
   induction pos generalizing hs with
   | here =>
-    simp only [removeRest, Option.bind_eq_bind, Option.bind_eq_some_iff,
-      Option.pure_def, Option.some.injEq] at removed
-    obtain ⟨_, a, _, _, rfl⟩ := removed
+    obtain ⟨_, a, _, _, rfl⟩ := remove_cons_inv removed
     exact ⟨ok.2.1, _, a, .here, rfl⟩
   | there _ ih =>
-    simp only [removeRest, Option.bind_eq_bind, Option.bind_eq_some_iff,
-      Option.pure_def, Option.some.injEq] at removed
-    obtain ⟨_, _, _, b, rfl⟩ := removed
+    obtain ⟨_, _, _, b, rfl⟩ := remove_cons_inv removed
     obtain ⟨valid, _, a, i, eq⟩ := ih ok.2.2 b
     exact ⟨valid, _, a, .there i, eq⟩
 
@@ -39,9 +35,7 @@ private theorem recovery {j : Nat} {gs hs : Menu n Label SortName 0}
   cases gs with
   | nil => cases removed; cases idx
   | cons k sorts a rest =>
-    simp only [removeRest, Option.bind_eq_bind, Option.bind_eq_some_iff,
-      Option.pure_def, Option.some.injEq] at removed
-    obtain ⟨_, _, _, tail, rfl⟩ := removed
+    obtain ⟨_, _, _, tail, rfl⟩ := remove_cons_inv removed
     cases k with
     | none =>
       have eq := ok.1 rfl
@@ -79,9 +73,7 @@ theorem remove_queues {f : Failed n} {q : Buffers n Label SortName} {g h}
     generalizing h with
   | done empty => cases removed; exact .done (close_empty empty)
   | loop empty =>
-    simp only [remove, Option.bind_eq_bind, Option.bind_eq_some_iff,
-      Option.pure_def, Option.some.injEq] at removed
-    obtain ⟨_, _, rfl⟩ := removed
+    obtain ⟨_, _, rfl⟩ := remove_mu_inv removed
     unfold collapse
     split
     · exact .loop (close_empty empty)
@@ -140,9 +132,7 @@ theorem remove_queues {f : Failed n} {q : Buffers n Label SortName} {g h}
   | nil => rename_i hs _ removed; cases removed; exact .nil
   | cons _ _ ihHead ihTail =>
     rename_i hs tags removed
-    simp only [removeRest, Option.bind_eq_bind, Option.bind_eq_some_iff,
-      Option.pure_def, Option.some.injEq] at removed
-    obtain ⟨_, first, _, tail, rfl⟩ := removed
+    obtain ⟨_, first, _, tail, rfl⟩ := remove_cons_inv removed
     exact .cons (ihHead tags.2.1 first) (ihTail tags.2.2 tail)
 
 end Mpst.CrashStop.Async.Protocol.Committed

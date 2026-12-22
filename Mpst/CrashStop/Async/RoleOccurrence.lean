@@ -14,20 +14,16 @@ def skips (p : Fin n) : Scoped.Async.Phase (Fin n) → Prop
 
 def OccursIn (p : Fin n) (g : Runtime n L S d) := ¬ g.AllGuards (skips p)
 
-private theorem atIndex_absent {gs : Menu n L S d} {g : Runtime n L S d} {j}
-    (idx : atIndex j gs = some g) (off : gs.AllGuards (skips p)) : g.AllGuards (skips p) := by
-  cases gs with
-  | nil => simp [atIndex] at idx
-  | cons _ _ _ rest =>
-    cases j with
-    | zero => cases idx; exact off.1
-    | succ j => exact atIndex_absent (gs := rest) (j := j) idx off.2
-
 private theorem child_absent {gs : Menu n L S d} {g : Runtime n L S d} {j l args}
     (pos : At l args g j gs) (off : gs.AllGuards (skips p)) : g.AllGuards (skips p) := by
   induction pos with
   | here => exact off.1
   | there _ ih => exact ih off.2
+
+private theorem atIndex_absent {gs : Menu n L S d} {g : Runtime n L S d} {j}
+    (idx : atIndex j gs = some g) (off : gs.AllGuards (skips p)) : g.AllGuards (skips p) := by
+  obtain ⟨_, _, pos⟩ := at_of_index idx
+  exact child_absent pos off
 
 mutual
   private theorem removal_absent {d} {g h : Runtime n L S d}
@@ -36,56 +32,39 @@ mutual
     cases g with
     | «end» | var => cases cut; trivial
     | mu body =>
-      cases eq : remove f r body with
-      | none => simp [remove,eq] at cut
-      | some u =>
-        simp [remove,eq] at cut
-        subst h
-        unfold collapse
-        split
-        · exact removal_absent (g := body) (h := u) eq off
-        · trivial
+      obtain ⟨u, eq, rfl⟩ := remove_mu_inv cut
+      unfold collapse
+      split
+      · exact removal_absent (g := body) (h := u) eq off
+      · trivial
     | branch phase l args g gs =>
-      cases eq : remove f r g with
-      | none => simp [remove,eq] at cut
-      | some u =>
-        cases tail : removeRest f r gs with
-        | none => simp [remove,eq,tail] at cut
-        | some us =>
-          have all : (Scoped.Branches.cons l args u us).AllGuards (skips p) :=
-            ⟨removal_absent eq off.2.1,removal_menu_absent tail off.2.2⟩
-          simp [remove,eq,tail] at cut
-          cases phase with
-          | ready c =>
-            by_cases who : r = c.sender
-            · cases recov : recoveryIndex (.cons l args u us) with
-              | none => simp [who,recov] at cut
-              | some j =>
-                cases alive : f c.receiver <;> simp [who,recov,alive] at cut
-                · subst h; exact ⟨off.1.2,all⟩
-                · exact atIndex_absent cut all
-            · simp [who] at cut
-              subst h; exact ⟨off.1,all⟩
-          | pending c j =>
-            by_cases who : r = c.receiver <;> simp [who] at cut
-            · exact atIndex_absent cut all
-            · subst h; exact ⟨off.1,all⟩
+      simp only [remove, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def] at cut
+      obtain ⟨u, eq, us, tail, cut⟩ := cut
+      have all : (Scoped.Branches.cons l args u us).AllGuards (skips p) :=
+        ⟨removal_absent eq off.2.1,removal_menu_absent tail off.2.2⟩
+      cases phase with
+      | ready c =>
+        by_cases who : r = c.sender
+        · simp only [who, ↓reduceIte, Option.bind_eq_some_iff] at cut
+          obtain ⟨j, _, result⟩ := cut
+          split at result
+          · exact atIndex_absent result all
+          · cases result; exact ⟨off.1.2, all⟩
+        · simp [who] at cut
+          subst h; exact ⟨off.1,all⟩
+      | pending c j =>
+        by_cases who : r = c.receiver <;> simp [who] at cut
+        · exact atIndex_absent cut all
+        · subst h; exact ⟨off.1,all⟩
 
   private theorem removal_menu_absent {d} {gs hs : Menu n L S d}
       (cut : removeRest f r gs = some hs) (off : gs.AllGuards (skips p)) :
       hs.AllGuards (skips p) := by
     cases gs with
     | nil => cases cut; trivial
-    | cons l args g gs =>
-      cases eq : remove f r g with
-      | none => simp [removeRest,eq] at cut
-      | some u =>
-        cases tail : removeRest f r gs with
-        | none => simp [removeRest,eq,tail] at cut
-        | some us =>
-          simp [removeRest,eq,tail] at cut
-          subst hs
-          exact ⟨removal_absent eq off.1,removal_menu_absent tail off.2⟩
+    | cons =>
+      obtain ⟨_, eq, _, tail, rfl⟩ := remove_cons_inv cut
+      exact ⟨removal_absent eq off.1,removal_menu_absent tail off.2⟩
 end
 
 variable {g h : Runtime n L S 0}

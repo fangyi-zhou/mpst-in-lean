@@ -871,8 +871,8 @@
 
 568. Share preservation along committed runs across shape, validity and crash annotations.
 
-## To do
-
 569. Simplify successful role-removal inversions in both occurrence proofs.
+
+## To do
 
 570. Factor repeated fairness and terminal-state arguments in the process proofs.

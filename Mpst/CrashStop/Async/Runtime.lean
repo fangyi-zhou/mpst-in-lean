@@ -55,6 +55,22 @@ mutual
     | _, .cons l sorts first rest => return .cons l sorts (← remove f r first) (← removeRest f r rest)
 end
 
+/-- Invert successful removal without splitting into impossible failure cases. -/
+theorem remove_mu_inv {f : Failed n} {r : Fin n}
+    {body : Runtime n Label SortName (depth+1)} {h}
+    (cut : remove f r (.mu body) = some h) :
+    ∃ u, remove f r body = some u ∧ collapse (mark f r) (.mu u) = h := by
+  simpa only [remove, Option.bind_eq_bind, Option.bind_eq_some_iff,
+    Option.pure_def, Option.some.injEq] using cut
+
+theorem remove_cons_inv {f : Failed n} {r : Fin n} {l args}
+    {g : Runtime n Label SortName depth} {gs hs}
+    (cut : removeRest f r (.cons l args g gs) = some hs) :
+    ∃ u, remove f r g = some u ∧ ∃ us, removeRest f r gs = some us ∧
+      Scoped.Branches.cons l args u us = hs := by
+  simpa only [removeRest, Option.bind_eq_bind, Option.bind_eq_some_iff,
+    Option.pure_def, Option.some.injEq] using cut
+
 inductive PendingRule where
   | allBranches
   | selectedOnly

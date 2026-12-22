@@ -110,9 +110,7 @@ mutual
     cases g with
     | «end» | var => cases cut; exact ok
     | mu body =>
-      simp only [remove, Option.bind_eq_bind, Option.bind_eq_some_iff,
-        Option.pure_def, Option.some.injEq] at cut
-      obtain ⟨_, child, rfl⟩ := cut
+      obtain ⟨_, child, rfl⟩ := remove_mu_inv cut
       exact (Valid.remove_role (valid_mu.mp ok).1 child).collapse_mu
     | branch p l args a gs =>
       obtain ⟨unique, first, tail⟩ := valid_branch.mp ok
@@ -145,9 +143,7 @@ mutual
     cases gs with
     | nil => cases cut; exact ⟨rfl, ok⟩
     | cons =>
-      simp only [removeRest, Option.bind_eq_bind, Option.bind_eq_some_iff,
-        Option.pure_def, Option.some.injEq] at cut
-      obtain ⟨_, first, _, tail, rfl⟩ := cut
+      obtain ⟨_, first, _, tail, rfl⟩ := remove_cons_inv cut
       obtain ⟨vg, vgs⟩ := valid_cons.mp ok
       obtain ⟨labels, rest⟩ := ValidMenu.remove_role vgs tail
       exact ⟨by simp [Branches.labels, labels], valid_cons.mpr ⟨Valid.remove_role vg first, rest⟩⟩
