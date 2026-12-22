@@ -869,6 +869,10 @@
 
 567. Check whether a fixed reliability policy can expose the journal merge obstruction after a reachable crash.
 
+568. Share preservation along committed runs across shape, validity and crash annotations.
+
 ## To do
 
-None.
+569. Simplify successful role-removal inversions in both occurrence proofs.
+
+570. Factor repeated fairness and terminal-state arguments in the process proofs.

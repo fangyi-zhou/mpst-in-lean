@@ -59,18 +59,8 @@ theorem Shape.step (ok : Shape R f false g) (move : Reduces R f e g h) :
     exact valid
 
 theorem Shape.run {trace} {f' : Failed n} (ok : Shape R f false g)
-    (path : Run (transition R) trace (f, g) (f', h)) : Shape R f' false h := by
-  induction trace generalizing f g with
-  | nil => cases path; exact ok
-  | cons e rest ih =>
-    cases path with
-    | @cons _ _ mid _ _ step suffix =>
-      obtain ⟨j, u⟩ := mid
-      obtain ⟨move, status⟩ := step
-      apply ih _ suffix
-      change j = after f e at status
-      rw [status]
-      exact ok.step move
+    (path : Run (transition R) trace (f, g) (f', h)) : Shape R f' false h :=
+  transition.invariant (fun f g => Shape R f false g) (fun h step => Shape.step h step) path ok
 
 theorem reachable_shape {reliable : Fin n → Bool} {a : Global n Label SortName 0} {trace}
     (ok : covered reliable a)

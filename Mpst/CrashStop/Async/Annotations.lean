@@ -29,9 +29,7 @@ theorem Reduces.no_revival (step : Reduces R f e g h) (p : Fin n) :
   · intro a eq
     refine ⟨step.occurs a.1,?_⟩
     subst e
-    cases step with
-    | action ordinary => exact (ordinary _ rfl).elim
-    | failure _ alive => exact alive
+    exact (failure_iff.mp step).2.1
 
 /-- Definition 4.15. Membership in the failure map and disjointness
     are representation invariants. Reliability is a semantic condition. -/
@@ -54,34 +52,21 @@ theorem WellAnnotated.step (ok : WellAnnotated R f g) (step : Reduces R f e g h)
   exact ok.unreliable p ((step.no_revival p).1 dead eq)
 
 theorem WellAnnotated.run {trace} (ok : WellAnnotated R f g)
-    (path : Run (transition R) trace (f,g) (f',h)) : WellAnnotated R f' h := by
-  induction trace generalizing f g with
-  | nil => cases path; exact ok
-  | cons e rest ih =>
-    cases path with
-    | @cons _ _ mid _ _ step suffix =>
-      obtain ⟨j,u⟩ := mid
-      obtain ⟨move,status⟩ := step
-      apply ih _ suffix
-      change j = after f e at status
-      rw [status]
-      exact ok.step move
+    (path : Run (transition R) trace (f,g) (f',h)) : WellAnnotated R f' h :=
+  transition.invariant (WellAnnotated R) (fun h step => WellAnnotated.step h step) path ok
 
 /-- The failure map remembers a crash even when the last occurrence
     of a role has disappeared from the global type. -/
 theorem recorded_crashes {trace} (path : Run (transition R) trace (f,g) (f',h)) (p : Fin n) :
     f' p = true ↔ f p = true ∨ .crash p ∈ trace := by
-  induction trace generalizing f g with
-  | nil => cases path; simp
-  | cons e rest ih =>
-    cases path with
-    | @cons _ _ mid _ _ step suffix =>
-      obtain ⟨j,u⟩ := mid
-      obtain ⟨move,status⟩ := step
-      change j = after f e at status
-      change Reduces R f e g u at move
-      rw [ih suffix,status,move.failure_status]
-      rw [List.mem_cons, or_assoc, eq_comm (a := e)]
+  suffices ∀ {s t : Failed n × Runtime n L S 0} {es}, Run (transition R) es s t →
+      (t.1 p = true ↔ s.1 p = true ∨ .crash p ∈ es) from this path
+  intro s t es run
+  induction run with
+  | empty => simp
+  | cons step _ ih =>
+    rw [ih, step.2, step.1.failure_status, List.mem_cons, or_assoc]
+    simp only [eq_comm (a := Action.crash p)]
 
 theorem reachable_annotations {trace} {source : Global n L S 0}
     (path : Run (transition R) trace (fun _ => false,Scoped.Async.initial source) (f,h)) :

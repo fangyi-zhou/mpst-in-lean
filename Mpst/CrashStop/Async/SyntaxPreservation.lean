@@ -148,13 +148,7 @@ theorem Valid.step (ok : Valid g) (step : Reduces R f e g h) : Valid h := by
   | failure _ _ _ removed => exact ok.remove_role removed
 
 theorem Valid.run {trace} {f' : Failed n} (ok : Valid g)
-    (run : Run (transition R) trace (f, g) (f', h)) : Valid h := by
-  induction trace generalizing f g with
-  | nil => cases run; exact ok
-  | cons _ _ ih =>
-    cases run with
-    | @cons _ _ mid _ _ step suffix =>
-      cases mid
-      exact ih (ok.step step.1) suffix
+    (run : Run (transition R) trace (f, g) (f', h)) : Valid h :=
+  transition.invariant (fun _ g => Valid g) (fun h step => Valid.step h step) run ok
 
 end Mpst.CrashStop.Async.Protocol.Committed

@@ -27,6 +27,19 @@ def transition (R : Fin n → Prop) (e : Action n Label SortName)
 
 variable {e : Action n Label SortName} {g h : Runtime n Label SortName 0}
 
+/-- Lift a one-step invariant over the global type and its failure map. -/
+theorem transition.invariant
+    (P : Failed n → Runtime n Label SortName 0 → Prop)
+    (preserve : ∀ {f g e h}, P f g → Reduces R f e g h → P (after f e) h)
+    {trace} {s t : Failed n × Runtime n Label SortName 0}
+    (path : Run (transition R) trace s t) (initial : P s.1 s.2) : P t.1 t.2 := by
+  induction path with
+  | empty => exact initial
+  | cons step _ ih =>
+    apply ih
+    rw [step.2]
+    exact preserve initial step.1
+
 theorem failure_iff {r} : Reduces R f (.crash r) g h ↔
     ¬ R r ∧ f r = false ∧ Active r g ∧ remove f r g = some h := by
   constructor
