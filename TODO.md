@@ -829,6 +829,8 @@
 
 548. Use kernel evaluation for the five-role projection, route and replay checks. Reserve native evaluation for the large state table.
 
+547. Audit connection imports, references, proof dependencies and examples from a clean build.
+
 ## To do
 
-547. Audit connection imports, references, proof dependencies and examples from a clean build.
+None.

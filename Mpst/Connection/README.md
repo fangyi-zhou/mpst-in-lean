@@ -1,7 +1,11 @@
 # Explicit connections
 
-Import `Mpst.Connection` for the theory and `Mpst.Comparison.Connection`
-for the classical comparison. The dialect marker is `(*# Connection #*)`.
+Import `Mpst.Connection.Complete` for projection and the correspondence
+theorem. Import `Mpst.Connection` for the full development, including
+safety, progress and the counterexamples. `Mpst.Comparison.Connection`
+provides the classical comparison.
+
+The dialect marker is `(*# Connection #*)`.
 The lexer recognises it and prevents the classical frontend from consuming
 these documents. Construct protocols in Lean. There is no connection
 Scribble parser or code generator yet.
@@ -185,7 +189,9 @@ example {n : Nat} {L : Type} [DecidableEq L] {g : Global n L 0}
 Use `projected_correspondence` given `compile g = some (endpoints ls)`.
 The executable `verifiedCompile g` returns a family with the compilation
 equation and both proofs. `verifiedCompile_isSome` proves it accepts exactly
-the same sources as `compile`.
+the same sources as `compile`. Code using the former binary checker
+can replace `certifiedCompile g fuel` with `verifiedCompile g` and use
+`projected_correspondence` directly on the compilation equation.
 
 * **Global to local.** [Residual](Residual.lean) keeps the open global and
   local terms with their closing substitutions. Each global arm projects to a
@@ -195,10 +201,10 @@ the same sources as `compile`.
   force an output at a decision to select an actual global arm. [Output](Output.lean)
   also proves that a receiving role can only listen to the expected peer.
   FIFO histories distinguish handshakes from data even with the same label.
-  [Causal prefixes](Causal.lean) ensure that any nonempty list of
-  [remaining observations](Demand.lean) across the roles has an
-  output or disconnect at some role. Follow a finite path to that participant
-  until a pending action is consumed, then induct on the number left.
+  When [observations remain](Demand.lean), [causality](Causal.lean)
+  guarantees that some role has an output or disconnect as its next action.
+  Follow a finite path to that participant until a pending action is consumed,
+  then induct on the number left.
 
 [Travel](../../examples/Connection/Travel.lean) handles a three-way recursive
 choice. [Validation](../../examples/Connection/Validation.lean) reuses a label
@@ -323,6 +329,12 @@ open Mpst.Connection
 #print axioms Choreography.correspondence_iff
 #print axioms Choreography.linear_correspondence
 #print axioms Choreography.periodic_correspondence
+#print axioms Prompt.lift
+#print axioms NoOverflow.lift
+#print axioms Check.Table.unbounded
+#print axioms Splice.rejected
+#print axioms Splice.projected
+#print axioms Splice.unbounded
 #print axioms Splice.separation
 #print axioms Splice.unbounded_separation
 #print axioms Splice.counterexample
