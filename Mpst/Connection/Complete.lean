@@ -105,31 +105,16 @@ theorem Pending.agree (pending : Pending (.branch () a args g bs) d)
           cases pos with
           | there h => cases h
           | here => exact Option.some.inj (e.symm.trans hv)
-      | connect c l =>
+      | connect c l | message c l =>
         change r ≠ c.sender at same
-        simp only [Interaction.port, Event.port, same, ↓reduceIte] at e
-        split at e <;> try contradiction
-        rename_i hit
-        subst r
-        cases e
-        have recv := reception (c := c) fifo eq peer (token := (true,l)) (by
-          intro i tail h
-          have m := sender h
-          simp [Interaction.link,Interaction.port,Event.port] at m
-          subst i; simp [outputs])
-        cases q <;> simp_all [Port.inputPeer,inputs]
-      | message c l =>
-        change r ≠ c.sender at same
-        simp only [Interaction.port, same, ↓reduceIte] at e
-        split at e <;> try contradiction
-        rename_i hit
-        subst r
-        cases e
-        have recv := reception (c := c) fifo eq peer (token := (false,l)) (by
-          intro i tail h
-          have m := sender h
-          simp [Interaction.link,Interaction.port] at m
-          subst i; simp [outputs])
+        simp [Interaction.port, Event.port, same] at e
+        obtain ⟨rfl,rfl⟩ := e
+        have recv := reception (c := c) fifo eq peer
+          (token := (_,l)) (by
+            intro i tail h
+            have m := sender h
+            simp [Interaction.link,Interaction.port,Event.port] at m
+            subst i; simp [outputs] <;> rfl)
         cases q <;> simp_all [Port.inputPeer,inputs]
 
 /-- Pick a pending output from a causal prefix and a finite path to its
@@ -198,40 +183,29 @@ theorem Pending.realise (pending : Pending g d) (ca : Causal d) : Realised g d :
         obtain ⟨v,route,fits⟩ := ih next ⟨c,mem,port⟩
         exact ⟨_,.choose sel route,fits_cons.mpr ⟨ok,by rwa [same]⟩⟩
 
-theorem projected_backward {ls : Fin n → Local n L 0}
-    (ok : compile g = some (endpoints ls)) (k : Capacity) : Backward g ls k := by
+theorem backward_of_projection {ls : Family n L}
+    (proj : ∀ r, project g r = some (ls r)) (k : Capacity) : Backward g ls k := by
   apply backward_iff.mpr
   intro es q wire accepted
   refine Pending.realise ?_ (causal wire)
   intro r
-  have proj := (compile_iff.mp ok).2.2 r
   obtain ⟨y,run⟩ := accepted r
-  exact ⟨_,y,residual_root proj,(project_valid proj).2,run⟩
+  exact ⟨_,y,residual_root (proj r),(project_valid (proj r)).2,run⟩
 
-/-- Successful compilation suffices, independently of queue capacity,
-    role participation in cycles, menu size, or any safety check. -/
-theorem projected_correspondence {ls : Fin n → Local n L 0}
+theorem projected_backward {ls : Family n L}
+    (ok : compile g = some (endpoints ls)) (k : Capacity) : Backward g ls k :=
+  backward_of_projection (compile_iff.mp ok).2.2 k
+
+/-- The per-role projection equations suffice at every queue capacity. -/
+theorem of_projection {ls : Family n L}
+    (proj : ∀ r, project g r = some (ls r)) (k : Capacity) :
+    Forward g ls k ∧ Backward g ls k :=
+  ⟨forward_of_projection proj k, backward_of_projection proj k⟩
+
+theorem projected_correspondence {ls : Family n L}
     (ok : compile g = some (endpoints ls)) (k : Capacity) :
     Forward g ls k ∧ Backward g ls k :=
-  ⟨projected_forward ok k, projected_backward ok k⟩
-
-theorem of_projection {ls : Fin n → Local n L 0}
-    (proj : ∀ r, project g r = some (ls r)) (k : Capacity) :
-    Forward g ls k ∧ Backward g ls k := by
-  by_cases roles : Nonempty (Fin n)
-  · obtain ⟨r⟩ := roles
-    have p := proj r
-    unfold project BinderPolicy.project at p
-    split at p
-    · contradiction
-    rename_i h
-    simp at h
-    exact projected_correspondence (compile_iff.mpr ⟨h.1,h.2,proj⟩) k
-  have impossible (e : Event n L) : False := by
-    cases e with
-    | connect c _ | disconnect c => exact roles ⟨c.sender⟩
-    | data a => exact roles ⟨a.channel.sender⟩
-  exact ⟨fun _ _ e _ _ _ => (impossible e).elim, fun _ _ e _ _ _ => (impossible e).elim⟩
+  of_projection (compile_iff.mp ok).2.2 k
 
 private theorem compile_start (g : Global n L 0) (h : (compile g).isSome) :
     compile g = some (endpoints ((compile g).get h).start) := by
@@ -243,7 +217,7 @@ private theorem compile_start (g : Global n L 0) (h : (compile g).isSome) :
 
 /-- Compile once and attach the two simulations without a search bound. -/
 def verifiedCompile (g : Global n L 0) :
-    Option {ls : Fin n → Local n L 0 // compile g = some (endpoints ls) ∧
+    Option {ls : Family n L // compile g = some (endpoints ls) ∧
       ∀ k, Forward g ls k ∧ Backward g ls k} :=
   if h : (compile g).isSome then
     some ⟨((compile g).get h).start,compile_start g h,projected_correspondence (compile_start g h)⟩

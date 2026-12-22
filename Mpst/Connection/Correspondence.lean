@@ -94,7 +94,7 @@ theorem unique {es} {u v w : Local n L 0} (one : Run LocalStep es u v)
     obtain ⟨rfl, good⟩ := deterministic step ok other
     exact ih good tail
 
-theorem forward_iff (compiled : compile g = some (endpoints ls)) :
+theorem forward_iff_of_distinct (valid : ∀ r, (ls r).distinctLabels) :
     Forward g ls k ↔ ∀ {es q}, Run (Wire k) es (fun _ => none) q →
       Compatible g es → Accepted ls es := by
   refine ⟨fun f => fun {_ _} => forward_path f, ?_⟩
@@ -108,8 +108,7 @@ theorem forward_iff (compiled : compile g = some (endpoints ls)) :
   obtain ⟨m, before, after⟩ := Run.split_append x.history run
   have same : s.ctrl = m.ctrl := by
     funext r
-    have valid := (project_valid ((compile_iff.mp compiled).2.2 r)).2
-    exact unique (roles r) valid ((sessions.mp before).2 r)
+    exact unique (roles r) (valid r) ((sessions.mp before).2 r)
   cases after; rename_i step rest
   cases rest
   let u : Network n L := ⟨t.ctrl, y.queue⟩
@@ -118,6 +117,11 @@ theorem forward_iff (compiled : compile g = some (endpoints ls)) :
     rw [same]
     exact step.controls r
   exact ⟨u, step', move.path, rfl, by rw [move.record]; exact h.2.2.append (.cons step' .empty)⟩
+
+theorem forward_iff (compiled : compile g = some (endpoints ls)) :
+    Forward g ls k ↔ ∀ {es q}, Run (Wire k) es (fun _ => none) q →
+      Compatible g es → Accepted ls es :=
+  forward_iff_of_distinct fun r => (project_valid ((compile_iff.mp compiled).2.2 r)).2
 
 theorem correspondence_iff (compiled : compile g = some (endpoints ls)) :
     Forward g ls k ∧ Backward g ls k ↔

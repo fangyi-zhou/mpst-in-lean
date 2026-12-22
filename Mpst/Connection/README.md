@@ -195,7 +195,8 @@ the same sources as `compile`.
   force an output at a decision to select an actual global arm. [Output](Output.lean)
   also proves that a receiving role can only listen to the expected peer.
   FIFO histories distinguish handshakes from data even with the same label.
-  [Causal prefixes](Causal.lean) ensure a nonempty residual history has an
+  [Causal prefixes](Causal.lean) ensure that any nonempty list of
+  [remaining observations](Demand.lean) across the roles has an
   output or disconnect at some role. Follow a finite path to that participant
   until a pending action is consumed, then induct on the number left.
 

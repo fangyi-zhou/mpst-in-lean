@@ -825,8 +825,8 @@
 
 545. Consolidate the duplicate proofs of participation and branch substitution.
 
-## To do
-
 546. Share FIFO input matching and simplify the correspondence proof interface.
+
+## To do
 
 547. Audit connection imports, references, proof dependencies and examples from a clean build.

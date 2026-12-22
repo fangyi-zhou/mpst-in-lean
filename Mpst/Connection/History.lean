@@ -1,4 +1,4 @@
-import Mpst.Connection.Search
+import Mpst.Connection.Demand
 
 namespace Mpst.Connection.Choreography
 

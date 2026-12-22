@@ -170,14 +170,18 @@ theorem Residual.route {w} (h : Residual r src x) (path : Route src w) :
     · exact step.symm ▸ tail
     · exact .cons step tail
 
-theorem projected_forward [DecidableEq L] {ls : Fin n → Local n L 0}
-    (ok : compile src = some (endpoints ls)) (k : Capacity) : Forward src ls k := by
-  apply (forward_iff ok).mpr
+theorem forward_of_projection [DecidableEq L] {ls : Family n L}
+    (proj : ∀ r, project src r = some (ls r)) (k : Capacity) : Forward src ls k := by
+  apply (forward_iff_of_distinct (fun r => (project_valid (proj r)).2)).mpr
   rintro es q _ ⟨w,path,fits⟩ r
-  obtain ⟨y,run⟩ := (residual_root ((compile_iff.mp ok).2.2 r)).route path
+  obtain ⟨y,run⟩ := (residual_root (proj r)).route path
   obtain ⟨tail,eq⟩ := fits r
   rw [← eq] at run
   obtain ⟨v,pre,_⟩ := Run.split_append (observed r es) run
   exact ⟨v,pre⟩
+
+theorem projected_forward [DecidableEq L] {ls : Family n L}
+    (ok : compile src = some (endpoints ls)) (k : Capacity) : Forward src ls k :=
+  forward_of_projection (compile_iff.mp ok).2.2 k
 
 end Mpst.Connection.Choreography
