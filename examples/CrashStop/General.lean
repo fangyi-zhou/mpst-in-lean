@@ -146,4 +146,23 @@ theorem live_net : Network.SessionLive (fun _ => False) net := by
   rw [show (fun _ : Fin 2 => False) = (fun _ => false = true) by simp]
   exact ok.session_liveness (s := net) (by rw [eq]; exact typed)
 
+/-- Remark 4.2. A pending sender with no further occurrence is absent,
+    even when the failure map remembers its crash. -/
+def pendingOnly : Runtime 3 String Unit 0 :=
+  .branch (.pending ab 0) (some "Yes") [] .end .nil
+
+example : ¬ Committed.CrashedRole (fun r => r == 0) pendingOnly 0 := by
+  intro h
+  exact h.1 ⟨by change (0 : Fin 3) ≠ 1; decide, trivial, trivial⟩
+
+/-- The journal role set inspects even the unselected alternative.
+    The committed queue traversal only follows the selected branch. -/
+def pendingMenu : Runtime 3 String Unit 0 :=
+  .branch (.pending ab 0) (some "Yes") [] .end
+    (.cons (some "No") [] (.branch (.ready bc) (some "Cancel") [] .end .nil) .nil)
+
+example : Committed.OccursIn 2 pendingMenu ∧
+    Scoped.Async.Association.hasParticipant 2 pendingMenu = false := by
+  exact ⟨fun off => off.2.2.1.1.2 rfl,by decide⟩
+
 end Example.CrashStop.General

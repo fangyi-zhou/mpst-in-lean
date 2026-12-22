@@ -1,7 +1,6 @@
-import Mpst.CrashStop.Async.Participants
+import Mpst.CrashStop.Async.RoleOccurrence
 
 namespace Mpst.CrashStop.Async.Protocol.Committed
-open Scoped.Async.Association (hasParticipant)
 
 variable {n : Nat} {L S : Type} {p : Fin n} {f f' : Failed n} {R : Fin n → Prop}
   {g h : Runtime n L S 0} {e : Action n L S}
@@ -9,10 +8,10 @@ variable {n : Nat} {L S : Type} {p : Fin n} {f f' : Failed n} {R : Fin n → Pro
 /-- Definition 4.1. The failure map supplies dagger annotations on
     occurrences. Neither set includes a role after its last occurrence. -/
 def LiveRole (f : Failed n) (g : Runtime n L S 0) (p : Fin n) :=
-  hasParticipant p g ∧ f p = false
+  OccursIn p g ∧ f p = false
 
 def CrashedRole (f : Failed n) (g : Runtime n L S 0) (p : Fin n) :=
-  hasParticipant p g ∧ f p = true
+  OccursIn p g ∧ f p = true
 
 theorem Reduces.failure_status (step : Reduces R f e g h) (p : Fin n) :
     after f e p = true ↔ f p = true ∨ e = .crash p := by
@@ -23,12 +22,12 @@ theorem Reduces.no_revival (step : Reduces R f e g h) (p : Fin n) :
     (CrashedRole (after f e) h p → e ≠ .crash p → CrashedRole f g p) ∧
     (LiveRole (after f e) h p → LiveRole f g p) ∧
     (CrashedRole (after f e) h p → e = .crash p → LiveRole f g p) := by
-  refine ⟨fun a ne => ⟨step.participant a.1,((step.failure_status p).mp a.2).resolve_right ne⟩,?_,?_⟩
+  refine ⟨fun a ne => ⟨step.occurs a.1,((step.failure_status p).mp a.2).resolve_right ne⟩,?_,?_⟩
   · intro a
-    refine ⟨step.participant a.1,Bool.eq_false_iff.mpr fun dead => ?_⟩
+    refine ⟨step.occurs a.1,Bool.eq_false_iff.mpr fun dead => ?_⟩
     exact Bool.noConfusion (a.2.symm.trans ((step.failure_status p).mpr (.inl dead)))
   · intro a eq
-    refine ⟨step.participant a.1,?_⟩
+    refine ⟨step.occurs a.1,?_⟩
     subst e
     cases step with
     | action ordinary => exact (ordinary _ rfl).elim

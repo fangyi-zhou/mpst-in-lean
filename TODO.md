@@ -861,10 +861,10 @@
 
 564. Add proof-producing replay for asynchronous crash-stop configuration traces.
 
+565. Match Definition 4.1 and Remark 4.2 exactly for pending senders and all continuations.
+
 566. Expose the existing all-guards unfolding lemma for use with global runtime syntax.
 
 ## To do
 
 561. Map LMCS definitions, theorems and proof dependencies to checked results and document the repairs.
-
-565. Match Definition 4.1 and Remark 4.2 exactly for pending senders and all continuations.
