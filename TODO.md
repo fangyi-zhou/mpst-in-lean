@@ -837,6 +837,10 @@
 
 551. Check counterexamples to the unqualified Lemmas 4.6 and 4.8 and document the distinction from the existing crash-stop proofs.
 
+552. Prove persistence and receive uniqueness for scheduling concrete crash-stop networks.
+
 ## To do
 
-None.
+553. Lift fair process executions to fair configuration paths after arbitrary finite crash prefixes.
+
+554. Prove session liveness for checked crash-stop projections and document the scope of Definition 5.6.
