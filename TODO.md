@@ -857,6 +857,8 @@
 
 563. Prove that committed steps, including role removal and unfolding, introduce no participants.
 
+564. Add proof-producing replay for asynchronous crash-stop configuration traces.
+
 ## To do
 
 560. Check NBAC normal and crash-recovery executions with FIFO and failure assertions.
