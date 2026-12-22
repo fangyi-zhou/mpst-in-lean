@@ -244,6 +244,30 @@ private def involves (role : Role) (channel : Channel Role) : Bool :=
 def hasParticipant {depth : Nat} (role : Role) (state : Runtime depth) : Bool :=
   hasRole (involves role) (involves role) state
 
+/-- Participants in an open menu and in its selected continuation.
+    These are the two traversals used by hasParticipant. -/
+def hasParticipantIn {depth : Nat} (role : Role) (menu : Menu depth) : Bool :=
+  hasRoleIn (involves role) (involves role) menu
+
+def hasParticipantAt {depth : Nat} (role : Role) (index : Nat) (menu : Menu depth) : Bool :=
+  hasRoleAt (involves role) (involves role) index menu
+
+theorem hasParticipant_ready {depth : Nat} (role : Role) (c : Channel Role)
+    (l : Label) (args : List SortName) (g : Runtime depth) (gs : Menu depth) :
+    hasParticipant role (.branch (.ready c) l args g gs) =
+      (decide (role = c.sender ∨ role = c.receiver) || hasParticipantIn role (.cons l args g gs)) := by
+  simp only [hasParticipant, hasParticipantIn, hasRole, hasRoleIn, involves, Bool.or_assoc]
+
+theorem hasParticipant_pending {depth : Nat} (role : Role) (c : Channel Role) (j : Nat)
+    (l : Label) (args : List SortName) (g : Runtime depth) (gs : Menu depth) :
+    hasParticipant role (.branch (.pending c j) l args g gs) =
+      (decide (role = c.sender ∨ role = c.receiver) || hasParticipantAt role j (.cons l args g gs)) := by
+  cases j <;> rfl
+
+theorem hasParticipant_unfold {depth : Nat} (role : Role) (body : Runtime (depth + 1)) :
+    hasParticipant role body.unfold = hasParticipant role (.mu body) :=
+  hasRole_unfold _ _ body
+
 /-- Membership in `aRoles`. At an en-route head only the receiver has an action. -/
 def hasActingParticipant {depth : Nat} (role : Role) (state : Runtime depth) : Bool :=
   hasRole (involves role) (fun channel => decide (role = channel.receiver)) state

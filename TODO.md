@@ -849,6 +849,8 @@
 
 557. Prove detection equivalence along structural refinements and transfer checked guarantees to journal implementations.
 
+562. Expose participant traversal for open and selected menus and unfolding.
+
 ## To do
 
 558. Prove no revival, failure provenance and well-annotation preservation for the committed semantics.
