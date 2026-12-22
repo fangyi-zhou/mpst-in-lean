@@ -57,6 +57,6 @@ rg --files -0 examples -g '*.lean' | xargs -0 -n 1 -P 4 lake env lean
 
 | Guide | Checked examples |
 | --- | --- |
-| [Crash-stop](../Mpst/CrashStop/README.md) | [Synchronous Ping](CrashStop/Ping.lean), [buffer drainage before detection](CrashStop/Buffered.lean), [multiparty projection](CrashStop/General.lean) and [journal merge counterexamples](CrashStop/JournalMerge.lean) |
+| [Crash-stop](../Mpst/CrashStop/README.md) | [Synchronous Ping](CrashStop/Ping.lean), [buffer drainage before detection](CrashStop/Buffered.lean), [multiparty projection](CrashStop/General.lean), [journal merge counterexamples](CrashStop/JournalMerge.lean) and [non-blocking atomic commitment](CrashStop/NBAC.lean) |
 | [Explicit connections](../Mpst/Connection/README.md) | [Reconnect](Connection/Reconnect.lean), [optional participation](Connection/Travel.lean), [validation failures](Connection/Validation.lean), [outer jumps](Connection/Outer.lean) and [unbounded streaming](Connection/Stream.lean) |
 | [Connection correspondence](../Mpst/Connection/README.md#correspondence-from-projection) | [Handshake choice](Connection/Relay.lean), [nested data choices](Connection/DataChoice.lean), [repeated relayed decisions](Connection/Repeat.lean) and [a supplier who skips the quote loop](Connection/Optional.lean) |
