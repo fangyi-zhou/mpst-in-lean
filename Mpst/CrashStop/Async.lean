@@ -10,3 +10,4 @@ import Mpst.CrashStop.Async.ProcessSession
 import Mpst.CrashStop.Async.JournalBridge
 import Mpst.CrashStop.Async.Detection
 import Mpst.CrashStop.Async.Participants
+import Mpst.CrashStop.Async.Annotations
