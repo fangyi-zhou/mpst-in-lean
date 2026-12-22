@@ -62,7 +62,7 @@ mutual
         Branches.AllGuards.substitute (rest := rest) valid.2 sigma all⟩
 end
 
-private theorem Term.AllGuards.unfold {allowed : Guard → Prop} {body : Term Guard Label SortName (depth + 1)}
+theorem Term.AllGuards.unfold {allowed : Guard → Prop} {body : Term Guard Label SortName (depth + 1)}
     (valid : (Term.mu body).AllGuards allowed) : body.unfold.AllGuards allowed := by
   apply Term.AllGuards.substitute (type := body) valid
   intro index
