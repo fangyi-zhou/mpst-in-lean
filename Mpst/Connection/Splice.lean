@@ -57,7 +57,7 @@ def source : G 0 :=
   link H A <| link H B <| link H C <| link H D <|
   .mu (alt H A 10 (notify 10 10 writers) A 11 (notify 11 11 stage))
 
-theorem blocked_jumps : project source B = none ∧ project source D = none := by native_decide
+theorem blocked_jumps : project source B = none ∧ project source D = none := by decide
 
 theorem rejected : compile source = none := by
   unfold compile BinderPolicy.compile

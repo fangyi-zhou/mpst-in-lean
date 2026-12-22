@@ -827,6 +827,8 @@
 
 546. Share FIFO input matching and simplify the correspondence proof interface.
 
+548. Use kernel evaluation for the five-role projection, route and replay checks. Reserve native evaluation for the large state table.
+
 ## To do
 
 547. Audit connection imports, references, proof dependencies and examples from a clean build.

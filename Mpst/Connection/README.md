@@ -308,9 +308,11 @@ in eventual reception. Joint drainage and per-channel sender silence are
 proved separately. We do not require a single draining run on which every
 sender is silent. These results make no claim about the Scribble implementation.
 
-The generic proofs use standard Lean axioms. The five-role counterexample checks use
-`native_decide`, so they also trust Lean's native compiler. To inspect them,
-run `lake build`, then check these declarations in Lean.
+Lean checks the general proofs, the projection results and the finite
+counterexample traces using only standard axioms. The 1,968-state table
+checks in [Obstruction](Obstruction.lean) and [Stable](Stable.lean) use
+`native_decide` and therefore also trust Lean's native compiler.
+Run `lake build`, then inspect the dependencies in Lean.
 
 ```lean
 import Mpst.Connection

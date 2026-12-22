@@ -11,31 +11,31 @@ def readAB : E := .data ⟨.receive,⟨A,B,by decide⟩,1⟩
 def kick := write B C 6
 
 theorem allowed : Compatible source (beforeRead ++ [readAB]) :=
-  witness (fuel := 35) (by native_decide)
+  witness (fuel := 35) (by decide)
 
 theorem forbidden : ¬ Compatible source (switchPath ++ [kick]) := by
   rintro ⟨w, path, fits⟩
   have bad : search true 35 source (fun r => observed r (switchPath ++ [kick])) = false := by
-    native_decide
+    decide
   exact Bool.false_ne_true (bad.symm.trans (possible path fits 35))
 
 def after (tr : List E) := (Check.replay (some 1) tr start).getD start
 
 theorem played : Check.replay (some 1) beforeRead start = some (after beforeRead) := by
-  native_decide
+  decide
 
 theorem switch_compatible : Compatible source switchPath := by
   have pre : Compatible source beforeRead := allowed.prefix
   exact pre.prefix
 
 theorem kicked : Check.replay (some 1) (switchPath ++ [kick]) start =
-    some (after (switchPath ++ [kick])) := by native_decide
+    some (after (switchPath ++ [kick])) := by decide
 
 theorem endpoint_disabled : Check.Valid (after beforeRead) ∧
-    Check.fire (some 1) (after beforeRead) readAB = none := by native_decide
+    Check.fire (some 1) (after beforeRead) readAB = none := by decide
 
 theorem queue_enabled : ∀ c ∈ Check.channels 5, (Check.nextQueue (some 1) readAB c
-    ((after beforeRead).queue c)).isSome := by native_decide
+    ((after beforeRead).queue c)).isSome := by decide
 
 
 private theorem room {k : Capacity} (positive : k ≠ some 0) (xs : List Nat)
