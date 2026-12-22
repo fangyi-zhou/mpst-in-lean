@@ -103,6 +103,8 @@ def firstType : Local 4 Msg Unit :=
   let restart := input c .req (fun d => .var ⟨d-1,by omega⟩)
   let yes := bindNode (menu .receive c .enact restart
     [(some .abort,restart),(some .promote,promoted accept)])
+  -- Figure 11 also prints enact here. Neither global continuation
+  -- following m1's rejection in Figure 10 allows enact.
   let no := bindNode (menu .receive c .abort restart [(some .promote,promoted reject)])
   .mu (menu .receive c .req (bindNode (menu .send leader .accept yes [(some .reject,no)])) [] 0)
 
@@ -136,5 +138,97 @@ theorem typed : network.Typed initial := by
 
 theorem sessionLive : Network.SessionLive R network :=
   checked.session_liveness typed
+
+abbrev Trace := List (Action 4 Msg Unit)
+abbrev State := Config 4 Msg Unit
+
+def exchange (d : Ch) (l : Msg) : Trace :=
+  [.send (channel d) (l,[]), .recv (channel d) (l,[])]
+
+def requests := exchange cl .req ++ exchange ca .req ++ exchange cb .req
+def ballot (b : Bool) : Msg := if b then .accept else .reject
+def outcome (b : Bool) : Msg := if b then .enact else .abort
+def votes (a b : Bool) := exchange al (ballot a) ++ exchange bl (ballot b)
+def notify (l : Msg) := exchange ca l ++ exchange cb l
+
+def round (a b approve : Bool) : Trace :=
+  let yes := a && b && approve
+  requests ++ votes a b ++ exchange lc (ballot yes) ++
+    exchange cl (outcome yes) ++ notify (outcome yes)
+
+def failover (a b : Bool) : Trace :=
+  [.detect (channel lc)] ++ exchange ca .promote ++ exchange cb .retry ++
+    exchange ba (ballot b) ++ exchange ac (ballot (a && b)) ++ notify (outcome (a && b))
+
+def lateFailure (a b : Bool) := requests ++ votes a b ++ [.crash leader] ++ failover a b
+
+/-- Requests and votes addressed to the failed leader are lost. -/
+def leaderDown (a b : Bool) : Trace :=
+  [.send (channel cl) (.req,[])] ++ exchange ca .req ++ exchange cb .req ++
+    [.send (channel al) (ballot a,[]), .send (channel bl) (ballot b,[])] ++ failover a b
+
+def earlyFailure (a b : Bool) : Trace := .crash leader :: leaderDown a b
+
+def drained (s : State) : Bool :=
+  (List.finRange 4).all fun i => (List.finRange 4).all fun j =>
+    if ne : i ≠ j then
+      s.queue ⟨i,j,ne⟩ == (if j = leader then none else some [])
+    else true
+
+def recovered (s : State) : Bool :=
+  drained s && (List.finRange 4).all fun r =>
+    s.endpoint r == (if r = leader then none else some .end)
+
+def passes (trace : Trace) (test : State → Bool) : Bool :=
+  (Replay.run reliable 2 initial trace).any fun result => test result.val
+
+theorem witnessed {trace : Trace} {test : State → Bool} (ok : passes trace test) :
+    ∃ s, Run (Step R) trace initial s ∧ test s := by
+  unfold passes at ok
+  cases eq : Replay.run reliable 2 initial trace with
+  | none => simp [eq] at ok
+  | some result => rw [eq] at ok; exact ⟨_,result.property,ok⟩
+
+theorem recovery_runs (a b : Bool) :
+    (∃ s, Run (Step R) (earlyFailure a b) initial s ∧ recovered s) ∧
+    (∃ s, Run (Step R) (lateFailure a b) initial s ∧ recovered s) := by
+  constructor <;> apply witnessed <;> cases a <;> cases b <;> native_decide
+
+/-- A normal round recurs. Exercise all vote pairs and the leader's
+    discretionary rejection before another round with failover. -/
+theorem recursive_run (a b approve : Bool) :
+    ∃ s, Run (Step R) (round a b approve ++ lateFailure true true) initial s ∧ recovered s := by
+  apply witnessed
+  cases a <;> cases b <;> cases approve <;> native_decide
+
+/-- The leader sends its answer just before crashing. Detection cannot
+    overtake the queued answer. -/
+def inFlight : Trace :=
+  requests ++ votes true true ++ [.send (channel lc) (.accept,[]), .crash leader]
+
+theorem buffered_crash :
+    ∃ s, Run (Step R) inFlight initial s ∧ s.endpoint leader = none ∧
+      s.queue (channel lc) = some [(.accept,[])] ∧ ¬ Enabled R s (.detect (channel lc)) := by
+  have ok : passes inFlight (fun s => s.endpoint leader == none &&
+      s.queue (channel lc) == some [(.accept,[])]) := by native_decide
+  obtain ⟨s,path,post⟩ := witnessed ok
+  simp only [Bool.and_eq_true,beq_iff_eq] at post
+  exact ⟨s,path,post.1,post.2,fun ⟨_,step⟩ => Step.no_early_detection post.2 step⟩
+
+theorem drain_and_resume :
+    ∃ s, Run (Step R) (inFlight ++ [.recv (channel lc) (.accept,[]),
+      .send (channel cl) (.enact,[])] ++ notify .enact ++ leaderDown true false)
+      initial s ∧ recovered s := by
+  apply witnessed
+  native_decide
+
+/-- Every replay, including the crash scenarios above, has a matching
+    global execution with the same events. -/
+theorem global_run {trace : Trace} {s : State} (path : Run (Step R) trace initial s) :
+    ∃ f h, Run (Committed.transition R) trace
+      (fun _ => false,Scoped.Async.initial protocol) (f,h) ∧ Committed.Associated f h s ∧
+      Committed.Corresponds R f h s :=
+  Committed.correspondence_run (Committed.initial_shape checked.handlers)
+    (Committed.valid_initial.mpr ⟨checked.guarded,checked.distinct⟩) checked.exact.associated path
 
 end Example.CrashStop.NBAC

@@ -853,6 +853,8 @@
 
 559. Encode the recursive four-role NBAC global type and check all projections and guarantees.
 
+560. Check NBAC normal and crash-recovery executions with FIFO and failure assertions.
+
 562. Expose participant traversal for open and selected menus and unfolding.
 
 563. Prove that committed steps, including role removal and unfolding, introduce no participants.
@@ -861,6 +863,6 @@
 
 ## To do
 
-560. Check NBAC normal and crash-recovery executions with FIFO and failure assertions.
-
 561. Map LMCS definitions, theorems and proof dependencies to checked results and document the repairs.
+
+565. Match Definition 4.1 and Remark 4.2 exactly for pending senders and all continuations.
