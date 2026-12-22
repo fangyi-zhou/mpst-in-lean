@@ -8,3 +8,4 @@ import Mpst.CrashStop.Async.ReadyExamples
 import Mpst.CrashStop.Async.JournalMerge
 import Mpst.CrashStop.Async.ProcessSession
 import Mpst.CrashStop.Async.JournalBridge
+import Mpst.CrashStop.Async.Detection

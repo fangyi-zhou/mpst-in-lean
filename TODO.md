@@ -847,9 +847,9 @@
 
 556. Prove journal reflexivity and embed journal subtyping and full merge into structural refinement.
 
-## To do
-
 557. Prove detection equivalence along structural refinements and transfer checked guarantees to journal implementations.
+
+## To do
 
 558. Prove no revival, failure provenance and well-annotation preservation for the committed semantics.
 
