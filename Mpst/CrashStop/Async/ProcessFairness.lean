@@ -63,6 +63,15 @@ theorem lift_fair (typed : Typed (p.states 0) x) (valid : Always R DataOutputs x
         unfold action
         split <;> try split
         all_goals simp }
+  -- Receives and detections are both inputs, so fairness fixes the entire event.
+  have serveInput (i : Nat) {c : Cfsm.Channel n} {m : Option (Process.Message L V)}
+      {u : Network n L V} (ready : Scheduled ⟨.receive, c, m⟩ (p.states i) u) :
+      q.Eventually i (action (V := V) ⟨.receive, c, m⟩) := by
+    obtain ⟨j, le, ⟨d, ch, msg⟩, ev, dir, same, k⟩ := fair i _ _ ready
+    have val := k rfl
+    simp only at dir same val
+    subst_vars
+    exact ⟨j, le, by simp [q, ev]⟩
   refine ⟨q,rfl,rfl,?_,fun i => (w i).typed⟩
   constructor
   · intro i c m can
@@ -87,22 +96,14 @@ theorem lift_fair (typed : Typed (p.states 0) x) (valid : Always R DataOutputs x
     cases step with
     | recv on head inp =>
       rw [← eq] at on head
-      obtain ⟨j,le,⟨d,ch,msg⟩,ev,dir,same,k⟩ := fair i _ _ (Scheduled.recv on head inp)
-      have val := k rfl
-      simp only at dir same val
-      subst_vars
-      exact ⟨j,le,by simp [q,ev,action]⟩
+      exact serveInput i (Scheduled.recv on head inp)
   · intro i c can
     obtain ⟨_,step⟩ := detection_fidelity (w i).typed can
     generalize eq : p.states i = s at step
     cases step with
     | detect off on empty inp =>
       rw [← eq] at off on empty
-      obtain ⟨j,le,⟨d,ch,msg⟩,ev,dir,same,k⟩ := fair i _ _ (Scheduled.detect off on empty inp)
-      have val := k rfl
-      simp only at dir same val
-      subst_vars
-      exact ⟨j,le,by simp [q,ev,action]⟩
+      exact serveInput i (Scheduled.detect off on empty inp)
 
 /-- The prefix may include arbitrary permitted crashes. For every fair
     concrete suffix, its erased events witness a live configuration path. -/

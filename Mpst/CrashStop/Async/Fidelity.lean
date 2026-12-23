@@ -58,32 +58,33 @@ theorem fidelity (h : Typed s x) (valid : DataOutputs x) {e} (can : Enabled R x 
     obtain ⟨t, step⟩ := detection_fidelity h can
     exact ⟨_, t, rfl, step⟩
 
+theorem Typed.stuck (h : Typed s x) (valid : DataOutputs x)
+    (blocked : ∀ e u, ¬ Reduces R e s u) : ∀ e, ¬ Enabled R x e := by
+  intro e can
+  obtain ⟨_, _, _, _, move, _⟩ := fidelity h valid can
+  exact blocked _ _ move
+
+theorem Typed.empty_queues (h : Typed s x)
+    (empty : ∀ c, x.queue c = none ∨ x.queue c = some []) :
+    ∀ c, s.queue c = none ∨ s.queue c = some [] := by
+  intro c
+  cases eq : s.queue c with
+  | none => exact .inl rfl
+  | some ms => simpa [h.queues, eq, eraseQueue] using empty c
+
 theorem deadlock_free (h : Typed s x) (free : DeadlockFree R x)
     (valid : ∀ {events y}, Run (Step R) events x y → DataOutputs y)
     {trace} (run : Run (Reduces R) trace s t) (stuck : ∀ e u, ¬ Reduces R e t u) :
     (∀ r a, t.program r = some a → Process.Terminates a) ∧
       (∀ d, t.queue d = none ∨ t.queue d = some []) := by
   obtain ⟨_, path, typed⟩ := subject_reduction h run
-  have done := free.2 path (by
-    intro e can
-    obtain ⟨_, _, _, _, move, _⟩ := fidelity typed (valid path) can
-    exact stuck _ _ move)
-  constructor
-  · intro r a live
-    obtain ⟨_, eq, impl⟩ := typed.live live
-    rcases done.2.1 r with dead | ended
-    · rw [dead] at eq; cases eq
-    · rw [ended, Option.some.injEq] at eq
-      subst_vars
-      exact impl.terminates .end
-  · intro d
-    have q := done.2.2 d
-    rw [typed.queues] at q
-    cases eq : t.queue d with
-    | none => exact .inl rfl
-    | some messages =>
-      rw [eq] at q
-      simpa [eraseQueue] using q
+  obtain ⟨_, ends, queues⟩ := free.2 path (typed.stuck (valid path) stuck)
+  refine ⟨?_, typed.empty_queues queues⟩
+  intro r a live
+  obtain ⟨_, eq, impl⟩ := typed.live live
+  have ended := (ends r).resolve_left (by simp [eq])
+  cases Option.some.inj (eq.symm.trans ended)
+  exact impl.terminates .end
 
 end Network
 end Mpst.CrashStop.Async

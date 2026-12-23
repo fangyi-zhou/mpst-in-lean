@@ -46,33 +46,21 @@ theorem Session.deadlock_free (ok : Session R f g s) {trace}
   obtain ⟨shape,valid,x,assoc,typed⟩ := ok
   obtain ⟨y,path,impl⟩ := Network.subject_reduction typed run
   have endState : Realized R y := realized_safety.after_run ⟨_,_,shape,valid,assoc⟩ path
-  obtain ⟨available,ends,queues⟩ := endState.quiescent (by
-    intro d can
-    obtain ⟨_,_,_,_,act,_⟩ := Network.fidelity impl (endState.outputs .empty) can
-    exact stuck _ _ act)
-  refine ⟨?_,?_,?_⟩
+  obtain ⟨available, ends, queues⟩ :=
+    endState.quiescent (impl.stuck (endState.outputs .empty) stuck)
+  refine ⟨?_, ?_, impl.empty_queues queues⟩
   · intro r a on
-    obtain ⟨_,eq,pr⟩ := impl.live on
+    obtain ⟨_, eq, pr⟩ := impl.live on
     exact pr.terminates (ends _ _ eq)
   · intro c
     have av := available c
     rw [impl.queues] at av
     simp [Network.eraseQueue] at av
     rw [av]
-    constructor
-    · intro dead
-      cases on : t.program c.receiver with
-      | none => rfl
-      | some a =>
-        obtain ⟨_,live,_⟩ := impl.live on
-        rw [dead] at live; cases live
-    · exact impl.stopped
-  · intro c
-    have done := queues c
-    rw [impl.queues] at done
-    cases eq : t.queue c with
-    | none => exact .inl rfl
-    | some ms => rw [eq] at done; simpa [Network.eraseQueue] using done
+    have rel := impl.roles c.receiver
+    generalize t.program c.receiver = a at rel ⊢
+    generalize y.endpoint c.receiver = b at rel ⊢
+    cases rel <;> simp
 
 theorem Session.live (ok : Session R f g s) : Network.SessionLive R s := by
   obtain ⟨shape,valid,x,assoc,typed⟩ := ok

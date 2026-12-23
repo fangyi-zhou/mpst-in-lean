@@ -873,6 +873,8 @@
 
 569. Simplify successful role-removal inversions in both occurrence proofs.
 
+570. Factor repeated fairness and terminal-state arguments in the process proofs.
+
 ## To do
 
-570. Factor repeated fairness and terminal-state arguments in the process proofs.
+None.
