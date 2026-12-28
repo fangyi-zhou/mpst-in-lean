@@ -883,6 +883,8 @@
 
 574. Define structural silent projection and prove local coverage lemmas.
 
+575. Prove both directions of operational correspondence and check recursive examples.
+
 ## To do
 
-575. Prove both directions of operational correspondence and check recursive examples.
+576. Compare singleton commuting with classical synchronous reduction on associated states.
