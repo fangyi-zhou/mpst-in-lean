@@ -891,9 +891,9 @@
 
 578. Implement ordered knowledge contexts and prove the expansion, projection and promotion lemmas.
 
-## To do
-
 579. Formalise expression typing, entailment, hidden data and weakening.
+
+## To do
 
 580. Lift silent projection to refined symbolic actions with global and local context updates.
 
