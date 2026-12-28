@@ -3,7 +3,7 @@
 [Project overview](../README.md) · [Bibliography](../BIBLIOGRAPHY.md) · [Extension design](../EXTENSIONS.md)
 
 Import `Mpst` for the classical theory. [Mpst.lean](../Mpst.lean) collects the
-classical proof modules. The two dialects have separate imports and assumptions.
+classical proof modules. The extensions have separate imports and assumptions.
 
 | Area | Starting point |
 | --- | --- |
@@ -11,6 +11,7 @@ classical proof modules. The two dialects have separate imports and assumptions.
 | [Scoped types](Scoped.lean) | Intrinsically scoped syntax, [plain projection](Scoped/Projection.lean) and [full merge](Scoped/FullProjection.lean). |
 | [Processes](Process/Syntax.lean) | Endpoint syntax, typing and [network reduction](Process/Network.lean). |
 | [Automata](Theory/CompileCfsm.lean) | Local compilation and [multiparty compatibility](Theory/Compatibility.lean). |
+| [Silent projection](Silent/README.md) | `Mpst.Silent` for synchronous [bidirectional correspondence](Silent/Correspondence.lean) with silent bystander choices. |
 | [Crash-stop](CrashStop/README.md) | `Mpst.CrashStop.Sync` and `Mpst.CrashStop.Async`. See the [pending-send counterexample and repair](CrashStop/PENDING.md). |
 | [Explicit connections](Connection/README.md) | `Mpst.Connection` for projection, FIFO execution and [two-way step correspondence](Connection/Complete.lean). `Mpst.Comparison.Connection` for the [classical comparison](Comparison/Connection.lean). |
 

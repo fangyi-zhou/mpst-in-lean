@@ -1,6 +1,6 @@
 # Refined MPST in Lean
 
-First explore [silent projection without refinements](../Silent/README.md).
+[Silent projection without refinements](../Silent/README.md) now has a two-way correspondence proof.
 The stages below concern the subsequent extension with data and contexts.
 Reuse the control-flow proof only where its lemmas survive context updates.
 

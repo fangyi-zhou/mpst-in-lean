@@ -885,6 +885,8 @@
 
 575. Prove both directions of operational correspondence and check recursive examples.
 
+576. Compare singleton commuting with classical synchronous reduction on associated states.
+
 ## To do
 
-576. Compare singleton commuting with classical synchronous reduction on associated states.
+None.

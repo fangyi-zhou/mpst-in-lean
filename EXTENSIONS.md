@@ -1,7 +1,7 @@
 # Designing MPST extensions in Lean
 
-**Implemented extensions** include [crash-stop MPST](Mpst/CrashStop/README.md)
-and [explicit connections](Mpst/Connection/README.md). Other extensions remain deferred. The
+**Implemented extensions** include [crash-stop MPST](Mpst/CrashStop/README.md),
+[explicit connections](Mpst/Connection/README.md) and [silent projection](Mpst/Silent/README.md). Other extensions remain deferred. The
 classical calculus and the directed-choice Scribble frontend stay as they are.
 The [bibliography](BIBLIOGRAPHY.md#extension-theories) indexes the source papers.
 The comparisons below are research questions unless explicitly marked as existing results.
@@ -87,9 +87,9 @@ a receiver, whereas a disconnected channel can be re-established.
 
 ### Silent projection
 
-Start with [silent projection without refinements](Mpst/Silent/README.md).
-Keep bystander alternatives explicit and investigate two-way synchronous
-correspondence before introducing knowledge contexts or predicates.
+The [silent projection theory](Mpst/Silent/README.md) proves two-way
+synchronous correspondence with explicit bystander alternatives and
+recursive types. Knowledge contexts and predicates remain future work.
 
 ### Refinements
 

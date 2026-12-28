@@ -483,6 +483,8 @@ under [projection and mechanisation](#projection-and-mechanisation).
 - Fangyi Zhou. **Refining Multiparty Session Types.** PhD thesis, Imperial
   College London, February 2024. Chapter 3 supplies the definitions and
   proof targets for the [refined MPST plan](Mpst/Refinement/README.md).
+  The [silent-prefix calculus](Mpst/Silent/README.md) removes dependent data
+  and proves both directions of synchronous correspondence in that setting.
 - Fangyi Zhou, Francisco Ferreira, Raymond Hu, Rumyana Neykova, and Nobuko Yoshida.
   [Statically Verified Refinements for Multiparty Protocols](https://arxiv.org/abs/2009.06541).
   OOPSLA 2020. Silent bindings, refinement predicates and recursion parameters.
