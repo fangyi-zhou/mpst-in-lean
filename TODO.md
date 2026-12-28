@@ -893,9 +893,9 @@
 
 579. Formalise expression typing, entailment, hidden data and weakening.
 
-## To do
-
 580. Lift silent projection to refined symbolic actions with global and local context updates.
+
+## To do
 
 581. Prove two-way correspondence from binding invariants and check the independent communications example.
 
