@@ -881,8 +881,8 @@
 
 573. Define silent local transitions and check delayed versus eager choice.
 
-## To do
-
 574. Define structural silent projection and prove local coverage lemmas.
+
+## To do
 
 575. Prove both directions of operational correspondence and check recursive examples.
