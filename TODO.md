@@ -887,6 +887,8 @@
 
 576. Compare singleton commuting with classical synchronous reduction on associated states.
 
+577. Align silent-prefix Lean names, examples and the proof walkthrough with Chapter 3 notation.
+
 ## To do
 
 None.

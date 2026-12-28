@@ -35,7 +35,7 @@ inductive ProjectFront (r : R) (P : Rel R L S) : Rel R L S where
       Aligned P bs ts → ProjectFront r P g x
   | recv : Head g c bs → r = c.receiver → Exposed x (.act .receive c.sender) ts →
       Aligned P bs ts → ProjectFront r P g x
-  | skip : Head g c bs → Outside r c → Exposed x .phi ts → Family ts →
+  | skip : Head g c bs → Outside r c → Exposed x .sum ts → Family ts →
       Aligned (fun _ _ => True) bs ts →
       (∀ {l s h y}, Branches.Selects l s h bs → Branches.Selects l s y ts →
         ProjectFront r P h y) → ProjectFront r P g x
@@ -64,19 +64,19 @@ theorem Covers.trans (h : Covers x y) (i : Covers y z) : Covers x z := by
     · exact ⟨_, _, _, a⟩
     · exact b
 
-theorem Exposed.phi {d p k s} (e : Exposed x .phi ts) :
+theorem Exposed.sum {d p k s} (e : Exposed x .sum ts) :
     Visible d p k s x z ↔ ∃ l t y, Branches.Selects l t y ts ∧ Visible d p k s y z := by
   cases e with
   | head h =>
-    refine ⟨fun v => v.at_phi h, ?_⟩
+    refine ⟨fun v => v.at_sum h, ?_⟩
     rintro ⟨_, _, _, sel, v⟩
     exact .pre (.skip h sel) v
 
-theorem Family.covers {l s} (f : Family ts) (e : Exposed x .phi ts)
+theorem Family.covers {l s} (f : Family ts) (e : Exposed x .sum ts)
     (sel : Branches.Selects l s y ts) (nd : ts.labels.Nodup) : Covers x y := by
-  refine ⟨fun v => e.phi.mpr ⟨_, _, _, sel, v⟩, ?_⟩
+  refine ⟨fun v => e.sum.mpr ⟨_, _, _, sel, v⟩, ?_⟩
   intro d p k t u v
-  obtain ⟨i, a, b, pick, w⟩ := e.phi.mp v
+  obtain ⟨i, a, b, pick, w⟩ := e.sum.mp v
   by_cases eq : i = l
   · subst i
     have same {i a b l s y} {ts : Options R L S} (pick : Branches.Selects i a b ts)

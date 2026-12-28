@@ -13,10 +13,10 @@ def loop : G := .mu (.branch ab false [] (.branch cd true [] (.var 0) .nil) .nil
 def tailG : G := wrap cd true [] loop
 
 def first (d : Direction) (p : R) : E :=
-  .mu (.branch (.act d p) false [] (.branch .phi true [] (.var 0) .nil) .nil)
-def tailE (d : Direction) (p : R) : E := .branch .phi true [] (first d p) .nil
+  .mu (.branch (.act d p) false [] (.branch .sum true [] (.var 0) .nil) .nil)
+def tailE (d : Direction) (p : R) : E := .branch .sum true [] (first d p) .nil
 def second (d : Direction) (p : R) : E :=
-  .mu (.branch .phi false [] (.branch (.act d p) true [] (.var 0) .nil) .nil)
+  .mu (.branch .sum false [] (.branch (.act d p) true [] (.var 0) .nil) .nil)
 def net : Network R Bool Unit := fun r =>
   if r = 0 then first .send 1 else if r = 1 then first .receive 0
   else if r = 2 then second .send 3 else second .receive 2
@@ -47,7 +47,7 @@ theorem right {r d p} (out : Outside r ab)
   refine ⟨P, ⟨rfl, rfl⟩, ?_⟩
   rintro _ _ ⟨rfl, rfl⟩
   have e : Term.Exposes (second d p)
-      (.branch .phi false [] (.branch (.act d p) true [] (second d p) .nil) .nil) := .unfold .branch
+      (.branch .sum false [] (.branch (.act d p) true [] (second d p) .nil) .nil) := .unfold .branch
   refine .silent start out e ⟨_, _, _, _, _, .act .branch .here⟩ ?_
   rcases side with ⟨eq, rfl, rfl⟩ | ⟨eq, rfl, rfl⟩
   · exact .send tailHead eq (.head .branch) (.one ⟨rfl, rfl⟩)

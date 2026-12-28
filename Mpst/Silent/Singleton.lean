@@ -16,7 +16,7 @@ theorem Aligned.one (t : P h y) : Aligned P (.cons l s h .nil) (.cons l s y .nil
     exact ⟨_, .here⟩
 
 theorem ProjectFront.silent (hd : Head g c (.cons l s h .nil)) (out : Outside r c)
-    (e : Term.Exposes x (.branch .phi l s y .nil)) (live : Productive y)
+    (e : Term.Exposes x (.branch .sum l s y .nil)) (live : Productive y)
     (next : ProjectFront r P h y) : ProjectFront r P g x := by
   refine .skip hd out (.head e) ⟨?_, ?_⟩ (.one trivial) ?_
   · intro _ _ _ sel

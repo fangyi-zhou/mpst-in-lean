@@ -6,7 +6,7 @@ open Scoped
 abbrev E := Endpoint (Fin 3) Bool Unit
 
 def input (l : Bool) : E := .branch (.act .receive 1) l [] .end .nil
-def waiting : E := .branch .phi false [] (input false) (.cons true [] (input true) .nil)
+def waiting : E := .branch .sum false [] (input false) (.cons true [] (input true) .nil)
 
 theorem only {l k d p s y} (v : Visible d p k s (input l) y) :
     d = .receive ∧ p = 1 ∧ k = l := by
@@ -22,7 +22,7 @@ theorem compatible : Compatible (input false) (input true) := by
   obtain ⟨hb, pb, kb⟩ := only b
   exact ⟨ha, hb, pa.trans pb.symm, by simp [ka, kb]⟩
 
-theorem choose (l : Bool) : Tau waiting (input l) := by
+theorem choose (l : Bool) : waiting ⇝ input l := by
   cases l
   · exact .skip .branch .here
   · exact .skip .branch (.there .here)
@@ -41,7 +41,7 @@ theorem delayed : Sync ⟨1, 2, by decide, false, []⟩ (afterLeft waiting) (fun
   subst r
   rfl
 
-/-- If C independently takes the blue τ, no communication is possible. -/
+/-- If C independently takes the silent branch leading to blue, no communication is possible. -/
 theorem eager_stuck {a y} (step : Sync a (afterLeft (input true)) y) : False := by
   have send := step.send
   have recv := step.recv

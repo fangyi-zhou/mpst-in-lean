@@ -5,8 +5,10 @@ namespace Mpst.Silent
 open Scoped
 
 inductive Guard (R : Type) where
+  /-- At role p, sending to q is q ⊕ and receiving from q is q &. -/
   | act (dir : Direction) (peer : R)
-  | phi
+  /-- The silent sum ∑ in Chapter 3, Figure 3.6. -/
+  | sum
   deriving DecidableEq, Repr
 
 abbrev Endpoint (R L S : Type) := Term (Guard R) L S 0
@@ -18,16 +20,18 @@ local notation "A" => Communication R L S
 
 /-- A silent prefix retains the original branch label and payload signature.
     Leading recursion binders are exposed by finite unfolding. -/
-inductive Tau : E → E → Prop where
-  | skip : Term.Exposes x (.branch .phi l s first rest) →
-      Branches.Selects k sorts y (.cons l s first rest) → Tau x y
+inductive SilentStep : E → E → Prop where
+  | skip : Term.Exposes x (.branch .sum l s first rest) →
+      Branches.Selects k sorts y (.cons l s first rest) → SilentStep x y
+
+scoped infix:50 " ⇝ " => SilentStep
 
 /-- No trailing silent steps. In particular a choice in the continuation
     cannot be resolved by the preceding rendezvous. -/
 inductive Visible (d : Direction) (p : R) (k : L) (sorts : List S) : E → E → Prop where
   | act : Term.Exposes x (.branch (.act d p) l s first rest) →
       Branches.Selects k sorts y (.cons l s first rest) → Visible d p k sorts x y
-  | pre : Tau x z → Visible d p k sorts z y → Visible d p k sorts x y
+  | pre : (x ⇝ z) → Visible d p k sorts z y → Visible d p k sorts x y
 
 /-- Both endpoints resolve their own silent prefixes as part of one rendezvous. -/
 structure Sync (a : A) (x y : Network R L S) : Prop where
@@ -49,8 +53,8 @@ theorem Visible.at_act {d' p' l sorts first rest} (h : Visible d p k s x y)
   | act a sel => cases e.unique a; exact ⟨rfl, rfl, sel⟩
   | pre t _ => cases t with | skip a _ => cases e.unique a
 
-theorem Visible.at_phi {l sorts first rest} (h : Visible d p k s x y)
-    (e : Term.Exposes x (.branch .phi l sorts first rest)) :
+theorem Visible.at_sum {l sorts first rest} (h : Visible d p k s x y)
+    (e : Term.Exposes x (.branch .sum l sorts first rest)) :
     ∃ i t z, Branches.Selects i t z (.cons l sorts first rest) ∧ Visible d p k s z y := by
   cases h with
   | act a _ => cases e.unique a
