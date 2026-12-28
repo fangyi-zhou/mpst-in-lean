@@ -1,1 +1,1 @@
-import Mpst.Refinement.Endpoint
+import Mpst.Refinement.Linear
