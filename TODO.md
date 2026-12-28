@@ -889,6 +889,18 @@
 
 577. Align silent-prefix Lean names, examples and the proof walkthrough with Chapter 3 notation.
 
+578. Implement ordered knowledge contexts and prove the expansion, projection and promotion lemmas.
+
 ## To do
 
-None.
+579. Formalise expression typing, entailment, hidden data and weakening.
+
+580. Lift silent projection to refined symbolic actions with global and local context updates.
+
+581. Prove two-way correspondence from binding invariants and check the independent communications example.
+
+582. Establish refined well-formedness preservation, knowledge and symbolic progress.
+
+583. Formalise parameterised recursion, freshening and projection through unfolding.
+
+584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
