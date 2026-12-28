@@ -4,7 +4,7 @@ defaultTargets = ["Mpst", "mpst"]
 
 [[lean_lib]]
 name = "Mpst"
-globs = ["Mpst", "Mpst.CrashStop.Sync", "Mpst.CrashStop.Async", "Mpst.Connection", "Mpst.Comparison.Connection"]
+globs = ["Mpst", "Mpst.CrashStop.Sync", "Mpst.CrashStop.Async", "Mpst.Connection", "Mpst.Comparison.Connection", "Mpst.Silent"]
 
 [[lean_exe]]
 name = "mpst"

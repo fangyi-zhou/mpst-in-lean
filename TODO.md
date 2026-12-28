@@ -879,6 +879,10 @@
 
 572. Isolate silent projection and sketch a direct correspondence proof without refinements.
 
+573. Define silent local transitions and check delayed versus eager choice.
+
 ## To do
 
-None.
+574. Define structural silent projection and prove local coverage lemmas.
+
+575. Prove both directions of operational correspondence and check recursive examples.
