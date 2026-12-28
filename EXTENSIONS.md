@@ -87,15 +87,10 @@ a receiver, whereas a disconnected channel can be re-established.
 
 ### Refinements
 
-[OOPSLA20, §4](https://mrg.cs.ox.ac.uk/publications/statically-verified-refinements-for-multiparty-protocols/main.pdf#page=14)
-needs scoped data variables as well as recursion binders. Prototype separate
-contexts for data and recursion, with parameter signatures at recursion
-binders. Model initialisation and updates explicitly. Distinguish logical facts
-available through a silent prefix from values an endpoint can compute with.
-Specify semantic entailment before choosing a decision procedure. A solver
-integration needs a checked certificate or an explicit trust boundary.
-Test a third party reasoning about a hidden payload, an illegal attempt to
-transmit its value and an invariant preserved by a recursive update.
+The [refined MPST plan](Mpst/Refinement/README.md) follows Chapter 3 of
+Fangyi Zhou’s *Refining Multiparty Session Types*. Start with synchronous
+symbolic steps, projected knowledge and convergence. Prove forward simulation
+and erasure separately. The reverse simulation remains a research question.
 
 ## Choice is a family of problems
 

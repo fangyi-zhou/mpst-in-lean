@@ -480,6 +480,9 @@ under [projection and mechanisation](#projection-and-mechanisation).
   policy. Our [revised binder rule](Mpst/Connection/Binding.lean) preserves
   outer jumps and rejects that witness. The [classical CFSM comparison](Mpst/Comparison/Connection.lean)
   separately covers data events with all links initially connected.
+- Fangyi Zhou. **Refining Multiparty Session Types.** PhD thesis, Imperial
+  College London, February 2024. Chapter 3 supplies the definitions and
+  proof targets for the [refined MPST plan](Mpst/Refinement/README.md).
 - Fangyi Zhou, Francisco Ferreira, Raymond Hu, Rumyana Neykova, and Nobuko Yoshida.
   [Statically Verified Refinements for Multiparty Protocols](https://arxiv.org/abs/2009.06541).
   OOPSLA 2020. Silent bindings, refinement predicates and recursion parameters.

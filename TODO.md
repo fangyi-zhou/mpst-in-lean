@@ -875,6 +875,8 @@
 
 570. Factor repeated fairness and terminal-state arguments in the process proofs.
 
+571. Plan the synchronous refined MPST formalisation from Chapter 3 of Zhou’s thesis.
+
 ## To do
 
 None.
