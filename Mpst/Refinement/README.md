@@ -1,5 +1,9 @@
 # Refined MPST in Lean
 
+First explore [silent projection without refinements](../Silent/README.md).
+The stages below concern the subsequent extension with data and contexts.
+Reuse the control-flow proof only where its lemmas survive context updates.
+
 **Plan only.** Use Fangyi Zhou, *Refining Multiparty Session Types*, Chapter 3,
 “A Theory of Refined Multiparty Session Types”. Source references below are
 relative to the thesis checkout at revision `f22bd83`, under `rmpst/`.

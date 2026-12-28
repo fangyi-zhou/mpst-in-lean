@@ -877,6 +877,8 @@
 
 571. Plan the synchronous refined MPST formalisation from Chapter 3 of Zhou’s thesis.
 
+572. Isolate silent projection and sketch a direct correspondence proof without refinements.
+
 ## To do
 
 None.

@@ -85,6 +85,12 @@ data. Distinguish bounded exploration from unbounded safety and record the
 hypotheses of any theorem lifting a bounded check. A crash permanently disables
 a receiver, whereas a disconnected channel can be re-established.
 
+### Silent projection
+
+Start with [silent projection without refinements](Mpst/Silent/README.md).
+Keep bystander alternatives explicit and investigate two-way synchronous
+correspondence before introducing knowledge contexts or predicates.
+
 ### Refinements
 
 The [refined MPST plan](Mpst/Refinement/README.md) follows Chapter 3 of
