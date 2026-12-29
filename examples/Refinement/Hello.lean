@@ -89,4 +89,37 @@ theorem endpoints {ms} (mem : ms ∈ schedules) :
     ∃ t, Run ConfigStep (ms.map Message.action) net t ∧ Associated finish t :=
   related.run (all_schedules mem)
 
+private theorem cons {m : M} {ms : Script 4 String X} {D}
+    (ok : Payload.check D m.data) (next : Checks (extend D m.data) (protocol ms)) :
+    Checks D (protocol (m :: ms)) := by
+  refine .branch (.branch .branch) ?_ ?_
+  · intro _ _ _ sel
+    obtain ⟨_, eq, _⟩ := Silent.singleton sel
+    cases eq
+    exact ok
+  · intro _ _ _ sel
+    obtain ⟨_, eq, rfl⟩ := Silent.singleton sel
+    cases eq
+    exact next
+
+theorem wf : WellFormed start := by
+  refine ⟨⟨related.form, related.reserved, ?_⟩, fun r => ⟨_, projects r script⟩⟩
+  change Checks (declared ([] : World 4 X)) (protocol [hello, hola, bye, adios])
+  refine cons ?_ (cons ?_ (cons ?_ (cons ?_ (.stop .end))))
+  · exact ⟨rfl, trivial⟩
+  · exact ⟨.inl ⟨rfl, rfl⟩, rfl⟩
+  · exact ⟨trivial, rfl⟩
+  · exact ⟨rfl, .inl ⟨rfl, rfl⟩⟩
+
+example : WellFormed afterHola := wf.step hola_first
+example : WellFormed afterBoth := (wf.step hola_first).step upgrade
+
+theorem missing_dependency :
+    ¬ Checks (declared ([] : World 4 X)) (protocol [hola]) := by
+  intro bad
+  have hd : Silent.Head (protocol [hola]) cd (.cons hola.label [hola.data] .end .nil) :=
+    .branch .branch
+  have missing : declared ([] : World 4 X) 0 .int := (bad.child hd .here).1.1
+  simp [declared] at missing
+
 end Mpst.Refinement.Hello

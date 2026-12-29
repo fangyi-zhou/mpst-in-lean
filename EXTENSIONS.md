@@ -89,14 +89,13 @@ a receiver, whereas a disconnected channel can be re-established.
 
 The [silent projection theory](Mpst/Silent/README.md) proves two-way
 synchronous correspondence with explicit bystander alternatives and
-recursive types. Knowledge contexts and predicates remain future work.
+recursive types. The refined theory adds knowledge contexts and predicates.
 
 ### Refinements
 
-The [refined MPST plan](Mpst/Refinement/README.md) follows Chapter 3 of
-Fangyi Zhou’s *Refining Multiparty Session Types*. Start with synchronous
-symbolic steps, projected knowledge and convergence. Prove forward simulation
-and erasure separately. The reverse simulation remains a research question.
+The [refined theory](Mpst/Refinement/README.md) checks predicate scope and
+proves two-way symbolic correspondence for finite protocols using silent
+projection. Parameterised recursion and the Chapter 2 erasure bridge remain.
 
 ## Choice is a family of problems
 

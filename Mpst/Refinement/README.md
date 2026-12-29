@@ -1,34 +1,56 @@
 # Refined MPST in Lean
 
-[Silent projection without refinements](../Silent/README.md) now has a two-way correspondence proof.
-The stages below concern the subsequent extension with data and contexts.
-Reuse the control-flow proof only where its lemmas survive context updates.
+Import `Mpst.Refinement`. The finite, synchronous theory follows Fangyi
+Zhou, *Refining Multiparty Session Types*, Chapter 3. Source references are
+relative to the thesis checkout at `f22bd83`, under `rmpst/`.
 
-**Plan only.** Use Fangyi Zhou, *Refining Multiparty Session Types*, Chapter 3,
-“A Theory of Refined Multiparty Session Types”. Source references below are
-relative to the thesis checkout at revision `f22bd83`, under `rmpst/`.
-Chapter 2 supplies the target of erasure. The OOPSLA 2020 paper is background.
-Keep the theory in `Mpst.Refinement` and its bridge to classical MPST in
-`Mpst.Comparison.Refinement`. No changes to the classical calculus are required
-to start.
+## What Lean proves
 
-The primary target is **forward simulation with the same symbolic action**.
-Write `g` for a global context and type, and `s` for a configuration of local
-contexts and types. The statement in `relating.tex` is
+[Operational correspondence](Correspondence.lean) holds in **both directions**
+for finite protocols from empty contexts. Every role must have a structural
+silent projection. Each alternative carries one symbolic payload, and a name
+may occur as a binder at most once on any path. Different alternatives can
+reuse a name. The bisimulation matches the channel, label, binder identity
+and predicate. It permits delayed knowledge at inactive roles.
 
-```text
-Associated s g → GlobalStep g a g' →
-  ∃ s', ConfigStep s a s' ∧ Associated s' g'
-```
+1. [Contexts](Context.lean) implement ordered partial expansion and the
+   three multiplicities. `project_expand` and `promote_expand` assume the
+   global expansion succeeds. Projection can hide conflicts.
+2. [Expressions](Expression.lean) are intrinsically sorted. The predicate
+   binder is `none` and ambient variables are `some x`. `Typed.iff_exact`
+   characterises typing by selfification and semantic entailment.
+   `Typed.independent` proves independence from hidden values.
+3. [Semantics](Semantics.lean) adds context updates to the
+   [silent calculus](../Silent/README.md). Global commutation reserves
+   pending bindings. Local silent selection adds an irrelevant binding.
+   Neither executes a payload expression.
+4. [Global bindings](Bindings.lean) and [endpoint bindings](Endpoint.lean)
+   prove that every control step lifts. A future global name is fresh or
+   reserved with its original type and knowledge set. Each endpoint binds
+   fresh names along every path. These invariants hold initially and survive
+   their respective transitions. This replaces the thesis convergence
+   invariant. No claim of equivalence to Definition 3.47 is made.
+5. [Knowledge](Knowledge.lean) proves that existing entries persist or
+   upgrade on the corresponding communication. It also proves symbolic
+   progress. [Predicate scope](Scope.lean) is preserved because expansion
+   retains previously declared sorts even when a prefix is overtaken.
+   [Well-formedness](Preservation.lean) combines these checks with
+   projectability. `WellFormed.step` preserves all four obligations and
+   `WellFormed.correspondence` supplies a projected network and bisimulation.
 
-Try the stated hypotheses first. Record any extra premises separately and
-show how initial projection establishes them and how steps preserve them.
-The converse is explicitly conjectural. Erasure is a separate theorem.
+The correspondence proof works even without predicate scope checking.
+The symbolic LTS records a predicate without requiring a satisfying value.
+For example, an empty refinement can be well formed. Concrete implementation
+progress would require a separate argument.
 
-## First experiment
+## Checked examples
 
-Use the example in `semantics/example-abab.tex` before building the full
-expression checker. Take symbolic predicates and the literal context rules.
+- [Knowledge](../../examples/Refinement/Knowledge.lean) checks upgrades,
+  conflicts, and projection hiding a global downgrade.
+- [Hidden](../../examples/Refinement/Hidden.lean) uses a known y equal to
+  hidden x and proves that reading x directly is impossible.
+- [Hello](../../examples/Refinement/Hello.lean) uses the executable
+  [linear projector](Linear.lean) on the four-message example below.
 
 ```text
 A → B  Hello(x : Int | x < 0)
@@ -38,94 +60,12 @@ C → D  Adios(y' : Int | y' < x')
 end
 ```
 
-1. Derive `Hola` first. The residual global still starts with `Hello`.
-   Its context records pending knowledge of x for A and B and actual knowledge
-   of y for C and D. C and D crossed a silent binding for x. A and B did
-   nothing. Check all four contexts explicitly.
-2. Take `Hello`. The pending entry must become actual in place. Compare
-   against `Hello` then `Hola`. Do not impose equality of endpoint states
-   with freshly projected states. Exhibit the common unique trace and silent
-   suffixes of `semantics/example-abab-converge.tex`.
-3. Check all six order-preserving interleavings. A failing derivation should
-   identify the exact context update or convergence obligation. Keep the
-   example as a Lean regression when predicates acquire their semantics.
+When Hola goes first, A and B retain empty local contexts. C and D record
+x at mode zero and y at mode omega. Hello upgrades x in place globally.
+All six interleavings reach the same ordered global context. Removing Hello
+and starting from Hola alone fails the predicate scope check.
 
-This tests the reason for both pending knowledge and delayed convergence.
-The first reusable result should be that successful global context expansion
-projects to the corresponding local expansion at every role.
-
-## Proof sequence
-
-The numbers below describe proof dependencies. Allocate repository TODOs as
-each stage starts. Each stage should compile independently with positive and
-negative Lean examples.
-
-### 1. Binding and knowledge
-
-- Follow `syntax.tex`, `syntax/def.tex`, `typing-exp/expansion.tex` and
-  `projection/gctx.tex`. Use `Fin n` for roles and intrinsically scoped
-  recursion variables. Give data variables their own scope, including the
-  additional value binder inside a refinement. Keep recursion signatures
-  separate from value contexts.
-- Prototype stable data identities in a shared finite scope with ordered
-  contexts recording which identities are present. Prove scope extension
-  and renaming before substitution. A position in one endpoint's current
-  context cannot identify a payload across endpoints that have skipped
-  different prefixes. Compare actions under coherent renaming, never by
-  independently picking the next free index at each endpoint.
-- Implement partial expansion with freshness, repeated entries, upgrades
-  and conflicts exactly as tabulated. Prove lookup, projection of expansion
-  and promotion of expansion. Test all three local multiplicities.
-
-| Global entry | Role in knowledge set | Other role |
-| --- | --- | --- |
-| Actual | ω | 0 |
-| Pending | 0̂ | 0 |
-
-Global promotion removes hats while retaining role sets. Local promotion
-makes even 0 unrestricted. These operations need distinct lemmas.
-
-### 2. Projection and well-formedness
-
-- Start with nonempty directed choices, distinct labels and no recursion.
-  Define relational projection from `projection/gty.tex`. For a bystander
-  present in every continuation retain a silent family of binders. For
-  absence in every continuation return end. Reject mixed participation.
-  Prove inversion. Compatibility peels silent families on either side and
-  requires disjoint external labels from the same peer. Test overlapping
-  labels, different peers and identical outputs as negative cases.
-- In parallel with the symbolic experiment, implement Int and Bool,
-  interpreted operators, selfification and subsumption from
-  `typing-exp/rules.tex`. Define validity by quantifying over satisfying
-  valuations in Lean. Prove weakening for new entries and multiplicities.
-  Check that a third party can derive z = x from y = x and z = y while
-  being unable to use x as a computational expression. No SMT axiom.
-- Separate syntactic typing under the promoted global context from defined
-  projection at every participant (`projection/wf.tex`, `projection.tex`).
-  Check each payload in all required role contexts. Keep an empty refinement
-  as a regression. A symbolic communication does not construct a value.
-
-### 3. Synchronous semantics and forward simulation
-
-- Transcribe `semantics/lts-gty.tex` and `semantics/lts-lty.tex`. Actions
-  retain both roles, label, binder and refined type. Global commuting steps
-  cross a **singleton** prefix with disjoint subjects using pending expansion.
-  Locally, silent branches and unfolding precede visible steps. A configuration
-  step synchronises exactly two entries and preserves its domain and all
-  other entries. Prove knowledge, compatible-input disjointness and
-  determinacy for a fixed action with the required syntax invariants.
-- In `relating.tex`, distinguish a unique enabled visible action from a
-  unique silent successor. Define convergence by a common trace of unique
-  visible steps followed by arbitrary silent steps on the configuration
-  side and unique silent steps on the projection side to the same state.
-  Prove reflexivity, simulation from right to left and transitivity. Check
-  the empty trace and a nonempty common prefix separately.
-- Prove initial association. Participants must be present and converge to
-  their projections. Extra entries must be at end. Prove forward simulation
-  by cases on global reduction, then lift to finite traces. Separately prove
-  preservation of well-formedness and symbolic progress (`semantics.tex`).
-  Combine them to obtain progress for configurations associated with
-  well-formed nonterminal globals. Do not infer fairness or process liveness.
+## Remaining proof plan
 
 ### 4. Parameterised recursion
 
@@ -166,14 +106,10 @@ C and D still carry the silent prefix for x. B then sends y = x to C,
 and C sends z = x to D. This witnesses a mismatch with immediate
 reprojection, not by itself a counterexample to reverse simulation.
 
-Search finite derivations for an associated configuration step with no
-matching global successor. Separate arbitrary associated states from
-states reachable by a common trace from projection. For the latter, try
-indexing association by that history and tracking each role's outstanding
-silent bindings. Prove initialisation and closure independently. Never put
-the desired matching step into the invariant. Report a restricted theorem
-or a checked counterexample with its exact hypotheses if the general
-statement fails.
+The finite result uses a different invariant. Compare it with convergence
+on the same syntax before drawing conclusions about the original conjecture.
+For recursive binders, establish coherent renaming of symbolic labels before
+claiming a recursive correspondence theorem.
 
 ## Scope and review
 

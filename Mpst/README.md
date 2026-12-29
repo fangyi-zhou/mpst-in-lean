@@ -11,6 +11,7 @@ classical proof modules. The extensions have separate imports and assumptions.
 | [Scoped types](Scoped.lean) | Intrinsically scoped syntax, [plain projection](Scoped/Projection.lean) and [full merge](Scoped/FullProjection.lean). |
 | [Processes](Process/Syntax.lean) | Endpoint syntax, typing and [network reduction](Process/Network.lean). |
 | [Automata](Theory/CompileCfsm.lean) | Local compilation and [multiparty compatibility](Theory/Compatibility.lean). |
+| [Refinements](Refinement/README.md) | `Mpst.Refinement` for finite symbolic [correspondence](Refinement/Correspondence.lean) and [preservation](Refinement/Preservation.lean). |
 | [Silent projection](Silent/README.md) | `Mpst.Silent` for synchronous [bidirectional correspondence](Silent/Correspondence.lean) with silent bystander choices. |
 | [Crash-stop](CrashStop/README.md) | `Mpst.CrashStop.Sync` and `Mpst.CrashStop.Async`. See the [pending-send counterexample and repair](CrashStop/PENDING.md). |
 | [Explicit connections](Connection/README.md) | `Mpst.Connection` for projection, FIFO execution and [two-way step correspondence](Connection/Complete.lean). `Mpst.Comparison.Connection` for the [classical comparison](Comparison/Connection.lean). |

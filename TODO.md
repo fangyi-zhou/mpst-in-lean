@@ -897,9 +897,9 @@
 
 581. Prove two-way correspondence from binding invariants and check the independent communications example.
 
-## To do
-
 582. Establish refined well-formedness preservation, knowledge and symbolic progress.
+
+## To do
 
 583. Formalise parameterised recursion, freshening and projection through unfolding.
 
