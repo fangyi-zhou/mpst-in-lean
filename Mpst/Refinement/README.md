@@ -128,6 +128,13 @@ under subsequent binders. Raw trees are shared with local projections,
 where irrelevant arguments may be absent. `Source.Projectable` is separate
 from formation, so a well-typed update alone cannot justify a silent choice.
 
+[Weakening.lean](Weakening.lean) transports formation and semantic
+entailment when data and recursion indices change. [Substitution.lean](Substitution.lean)
+proves `Forms.unfolded` for an open loop. The old parameter enters the
+world at index zero. Each restart uses the update at the call site and
+weakens its declaration through any intervening binders. The proof also
+preserves the use of each nested loop's own recursion variable.
+
 ### Recursive correspondence after erasure
 
 [Control.lean](Control.lean) erases predicates to payload base sorts and

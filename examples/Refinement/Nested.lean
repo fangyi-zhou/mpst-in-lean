@@ -157,4 +157,12 @@ example : ∃ (network : R → Local 4 (Fin 2) 0 0),
     ∃ B, Silent.Bisimulation B ∧ B (erase decision.tree) (fun r => erase (network r)) :=
   Source.control_correspondence decisionProjects
 
+-- The update under the inner loop still reads the original parameter
+-- after substitution. The recursive type context is now empty.
+example : Forms (bindData [] knows natTy) Fin.elim0 (unfold knows natTy outer) := by
+  have ok : Forms [] Fin.elim0 (.loop knows natTy zero outer) := nestedSource.formed
+  have empty : shift (Fin.elim0 : Params 4 0 0) = Fin.elim0 := funext fun i => Fin.elim0 i
+  rw [← empty]
+  exact ok.unfolded
+
 end Mpst.Refinement.Recursive.Example
