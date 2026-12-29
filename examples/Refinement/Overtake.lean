@@ -68,4 +68,22 @@ example : (State.hold (foo 1) (.hold (foo 4) (again second))).world.map
     (fun a => (a.name, a.mode.phase)) =
     [(0, .actual), (1, .pending), (2, .actual), (3, .actual), (4, .pending), (5, .actual)] := rfl
 
+def locals (r : Fin 4) := candidate r Fin.elim0 Fin.elim0 source.tree
+
+theorem projects (r : Fin 4) : Projects r Fin.elim0 Fin.elim0 source.tree (locals r) := by
+  have roles : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 := by omega
+  rcases roles with rfl | rfl | rfl | rfl <;>
+    exact ⟨rfl, .loop (.choice (by intro i j _; omega)
+      (by intro _ i j ne; exact (ne (by omega)).elim)
+      (fun _ => .choice (by intro i j _; omega)
+        (by intro _ i j ne; exact (ne (by omega)).elim) (fun _ => .call)))⟩
+
+example : ∃ v, Run Sync [bar 2, bar 5, foo 1, foo 4] (initial locals) v ∧
+    Associated (again second) v :=
+  (Associated.initial (g := source) projects).forward_run run
+
+example {trace v} (path : Run Sync trace (initial locals) v) :
+    ∃ t, Run Step trace (start source) t ∧ Associated t v :=
+  (Associated.initial (g := source) projects).reverse_run path
+
 end Mpst.Refinement.Recursive.Overtake

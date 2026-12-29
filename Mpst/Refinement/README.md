@@ -1,10 +1,15 @@
 # Refined MPST in Lean
 
-Import `Mpst.Refinement`. The finite, synchronous theory follows Fangyi
+Import `Mpst.Refinement`. The synchronous theory follows Fangyi
 Zhou, *Refining Multiparty Session Types*, Chapter 3. Source references are
 relative to the thesis checkout at `f22bd83`, under `rmpst/`.
 
 ## What Lean proves
+
+[Recursive operational correspondence](RuntimeCorrespondence.lean) holds
+in both directions for closed, formed, projectable sources. The theorem
+`Recursive.Source.correspondence` matches symbolic payload identities and
+predicates as well as channels and labels. See the runtime proof below.
 
 [Operational correspondence](Correspondence.lean) holds in **both directions**
 for finite protocols from empty contexts. Every role must have a structural
@@ -157,16 +162,35 @@ global protocol and the network of erased projections. The decision example
 in [Nested.lean](../../examples/Refinement/Nested.lean) instantiates it.
 
 This result keeps silent sums. Chapter 2 erasure below must merge them.
-The recursive theorem observes channels, labels and base sorts. Matching
-fresh identities, predicates and knowledge changes remains open.
+### Recursive symbolic runtime
+
+[Runtime.lean](Runtime.lean) names each newly entered parameter or payload
+by its level. Indices shift under binders while levels stay fixed. A
+singleton prefix overtaken by a disjoint step stays in a pending frame.
+Its payload has a reserved level. Resuming the frame promotes the same
+entry. Only the cursor uses the promoted world for typing.
+
+- [RuntimePreservation.lean](RuntimePreservation.lean) proves `Step.change`.
+  Each move preserves formation and previous actual entries, and makes the
+  exact payload current. Global names stay consecutive.
+- [RuntimeControl.lean](RuntimeControl.lean) projects moves to silent control
+  and lifts each enabled global control move back to a symbolic step.
+- [RuntimeRelation.lean](RuntimeRelation.lean) allows inputs retained from
+  other alternatives. Every required offer determines its full payload
+  and successor. This uses disjointness through ∑.
+- [RuntimeCorrespondence.lean](RuntimeCorrespondence.lean) combines the
+  symbolic relation with the erased association. In reverse, the erased
+  theorem finds an enabled action. Uniqueness at its sender recovers
+  the precise predicate and identity. Local contexts grow in level order.
+  Both directions extend to arbitrary finite runs.
+- [Overtake.lean](../../examples/Refinement/Overtake.lean) checks the run
+  Bar, Bar, Foo, Foo of μt. A → B : Foo . C → D : Bar . t. The messages
+  carry levels 2, 5, 1, 4. Levels 0 and 3 are loop parameters.
+
+These are symbolic steps. They do not execute initialisers or updates,
+or establish that a payload predicate has an inhabitant.
 
 ## Remaining proof plan
-
-### 4. Parameterised recursion
-
-- Extend the finite transition systems and preservation proof to recursive
-  configurations. Check freshening across independent steps and repeated
-  iterations before lifting the simulation.
 
 ### 5. Erasure and the classical bridge
 
@@ -192,8 +216,7 @@ reprojection, not by itself a counterexample to reverse simulation.
 
 The finite result uses a different invariant. Compare it with convergence
 on the same syntax before drawing conclusions about the original conjecture.
-For recursive binders, establish coherent renaming of symbolic labels before
-claiming a recursive correspondence theorem.
+Compare the recursive context invariant with the thesis relation as well.
 
 ## Scope and review
 
