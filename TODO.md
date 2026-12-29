@@ -941,6 +941,8 @@
 
 604. Compare Chapter 2 merge and projection against the Lean operators and test erasure.
 
+607. Project erased global control using contextual participation before descending under a binder.
+
 ## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
@@ -948,3 +950,7 @@
 605. Compare recursive context agreement and the thesis convergence judgement.
 
 606. Resolve the unobservable-loop obstruction before proving Chapter 2 projection commutation.
+
+608. Prove that compatible silent alternatives erase to mergeable disjoint inputs.
+
+609. Prove projection commutes with erasure and check the Chapter 2 counterexample under the repair.
