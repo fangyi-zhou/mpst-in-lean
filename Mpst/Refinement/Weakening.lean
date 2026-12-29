@@ -5,7 +5,7 @@ open Scoped
 
 variable {n k d w t j a : Nat} {L X Y Z : Type} {b : Base}
 
-private theorem compose (e : Expr X b) (f : X → Y) (g : Y → Z) :
+theorem rename_comp (e : Expr X b) (f : X → Y) (g : Y → Z) :
     (e.rename f).rename g = e.rename (g ∘ f) := by
   induction e <;> simp_all [Expr.rename]
 
@@ -15,7 +15,7 @@ private theorem identity (e : Expr X b) : e.rename id = e := by
 theorem reTy_comp (ρ : Fin k → Fin w) (π : Fin w → Fin j) (ty : Refinement (Fin k)) :
     reTy π (reTy ρ ty) = reTy (π ∘ ρ) ty := by
   unfold reTy
-  simp only [compose]
+  simp only [rename_comp]
   have e : Option.map π ∘ Option.map ρ = Option.map (π ∘ ρ) := by
     funext x; cases x <;> rfl
   rw [e]
