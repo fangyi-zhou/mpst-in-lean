@@ -15,3 +15,4 @@ import Mpst.Refinement.RuntimeRelation
 import Mpst.Refinement.RuntimeCorrespondence
 import Mpst.Refinement.RuntimeKnowledge
 import Mpst.Refinement.BasicProjection
+import Mpst.Refinement.BasicMerge
