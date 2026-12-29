@@ -6,3 +6,4 @@ import Mpst.Refinement.Compatibility
 import Mpst.Refinement.Formation
 import Mpst.Refinement.Control
 import Mpst.Refinement.Bridge
+import Mpst.Refinement.Weakening

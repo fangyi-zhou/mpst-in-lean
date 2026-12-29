@@ -917,6 +917,8 @@
 
 594. Transfer structural compatibility and projection to the silent correspondence theory.
 
+595. Transport recursive formation and refinement entailment along data and recursion renamings.
+
 ## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
@@ -924,3 +926,9 @@
 591. Define recursive refined transitions with fresh runtime bindings and prove preservation.
 
 592. Lift finite refined operational correspondence to recursive configurations.
+
+596. Prove formation under recursive substitution and one-step unfolding with a fresh parameter.
+
+597. Define recursive configurations and transitions, including independent communication under a binder.
+
+598. Check preservation of recursive configurations and the independent-loop example.
