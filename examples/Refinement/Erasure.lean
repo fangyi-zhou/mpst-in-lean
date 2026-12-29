@@ -109,4 +109,24 @@ example : Scoped.Global.project 2 choice = none := by decide
 def merged : T 0 := .mu (.branch (.receive, 1) true [.int] .end (.cons false [.int] .end .nil))
 #guard Scoped.Global.projectFull 2 choice == some merged
 
+
+-- The repaired binder test returns end before trying to merge t and end.
+theorem repaired : Basic.eraseLocal atC = some expected ∧
+    Basic.project 2 Fin.elim0 (erase witness.tree) = some expected := by
+  obtain ⟨out, loc, proj⟩ := Basic.commutes projectionC
+  have eq : Basic.eraseLocal atC = some expected := rfl
+  rw [eq] at loc
+  cases loc
+  exact ⟨eq, proj⟩
+
+example : Basic.project 2 Fin.elim0 choice =
+    some (.branch (.receive, 1) true [.int] .end (.cons false [.int] .end .nil)) := by decide
+
+-- The merge rule itself is unchanged.
+example : Basic.merge (.var 0 : T 1) .end = none := rfl
+example : Basic.merge (expected : T 0) (.branch (.send, 0) false [.int] .end .nil) = none := by
+  decide
+example : Basic.merge expected (.branch (.send, 0) true [.bool] .end .nil) = none := by decide
+example : Basic.merge expected expected = some expected := by decide
+
 end Mpst.Refinement.Recursive.Erasure

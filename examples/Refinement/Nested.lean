@@ -165,4 +165,10 @@ example : Forms (bindData [] knows natTy) Fin.elim0 (unfold knows natTy outer) :
   rw [← empty]
   exact ok.unfolded
 
+-- Unlike graph reification, syntactic erasure keeps exactly the source
+-- binder. The two notifications merge into one input with two back edges.
+example : Basic.project 2 Fin.elim0 (erase decision.tree) =
+    some (.mu (.branch (.receive, 1) 0 [.int] (.var 0)
+      (.cons 1 [.int] (.var 0) .nil))) := by decide
+
 end Mpst.Refinement.Recursive.Example

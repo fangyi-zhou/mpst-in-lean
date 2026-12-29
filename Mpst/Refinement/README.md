@@ -196,9 +196,7 @@ entry. Only the cursor uses the promoted world for typing.
 These are symbolic steps. They do not execute initialisers or updates,
 or establish that a payload predicate has an inhabitant.
 
-## Remaining proof plan
-
-### 5. Erasure and the classical bridge
+## Chapter 2 erasure and the repaired projection
 
 [Erasure.lean](../../examples/Refinement/Erasure.lean) exhibits a conflict
 between contextual participation and the bottom-up rules in
@@ -227,14 +225,42 @@ under μ and succeeds here. Graph full projection succeeds too, with a
 vacuous μ around the send. A separate example checks a binary choice
 whose disjoint notifications merge only under full projection.
 
-The unrestricted commutation statement needs a decision. One option
-is to project an unobservable loop to end before inspecting its body,
-using contextual participation on both sides. Another is to keep the
-Chapter 2 rules and restrict the theorem to a common fragment. Graph
-reification also calls for a stated equality convention. Unfolding the
-vacuous binder exposes the same head in the example.
+### Repair and theorem
 
-### 6. Investigate the converse
+[BasicProjection.lean](BasicProjection.lean) computes participation directly
+on the erased global syntax. For μt.G it tests G with t marked absent and
+the enclosing recursion variables retaining their contextual support.
+If the role is absent, projection immediately returns end. Otherwise it
+keeps μ and projects G with t marked present. A bystander with no future
+participation also projects to end. A live bystander's alternatives are
+marked for merging. The algorithm has no access to the refinement context.
+
+[BasicMerge.lean](BasicMerge.lean) implements Chapter 2 syntactic full merge
+on distinct-label menus. Shared labels require identical base sorts and
+recursively mergeable continuations. Input menus take the union, and
+output menus require equal domains. The proof shows that compatible
+silent alternatives erase to disjoint inputs from the same peer, even
+through nested ∑. A singleton simply returns its continuation.
+
+[BasicErasure.lean](BasicErasure.lean) proves `Basic.commutes` for every
+defined structural projection, including open types with a shared
+participation environment. For closed types use `Fin.elim0`. Given
+`Projects r env known g x`, Lean constructs a common successful result.
+
+```lean
+∃ out, Basic.eraseLocal x = some out ∧
+       Basic.project r env (erase g) = some out
+```
+
+The equality is syntactic. The theorem concerns the repaired projector
+and leaves the existing plain and graph projectors unchanged. The
+`repaired` example checks C's exact send followed by end, while merging
+t with end directly still fails. [Nested.lean](../../examples/Refinement/Nested.lean)
+also checks a retained loop whose two notifications merge into one input.
+
+## Remaining proof plan
+
+### Compare association with convergence
 
 Start with the final example in `relating.tex`. After A sends x to B,
 C and D still carry the silent prefix for x. B then sends y = x to C,

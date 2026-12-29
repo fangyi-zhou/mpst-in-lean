@@ -945,12 +945,12 @@
 
 608. Prove that compatible silent alternatives erase to mergeable disjoint inputs.
 
+606. Resolve the unobservable-loop obstruction before proving Chapter 2 projection commutation.
+
+609. Prove projection commutes with erasure and check the Chapter 2 counterexample under the repair.
+
 ## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
 
 605. Compare recursive context agreement and the thesis convergence judgement.
-
-606. Resolve the unobservable-loop obstruction before proving Chapter 2 projection commutation.
-
-609. Prove projection commutes with erasure and check the Chapter 2 counterexample under the repair.
