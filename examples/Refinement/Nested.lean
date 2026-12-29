@@ -127,4 +127,34 @@ example : ¬ ChecksArg (k := 1) (bindData [] knows natTy) (fun r => r == 0 || r 
     obtain ⟨ty, _, mem⟩ := (ok 1 rfl).reads
     simp [bindData, project, Entry.map, Knowledge.atRole, knows] at mem
 
+def decision : Source 4 (Fin 2) where
+  tree := .loop knows natTy zero (select notify)
+  formed := by
+    refine .loop trivial (by decide) ⟨0, rfl⟩ ?_ ?_ ?_
+    · intro r h; have e : r = 0 := by simpa [knows] using h
+      subst r; decide
+    · exact .intro (ty := natTy) (.int 0) fun _ _ => ⟨trivial, trivial, fun _ _ => rfl⟩
+    exact .choice (fun _ _ e => e) (fun _ _ => trivial) fun _ =>
+      .choice (by intro i j _; omega) (fun _ _ => trivial) fun _ =>
+        .call (.intro (ty := natTy) (.int 0) fun _ _ => ⟨trivial, trivial, fun _ _ => rfl⟩)
+
+theorem decisionProjects : decision.Projectable := by
+  intro r
+  have roles : r = 0 ∨ r = 1 ∨ r = 2 ∨ r = 3 := by omega
+  rcases roles with rfl | rfl | rfl | rfl
+  · refine ⟨_, rfl, .loop (.choice (fun _ _ e => e) ?_ ?_)⟩
+    · intro e; contradiction
+    · exact fun _ => .choice (by intro i j _; omega) (by intro _ i j ne; exact (ne (by omega)).elim)
+        (fun _ => .call)
+  · refine ⟨_, rfl, .loop (.choice (fun _ _ e => e) ?_ ?_)⟩
+    · intro e; contradiction
+    · exact fun _ => .choice (by intro i j _; omega) (by intro e; contradiction) (fun _ => .call)
+  · exact ⟨_, projectC⟩
+  · exact ⟨.stop, rfl, .stop⟩
+
+example : ∃ (network : R → Local 4 (Fin 2) 0 0),
+    (∀ r, Projects r Fin.elim0 Fin.elim0 decision.tree (network r)) ∧
+    ∃ B, Silent.Bisimulation B ∧ B (erase decision.tree) (fun r => erase (network r)) :=
+  Source.control_correspondence decisionProjects
+
 end Mpst.Refinement.Recursive.Example

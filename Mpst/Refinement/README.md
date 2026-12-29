@@ -128,15 +128,35 @@ under subsequent binders. Raw trees are shared with local projections,
 where irrelevant arguments may be absent. `Source.Projectable` is separate
 from formation, so a well-typed update alone cannot justify a silent choice.
 
-Structural projection commutes with one unfolding. Preservation of source
-typing through recursive transitions and recursive bisimulation remain open.
+### Recursive correspondence after erasure
+
+[Control.lean](Control.lean) erases predicates to payload base sorts and
+drops recursion arguments and variable identities. It keeps μ, calls and
+∑. Erasure commutes with renaming, substitution and unfolding on both
+global and local trees. Structural compatibility implies disjoint visible
+inputs from the same peer after erasure.
+
+[Frontier.lean](Frontier.lean) proves that a participating role reaches a
+visible offer after finitely many silent prefixes and binders. A singleton
+sum follows the participation witness. At a larger sum, compatibility
+supplies a finite route in every other branch. The bound applies to one
+offer and imposes no limit on iterations. Absence is preserved as well.
+
+[Bridge.lean](Bridge.lean) proves `Projects.silent` for every structurally
+projected tree closed in recursion variables. The proof uses induction
+through silent sums and coinduction after visible actions. Consequently
+`Source.control_correspondence` gives a bisimulation between the erased
+global protocol and the network of erased projections. The decision example
+in [Nested.lean](../../examples/Refinement/Nested.lean) instantiates it.
+
+This result keeps silent sums. Chapter 2 erasure below must merge them.
+The recursive theorem observes channels, labels and base sorts. Matching
+fresh identities, predicates and knowledge changes remains open.
 
 ## Remaining proof plan
 
 ### 4. Parameterised recursion
 
-- Relate recursive projection to silent control by erasing refinements
-  and recursion data while retaining ∑ and payload base sorts.
 - Extend the finite transition systems and preservation proof to recursive
   configurations. Check freshening across independent steps and repeated
   iterations before lifting the simulation.
