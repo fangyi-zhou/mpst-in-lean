@@ -921,6 +921,8 @@
 
 596. Prove formation under recursive substitution and one-step unfolding with a fresh parameter.
 
+597. Define recursive configurations and transitions, including independent communication under a binder.
+
 ## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
@@ -929,6 +931,10 @@
 
 592. Lift finite refined operational correspondence to recursive configurations.
 
-597. Define recursive configurations and transitions, including independent communication under a binder.
-
 598. Check preservation of recursive configurations and the independent-loop example.
+
+599. Prove that recursive steps erase to silent steps and lift global control moves.
+
+600. Track symbolic payloads through silent choices, delayed prefixes and recursion.
+
+601. Prove two-way recursive correspondence with fresh symbolic labels.
