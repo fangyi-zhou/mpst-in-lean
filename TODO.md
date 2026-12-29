@@ -935,13 +935,13 @@
 
 601. Prove two-way recursive correspondence with fresh symbolic labels.
 
-## To do
-
-584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
-
 602. Show that each endpoint context is a prefix of its projected runtime world.
 
 603. Prove symbolic progress for a live recursive configuration.
+
+## To do
+
+584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
 
 604. Compare Chapter 2 merge and projection against the Lean operators and test erasure.
 

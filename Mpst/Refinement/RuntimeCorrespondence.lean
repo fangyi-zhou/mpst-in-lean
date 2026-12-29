@@ -121,7 +121,7 @@ theorem Associated.initial {g : Source n L} {xs : Fin n → Local n L 0 0}
     (h : ∀ r, Projects r Fin.elim0 Fin.elim0 g.tree (xs r)) :
     Associated (start g) (initial xs) :=
   ⟨.initial g, fun _ => rfl, fun r => (h r).silent.related,
-    fun r => .cursor (h r) (Includes.refl _)⟩
+    fun r => .cursor (h r) (Includes.refl _) (List.prefix_refl _) rfl⟩
 
 /-- Symbolic correspondence for closed, formed, projectable recursive
     protocols. Both directions match the entire event, including the

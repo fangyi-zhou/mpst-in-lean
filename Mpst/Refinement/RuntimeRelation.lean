@@ -1,4 +1,4 @@
-import Mpst.Refinement.RuntimeControl
+import Mpst.Refinement.RuntimePreservation
 
 namespace Mpst.Refinement.Recursive
 open Scoped
@@ -22,7 +22,7 @@ theorem Includes.trans (h : Includes x y) (g : Includes y z) : Includes x z := b
   intro a v move
   exact back ((h lift).2 move)
 
-theorem Includes.stop {k : Nat} : Includes x (.atType [] (.stop : Local n L k 0)) := by
+theorem Includes.stop {k : Nat} {ctx : Ctx Nat} : Includes x (.atType ctx (.stop : Local n L k 0)) := by
   intro _ _ _ _ _ v; cases v
 
 theorem Includes.loop {ctx : Ctx Nat} {u ty a} {body : Local n L (k+1) 1} :
@@ -77,6 +77,7 @@ inductive Side (e : Event n L) : Fin n → Direction → Fin n → Prop where
 inductive Related (r : Fin n) : State n L → Endpoint n L → Prop where
   | cursor {k : Nat} {Γ : World n (Fin k)} {g : Global n L k 0} {ctx u x} :
       Projects r Fin.elim0 Fin.elim0 g u → Includes x (.atType ctx u) →
+      x.context <+: ctx → ctx = project r (State.cursor Γ g).world →
       Related r (.cursor Γ g) x
   | wait {e : Event n L} {d : Direction} {p : Fin n} {s : State n L} {x y : Endpoint n L} : Side e r d p → Offer x d p e y → Related r s y →
       Related r (.hold e s) x
@@ -87,13 +88,28 @@ inductive Result (r : Fin n) (e : Event n L) (s : State n L) (x : Endpoint n L) 
   | acted {d : Direction} {p : Fin n} {y : Endpoint n L} : Side e r d p → Offer x d p e y → Related r s y → Result r e s x
   | idle : Silent.Outside r e.channel → Related r s x → Result r e s x
 
+private theorem project_bind {Γ : World n (Fin k)} {g : Global n L k 0} {ctx}
+    (eq : ctx = project r (State.cursor Γ g).world) (p ty) (body : Global n L (k+1) 0)
+    {mode} (hm : mode = if p r then Mode.omega else Mode.zero) :
+    ctx ++ [(stamp ty).entry mode] =
+      project r (State.cursor (bindData Γ p ty) body).world := by
+  rw [world_bind Γ g, eq, hm]
+  simp [project, Payload.entry, Entry.map, Knowledge.atRole, stamp]
+
+private theorem Related.ended {Γ : World n (Fin k)} {g : Global n L k 0} {ctx}
+    (pre : x.context <+: ctx) (eq : ctx = project r (State.cursor Γ g).world)
+    (p ty) {body : Global n L (k+1) 0}
+    (dead : candidate r Fin.elim0 Fin.elim0 body = .stop) :
+    Related r (.cursor (bindData Γ p ty) body) x :=
+  .cursor ⟨dead, .stop⟩ Includes.stop (pre.trans (List.prefix_append _ _))
+    (project_bind eq p ty body rfl)
 
 theorem Related.pick {Γ : World n (Fin k)} {c : Channel (Fin n)}
     {ls : Fin (m+1) → L} {ty} {next : Fin (m+1) → Global n L (k+1) 0}
     (h : Related r (.cursor Γ (.choice c ls ty next)) x) (i : Fin (m+1)) :
     Result r ⟨c, ls i, stamp (ty i)⟩ (after Γ c (ty i) (next i)) x := by
   cases h with
-  | @cursor _ _ _ ctx u _ pr cover =>
+  | @cursor _ _ _ ctx u _ pr cover pre eq =>
     obtain ⟨rfl, good⟩ := pr
     simp only [candidate] at good cover
     split at cover
@@ -105,26 +121,30 @@ theorem Related.pick {Γ : World n (Fin k)} {c : Channel (Fin n)}
         · subst r
           rw [show Loop.guard c.sender c = .act .send c.receiver by simp [Loop.guard]] at cover
           exact .acted .send ((Offer.act dist i).lift cover)
-            (.cursor ⟨rfl, all i⟩ (Includes.refl _))
+            (.cursor ⟨rfl, all i⟩ (Includes.refl _) (List.prefix_refl _)
+              (project_bind eq (fun r => Loop.active r c) _ _ (by simp [Loop.active])))
         by_cases recv : r = c.receiver
         · subst r
           rw [show Loop.guard c.receiver c = .act .receive c.sender by
             simp [Loop.guard, Ne.symm c.distinct]] at cover
           exact .acted .recv ((Offer.act dist i).lift cover)
-            (.cursor ⟨rfl, all i⟩ (Includes.refl _))
+            (.cursor ⟨rfl, all i⟩ (Includes.refl _) (List.prefix_refl _)
+              (project_bind eq (fun r => Loop.active r c) _ _ (by simp [Loop.active])))
         have idle : Loop.guard r c = .sum := by simp [Loop.guard, send, recv]
         rw [idle] at cover
         exact .idle ⟨send, recv⟩ (.cursor ⟨rfl, all i⟩
-          (Includes.trans cover (Includes.branch (sil idle) i)))
+          (Includes.trans cover (Includes.branch (sil idle) i))
+          (pre.trans (List.prefix_append _ _))
+          (project_bind eq (fun r => Loop.active r c) _ _ (by simp [Loop.active, send, recv])))
     · rename_i dead
       simp [occurs, Loop.active] at dead
-      exact .idle dead.1 (.cursor ⟨candidate_absent _ (dead.2 i), .stop⟩ Includes.stop)
+      exact .idle dead.1 (.ended pre eq _ _ (candidate_absent _ (dead.2 i)))
 
 theorem Related.openLoop {Γ : World n (Fin k)} {p ty a} {body : Global n L (k+1) 1}
     (h : Related r (.cursor Γ (.loop p ty a body)) x) :
     Related r (.cursor (bindData Γ p ty) (unfold p ty body)) x := by
   cases h with
-  | cursor pr cover =>
+  | cursor pr cover pre eq =>
     obtain ⟨rfl, good⟩ := pr
     simp only [candidate] at good cover
     split at cover
@@ -133,9 +153,10 @@ theorem Related.openLoop {Γ : World n (Fin k)} {p ty a} {body : Global n L (k+1
       cases good with
       | loop ok =>
         exact .cursor ⟨candidate_unfold p ty body live, ok.unfolded _ _⟩
-          (Includes.trans cover Includes.loop)
+          (Includes.trans cover Includes.loop) (pre.trans (List.prefix_append _ _))
+          (project_bind eq p ty _ rfl)
     · rename_i dead
-      exact .cursor ⟨absent_unfold p ty body (by simpa using dead), .stop⟩ Includes.stop
+      exact .ended pre eq p ty (absent_unfold p ty body (by simpa using dead))
 
 theorem Result.defer (h : Result r f s x) : Related r (.hold f s) x := by
   cases h with

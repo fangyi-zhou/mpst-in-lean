@@ -183,6 +183,12 @@ entry. Only the cursor uses the promoted world for typing.
   theorem finds an enabled action. Uniqueness at its sender recovers
   the precise predicate and identity. Local contexts grow in level order.
   Both directions extend to arbitrary finite runs.
+- [RuntimeKnowledge.lean](RuntimeKnowledge.lean) proves `Associated.context`.
+  Each endpoint context is a prefix of the world projected onto its role,
+  including the exact predicates and modes. A role waiting for a pending
+  prefix has no entry for that message yet. An unrelated role can record
+  it at mode zero. `Associated.progress` gives a joint step whenever
+  global control has not terminated.
 - [Overtake.lean](../../examples/Refinement/Overtake.lean) checks the run
   Bar, Bar, Foo, Foo of μt. A → B : Foo . C → D : Bar . t. The messages
   carry levels 2, 5, 1, 4. Levels 0 and 3 are loop parameters.

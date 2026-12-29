@@ -13,3 +13,4 @@ import Mpst.Refinement.RuntimeControl
 import Mpst.Refinement.RuntimePreservation
 import Mpst.Refinement.RuntimeRelation
 import Mpst.Refinement.RuntimeCorrespondence
+import Mpst.Refinement.RuntimeKnowledge
