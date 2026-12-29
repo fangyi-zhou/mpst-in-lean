@@ -939,10 +939,12 @@
 
 603. Prove symbolic progress for a live recursive configuration.
 
+604. Compare Chapter 2 merge and projection against the Lean operators and test erasure.
+
 ## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
 
-604. Compare Chapter 2 merge and projection against the Lean operators and test erasure.
-
 605. Compare recursive context agreement and the thesis convergence judgement.
+
+606. Resolve the unobservable-loop obstruction before proving Chapter 2 projection commutation.

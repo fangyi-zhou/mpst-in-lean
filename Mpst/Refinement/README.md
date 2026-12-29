@@ -200,18 +200,39 @@ or establish that a payload predicate has an inhabitant.
 
 ### 5. Erasure and the classical bridge
 
-This can start after stage 2 for finite types. Follow `erasing.tex`. Erase
-predicates to base sorts and drop recursion data. Erase silent families by
-merging their erased continuations. Prove that compatibility suffices for
-that merge, then prove that successful refined projection implies successful
-Chapter 2 projection with the erased result. Test a silent binary choice
-that becomes a two-label external choice.
+[Erasure.lean](../../examples/Refinement/Erasure.lean) exhibits a conflict
+between contextual participation and the bottom-up rules in
+`background/projection.tex`. Consider the following protocol with an
+integer parameter known to A and initialised and updated to zero.
 
-Compare Chapter 2 merge and binder rules with
-[the existing plain projector](../Scoped/Projection.lean) before reusing it.
-If they differ, state a bridge on their common fragment and exhibit the
-difference. Keep erasure of transitions and reflection of behaviours as
-separate questions. Erasure loses the predicates needed to validate values.
+```text
+C → A : Start .
+μt. A → B : { Again . t, Quit . end }
+```
+
+C participates in the protocol but has finished before the loop.
+The repaired refined projection gives C a send to A followed by end.
+Erasing that local type leaves the same send. Chapter 2 projects both
+continuations of the A → B choice first. These are t and end. Neither
+plain nor full syntactic merge defines t ⊔ end. Projecting the loop body
+therefore fails before the binder rule can collapse a noncontractive
+projection. The absent-role case of `rmpst/erasing.tex` cannot assume
+that every absent continuation projects to end under Chapter 2.
+
+The theorem `mismatch` quantifies over any projector satisfying the
+necessary clauses in `BottomUp`. It concerns the repaired refined rules.
+It does not assume a resolution of the original Figure 3.3 overlap.
+The repository plain projector tests observability before descending
+under μ and succeeds here. Graph full projection succeeds too, with a
+vacuous μ around the send. A separate example checks a binary choice
+whose disjoint notifications merge only under full projection.
+
+The unrestricted commutation statement needs a decision. One option
+is to project an unobservable loop to end before inspecting its body,
+using contextual participation on both sides. Another is to keep the
+Chapter 2 rules and restrict the theorem to a common fragment. Graph
+reification also calls for a stated equality convention. Unfolding the
+vacuous binder exposes the same head in the example.
 
 ### 6. Investigate the converse
 
