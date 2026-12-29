@@ -927,6 +927,8 @@
 
 598. Check preservation of recursive configurations and the independent-loop example.
 
+600. Track symbolic payloads through silent choices, delayed prefixes and recursion.
+
 ## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
@@ -934,7 +936,5 @@
 591. Define recursive refined transitions with fresh runtime bindings and prove preservation.
 
 592. Lift finite refined operational correspondence to recursive configurations.
-
-600. Track symbolic payloads through silent choices, delayed prefixes and recursion.
 
 601. Prove two-way recursive correspondence with fresh symbolic labels.
