@@ -949,8 +949,12 @@
 
 609. Prove projection commutes with erasure and check the Chapter 2 counterexample under the repair.
 
+610. Formalise Chapter 3 unique reductions, convergence and its simulation lemma on ordered endpoints.
+
 ## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
 
 605. Compare recursive context agreement and the thesis convergence judgement.
+
+611. Check transitivity of convergence across a silent choice followed by a unique visible trace.
