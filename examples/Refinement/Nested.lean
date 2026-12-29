@@ -25,4 +25,9 @@ example (r : R) : occurs r noneLive (unfold knows natTy outer) =
     occurs r noneLive (.loop knows natTy zero outer) :=
   occurs_unfold r outer noneLive knows natTy zero
 
+-- B participates but cannot see the outer parameter or its updates.
+example : candidate 1 noneLive noneLive (unfold knows natTy outer) =
+    unfold false natTy (candidate 1 (push true noneLive) (push false noneLive) outer) :=
+  candidate_unfold knows natTy outer (by decide)
+
 end Mpst.Refinement.Recursive.Example

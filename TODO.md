@@ -905,12 +905,12 @@
 
 587. Compute contextual participation on doubly scoped branching syntax and prove substitution and unfolding.
 
+588. Prove projection commutes with instantiation for retained binders, including irrelevant updates and outer jumps.
+
 ## To do
 
 583. Formalise parameterised recursion, freshening and projection through unfolding.
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
-
-588. Prove projection commutes with instantiation for retained binders, including irrelevant updates and outer jumps.
 
 589. Check compatibility and definedness through substitution and test nested branching examples.
