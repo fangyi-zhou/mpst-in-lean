@@ -88,7 +88,7 @@ inductive Result (r : Fin n) (e : Event n L) (s : State n L) (x : Endpoint n L) 
   | acted {d : Direction} {p : Fin n} {y : Endpoint n L} : Side e r d p → Offer x d p e y → Related r s y → Result r e s x
   | idle : Silent.Outside r e.channel → Related r s x → Result r e s x
 
-private theorem project_bind {Γ : World n (Fin k)} {g : Global n L k 0} {ctx}
+theorem project_bind {Γ : World n (Fin k)} {g : Global n L k 0} {ctx}
     (eq : ctx = project r (State.cursor Γ g).world) (p ty) (body : Global n L (k+1) 0)
     {mode} (hm : mode = if p r then Mode.omega else Mode.zero) :
     ctx ++ [(stamp ty).entry mode] =

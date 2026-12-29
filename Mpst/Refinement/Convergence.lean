@@ -129,4 +129,106 @@ theorem silent_includes (left : Steps Tau x u) (right : Steps UniqueTau y u)
   | refl => exact move
   | cons h _ ih => exact h.1.pre (ih move)
 
+
+/-- A finite frontier gives a symbolic move with all intervening
+    context extensions, including the ones for irrelevant parameters. -/
+theorem Ready.move {b : Nat} {t : Local n L k 0} (h : Ready b t) (ctx : Ctx Nat) :
+    ∃ d p l a y, Move d p l a (.atType ctx t) y := by
+  induction b generalizing k ctx with
+  | zero => cases h
+  | succ b ih =>
+    cases h with
+    | act => exact ⟨_, _, _, _, _, .act 0⟩
+    | @skip _ _ _ _ ls ty next all =>
+      obtain ⟨_, _, _, _, _, step⟩ := ih (all 0) (ctx ++ [(stamp (ty 0)).entry .zero])
+      exact ⟨_, _, _, _, _, .skip 0 step⟩
+    | @loop _ _ _ p ty a body inner =>
+      have ready : Ready b (unfold p ty body) := inner.subst _ _
+      obtain ⟨_, _, _, _, _, step⟩ := ih ready
+        (ctx ++ [(stamp ty).entry (if p then .omega else .zero)])
+      exact ⟨_, _, _, _, _, .loop step⟩
+
+/-- A choice between different silent alternatives would give two
+    disjoint visible offers. So a unique visible action forces any
+    leading silent step to be unique too. -/
+theorem UniqueMove.tau (h : UniqueMove d p l a x y) (ok : x.Valid)
+    (step : Tau x z) : UniqueTau x z := by
+  refine ⟨step, ?_⟩
+  intro u other
+  cases step with
+  | loop => cases other; rfl
+  | @sum k m ctx ls ty next i =>
+    cases other with
+    | sum j =>
+      by_cases eq : i = j
+      · subst j; rfl
+      cases ok with
+      | choice _ apart _ =>
+        have c := apart rfl i j eq
+        obtain ⟨_, left⟩ := c.ready
+        obtain ⟨_, right⟩ := (apart rfl j i (Ne.symm eq)).ready
+        obtain ⟨_, _, _, _, _, v⟩ := left.move (ctx ++ [(stamp (ty i)).entry .zero])
+        obtain ⟨_, _, _, _, _, w⟩ := right.move (ctx ++ [(stamp (ty j)).entry .zero])
+        have first := h.only (.skip i v)
+        have second := h.only (.skip j w)
+        exact ((c.silent v.control w.control).2.2.2
+          (first.2.2.1.symm.trans second.2.2.1)).elim
+
+theorem UniqueMove.strip (h : UniqueMove d p l a x y) (ok : x.Valid)
+    (step : Tau x z) : UniqueMove d p l a z y :=
+  ⟨UniqueTau.strip (h.tau ok step) h.move, fun _ _ _ _ _ v => h.only (step.pre v)⟩
+
+theorem Steps.snoc {α : Type} {R : α → α → Prop} {a b c : α}
+    (h : Steps R a b) (last : R b c) : Steps R a c := by
+  induction h with
+  | refl => exact .cons last .refl
+  | cons t _ ih => exact .cons t (ih last)
+
+/-- The composition needed for the bystander case of G-Pfx in
+    semantics/global-to-local.tex. General transitivity is false. -/
+theorem Converges.post_tau (h : Converges x y) (ok : y.Valid) (step : Tau y z) :
+    Converges x z := by
+  cases h with
+  | meet left right =>
+    cases right with
+    | refl => exact .meet (left.snoc step) .refl
+    | cons first rest =>
+      rw [← first.2 step]
+      exact .meet left rest
+  | visible left right rest => exact .visible left (right.strip ok step) rest
+
+theorem Converges.post_silent (h : Converges x y) (ok : y.Valid) (path : Steps Tau y z) :
+    Converges x z := by
+  induction path with
+  | refl => exact h
+  | cons step _ ih => exact ih (h.post_tau ok step) (step.valid ok)
+
+
+/-- A participating bystander stays still while the global choice
+    commits. Its new projection includes the chosen irrelevant payload
+    in the projected world. -/
+theorem Converges.bystander {m : Nat} {Γ : World n (Fin k)} {r : Fin n}
+    {c : Scoped.Channel (Fin n)} {ls : Fin (m+1) → L} {ty}
+    {next : Fin (m+1) → Global n L (k+1) 0} {u : Local n L k 0}
+    (proj : Projects r Fin.elim0 Fin.elim0 (.choice c ls ty next) u)
+    (conv : Converges x (.atType (project r (State.cursor Γ (.choice c ls ty next)).world) u))
+    (idle : Silent.Outside r c) (i : Fin (m+1)) (live : occurs r Fin.elim0 (next i) = true) :
+    ∃ v, Projects r Fin.elim0 Fin.elim0 (next i) v ∧
+      Converges x (.atType (project r (after Γ c (ty i) (next i)).world) v) := by
+  have present : occurs r Fin.elim0 (.choice c ls ty next) = true := by
+    simp only [occurs, Bool.or_eq_true, decide_eq_true_eq]
+    exact .inr ⟨i, live⟩
+  have guard : Loop.guard r c = .sum := by simp [Loop.guard, idle.1, idle.2]
+  obtain ⟨rfl, good⟩ := proj
+  simp only [candidate, present, ↓reduceIte, guard] at good conv
+  have valid := good
+  cases good with
+  | choice _ _ all =>
+    refine ⟨_, ⟨rfl, all i⟩, ?_⟩
+    unfold after
+    rw [← project_bind (r := r) (g := .choice c ls ty next) (Γ := Γ) rfl
+      (fun r => Loop.active r c) (ty i) (next i) (mode := .zero)
+      (by simp [Loop.active, idle.1, idle.2])]
+    exact conv.post_tau valid (.sum i)
+
 end Mpst.Refinement.Recursive

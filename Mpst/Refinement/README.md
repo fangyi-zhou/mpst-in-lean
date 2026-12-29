@@ -309,9 +309,26 @@ in `rmpst/semantics/global-to-local.tex` for a bystander. It does not
 refute the correspondence conclusion. The Lean proof uses transitivity
 of `Includes` and the erased control association independently.
 
-A repair of the thesis argument needs a separate choice of relation
-or a restricted composition lemma. The final example in `relating.tex`
-about immediate reprojection is a separate question.
+### Restricted composition suffices for the bystander
+
+The use at `rmpst/semantics/global-to-local.tex` lines 153–194 only
+needs composition on the right with one silent step. With Definition
+3.47 unchanged, `Converges.post_tau` proves that if X converges with Y
+and Y ⇝ Z, then X converges with Z, provided Y is structurally valid.
+
+- For an empty common trace, extend the left path if the right path
+  is empty. Otherwise the first unique silent step on the right must
+  be the step to Z.
+- For a nonempty common trace, Y offers a unique first visible action.
+  Two distinct silent alternatives would give disjoint visible offers
+  by compatibility and productivity. The silent step is therefore
+  unique, and removing it preserves the unique visible action.
+
+`Converges.post_silent` iterates this argument. `Converges.bystander`
+instantiates it with the projected world after a choice, including the
+selected payload at mode zero. This repairs the cited use of transitivity.
+It does not assert that every other case of the thesis proof follows
+from the same lemma.
 
 ## Scope and review
 

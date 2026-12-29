@@ -953,10 +953,12 @@
 
 611. Check transitivity of convergence across a silent choice followed by a unique visible trace.
 
+612. Resolve the failure of general convergence transitivity before using it in the thesis association proof.
+
 ## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
 
 605. Compare recursive context agreement and the thesis convergence judgement.
 
-612. Resolve the failure of general convergence transitivity before using it in the thesis association proof.
+613. Compare the direction of context prefixes and distinguish convergence from offer inclusion on valid inputs.
