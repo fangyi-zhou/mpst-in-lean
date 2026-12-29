@@ -907,10 +907,16 @@
 
 588. Prove projection commutes with instantiation for retained binders, including irrelevant updates and outer jumps.
 
-## To do
-
 583. Formalise parameterised recursion, freshening and projection through unfolding.
+
+589. Check compatibility and definedness through substitution and test nested branching examples.
+
+## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
 
-589. Check compatibility and definedness through substitution and test nested branching examples.
+590. Check guardedness, knower participation and argument typing for nested branching loops.
+
+591. Define recursive refined transitions with fresh runtime bindings and prove preservation.
+
+592. Lift finite refined operational correspondence to recursive configurations.

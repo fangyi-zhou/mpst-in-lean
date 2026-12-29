@@ -89,27 +89,48 @@ with the body A → B : Foo . C → D : Bar . t⟨x + 1⟩.
   `project_unfold` proves commutation for this template representation.
   The example also rejects an update that only one of two knowers can read.
 
-These lemmas concern one unfolding. The finite bisimulation above does not
-yet cover execution of recursive templates.
+### Contextual participation for nested loops
+
+The proposed repair to Figure 3.3 gives each recursion variable two sets.
+The first records who participates in the target loop. The second records
+who knows its parameter. For each role, compute participation in a binder
+body with its own back edge initially absent, retaining the support of
+outer binders. Then project the body with the computed support. A call
+projects to end outside that support, to a call with an update for a
+knower, and to a call without an update for other participants.
+
+- [Recursive.lean](Recursive.lean) uses separate de Bruijn scopes for
+  payloads and parameters on one hand and recursion variables on the other.
+  `occurs_fixed` proves the computed support is a fixed point.
+  `occurs_inst` and `occurs_unfold` prove participation is stable.
+- [ProjectRecursive.lean](ProjectRecursive.lean) proves that projection
+  commutes with renaming and matching substitutions. Unfolding leaves the
+  old parameter in scope for the update and weakens captured data under
+  intervening binders.
+- [Compatibility.lean](Compatibility.lean) checks distinct labels and
+  pairwise compatibility at ∑. Definition 3.18 allows disjoint inputs
+  from the same peer and peels ∑ on either side. It has no rule to look
+  through a loop. `Projects.no_mixed` rules out partial participation.
+  `Projects.unfolded` and `Projects.absent` preserve defined projection
+  for retained and erased loops respectively.
+- [Nested.lean](../../examples/Refinement/Nested.lean) tests an outer jump
+  under an inner binder and separately checks a choice where C learns
+  A's decision through B's disjoint labels. Omitting one notification
+  makes C's projection undefined.
+
+These are structural results for one unfolding. They do not establish
+guardedness, typing of arbitrary recursive updates or recursive bisimulation.
 
 ## Remaining proof plan
 
 ### 4. Parameterised recursion
 
-- Extend the preceding statements to closed, contractive recursion. Check
-  a nonempty set of knowers within the body's participants. Check initial
-  and update expressions at every knower. Other participants retain an
-  irrelevant parameter and omit the computation. Test an update that only
-  one of two knowers can compute.
-- Unfold using the call's update as the next initialiser, refreshing inner
-  binders and preserving references to the old parameter in the update.
-  Prove renaming, weakening, recursion substitution, projection commuting
-  with unfolding and preservation before lifting the finite simulation.
-  Check freshening across independent steps and repeated iterations.
-- Audit the recursion projection cases literally. Test a role absent from
-  the body, a binder-only chain returning to itself and a jump to an outer
-  binder. If a case is unspecified, isolate it with a witness before
-  adopting any convention from another dialect.
+- Extend the linear argument checks to nested branching protocols. Require
+  contractive recursion and a nonempty set of knowers within the body's
+  participants. Type initialisers and updates at every knower.
+- Extend the finite transition systems and preservation proof to recursive
+  configurations. Check freshening across independent steps and repeated
+  iterations before lifting the simulation.
 
 ### 5. Erasure and the classical bridge
 
