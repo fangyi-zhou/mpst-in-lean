@@ -118,16 +118,25 @@ knower, and to a call without an update for other participants.
   A's decision through B's disjoint labels. Omitting one notification
   makes C's projection undefined.
 
-These are structural results for one unfolding. They do not establish
-guardedness, typing of arbitrary recursive updates or recursive bisimulation.
+[Formation.lean](Formation.lean) packages a closed tree and a formation
+derivation as `Source`. Each loop starts with a communication and uses
+its own variable. This enforces contractiveness together with the thesis
+restrictions on adjacent and unused binders. Each knower must participate.
+Both initialisers and updates carry an expression of the declared sort,
+typed at every knower. The parameter context weakens the whole refinement
+under subsequent binders. Raw trees are shared with local projections,
+where irrelevant arguments may be absent. `Source.Projectable` is separate
+from formation, so a well-typed update alone cannot justify a silent choice.
+
+Structural projection commutes with one unfolding. Preservation of source
+typing through recursive transitions and recursive bisimulation remain open.
 
 ## Remaining proof plan
 
 ### 4. Parameterised recursion
 
-- Extend the linear argument checks to nested branching protocols. Require
-  contractive recursion and a nonempty set of knowers within the body's
-  participants. Type initialisers and updates at every knower.
+- Relate recursive projection to silent control by erasing refinements
+  and recursion data while retaining ∑ and payload base sorts.
 - Extend the finite transition systems and preservation proof to recursive
   configurations. Check freshening across independent steps and repeated
   iterations before lifting the simulation.
