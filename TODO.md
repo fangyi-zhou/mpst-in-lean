@@ -913,6 +913,8 @@
 
 590. Check guardedness, knower participation and argument typing for nested branching loops.
 
+593. Erase data binders to silent control and commute erasure with unfolding.
+
 ## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
@@ -920,7 +922,5 @@
 591. Define recursive refined transitions with fresh runtime bindings and prove preservation.
 
 592. Lift finite refined operational correspondence to recursive configurations.
-
-593. Erase data binders to silent control and commute erasure with unfolding.
 
 594. Transfer structural compatibility and projection to the silent correspondence theory.
