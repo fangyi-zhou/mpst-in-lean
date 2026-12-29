@@ -65,6 +65,33 @@ x at mode zero and y at mode omega. Hello upgrades x in place globally.
 All six interleavings reach the same ordered global context. Removing Hello
 and starting from Hola alone fails the predicate scope check.
 
+## Parameterised projection and unfolding
+
+[Loop.lean](Loop.lean) checks one closed parameterised binder with a
+linear sequence of messages and a tail call. Each knower must participate
+and type the initialiser and update. Identities are pairs of iteration
+number and template variable. The new initialiser refers to the previous
+iteration while the replacement body refers to fresh names.
+
+The [checked loop example](../../examples/Refinement/Loop.lean) tests
+Figure 3.3 (p. 41) against the syntactic occurrence definition in
+`syntax.tex`. Consider a parameter known to A and B, initially 0,
+with the body A → B : Foo . C → D : Bar . t⟨x + 1⟩.
+
+- Under `Policy.syntactic`, A does not occur in the bare call. Projecting
+  Bar onto A yields end. Local unfolding cannot restore the lost call.
+  Global unfolding first makes A visible under Bar. The two projections
+  differ, as proved by `literal_mismatch`. This tests that reading of the
+  rules, without assuming that the thesis intended to exclude participation
+  through a variable.
+- Under `Policy.throughCall`, the tail inherits the participants of the
+  target binder. `retains_call` proves that each participant keeps the call.
+  `project_unfold` proves commutation for this template representation.
+  The example also rejects an update that only one of two knowers can read.
+
+These lemmas concern one unfolding. The finite bisimulation above does not
+yet cover execution of recursive templates.
+
 ## Remaining proof plan
 
 ### 4. Parameterised recursion

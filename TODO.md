@@ -899,6 +899,10 @@
 
 582. Establish refined well-formedness preservation, knowledge and symbolic progress.
 
+585. Test Figure 3.3 participation at a return to a recursion variable and prove a repair for linear loops.
+
+586. Check parameter initialisers and updates for every knower and separate iteration scopes.
+
 ## To do
 
 583. Formalise parameterised recursion, freshening and projection through unfolding.
