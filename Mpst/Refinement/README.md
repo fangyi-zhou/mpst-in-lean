@@ -258,18 +258,60 @@ and leaves the existing plain and graph projectors unchanged. The
 t with end directly still fails. [Nested.lean](../../examples/Refinement/Nested.lean)
 also checks a retained loop whose two notifications merge into one input.
 
-## Remaining proof plan
+## Convergence and association
 
-### Compare association with convergence
+[Convergence.lean](Convergence.lean) formalises the local judgement in
+`rmpst/relating.tex` (Definition 3.47) for fresh-level endpoints. Both
+sides follow a common trace of unique visible actions. The left may then
+take any silent path and the right only unique silent steps, reaching
+identical endpoints with identical contexts. Visible uniqueness concerns
+the action. Silent uniqueness concerns the successor.
 
-Start with the final example in `relating.tex`. After A sends x to B,
-C and D still carry the silent prefix for x. B then sends y = x to C,
-and C sends z = x to D. This witnesses a mismatch with immediate
-reprojection, not by itself a counterexample to reverse simulation.
+`Converges.simulation` proves the right-to-left simulation for structurally
+valid right endpoints. For the empty common trace, `silent_includes`
+gives the offer inclusion used by the recursive correspondence proof
+when the left endpoint is structurally valid. The general implication
+fails because a nonempty trace can postpone agreement until after a
+visible action. Context prefix agreement alone does not close that gap.
 
-The finite result uses a different invariant. Compare it with convergence
-on the same syntax before drawing conclusions about the original conjecture.
-Compare the recursive context invariant with the thesis relation as well.
+### Counterexample to transitivity
+
+[Convergence.lean in the examples](../../examples/Refinement/Convergence.lean)
+checks `not_transitive` for ordered, structurally valid endpoints. Write
+?i for a singleton input from B with label i. All payloads are integers
+with predicate true. Each ∑ retains an irrelevant payload binding.
+
+```text
+P = ∑{0 ↦ ?0.end, 1 ↦ ?1.end}
+Q = ∑{0 ↦ ?0.end}
+X = ∑{0 ↦ ?0.P,   1 ↦ ?1.end}
+Y = ?0.P
+Z = ?0.Q
+```
+
+X starts in the empty context. Y and Z both have the irrelevant entry
+introduced by the first silent choice. Every sum has compatible branches.
+
+1. X converges with Y via the empty visible trace and silent branch 0.
+2. Y converges with Z via their unique input ?0. P can silently choose
+   branch 0 and Q must do so. Their endpoints and contexts then agree.
+3. X cannot converge with Z. It offers both ?0 and ?1, ruling out any
+   nonempty unique trace. An empty trace would give identical successors
+   for Z's ?0 by `silent_match` and determinism. X reaches P and Z reaches
+   Q, which differ even in the inputs they offer.
+
+The last step of `rmpst/semantics/converge-trans.tex` puts arbitrary
+silent steps before a remaining unique visible trace. A visible action
+unique after those silent steps can have a competitor beforehand.
+The witness also proves `¬ Includes Y Z` despite convergence and equal
+initial contexts. This invalidates the general transitivity lemma used
+in `rmpst/semantics/global-to-local.tex` for a bystander. It does not
+refute the correspondence conclusion. The Lean proof uses transitivity
+of `Includes` and the erased control association independently.
+
+A repair of the thesis argument needs a separate choice of relation
+or a restricted composition lemma. The final example in `relating.tex`
+about immediate reprojection is a separate question.
 
 ## Scope and review
 

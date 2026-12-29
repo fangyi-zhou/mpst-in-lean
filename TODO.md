@@ -951,10 +951,12 @@
 
 610. Formalise Chapter 3 unique reductions, convergence and its simulation lemma on ordered endpoints.
 
+611. Check transitivity of convergence across a silent choice followed by a unique visible trace.
+
 ## To do
 
 584. Compare silent projection with Chapter 2 erasure and relate the invariant to thesis convergence.
 
 605. Compare recursive context agreement and the thesis convergence judgement.
 
-611. Check transitivity of convergence across a silent choice followed by a unique visible trace.
+612. Resolve the failure of general convergence transitivity before using it in the thesis association proof.
