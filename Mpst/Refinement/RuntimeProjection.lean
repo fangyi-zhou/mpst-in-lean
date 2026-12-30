@@ -30,8 +30,7 @@ private theorem opened {Γ : World n (Fin k)} {p ty a} {body : Global n L (k+1) 
   simp only [candidate] at good
   split at good
   · rename_i live
-    cases good with
-    | loop inner => exact ⟨_, candidate_unfold p ty body live, inner.unfolded _ _⟩
+    exact ⟨_, .unfold_live live good⟩
   · rename_i no
     exact ⟨_, absent_unfold p ty body (by simpa using no), .stop⟩
 
@@ -96,28 +95,15 @@ theorem State.Projects.absent (h : s.Projects r x) (no : s.participates r = fals
     rw [surround, ite_eq_right (by simp [no])]
     simp only [State.participates, Bool.or_eq_false_iff] at no
     obtain ⟨eq, absent⟩ := ih no.2
-    refine ⟨eq, ?_⟩
-    have hd : Silent.Head (State.hold f s).control f.channel
-        (.cons f.label [f.data.ty.base] s.control .nil) := .branch .branch
-    intro occ
-    cases occ with
-    | here head active =>
-      obtain ⟨rfl, _⟩ := head.unique hd
-      exact active (by simpa [Loop.active, Silent.Outside] using no.1)
-    | later head sel sub =>
-      obtain ⟨_, rfl⟩ := head.unique hd
-      obtain ⟨_, _, rfl⟩ := Silent.singleton sel
-      exact absent sub
-
+    have out : Silent.Outside r f.channel := by
+      simpa [Loop.active, Silent.Outside] using no.1
+    exact ⟨eq, Silent.absent_wrap out absent⟩
 
 theorem State.Projects.live (h : s.Projects r x) (yes : s.participates r = true) :
     Silent.Productive x.control := by
   induction h with
   | @cursor k Γ g a pr =>
-    obtain ⟨rfl, good⟩ := pr
-    change occurs r Fin.elim0 g = true at yes
-    rw [show (Fin.elim0 : Fin 0 → Bool) = fun _ => false from funext fun i => Fin.elim0 i] at yes
-    obtain ⟨_, path⟩ := ready g Fin.elim0 Fin.elim0 yes good
+    obtain ⟨_, path⟩ := pr.ready yes
     exact path.visible
   | @hold f s x _ ih =>
     rw [surround, ite_eq_left yes]

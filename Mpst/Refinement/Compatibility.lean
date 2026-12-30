@@ -97,6 +97,15 @@ theorem Projects.instantiated {g : Global n L k d} {out facts : Fin t → Bool}
     Projects r out facts (inst σ ρ g) (inst δ ρ x) :=
   ⟨by rw [candidate_inst g ρ matchSub, h.1], h.2.subst ρ v⟩
 
+/-- Common unfolding step after the participation test has retained the loop. -/
+theorem Projects.unfold_live {p : Fin n → Bool} {ty : Refinement (Fin k)} {a : Arg k}
+    {body : Global n L (k+1) (d+1)} (live : occurs r (push false env) body = true)
+    (good : Good (.loop (p r) ty a (candidate r (push true env) (push (p r) known) body))) :
+    Projects r env known (unfold p ty body)
+      (unfold (p r) ty (candidate r (push true env) (push (p r) known) body)) := by
+  cases good with
+  | loop inner => exact ⟨candidate_unfold p ty body live, inner.unfolded _ _⟩
+
 theorem Projects.unfolded {p : Fin n → Bool} {ty : Refinement (Fin k)} {a : Arg k}
     {body : Global n L (k+1) (d+1)} {localBody : Local n L (k+1) (d+1)}
     (h : Projects r env known (.loop p ty a body)
@@ -107,8 +116,7 @@ theorem Projects.unfolded {p : Fin n → Bool} {ty : Refinement (Fin k)} {a : Ar
   split at eq
   · rename_i live
     cases eq
-    cases good with
-    | loop hb => exact ⟨candidate_unfold p ty body live, hb.unfolded _ _⟩
+    exact .unfold_live live good
   · cases eq
 
 theorem Projects.absent {p : Fin n → Bool} {ty : Refinement (Fin k)} {a : Arg k}

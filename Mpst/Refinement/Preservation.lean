@@ -58,6 +58,19 @@ theorem Projects.live (t : Projects r g x) (o : Occurs r g) : Productive x := by
       obtain ⟨_, _, _, _, _, v⟩ := f.live .here
       exact ⟨_, _, _, _, _, .pre (.skip hd .here) v⟩
 
+theorem absent_wrap {l s} (out : Outside r c) (no : ¬ Occurs r g) :
+    ¬ Occurs r (Silent.wrap c l s g) := by
+  have hd : Head (Silent.wrap c l s g) c (.cons l s g .nil) := .branch .branch
+  intro occ
+  cases occ with
+  | here head active =>
+    obtain ⟨rfl, _⟩ := head.unique hd
+    exact active out
+  | later head sel sub =>
+    obtain ⟨_, rfl⟩ := head.unique hd
+    obtain ⟨_, _, rfl⟩ := singleton sel
+    exact no sub
+
 theorem Projectable.wrap {l s} (t : Projectable r g) : Projectable r (Silent.wrap c l s g) := by
   obtain ⟨x, pr⟩ := t
   have hd : Head (Silent.wrap c l s g) c (.cons l s g .nil) := .branch .branch
@@ -67,16 +80,7 @@ theorem Projectable.wrap {l s} (t : Projectable r g) : Projectable r (Silent.wra
   · exact ⟨_, ProjectFront.close (.recv hd q (.head .branch) (.one pr))⟩
   by_cases o : Occurs r g
   · exact ⟨_, ProjectFront.close (.silent hd ⟨p,q⟩ .branch (pr.live o) pr.front)⟩
-  apply Projectable.absent
-  intro u
-  cases u with
-  | here e active =>
-    obtain ⟨rfl, _⟩ := e.unique hd
-    exact active ⟨p,q⟩
-  | later e sel sub =>
-    obtain ⟨_, rfl⟩ := e.unique hd
-    obtain ⟨_, _, rfl⟩ := singleton sel
-    exact o sub
+  exact .absent (absent_wrap ⟨p, q⟩ o)
 
 theorem Projectable.step (t : Projectable r g) (st : Step a g h) : Projectable r h := by
   induction st with

@@ -971,6 +971,8 @@
 
 618. Prove recursive well-formedness preservation for steps and runs, including overtaking.
 
+619. Share readiness and absence proofs across refinement projection and safety.
+
 ## To do
 
-None.
+620. Simplify refinement imports and update the theory and example guides.

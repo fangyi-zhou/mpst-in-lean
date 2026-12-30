@@ -36,8 +36,7 @@ private theorem loopOrigin {ctx u ty a} {body : Local n L (k+1) 1}
     simp only [candidate] at eq
     split at eq <;> cases eq
     rename_i live
-    cases ok with
-    | loop inner => exact ⟨unfold p ty sub, candidate_unfold p ty sub live, inner.unfolded _ _⟩
+    exact ⟨_, .unfold_live live ok⟩
 
 theorem Move.origin {d p l a} (st : Move d p l a x y) (h : Origin r x) : Origin r y := by
   induction st with
@@ -69,12 +68,11 @@ theorem Origin.ended (h : Origin r x) (no : ¬ Silent.Productive x.control) :
     Ended x := by
   cases x with
   | atType ctx a =>
-    obtain ⟨g, rfl, good⟩ := h
+    obtain ⟨g, pr⟩ := h
     cases live : occurs r Fin.elim0 g with
-    | false => exact candidate_absent g live
+    | false => exact pr.1.symm.trans (candidate_absent g live)
     | true =>
-      rw [show (Fin.elim0 : Fin 0 → Bool) = fun _ => false from funext fun i => Fin.elim0 i] at live
-      obtain ⟨_, path⟩ := ready g Fin.elim0 Fin.elim0 live good
+      obtain ⟨_, path⟩ := pr.ready live
       exact (no path.visible).elim
 
 theorem Associated.terminal (h : Associated s u) (src : ∀ r, Origin r (u r))

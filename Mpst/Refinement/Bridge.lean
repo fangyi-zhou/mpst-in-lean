@@ -85,15 +85,13 @@ private theorem frontier {g : Global n L k 0} {x : Local n L k 0}
         simp only [live, ↓reduceIte] at good ⊢
         cases path with
         | loop h =>
-          cases good with
-          | loop ok =>
-            have recPath : Ready b (unfold (p r) ty
-                (candidate r (push true Fin.elim0) (push (p r) Fin.elim0) body)) :=
-              h.subst _ _
-            have sub := ih ⟨candidate_unfold p ty body live, ok.unfolded _ _⟩ recPath
-            have vis := recPath.visible
-            simp only [erase_unfold] at sub vis
-            exact wrapLoop sub vis
+          have recPath : Ready b (unfold (p r) ty
+              (candidate r (push true Fin.elim0) (push (p r) Fin.elim0) body)) :=
+            h.subst _ _
+          have sub := ih (.unfold_live live good) recPath
+          have vis := recPath.visible
+          simp only [erase_unfold] at sub vis
+          exact wrapLoop sub vis
       · cases path
     | @choice _ _ m c ls ty next =>
       simp only [candidate] at path good ⊢
@@ -127,16 +125,14 @@ theorem Projects.silent {g : Global n L k 0} {x : Local n L k 0}
     (pr : Projects r Fin.elim0 Fin.elim0 g x) :
     Silent.Projects r (erase g) (erase x) := by
   refine ⟨Image r, ⟨_, g, x, pr, rfl, rfl⟩, ?_⟩
-  rintro _ _ ⟨_, h, _, ⟨rfl, good⟩, rfl, rfl⟩
+  rintro _ _ ⟨_, h, _, proj, rfl, rfl⟩
   cases live : occurs r Fin.elim0 h with
   | false =>
-    rw [candidate_absent h live]
+    rw [← proj.1, candidate_absent h live]
     exact .absent (Recursive.absent h live) .end
   | true =>
-    have empty : (Fin.elim0 : Fin 0 → Bool) = fun _ => false := funext fun i => Fin.elim0 i
-    rw [empty] at live
-    obtain ⟨_, path⟩ := ready h Fin.elim0 Fin.elim0 live good
-    exact frontier ⟨rfl, good⟩ path
+    obtain ⟨_, path⟩ := proj.ready live
+    exact frontier proj path
 
 /-- Bisimulation on erased control. It does not observe variable identities,
     refinements, or the evolution of the knowledge contexts. -/

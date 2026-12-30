@@ -150,11 +150,9 @@ theorem Related.openLoop {Γ : World n (Fin k)} {p ty a} {body : Global n L (k+1
     split at cover
     · rename_i live
       rw [ite_eq_left live] at good
-      cases good with
-      | loop ok =>
-        exact .cursor ⟨candidate_unfold p ty body live, ok.unfolded _ _⟩
-          (Includes.trans cover Includes.loop) (pre.trans (List.prefix_append _ _))
-          (project_bind eq p ty _ rfl)
+      exact .cursor (.unfold_live live good)
+        (Includes.trans cover Includes.loop) (pre.trans (List.prefix_append _ _))
+        (project_bind eq p ty _ rfl)
     · rename_i dead
       exact .ended pre eq p ty (absent_unfold p ty body (by simpa using dead))
 

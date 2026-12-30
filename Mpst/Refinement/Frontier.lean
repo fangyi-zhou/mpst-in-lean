@@ -146,6 +146,15 @@ theorem absent (g : Global n L k 0) (no : occurs r Fin.elim0 g = false) :
       obtain ⟨_, h, he, hn⟩ := (absentHead e g eq.symm no).2 sel
       exact ih h hn he.symm
 
+/-- A projection closed in recursion variables has a finite frontier
+    whenever its role participates. -/
+theorem Projects.ready {g : Global n L k 0} {a : Local n L k 0}
+    (pr : Projects r Fin.elim0 Fin.elim0 g a) (live : occurs r Fin.elim0 g = true) :
+    ∃ b, Ready b a := by
+  obtain ⟨rfl, good⟩ := pr
+  rw [show (Fin.elim0 : Fin 0 → Bool) = fun _ => false from funext fun i => Fin.elim0 i] at live
+  exact Recursive.ready g Fin.elim0 Fin.elim0 live good
+
 theorem Ready.visible {x : Local n L k 0} (h : Ready b x) : Silent.Productive (erase x) := by
   induction b generalizing k with
   | zero => cases h
