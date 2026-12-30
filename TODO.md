@@ -961,6 +961,8 @@
 
 613. Compare the direction of context prefixes and distinguish convergence from offer inclusion on valid inputs.
 
+614. Prove terminal endpoint characterisation for configurations reached from projection.
+
 ## To do
 
-None.
+615. Derive configuration progress and type safety along global and local runs.
