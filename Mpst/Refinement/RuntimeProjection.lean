@@ -44,4 +44,112 @@ theorem Step.cursorProjects (st : Step e s t) (h : s.cursorProjects r) :
   | cross _ _ ih => exact ih h
   | loop _ ih => exact ih (opened h)
 
+
+
+/-- A pending payload is already bound at the cursor. Keep its original
+    level and refinement in a prefix instead of introducing another binder. -/
+inductive RuntimeLocal (n : Nat) (L : Type) where
+  | leaf {k : Nat} (a : Local n L k 0)
+  | prefix (p : Loop.Prefix n L Nat) (rest : RuntimeLocal n L)
+
+def RuntimeLocal.control : RuntimeLocal n L → Silent.Endpoint (Fin n) L Base
+  | .leaf a => erase a
+  | .prefix p rest => .branch p.action p.label [p.data.ty.base] rest.control .nil
+
+def State.participates (r : Fin n) : State n L → Bool
+  | .cursor _ g => occurs r Fin.elim0 g
+  | .hold f rest => Loop.active r f.channel || rest.participates r
+
+/-- If the role is absent, the continuation already projects to end. -/
+def surround (r : Fin n) (e : Event n L) (s : State n L) (x : RuntimeLocal n L) :=
+  if (State.hold e s).participates r then
+    RuntimeLocal.prefix ⟨Loop.guard r e.channel, e.label, e.data⟩ x
+  else x
+
+inductive State.Projects (r : Fin n) : State n L → RuntimeLocal n L → Prop where
+  | cursor {k : Nat} {Γ : World n (Fin k)} {g : Global n L k 0} {a} :
+      Recursive.Projects r Fin.elim0 Fin.elim0 g a → State.Projects r (.cursor Γ g) (.leaf a)
+  | hold {e : Event n L} {s : State n L} {x} :
+      State.Projects r s x → State.Projects r (.hold e s) (surround r e s x)
+
+theorem State.cursorProjects_iff : s.cursorProjects r ↔ ∃ x, s.Projects r x := by
+  induction s with
+  | cursor =>
+    constructor
+    · rintro ⟨_, pr⟩; exact ⟨_, .cursor pr⟩
+    · rintro ⟨_, pr⟩; cases pr with | cursor h => exact ⟨_, h⟩
+  | hold e s ih =>
+    constructor
+    · intro h; obtain ⟨_, pr⟩ := ih.mp h; exact ⟨_, .hold pr⟩
+    · rintro ⟨_, pr⟩; cases pr with | hold h => exact ih.mpr ⟨_, h⟩
+
+variable {x : RuntimeLocal n L}
+
+theorem State.Projects.absent (h : s.Projects r x) (no : s.participates r = false) :
+    x.control = .end ∧ ¬ Silent.Occurs r s.control := by
+  induction h with
+  | @cursor k Γ g a pr =>
+    obtain ⟨rfl, _⟩ := pr
+    rw [candidate_absent g no]
+    exact ⟨rfl, Recursive.absent g no⟩
+  | @hold f s x _ ih =>
+    rw [surround, ite_eq_right (by simp [no])]
+    simp only [State.participates, Bool.or_eq_false_iff] at no
+    obtain ⟨eq, absent⟩ := ih no.2
+    refine ⟨eq, ?_⟩
+    have hd : Silent.Head (State.hold f s).control f.channel
+        (.cons f.label [f.data.ty.base] s.control .nil) := .branch .branch
+    intro occ
+    cases occ with
+    | here head active =>
+      obtain ⟨rfl, _⟩ := head.unique hd
+      exact active (by simpa [Loop.active, Silent.Outside] using no.1)
+    | later head sel sub =>
+      obtain ⟨_, rfl⟩ := head.unique hd
+      obtain ⟨_, _, rfl⟩ := Silent.singleton sel
+      exact absent sub
+
+
+theorem State.Projects.live (h : s.Projects r x) (yes : s.participates r = true) :
+    Silent.Productive x.control := by
+  induction h with
+  | @cursor k Γ g a pr =>
+    obtain ⟨rfl, good⟩ := pr
+    change occurs r Fin.elim0 g = true at yes
+    rw [show (Fin.elim0 : Fin 0 → Bool) = fun _ => false from funext fun i => Fin.elim0 i] at yes
+    obtain ⟨_, path⟩ := ready g Fin.elim0 Fin.elim0 yes good
+    exact path.visible
+  | @hold f s x _ ih =>
+    rw [surround, ite_eq_left yes]
+    simp only [RuntimeLocal.control, Loop.guard]
+    split
+    · exact ⟨_, _, _, _, _, .act .branch .here⟩
+    split
+    · exact ⟨_, _, _, _, _, .act .branch .here⟩
+    rename_i p q
+    obtain ⟨_, _, _, _, _, step⟩ := ih (by simpa [State.participates, Loop.active, p, q] using yes)
+    exact ⟨_, _, _, _, _, .pre (.skip .branch .here) step⟩
+
+theorem State.Projects.silent (h : s.Projects r x) :
+    Silent.Projects r s.control x.control := by
+  induction h with
+  | cursor pr => exact pr.silent
+  | @hold f s x pr ih =>
+    apply Silent.ProjectFront.close
+    by_cases live : (State.hold f s).participates r = true
+    · have hd : Silent.Head (State.hold f s).control f.channel
+          (.cons f.label [f.data.ty.base] s.control .nil) := .branch .branch
+      rw [surround, ite_eq_left live]
+      simp only [RuntimeLocal.control, Loop.guard]
+      split
+      · exact .send hd (by assumption) (.head .branch) (.one ih)
+      split
+      · exact .recv hd (by assumption) (.head .branch) (.one ih)
+      rename_i p q
+      exact .silent hd ⟨p, q⟩ .branch
+        (pr.live (by simpa [State.participates, Loop.active, p, q] using live)) ih.front
+    · obtain ⟨eq, no⟩ := (pr.hold (e := f)).absent (by simpa using live)
+      rw [eq]
+      exact .absent no .end
+
 end Mpst.Refinement.Recursive
