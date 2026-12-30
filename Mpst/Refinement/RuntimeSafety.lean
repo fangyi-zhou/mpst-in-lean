@@ -87,4 +87,33 @@ theorem Associated.terminal (h : Associated s u) (src : ∀ r, Origin r (u r))
   | send hd _ _ | recv hd _ _ | skip hd _ _ _ =>
     cases hd with | branch ex => cases done.unique ex
 
+
+
+/-- A configuration has finished at every role or can synchronise. -/
+def ConfigurationProgress (u : Network n L) : Prop :=
+  (∀ r, Ended (u r)) ∨ ∃ e v, Sync e u v
+
+theorem Associated.configuration_progress (h : Associated s u) (src : ∀ r, Origin r (u r)) :
+    ConfigurationProgress u := by
+  by_cases done : Scoped.Term.Exposes s.control .end
+  · exact .inl (h.terminal src done)
+  obtain ⟨e, _, v, _, sync, _⟩ := h.progress done
+  exact .inr ⟨e, v, sync⟩
+
+variable {g : Source n L} {xs : Fin n → Local n L 0 0}
+
+/-- Every reachable configuration has progress, including after the empty run. -/
+theorem Source.typeSafety (pr : ∀ r, Projects r Fin.elim0 Fin.elim0 g.tree (xs r))
+    {trace} (path : Run Sync trace (initial xs) v) : ConfigurationProgress v := by
+  obtain ⟨_, _, assoc⟩ := (Associated.initial (g := g) pr).reverse_run path
+  exact assoc.configuration_progress (origin_run path fun r => ⟨g.tree, pr r⟩)
+
+/-- Every reachable global state has an associated progressing configuration
+    reached by the same trace from the chosen exact projections. -/
+theorem Source.globalTypeSafety (pr : ∀ r, Projects r Fin.elim0 Fin.elim0 g.tree (xs r))
+    {trace} (path : Run Step trace (start g) t) :
+    ∃ v, Run Sync trace (initial xs) v ∧ Associated t v ∧ ConfigurationProgress v := by
+  obtain ⟨v, run, assoc⟩ := (Associated.initial (g := g) pr).forward_run path
+  exact ⟨v, run, assoc, Source.typeSafety (g := g) pr run⟩
+
 end Mpst.Refinement.Recursive

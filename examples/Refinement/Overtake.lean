@@ -79,11 +79,14 @@ theorem projects (r : Fin 4) : Projects r Fin.elim0 Fin.elim0 source.tree (local
         (by intro _ i j ne; exact (ne (by omega)).elim) (fun _ => .call)))⟩
 
 example : ∃ v, Run Sync [bar 2, bar 5, foo 1, foo 4] (initial locals) v ∧
-    Associated (again second) v :=
-  (Associated.initial (g := source) projects).forward_run run
+    Associated (again second) v ∧ ConfigurationProgress v :=
+  source.globalTypeSafety projects run
 
 example {trace v} (path : Run Sync trace (initial locals) v) :
     ∃ t, Run Step trace (start source) t ∧ Associated t v :=
   (Associated.initial (g := source) projects).reverse_run path
+
+example {trace v} (path : Run Sync trace (initial locals) v) : ConfigurationProgress v :=
+  source.typeSafety projects path
 
 end Mpst.Refinement.Recursive.Overtake

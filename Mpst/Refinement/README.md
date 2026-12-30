@@ -189,6 +189,19 @@ entry. Only the cursor uses the promoted world for typing.
   prefix has no entry for that message yet. An unrelated role can record
   it at mode zero. `Associated.progress` gives a joint step whenever
   global control has not terminated.
+- [RuntimeSafety.lean](RuntimeSafety.lean) proves configuration progress
+  and type safety for exact projections. `Source.typeSafety` covers every
+  finite configuration run, including the empty run. `Source.globalTypeSafety`
+  supplies an associated configuration with progress after the same trace
+  for every finite global run.
+
+  The terminal case uses `Origin`. Each role's current local type is a
+  projection of some global type, possibly a different one for each role.
+  This property survives local moves, including silent prefixes and loop
+  unfolding. At global termination, association rules out visible offers.
+  A projected endpoint with no visible offer must be literally `stop`
+  by the finite frontier lemma. Its final context is retained.
+  This argument does not require reprojecting the current global state.
 - [Overtake.lean](../../examples/Refinement/Overtake.lean) checks the run
   Bar, Bar, Foo, Foo of μt. A → B : Foo . C → D : Bar . t. The messages
   carry levels 2, 5, 1, 4. Levels 0 and 3 are loop parameters.

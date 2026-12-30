@@ -963,6 +963,8 @@
 
 614. Prove terminal endpoint characterisation for configurations reached from projection.
 
+615. Derive configuration progress and type safety along global and local runs.
+
 ## To do
 
-615. Derive configuration progress and type safety along global and local runs.
+None.
