@@ -965,6 +965,10 @@
 
 615. Derive configuration progress and type safety along global and local runs.
 
+616. Prove recursive cursor projectability survives selection and unfolding.
+
 ## To do
 
-None.
+617. Project pending prefixes structurally and check the resulting erased projection.
+
+618. Prove recursive well-formedness preservation for steps and runs, including overtaking.
