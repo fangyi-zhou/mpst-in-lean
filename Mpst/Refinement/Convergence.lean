@@ -231,4 +231,54 @@ theorem Converges.bystander {m : Nat} {Γ : World n (Fin k)} {r : Fin n}
       (by simp [Loop.active, idle.1, idle.2])]
     exact conv.post_tau valid (.sum i)
 
+theorem Tau.context (h : Tau x y) : x.context <+: y.context := by
+  cases h <;> exact List.prefix_append _ _
+
+theorem Move.context (h : Move d p l a x y) : x.context <+: y.context := by
+  obtain ⟨extra, eq⟩ := h.records
+  rw [eq, List.append_assoc]
+  exact List.prefix_append _ _
+
+private theorem steps_context {R : Endpoint n L → Endpoint n L → Prop}
+    (h : Steps R x y) (sub : ∀ ⦃v w⦄, R v w → Tau v w) : x.context <+: y.context := by
+  induction h with
+  | refl => exact List.prefix_refl _
+  | cons step _ ih => exact (sub step).context.trans ih
+
+/-- Both histories extend to the common endpoint. Convergence itself
+    does not prescribe which one is shorter. -/
+theorem Converges.common (h : Converges x y) :
+    ∃ z : Endpoint n L, x.context <+: z.context ∧ y.context <+: z.context := by
+  induction h with
+  | meet left right =>
+    exact ⟨_, steps_context left (fun _ _ t => t), steps_context right (fun _ _ t => t.1)⟩
+  | visible l r _ ih =>
+    obtain ⟨z, a, b⟩ := ih
+    exact ⟨z, l.move.context.trans a, r.move.context.trans b⟩
+
+theorem Converges.prefix_iff (h : Converges x y) :
+    x.context <+: y.context ↔ x.context.length ≤ y.context.length := by
+  obtain ⟨_, left, right⟩ := h.common
+  refine ⟨List.IsPrefix.length_le, fun le => ?_⟩
+  rcases List.prefix_or_prefix_of_prefix left right with pre | pre
+  · exact pre
+  · rw [pre.eq_of_length (Nat.le_antisymm pre.length_le le)]
+    exact List.prefix_refl _
+
+/-- At a cursor the symbolic part of association checks inclusion
+    against the exact endpoint in the projected context. -/
+theorem Related.at_cursor {Γ : World n (Fin k)} {g : Global n L k 0}
+    {r : Fin n} {t : Local n L k 0} (proj : Projects r Fin.elim0 Fin.elim0 g t) :
+    Related r (.cursor Γ g) x ↔
+      x.context <+: project r (State.cursor Γ g).world ∧
+      Includes x (.atType (project r (State.cursor Γ g).world) t) := by
+  constructor
+  · intro h
+    cases h with
+    | cursor pr inc pre eq =>
+      rw [← eq, ← proj.1, pr.1]
+      exact ⟨pre, inc⟩
+  · rintro ⟨pre, inc⟩
+    exact .cursor proj inc pre rfl
+
 end Mpst.Refinement.Recursive

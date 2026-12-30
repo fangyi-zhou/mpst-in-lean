@@ -330,6 +330,32 @@ selected payload at mode zero. This repairs the cited use of transitivity.
 It does not assert that every other case of the thesis proof follows
 from the same lemma.
 
+### Comparing convergence with association
+
+`Converges.common` shows that both endpoint contexts are prefixes of a
+common history. By `Converges.prefix_iff`, the actual context is a prefix
+of the projected one exactly when its length is at most the projected
+length, assuming convergence. The direction matters. In the example
+`Converges Y delayed`, the right endpoint still has a unique silent step
+to take, so its history is shorter.
+
+At a global cursor, `Related.at_cursor` characterises the symbolic part
+of association by this directed prefix together with `Includes` against
+the projected endpoint. Each required offer must match with the same
+payload and immediate successor. Even with equal contexts the two
+judgements are incomparable, as checked in
+[the convergence examples](../../examples/Refinement/Convergence.lean).
+
+- `converges_without_relation` uses the sound cursor `stateZ`. Its
+  projection onto C is Z. Y converges with Z but fails the successor
+  check after input 0.
+- `relation_without_convergence` widens C's input from label 0 to
+  labels 0 and 1. This preserves the required offer but removes the
+  unique first move. Neither endpoint has a silent step.
+  `wide_associated` also checks the full network association with
+  the other roles projected exactly. This compares states and makes
+  no claim that the widened network is reachable from exact projection.
+
 ## Scope and review
 
 Keep the thesis rules and proposed repairs separately named. For each

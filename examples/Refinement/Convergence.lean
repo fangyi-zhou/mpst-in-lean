@@ -98,7 +98,6 @@ theorem not_transitive :
         Converges x y → Converges y z → Converges x z) :=
   fun trans => not_xz (trans X Y Z validX validY validZ rfl rfl rfl xy yz)
 
-
 -- Each comparison has compatible histories. Prefix agreement alone
 -- cannot restore transitivity or force matching immediate successors.
 theorem history : X.context <+: Y.context ∧ Y.context = Z.context ∧
@@ -106,5 +105,131 @@ theorem history : X.context <+: Y.context ∧ Y.context = Z.context ∧
 
 theorem includes_xy : Includes X Y :=
   Tau.includes (x := X) (y := Y) (.sum 0) validX
+
+-- Even a unique silent step on the right can reverse the direction
+-- of the prefix comparison.
+def delayed : E := .atType [] (.choice (m := 0) .sum (fun _ => 0)
+  (fun _ => ty) (fun _ => branch 0) : T 0)
+
+example : Converges Y delayed ∧ ¬ Y.context <+: delayed.context := by
+  refine ⟨.meet .refl (.cons ⟨.sum 0, ?_⟩ .refl), ?_⟩
+  · intro _ step; cases step; rfl
+  · intro pre; exact Nat.not_succ_le_zero _ pre.length_le
+
+def bc : Scoped.Channel (Fin 3) := ⟨1, 2, by decide⟩
+def ab : Scoped.Channel (Fin 3) := ⟨0, 1, by decide⟩
+
+-- A cursor whose projection onto C is exactly Z.
+def gZ : Global 3 Label 1 0 :=
+  .choice (m := 0) bc (fun _ => 0) (fun _ => ty) fun _ =>
+    .choice (m := 0) ab (fun _ => 0) (fun _ => ty) fun _ =>
+      .choice (m := 0) bc (fun _ => 0) (fun _ => ty) (fun _ => .stop)
+
+def stateZ : State 3 Label :=
+  .cursor (bindData [] (fun r => Loop.active r ab) ty) gZ
+
+theorem soundZ : Sound stateZ := by
+  refine .cursor ?_ rfl ?_
+  · exact .choice (by intro i j _; omega) (fun _ _ => trivial) fun _ =>
+      .choice (by intro i j _; omega) (fun _ _ => trivial) fun _ =>
+        .choice (by intro i j _; omega) (fun _ _ => trivial) fun _ => .stop
+  · simp [bindData]
+
+theorem converges_without_relation : Converges Y Z ∧ ¬ Related 2 stateZ Y := by
+  have pr : Projects 2 Fin.elim0 Fin.elim0 gZ (input 0 one) := ⟨rfl, validZ⟩
+  exact ⟨yz, fun h => not_included ((Related.at_cursor pr).mp h).2⟩
+
+-- The opposite direction already fails for ordinary external choices.
+def wide : E := .atType [] (.choice (m := 1) (.act .receive 1) id
+  (fun _ => ty) (fun _ => .stop) : T 0)
+def narrow : E := .atType [] (input 0 .stop : T 0)
+
+theorem wide_valid : wide.Valid :=
+  .choice (fun _ _ e => e) (by simp) fun _ => .stop
+
+theorem narrow_valid : narrow.Valid := input_good .stop
+
+theorem wide_includes : Includes wide narrow := by
+  intro d p l a z step
+  cases step with
+  | act i =>
+    refine ⟨.act (m := 1) (ls := id) (ty := fun _ => ty) (next := fun _ => .stop) 0, ?_⟩
+    intro b u other
+    generalize eq : (0 : Label) = j at other
+    cases other with
+    | act j =>
+      change (0 : Label) = j at eq
+      subst j
+      exact (uniqueInput [] 0 (.stop : T 1)).move
+
+theorem wide_not_convergent : ¬ Converges wide narrow := by
+  intro h
+  cases h with
+  | visible left _ _ =>
+    have e := (left.only (.act 0)).2.2.1.symm.trans (left.only (.act 1)).2.2.1
+    exact (by decide : (0 : Label) ≠ 1) e
+  | meet left right =>
+    cases left with
+    | cons t _ => cases t
+    | refl =>
+      cases right with
+      | cons t _ => cases t.1
+
+def simple : Global 3 Label 0 0 :=
+  .choice (m := 0) bc (fun _ => 0) (fun _ => ty) (fun _ => .stop)
+
+theorem relation_without_convergence :
+    Related 2 (.cursor [] simple) wide ∧ ¬ Converges wide narrow := by
+  have pr : Projects 2 Fin.elim0 Fin.elim0 simple (input 0 .stop) :=
+    ⟨rfl, input_good .stop⟩
+  exact ⟨(Related.at_cursor pr).mpr ⟨List.prefix_refl _, wide_includes⟩, wide_not_convergent⟩
+
+-- The widened input also satisfies the erased control component of
+-- association. This is a state comparison, without a reachability claim.
+theorem wide_control : Silent.Related 2 (erase simple) wide.control := by
+  have h : Silent.Related (2 : Fin 3)
+      (.end : Silent.Protocol (Fin 3) Label Base) .end := by
+    have pr : Projects (2 : Fin 3) Fin.elim0 Fin.elim0 (.stop : Global 3 Label 0 0) .stop :=
+      ⟨rfl, .stop⟩
+    exact pr.silent.related
+  apply Silent.Front.close
+  refine .recv (.branch .branch) rfl ⟨?_, ?_, ?_⟩
+  · intro _ _ _ sel
+    obtain ⟨rfl, rfl, rfl⟩ := Silent.singleton sel
+    exact ⟨_, .act .branch .here⟩
+  · intro _ _ _ _ sel v
+    obtain ⟨rfl, rfl, rfl⟩ := Silent.singleton sel
+    obtain ⟨_, _, pick⟩ := v.at_act .branch
+    have same := pick.unique .here (by decide)
+    rw [same]
+    exact h
+  · intro _ _ _ _ _ v
+    obtain ⟨eq, peer, _⟩ := v.at_act .branch
+    exact ⟨eq, peer, nofun⟩
+
+def exactLocals (r : Fin 3) : T 0 := candidate r Fin.elim0 Fin.elim0 simple
+
+def widened (r : Fin 3) : E := if r = 2 then wide else .atType [] (exactLocals r)
+
+theorem wide_associated : Associated (.cursor [] simple) widened := by
+  have pr (r) : Projects r Fin.elim0 Fin.elim0 simple (exactLocals r) := by
+    have roles : r = 0 ∨ r = 1 ∨ r = 2 := by omega
+    rcases roles with rfl | rfl | rfl
+    · exact ⟨rfl, .stop⟩
+    · exact ⟨rfl, .choice (by intro i j _; omega) (by intro e; contradiction) fun _ => .stop⟩
+    · exact ⟨rfl, input_good .stop⟩
+  have formed : Forms [] Fin.elim0 simple :=
+    .choice (by intro i j _; omega) (fun _ _ => trivial) fun _ => .stop
+  refine ⟨.cursor formed rfl (by simp), ?_, ?_, ?_⟩
+  · intro r; unfold widened; split <;> rfl
+  · intro r
+    by_cases eq : r = 2
+    · subst r; exact wide_control
+    · simp only [widened, eq, ↓reduceIte]; exact (pr r).silent.related
+  · intro r
+    by_cases eq : r = 2
+    · subst r; exact relation_without_convergence.1
+    · simp only [widened, eq, ↓reduceIte]
+      exact .cursor (pr r) (Includes.refl _) (List.prefix_refl _) rfl
 
 end Mpst.Refinement.Recursive.ConvergenceExample
