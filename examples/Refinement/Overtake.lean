@@ -43,9 +43,11 @@ def again {k} (Γ : World 4 (Fin k)) : State 4 String := .cursor Γ (loopAt k)
 def first := round (k := 0) []
 def second := round first
 
-theorem run : Run Step [bar 2, bar 5, foo 1, foo 4] (start source) (again second) := by
+def pending := State.hold (foo 1) (.hold (foo 4) (again second))
+
+theorem bars : Run Step [bar 2, bar 5] (start source) pending := by
   refine .cons (show Step (bar 2) (start source) (.hold (foo 1) (again first)) from ?_)
-    (.cons ?_ (.cons .resume (.cons .resume .empty)))
+    (.cons ?_ .empty)
   · apply Step.loop
     apply Step.pass
     · unfold Independent Silent.Outside; decide
@@ -61,10 +63,12 @@ theorem run : Run Step [bar 2, bar 5, foo 1, foo 4] (start source) (again second
     exact Step.select (m := 0) (c := cd) (ls := fun _ => "Bar") (ty := fun _ => ty)
       (next := fun _ => loopAt _) 0
 
-example : Sound (again second) := (Sound.initial source).run run
+theorem run : Run Step [bar 2, bar 5, foo 1, foo 4] (start source) (again second) :=
+  bars.append (suffixTrace := [foo 1, foo 4]) (.cons .resume (.cons .resume .empty))
+
 example : (again second).world.map Entry.name = List.range 6 := by rfl
 
-example : (State.hold (foo 1) (.hold (foo 4) (again second))).world.map
+example : pending.world.map
     (fun a => (a.name, a.mode.phase)) =
     [(0, .actual), (1, .pending), (2, .actual), (3, .actual), (4, .pending), (5, .actual)] := rfl
 
@@ -77,6 +81,32 @@ theorem projects (r : Fin 4) : Projects r Fin.elim0 Fin.elim0 source.tree (local
       (by intro _ i j ne; exact (ne (by omega)).elim)
       (fun _ => .choice (by intro i j _; omega)
         (by intro _ i j ne; exact (ne (by omega)).elim) (fun _ => .call)))⟩
+
+theorem projectable : source.Projectable := fun r => ⟨_, projects r⟩
+
+example : (again second).WellFormed := source.preservation projectable run
+
+theorem pending_wf : pending.WellFormed := source.preservation projectable bars
+
+-- Reprojection retains both pending payloads at their original levels.
+example : ∃ x, pending.Projects 0
+    (.prefix ⟨.act .send 1, "Foo", (foo 1).data⟩
+      (.prefix ⟨.act .send 1, "Foo", (foo 4).data⟩ x)) := by
+  obtain ⟨_, pr⟩ := pending_wf.projects 0
+  cases pr with
+  | hold inner =>
+    cases inner with
+    | hold rest => exact ⟨_, .hold (.hold rest)⟩
+
+-- C still participates in the next iteration, so both prefixes are silent.
+example : ∃ x, pending.Projects 2
+    (.prefix ⟨.sum, "Foo", (foo 1).data⟩
+      (.prefix ⟨.sum, "Foo", (foo 4).data⟩ x)) := by
+  obtain ⟨_, pr⟩ := pending_wf.projects 2
+  cases pr with
+  | hold inner =>
+    cases inner with
+    | hold rest => exact ⟨_, .hold (.hold rest)⟩
 
 example : ∃ v, Run Sync [bar 2, bar 5, foo 1, foo 4] (initial locals) v ∧
     Associated (again second) v ∧ ConfigurationProgress v :=

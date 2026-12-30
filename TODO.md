@@ -969,6 +969,8 @@
 
 617. Project pending prefixes structurally and check the resulting erased projection.
 
+618. Prove recursive well-formedness preservation for steps and runs, including overtaking.
+
 ## To do
 
-618. Prove recursive well-formedness preservation for steps and runs, including overtaking.
+None.

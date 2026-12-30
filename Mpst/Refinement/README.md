@@ -209,6 +209,34 @@ entry. Only the cursor uses the promoted world for typing.
 These are symbolic steps. They do not execute initialisers or updates,
 or establish that a payload predicate has an inhabitant.
 
+### Structural projectability after reduction
+
+[RuntimeProjection.lean](RuntimeProjection.lean) proves preservation
+independently of operational correspondence. `State.WellFormed` combines
+`Sound` with the existence of a structural projection for every role.
+`State.WellFormed.step` and `State.WellFormed.run` preserve both obligations.
+`Source.preservation` starts from a formed, projectable source.
+
+At a cursor the projection is exactly the scoped recursive judgement.
+Selection inherits branch compatibility, and unfolding uses substitution
+with contextual participation. A pending singleton cannot introduce a
+new pair of alternatives to check. `State.cursorProjects_iff` proves that
+projection through all pending prefixes succeeds exactly when projection
+of the scoped continuation succeeds.
+
+A pending message already has a reserved level. `RuntimeLocal` keeps the
+label and stamped payload in a prefix over the scoped local continuation.
+The sender and receiver get the corresponding action. A bystander gets
+a silent prefix if it participates later and otherwise stays at end.
+`State.Projects.silent` verifies the result against the structural
+projection of erased global control. The overtaking example checks both
+the sender and a bystander at the intermediate state with two pending
+messages.
+
+This is preservation for the repaired symbolic runtime. It does not
+identify the reprojected type with the running endpoint, which can
+retain earlier alternatives or have a shorter knowledge context.
+
 ## Chapter 2 erasure and the repaired projection
 
 [Erasure.lean](../../examples/Refinement/Erasure.lean) exhibits a conflict
