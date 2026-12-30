@@ -5,7 +5,8 @@ proves that a global protocol and any network of its silent projections are
 **strongly bisimilar for visible rendezvous**. This is a synchronous calculus
 based on Chapter 3 of Fangyi Zhou’s *Refining Multiparty Session Types*.
 It retains ordinary payload signatures and removes dependent bindings and
-knowledge contexts. The theorem does not settle the refined converse.
+knowledge contexts. The [refined development](../Refinement/README.md) adds both and proves
+two-way correspondence under a revised association relation.
 
 ## Result
 
@@ -196,7 +197,8 @@ lake env lean examples/Silent/Independent.lean
 Projection is relational. This development does not provide an executable
 projector or claim that every closed protocol projects. It uses finite
 exposure of recursive heads and checks compatibility through visible offers.
-It proves correspondence, not progress for unguarded terms. Comparison with
-local merge and the thesis’s convergence relation remain separate questions.
-The [refinement plan](../Refinement/README.md) must revisit singleton
-transparency since a silent prefix can then change the typing context.
+Progress requires a separate guardedness argument. In the refined calculus
+even a singleton silent prefix can extend the local typing context. See
+[erasure and full merge](../Refinement/README.md#chapter-2-erasure-and-the-repaired-projection)
+and [convergence and association](../Refinement/README.md#convergence-and-association)
+for the corresponding results with symbolic bindings.

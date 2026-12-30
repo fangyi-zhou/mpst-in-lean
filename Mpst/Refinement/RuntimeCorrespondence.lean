@@ -1,5 +1,4 @@
 import Mpst.Refinement.RuntimeRelation
-import Mpst.Refinement.RuntimePreservation
 
 namespace Mpst.Refinement.Recursive
 open Scoped

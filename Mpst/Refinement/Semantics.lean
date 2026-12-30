@@ -32,7 +32,7 @@ def Config.control (s : Config n L X) := fun r => (s r).2
 
 variable [DecidableEq X]
 
-/-- Figures 3.5 and 3.6 for payload bindings. No recursion parameters yet.
+/-- Figures 3.5 and 3.6 for finite protocols with named payload bindings.
     G-Cnt leaves the skipped prefix in place and records pending knowledge. -/
 inductive GlobalStep (a : Action n L X) : GlobalState n L X → GlobalState n L X → Prop where
   | select : Silent.Head g c bs → a.sender = c.sender → a.receiver = c.receiver →

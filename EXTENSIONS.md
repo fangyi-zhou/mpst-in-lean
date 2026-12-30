@@ -94,8 +94,9 @@ recursive types. The refined theory adds knowledge contexts and predicates.
 ### Refinements
 
 The [refined theory](Mpst/Refinement/README.md) checks predicate scope and
-proves two-way symbolic correspondence for finite protocols using silent
-projection. Parameterised recursion and the Chapter 2 erasure bridge remain.
+proves two-way symbolic correspondence, preservation and type safety for
+parameterised recursive protocols. The [erasure theorem](Mpst/Refinement/BasicErasure.lean)
+uses a Chapter 2 projector with contextual participation and full merge.
 
 ## Choice is a family of problems
 

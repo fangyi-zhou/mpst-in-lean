@@ -9,7 +9,29 @@ relative to the thesis checkout at `f22bd83`, under `rmpst/`.
 [Recursive operational correspondence](RuntimeCorrespondence.lean) holds
 in both directions for closed, formed, projectable sources. The theorem
 `Recursive.Source.correspondence` matches symbolic payload identities and
-predicates as well as channels and labels. See the runtime proof below.
+predicates as well as channels and labels.
+
+### Chapter 3 results
+
+The names below are in `Mpst.Refinement.Recursive`.
+
+| Statement | Lean result | Scope |
+| --- | --- | --- |
+| Preservation of well-formedness | [`Source.preservation`](RuntimeProjection.lean) | Formation and structural projectability after every finite global run, including pending prefixes. |
+| Global reduction progress | [`Sound.progress`](RuntimeKnowledge.lean) | Every nonterminal, formed runtime state has a step. |
+| Matching a global step | [`Associated.forward`](RuntimeCorrespondence.lean) | The same symbolic action preserves the revised association. |
+| Converse conjecture | [`Associated.reverse`](RuntimeCorrespondence.lean) | The reverse step holds for that same revised relation. |
+| Erasure commutes with projection | [`Basic.commutes`](BasicErasure.lean) | Syntactic equality for the repaired Chapter 2 projector. |
+| Configuration progress and type safety | [`Source.typeSafety` and `Source.globalTypeSafety`](RuntimeSafety.lean) | From exact projections, all roles terminate or a rendezvous is enabled after each finite run. |
+
+Three changes matter when comparing these statements to the thesis.
+[Contextual participation](#contextual-participation-for-nested-loops)
+keeps calls through silent prefixes. [Association](#convergence-and-association)
+uses offer inclusion and context prefixes. The converse for the original
+thesis relation remains open. [Erasure](#chapter-2-erasure-and-the-repaired-projection)
+tests participation before merging branches of an absent role.
+
+### Finite protocols with named payloads
 
 [Operational correspondence](Correspondence.lean) holds in **both directions**
 for finite protocols from empty contexts. Every role must have a structural
@@ -162,6 +184,7 @@ global protocol and the network of erased projections. The decision example
 in [Nested.lean](../../examples/Refinement/Nested.lean) instantiates it.
 
 This result keeps silent sums. Chapter 2 erasure below must merge them.
+
 ### Recursive symbolic runtime
 
 [Runtime.lean](Runtime.lean) names each newly entered parameter or payload
@@ -397,12 +420,9 @@ judgements are incomparable, as checked in
   the other roles projected exactly. This compares states and makes
   no claim that the widened network is reachable from exact projection.
 
-## Scope and review
+## Scope
 
-Keep the thesis rules and proposed repairs separately named. For each
-discrepancy retain a minimal Lean witness, the thesis source label and the
-effect on downstream theorems. Check theorem dependencies with
-`#print axioms`, run the repository build and tests, and compile the new
-examples explicitly. Defer Session*, concrete payload execution, solver
-integration, Scribble syntax and asynchronous queues until the synchronous
-results are understood.
+The proofs concern synchronous symbolic types. They do not verify
+Session*, concrete payload execution, a solver, Scribble syntax or FIFO
+queues. The [refinement examples](../../examples/README.md#refined-protocols)
+include the counterexamples that motivate the repairs.

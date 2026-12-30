@@ -973,6 +973,8 @@
 
 619. Share readiness and absence proofs across refinement projection and safety.
 
+620. Simplify refinement imports and update the theory and example guides.
+
 ## To do
 
-620. Simplify refinement imports and update the theory and example guides.
+None.

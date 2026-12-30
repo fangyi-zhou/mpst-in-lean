@@ -59,6 +59,8 @@ directly in Lean.
 | `(*# CrashStop #*)` | `Mpst.CrashStop.Sync`, `Mpst.CrashStop.Async` | [Safety and liveness](Mpst/CrashStop/README.md) and the [pending-send rule and repair](Mpst/CrashStop/PENDING.md). |
 | `(*# Connection #*)` | `Mpst.Connection` | [Two-way step correspondence](Mpst/Connection/README.md#correspondence-from-projection) for every successful projection and [unbounded validation](Mpst/Connection/README.md#allowing-unbounded-queues) under a ready-receiver condition. The default compiler rejects the [draft-policy counterexample](Mpst/Connection/README.md#a-hidden-jump-breaks-both-directions). |
 
+The Lean-only [refinement theory](Mpst/Refinement/README.md) covers
+parameterised recursion, silent projection and synchronous type safety.
 See the [theory guide](Mpst/README.md) for projection, subtyping, processes,
 association, compilation and the precise hypotheses of each result.
 

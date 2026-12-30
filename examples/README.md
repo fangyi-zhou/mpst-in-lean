@@ -53,6 +53,19 @@ rg --files -0 examples -g '*.lean' | xargs -0 -n 1 -P 4 lake env lean
   [delayed failure](AsyncPreciseness/Refinement.lean) and
   [alternating output policies](AsyncPreciseness/OutputPolicy.lean).
 
+## Refined protocols
+
+These are Lean proofs. Check each with `lake env lean` and its file path.
+
+| Example | What it shows |
+| --- | --- |
+| [Knowledge](Refinement/Knowledge.lean) and [Hidden](Refinement/Hidden.lean) | Context expansion and restrictions on reading hidden variables. |
+| [Hello](Refinement/Hello.lean) | All six interleavings of two independent message sequences. |
+| [Loop](Refinement/Loop.lean) and [Nested](Refinement/Nested.lean) | Recursion parameters, contextual participation and nested projection. |
+| [Overtake](Refinement/Overtake.lean) | Two iterations overtake pending messages while preserving projectability and progress. |
+| [Erasure](Refinement/Erasure.lean) | A counterexample to bottom-up projection and its repair. |
+| [Convergence](Refinement/Convergence.lean) | Failure of transitivity and the distinction between convergence and offer inclusion. |
+
 ## Extension dialects
 
 | Guide | Checked examples |
