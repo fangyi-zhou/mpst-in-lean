@@ -983,6 +983,8 @@
 
 624. Consolidate refinement association, preservation and progress proofs.
 
+626. Separate shared payloads and silent projection from the finite theory.
+
 ## To do
 
 625. Document module entry points and verify the reorganised import graph and examples.

@@ -1,4 +1,4 @@
-import Mpst.Refinement.Finite.Loop
+import Mpst.Refinement.Typing.Payload
 
 namespace Mpst.Refinement.Recursive
 open Scoped

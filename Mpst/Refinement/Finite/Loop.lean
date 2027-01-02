@@ -35,20 +35,8 @@ structure Template (n : Nat) (L X : Type) (b : Base) where
   body : Script n L X
   update : Expr X b
 
-def active (r : Fin n) (c : Channel (Fin n)) : Bool :=
-  r == c.sender || r == c.receiver
-
 def participates (r : Fin n) (ms : Script n L X) :=
   ms.any fun m => active r m.channel
-
-def guard (r : Fin n) (c : Channel (Fin n)) : Silent.Guard (Fin n) :=
-  if r = c.sender then .act .send c.receiver else
-  if r = c.receiver then .act .receive c.sender else .sum
-
-structure Prefix (n : Nat) (L X : Type) where
-  action : Silent.Guard (Fin n)
-  label : L
-  data : Payload X
 
 /-- The empty tail is end. A present tail is an open call or its replacement. -/
 abbrev Spine (n : Nat) (L X A : Type) := List (Prefix n L X) × Option A

@@ -1,3 +1,3 @@
 import Mpst.Silent.Correspondence
-import Mpst.Silent.Singleton
+import Mpst.Silent.Preservation
 import Mpst.Silent.Classical

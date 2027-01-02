@@ -1,32 +1,16 @@
-import Mpst.Refinement.Typing.Expression
-import Mpst.Silent
+import Mpst.Refinement.Typing.Payload
 
 namespace Mpst.Refinement
 open Scoped
 
-/-- A symbolic payload records the identity and predicate, even on a silent branch.
-    The original message label remains separate for disjointness checks. -/
-structure Payload (X : Type) where
-  name : X
-  ty : Refinement X
-  deriving DecidableEq
-
 abbrev GType (n : Nat) (L X : Type) := Silent.Protocol (Fin n) L (Payload X)
 abbrev LType (n : Nat) (L X : Type) := Silent.Endpoint (Fin n) L (Payload X)
 abbrev Action (n : Nat) (L X : Type) := Communication (Fin n) L (Payload X)
-abbrev World (n : Nat) (X : Type) := GlobalCtx n X (Refinement X)
 abbrev GlobalState (n : Nat) (L X : Type) := World n X × GType n L X
 abbrev LocalState (n : Nat) (L X : Type) := Ctx X × LType n L X
 abbrev Config (n : Nat) (L X : Type) := Fin n → LocalState n L X
 
 variable {n : Nat} {L X : Type}
-
-def Payload.globalEntry (b : Payload X) (c : Channel (Fin n)) (phase : Phase) :
-    Entry X (Refinement X) (Knowledge n) :=
-  ⟨b.name, b.ty, ⟨fun r => r == c.sender || r == c.receiver, phase⟩⟩
-
-def Payload.entry (b : Payload X) (m : Mode) : Entry X (Refinement X) Mode :=
-  ⟨b.name, b.ty, m⟩
 
 def Config.control (s : Config n L X) := fun r => (s r).2
 
