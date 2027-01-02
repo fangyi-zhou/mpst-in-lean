@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationReceiveContext
+import Mpst.Scoped.Async.Association.Receive.Context
 
 namespace Mpst.Examples.AsyncAssociation
 

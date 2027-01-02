@@ -1,5 +1,5 @@
 import MpstTests.Support
-import Mpst.Scribble.Grammar
+import Mpst.Scribble.Syntax.Grammar
 
 open Mpst.Scribble
 

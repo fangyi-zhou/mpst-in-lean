@@ -1,4 +1,4 @@
-import Mpst.Refinement.BasicErasure
-import Mpst.Refinement.Convergence
-import Mpst.Refinement.RuntimeProjection
-import Mpst.Refinement.RuntimeSafety
+import Mpst.Refinement.Erasure.Commutation
+import Mpst.Refinement.Runtime.Convergence
+import Mpst.Refinement.Runtime.Projection
+import Mpst.Refinement.Runtime.Safety

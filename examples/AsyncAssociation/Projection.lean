@@ -1,7 +1,7 @@
-import Mpst.Process.AsyncTopDown
-import Mpst.Process.Characteristic
-import Mpst.Scoped.AsyncAssociationProjectionLiveness
-import Mpst.Scoped.AsyncAssociationReceiveProjection
+import Mpst.Process.Async.Preciseness.TopDown
+import Mpst.Process.Sync.Tests
+import Mpst.Scoped.Async.Association.Liveness.Projection
+import Mpst.Scoped.Async.Association.Receive.Projection
 
 namespace Mpst.Examples.AsyncAssociation
 

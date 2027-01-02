@@ -28,7 +28,7 @@ proves an inversion result for a selected output against any
 single-input pruning of the reference, including the legal finite
 prefix and the SISO continuation comparison.
 [Checked example](OutputInversion.lean) ·
-[Inversion theorem](../../Mpst/Scoped/AsyncAssociationInversion.lean)
+[Inversion theorem](../../Mpst/Scoped/Async/Association/Inversion.lean)
 
 ## Recursive branches and finite removal
 
@@ -53,7 +53,7 @@ single-output pruning of the continuation of `S` starts its stream to `q`
 with `Exit`, so the two FIFO label prefixes cannot agree. The cancellation
 theorem uses this incompatibility to prove subtyping after the send.
 [Checked example](SendContext.lean) ·
-[Continuation-sensitive cancellation](../../Mpst/Scoped/AsyncAssociationSendContext.lean)
+[Continuation-sensitive cancellation](../../Mpst/Scoped/Async/Association/Send/Context.lean)
 
 The recursive example also admits a bound of two on the length of the
 tested prefix, including `Result`. No match fits within one position.
@@ -66,8 +66,8 @@ sequence of failing pruning pairs would have a limit pair. Replay of a
 match for that pair gives a bounded match for arbitrarily late members
 of the sequence.
 [Checked example](SendContext.lean) ·
-[Uniform bound](../../Mpst/Scoped/AsyncAssociationSendBounds.lean) ·
-[Bounded cancellation](../../Mpst/Scoped/AsyncAssociationBoundedOutput.lean)
+[Uniform bound](../../Mpst/Scoped/Async/Association/Send/Bounds.lean) ·
+[Bounded cancellation](../../Mpst/Scoped/Async/Association/Send/BoundedOutput.lean)
 
 ## Lifting branch decisions through a visible global choice
 
@@ -79,7 +79,7 @@ an earlier output choice and discards `Quit`. The checked input example
 advances `Result` through both branches and keeps the sender's original
 local input order when it differs from global order.
 [Checked examples](SendContext.lean) ·
-[Visible-choice lifting](../../Mpst/Scoped/AsyncAssociationSendChoice.lean)
+[Visible-choice lifting](../../Mpst/Scoped/Async/Association/Send/Choice.lean)
 
 ## Lifting a cancellation through a hidden global choice
 
@@ -93,7 +93,7 @@ cancelled endpoint under half subtyping. The discarded-output rejection
 proof belongs to the original cancellation, where it is used to prove
 residual asynchronous subtyping.
 [Checked examples](SendContext.lean) ·
-[Hidden-choice lifting](../../Mpst/Scoped/AsyncAssociationSendMerge.lean)
+[Hidden-choice lifting](../../Mpst/Scoped/Async/Association/Send/Merge.lean)
 
 ## Nested choices and residual association
 
@@ -107,5 +107,5 @@ pending message, a hidden choice, and a visible input choice in sequence.
 subtyping and preserves association of the whole context after the
 matched send.
 [Checked example](SendContext.lean) ·
-[Nested lifting](../../Mpst/Scoped/AsyncAssociationSendLifting.lean) ·
-[Association completeness](../../Mpst/Scoped/AsyncAssociationCompleteness.lean)
+[Nested lifting](../../Mpst/Scoped/Async/Association/Send/Lifting.lean) ·
+[Association completeness](../../Mpst/Scoped/Async/Association/Completeness.lean)

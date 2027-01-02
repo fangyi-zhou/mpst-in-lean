@@ -1,5 +1,5 @@
-import Mpst.Process.AsyncRealization
-import Mpst.Process.AsyncCharacteristicFailure
+import Mpst.Process.Async.Realization
+import Mpst.Process.Async.Preciseness.Failure
 
 namespace Mpst.Examples.AsyncPreciseness
 

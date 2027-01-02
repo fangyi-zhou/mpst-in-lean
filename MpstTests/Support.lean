@@ -1,4 +1,4 @@
-import Mpst.Scribble.Pipeline
+import Mpst.Scribble.Pipeline.Compiler
 
 open Mpst.Scribble
 

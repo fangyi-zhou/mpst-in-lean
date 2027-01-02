@@ -1,5 +1,5 @@
-import Mpst.Connection.Complete
-import Mpst.Connection.Periodic
+import Mpst.Connection.Correspondence.Complete
+import Mpst.Connection.Analysis.Periodic
 
 namespace Mpst.Connection.Examples
 open Choreography

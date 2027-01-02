@@ -1,5 +1,5 @@
-import Mpst.Scoped.AsyncAssociationOutputContext
-import Mpst.Scoped.AsyncRegularDecomposition
+import Mpst.Scoped.Async.Association.Context.Output
+import Mpst.Scoped.Async.Subtyping.RegularDecomposition
 
 namespace Mpst.Examples.AsyncAssociation.OutputInversion
 

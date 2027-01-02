@@ -977,8 +977,9 @@
 
 621. Separate CLI and test runners from implementation and proof suites.
 
+622. Group proof modules by subject, update imports and relocate source references.
+
 ## To do
 
-622. Group proof modules by subject, update imports and relocate source references.
 623. Split oversized proofs along their internal development boundaries.
 624. Document module entry points and verify the reorganised import graph and examples.

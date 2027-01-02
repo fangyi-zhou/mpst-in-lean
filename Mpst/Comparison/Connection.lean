@@ -1,4 +1,4 @@
-import Mpst.Connection.Semantics
+import Mpst.Connection.Core.Semantics
 
 namespace Mpst.Comparison.Connection
 

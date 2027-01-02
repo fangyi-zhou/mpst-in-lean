@@ -1,4 +1,4 @@
-import Mpst.Connection.Complete
+import Mpst.Connection.Correspondence.Complete
 
 namespace Mpst.Connection.Examples.Repeat
 open Choreography

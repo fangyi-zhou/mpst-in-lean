@@ -1,7 +1,7 @@
 # Crash-stop MPST
 
 See the [LMCS theorem map](LMCS.md) for the journal results, the
-[crash invariants](Async/Annotations.lean), proof dependencies and the
+[crash invariants](Async/Core/Annotations.lean), proof dependencies and the
 [NBAC case study](LMCS.md#section-6-and-reproducibility).
 
 ## Synchronous fragment
@@ -36,7 +36,7 @@ removing the recovery branch.
   no scheduling guarantee.
 - [Classical](Sync/Classical.lean) proves
   `step_classical_iff` and `typeStep_classical_iff` from all-live states.
-- [Lexer](../Scribble/Lexer.lean) proves `tokenizeDialect_sound` for
+- [Lexer](../Scribble/Syntax/Lexer.lean) proves `tokenizeDialect_sound` for
   the existing lexical grammar. Dialect selection is regression-tested.
   The grammar itself treats directives as comments.
 
@@ -78,11 +78,11 @@ definitions and theorems below. The table concerns the two-role stream fragment.
 
 | Paper | Lean result |
 | --- | --- |
-| Definitions 8–9, Figure 8 | [Semantics](Async/Semantics.lean) uses arbitrary finite roles, a reliability predicate, scoped recursive endpoints and per-pair FIFOs. `Step.available` preserves queue availability. `Step.outgoing`, `Step.loss` and `Step.no_early_detection` isolate the failure cases. |
-| Definitions 13–17 | [Safety](Async/Safety.lean) includes explicit unfolding closure. A fair suffix has no further crashes. Finite paths repeat their last state with no events. `safe_property` shows the union of safety invariants is itself one. |
-| Definitions 3, 5–6, 10 | [Global](Async/Global.lean) defines a finite stream fragment. `Stream.Move` operates on global syntax independently of the configuration rules. A failure marks the first unsent interaction and preserves the in-flight prefix. |
-| Theorems 11–12 | [Association](Async/Association.lean) proves `complete` from configuration to global and `sound` from global to configuration. Exact projection permits matching each action in both directions. `runs_iff` relates finite runs including their final states. |
-| Lemma 18, Theorem 19 | [Properties](Async/Properties.lean) proves safety, deadlock freedom and liveness for all stream projections, including runtime states. `Stream.by_projection` packages the three initial guarantees. |
+| Definitions 8–9, Figure 8 | [Semantics](Async/Core/Semantics.lean) uses arbitrary finite roles, a reliability predicate, scoped recursive endpoints and per-pair FIFOs. `Step.available` preserves queue availability. `Step.outgoing`, `Step.loss` and `Step.no_early_detection` isolate the failure cases. |
+| Definitions 13–17 | [Safety](Async/Safety/Definition.lean) includes explicit unfolding closure. A fair suffix has no further crashes. Finite paths repeat their last state with no events. `safe_property` shows the union of safety invariants is itself one. |
+| Definitions 3, 5–6, 10 | [Global](Async/Core/Global.lean) defines a finite stream fragment. `Stream.Move` operates on global syntax independently of the configuration rules. A failure marks the first unsent interaction and preserves the in-flight prefix. |
+| Theorems 11–12 | [Association](Async/Association/Association.lean) proves `complete` from configuration to global and `sound` from global to configuration. Exact projection permits matching each action in both directions. `runs_iff` relates finite runs including their final states. |
+| Lemma 18, Theorem 19 | [Properties](Async/Safety/Properties.lean) proves safety, deadlock freedom and liveness for all stream projections, including runtime states. `Stream.by_projection` packages the three initial guarantees. |
 
 ### Scope of stream projection
 
@@ -97,14 +97,14 @@ The LTS uses exposed termination for the crash guard and exact payload sorts.
 [Section 4.1 of the LMCS version](https://lmcs.episciences.org/15526/pdf#page=11)
 combines full input union with a restriction on input subtyping. A subtype
 may accept extra ordinary messages but cannot add a crash handler.
-[JournalMerge](Async/JournalMerge.lean) models Definitions 4.3–4.4 on live
+[JournalMerge](Async/Journal/Merge.lean) models Definitions 4.3–4.4 on live
 scoped local types. It compares unfolded heads coinductively, so recursive
 merge is semantic rather than binder-by-binder. It checks distinct labels,
 ordinary outputs and a non-crash alternative at observed input heads.
-Here `stop` is outside the live syntax. [JournalBridge](Async/JournalBridge.lean)
+Here `stop` is outside the live syntax. [JournalBridge](Async/Journal/Bridge.lean)
 proves reflexivity on well-formed endpoints and embeds journal subtyping
 into `Async.Below`. We use structural refinement throughout correspondence.
-[Detection](Async/Detection.lean) proves that it preserves exactly the enabled
+[Detection](Async/Liveness/Detection.lean) proves that it preserves exactly the enabled
 detections along matching runs from a safe reference.
 
 * **4.6.** Write `P = p&{a.end}` and `H = p&{a.end, crash.end}`.
@@ -140,23 +140,23 @@ choice in which the uninvolved party must merge three different inputs, a scoped
 recursive protocol, a missing handler, output subtyping, a concrete payload and
 recovery. Run `lake env lean examples/CrashStop/General.lean` after building.
 
-- [Projection](Async/Projection.lean) validates guardedness, distinct labels,
+- [Projection](Async/Projection/Projection.lean) validates guardedness, distinct labels,
   nonempty data choices and recovery coverage. `Protocol.project` takes a
   reliability predicate, a role and a closed scoped global. Check every role
   for projectability. Plain projection preserves source binders when possible.
   The regular full-merge projector handles differing compatible menus.
-- [Runtime](Async/Runtime.lean) defines role removal and global steps. Keep the
+- [Runtime](Async/Core/Runtime.lean) defines role removal and global steps. Keep the
   failure set alongside the runtime term. `Protocol.transition` updates both.
-- [Subtyping](Async/Subtyping.lean) defines structural endpoint refinement and
+- [Subtyping](Async/Core/Subtyping.lean) defines structural endpoint refinement and
   the all-branch queue association. `Refines.safe` and `Refines.runs` preserve
   safety and simulate finite executions **assuming the reference configuration
   is safe**. This is a conditional transfer result. A successful projection
   alone does not supply this premise.
-- [Processes](Async/Process.lean) use one value-carrying program per role and
+- [Processes](Async/Process/Syntax.lean) use one value-carrying program per role and
   pairwise FIFOs. `Network.subject_reduction` preserves typing for every
-  finite run. [Input fidelity](Async/Responsiveness.lean) gives concrete
+  finite run. [Input fidelity](Async/Liveness/Responsiveness.lean) gives concrete
   receive and detection steps after typed runs from safe configurations.
-  [Fidelity](Async/Fidelity.lean) allows an implementation to choose another
+  [Fidelity](Async/Safety/Fidelity.lean) allows an implementation to choose another
   data output on the same channel. Receives, crashes and detections match
   exactly. `Network.deadlock_free` transfers deadlock freedom assuming the
   reference types are deadlock-free and reachable internal choices never
@@ -165,7 +165,7 @@ recovery. Run `lake env lean examples/CrashStop/General.lean` after building.
   calculus. It does not include delegation or arbitrary session restrictions.
 
 The [checked obstruction](PENDING.md) explains why the general configuration-to-global
-direction fails for the printed all-branch context rule. [Selected.lean](Async/Selected.lean) checks a candidate change to both
+direction fails for the printed all-branch context rule. [Selected.lean](Async/Core/Selected.lean) checks a candidate change to both
 the global rule and queue association on that witness. The stream theorems
 above concern their own global semantics. The committed repair has a general correspondence proof.
 The committed semantics also supports the projection guarantees below.
@@ -173,7 +173,7 @@ The crash-aware Scribble frontend remains open.
 
 ### What subtyping transfers
 
-[Reducibility](Async/Reducibility.lean) proves that any enabled reference action
+[Reducibility](Async/Safety/Reducibility.lean) proves that any enabled reference action
 has a matching action in a refinement when the reference forbids recovery
 outputs. An output may select another label on the same channel. Together with
 safety of the reference, this gives `Refines.reducible_iff`.
@@ -182,7 +182,7 @@ local successor in Theorem 12. One needs progress of the exact projection
 and a forward match for the chosen local step. The latter fails in general
 for the printed rule. This does not refute Theorem 12 on its own.
 
-[Fair paths](Async/Transfer.lean) are lifted by constructing a reference run
+[Fair paths](Async/Safety/Transfer.lean) are lifted by constructing a reference run
 with the same event at each index. Reverse reducibility transports the three
 fairness obligations. The reference then supplies eventual delivery and input
 response. `Refines.live_transfer` needs live reference types whose reachable
@@ -194,11 +194,11 @@ packages these conditional results.
 ### General correspondence for the committed repair
 
 Read [the pending-send analysis](PENDING.md) before using the alternative
-rules. [Independent.lean](Async/Independent.lean) shows why changing only the
+rules. [Independent.lean](Async/Core/Independent.lean) shows why changing only the
 pending transition and queue rules is insufficient with four participants.
-[Committed projection](Async/Committed.lean) and [reduction](Async/CommittedStep.lean)
-provide an opt-in alternative to the published rule. The [checked examples](Async/CommittedExamples.lean)
-cover both witnesses, recursion, sender failure and receiver failure. [Correspondence.lean](Async/Correspondence.lean)
+[Committed projection](Async/Core/Committed.lean) and [reduction](Async/Core/CommittedStep.lean)
+provide an opt-in alternative to the published rule. The [checked examples](Async/Examples/Committed.lean)
+cover both witnesses, recursion, sender failure and receiver failure. [Correspondence.lean](Async/Correspondence/Forward.lean)
 proves both directions for well-formed states with an associated configuration.
 Every local step has a global match with the same action. Global reducibility
 guarantees a common action, allowing implementations to narrow outputs.
@@ -211,24 +211,24 @@ The repair remains opt-in.
 
 ### Multiparty projection guarantees
 
-[Checked.by_projection](Async/Guarantees.lean) proves communication safety,
+[Checked.by_projection](Async/Safety/Guarantees.lean) proves communication safety,
 deadlock freedom and fair liveness for the committed initial configuration.
 The source must be guarded, have distinct labels, cover unreliable senders
 with recovery branches and project successfully at every role. The
 [examples](../../examples/CrashStop/General.lean) cover full receive merge
 and a recursive sender that can keep sending before its peer reads.
 
-* [Safety](Async/ProjectionSafety.lean) follows from queue alignment and
+* [Safety](Async/Safety/ProjectionSafety.lean) follows from queue alignment and
   projection. A waiting receiver accepts the head message. It can detect
   a failed sender once the queue is empty.
-* [Progress](Async/ProjectionProgress.lean) forces every live endpoint in
-  a stuck configuration to expose termination. [Canonical ends](Async/CanonicalEnds.lean)
+* [Progress](Async/Safety/ProjectionProgress.lean) forces every live endpoint in
+  a stuck configuration to expose termination. [Canonical ends](Async/Projection/CanonicalEnds.lean)
   upgrades this to literal termination for both projectors.
 * After any finite prefix with permitted crashes, consider a fair suffix
-  without further crashes. [Fair progress](Async/FairProgress.lean) bounds
+  without further crashes. [Fair progress](Async/Liveness/FairProgress.lean) bounds
   the prefixes blocking an event, allowing independent actions to interleave.
-  Every [waiting input](Async/FairResponse.lean) gets a response on its
-  channel and every [FIFO head](Async/FairDrain.lean) is consumed. There
+  Every [waiting input](Async/Liveness/FairResponse.lean) gets a response on its
+  channel and every [FIFO head](Async/Liveness/FairDrain.lean) is consumed. There
   is no bound on the number of intervening independent actions.
 
 `Checked.refinement` transfers safety and fair liveness to all refinements.
@@ -237,7 +237,7 @@ implementation because a subtype can introduce `μt.end`.
 
 ### Governing a process network
 
-[ProcessSession](Async/ProcessSession.lean) defines `Committed.Session`
+[ProcessSession](Async/Process/Session.lean) defines `Committed.Session`
 using runtime shape, validity, association and network typing. A checked
 source and a network typed at its projections yield `Checked.session`.
 The following results use the committed repair and the process calculus
@@ -254,17 +254,17 @@ described above.
 
 [Definition 5.6 and Theorem 5.7](https://lmcs.episciences.org/15526/pdf#page=26)
 ask for a finite continuation from each reachable session, including
-sessions reached through crashes. [ProcessLiveness](Async/ProcessLiveness.lean)
+sessions reached through crashes. [ProcessLiveness](Async/Process/Liveness.lean)
 proves this for the committed model. `Realized.session_liveness` handles
 runtime configurations. `Checked.session_liveness` and
 `Checked.refined_session_liveness` start from checked source projections
 and their refinements. Each requires a network typed at that configuration.
 See `live_net` in the [value-carrying example](../../examples/CrashStop/General.lean).
 
-1. [ProcessSchedule](Async/ProcessSchedule.lean) proves that a non-crashing
+1. [ProcessSchedule](Async/Process/Schedule.lean) proves that a non-crashing
    step preserves unrelated enabled actions. Detection competes as an
    input on a drained channel. The FIFO scheduler supplies a fair suffix.
-2. [ProcessFairness](Async/ProcessFairness.lean) lifts each such execution
+2. [ProcessFairness](Async/Process/Fairness.lean) lifts each such execution
    to a fair configuration path. An implementation can choose its own
    permitted output. Receives and detection match exactly after erasure.
 3. `Network.session_liveness` extracts finite witnesses. A waiting program

@@ -1,4 +1,4 @@
-import Mpst.Scribble.PipelineAsync
+import Mpst.Scribble.Pipeline.Async
 
 namespace Mpst.Scribble.Surface.Async.Examples
 

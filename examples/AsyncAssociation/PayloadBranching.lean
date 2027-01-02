@@ -1,10 +1,10 @@
-import Mpst.Process.AsyncTopDownVariance
-import Mpst.Scoped.AsyncAssociationScopedVariance
-import Mpst.Scoped.AsyncAssociationInitial
-import Mpst.Scoped.AsyncAssociationReceive
-import Mpst.Scoped.AsyncAssociationSend
-import Mpst.Scoped.AsyncAssociationReceiverSend
-import Mpst.Scoped.AsyncAssociationSubtypingTransport
+import Mpst.Process.Async.Preciseness.TopDownVariance
+import Mpst.Scoped.Async.Association.Variance.Scoped
+import Mpst.Scoped.Async.Association.Initial
+import Mpst.Scoped.Async.Association.Receive.Step
+import Mpst.Scoped.Async.Association.Send.Step
+import Mpst.Scoped.Async.Association.Receive.ReceiverSend
+import Mpst.Scoped.Async.Association.Variance.SubtypingTransport
 
 namespace Mpst.Examples.AsyncAssociation.PayloadBranching
 

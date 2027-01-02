@@ -1,4 +1,4 @@
-import Mpst.Scribble.Lower
+import Mpst.Scribble.Lowering.Lower
 
 open Mpst Mpst.Scribble Mpst.Scribble.Surface
 

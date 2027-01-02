@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociationSoundness
+import Mpst.Scoped.Async.Association.Soundness
 
 namespace Mpst.Examples.AsyncAssociation
 

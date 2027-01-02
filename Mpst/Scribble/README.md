@@ -15,36 +15,36 @@ Run all shell commands from the repository root.
    shorthands from νScr, numeric labels such as `1()`, and names starting
    with digits. Decimal names lose leading zeros, so `01` and `1` denote
    the same label. Syntax errors include line and column.
-   [Parser](Parser.lean)
-2. **Lower.** [`Document.expandCalls`](Lower.lean) expands
+   [Parser](Syntax/Parser.lean)
+2. **Lower.** [`Document.expandCalls`](Lowering/Lower.lean) expands
    calls within the document. `resolveProtocol` then scopes names and attaches
    shared continuations.
    The resolved Scribble program has independent synchronous and asynchronous semantics.
-   For projection and compilation, [`indexProtocol`](Indexed.lean)
+   For projection and compilation, [`indexProtocol`](Lowering/Indexed.lean)
    replaces senders, receivers and choosers with indices in declaration order
    immediately after resolution. Normalisation then produces a closed global
    type over `Fin n`. The `lower` command retains the named view for inspection.
    The core uses labelled choices
    `p → q : { ℓᵢ(Sᵢ).Gᵢ }`, termination, and recursion with intrinsically
    scoped de Bruijn variables of type `Fin depth`.
-   [Desugaring](ScopedDesugaring.lean) · [Core syntax](../Scoped.lean)
+   [Desugaring](Lowering/ScopedDesugaring.lean) · [Core syntax](../Scoped/Syntax/Term.lean)
 3. **Project.** `Mpst.Scoped.Global.project` uses plain merge, requiring
    identical continuations for a role outside the choice channel.
    `projectFull` preserves send menus and unions compatible receive menus,
    merging the continuations of shared labels. It computes a greatest lower
    bound under half subtyping, as in Zhou's MPSTMerge development. Both
    projectors support guarded recursion.
-   [Plain projection](../Scoped/Projection.lean) · [Full projection](../Scoped/FullProjection.lean) · [MPSTMerge citation](../../BIBLIOGRAPHY.md#subtyping-merge-and-expressiveness)
+   [Plain projection](../Scoped/Projection/Plain.lean) · [Full projection](../Scoped/Projection/Full.lean) · [MPSTMerge citation](../../BIBLIOGRAPHY.md#subtyping-merge-and-expressiveness)
 4. **Compile.** `Mpst.Cfsm.compileLocal` emits a state for each visible choice
    or termination and one edge per alternative. A recursive binder is anchored
    at the next visible state, and its variable compiles to a back edge.
-   [CFSM compiler](../Theory/CompileCfsm.lean)
+   [CFSM compiler](../Theory/Cfsm/Compile.lean)
 
 The desugaring fragment supports single-receiver transfers and choices whose
 branches expose distinct labels from the chooser to the same receiver.
 Lowering flattens nested choices and unfolds leading recursion binders until a
 message or choice is visible. When a branch starts with a guarded `continue`,
-the [graph traversal](Lower.lean) follows the jump and reifies
+the [graph traversal](Lowering/Lower.lean) follows the jump and reifies
 repeated states as scoped back edges. It rejects duplicate labels even when
 the branches share a prefix.
 Branches that reach the end of a choice share its following continuation.
@@ -64,7 +64,7 @@ aux global protocol Turn(role X, role Y) {
 }
 ```
 
-The [call expander](Calls.lean) looks up declarations across
+The [call expander](Lowering/Calls.lean) looks up declarations across
 the whole document, including forward references. Both public and auxiliary
 protocols can be called. Only public declarations produce results. The
 arguments must be distinct declared roles and match the formal arity.
@@ -108,9 +108,9 @@ Scribble trace to the generated machines. See the [proof guide](#asynchronous-sc
 
 `projected.locals` stores indexed peers. `projected.endpoint? "Buyer"` returns the scoped local type with named peers.
 `compiled.machine? "Buyer"` returns an endpoint with the checked CFSM in
-`.machine` and named edges in `.transitions`. Import `Mpst.Scribble.Output`
+`.machine` and named edges in `.transitions`. Import `Mpst.Scribble.Pipeline.Output`
 to serialize either result with `Lean.toJson`.
-[Pipeline](Pipeline.lean) · [JSON output](Output.lean)
+[Pipeline](Pipeline/Compiler.lean) · [JSON output](Pipeline/Output.lean)
 
 ## Asynchronous Scribble correspondence
 
@@ -121,7 +121,7 @@ plain and full merge, with empty initial queues and unbounded capacity.
 
 ### Using the result
 
-Import `Mpst.Scribble.PipelineAsync`. For the checked result `out` of
+Import `Mpst.Scribble.Pipeline.Async`. For the checked result `out` of
 `p.compile mode`, use its source certificate `out.property.1`. Choose the
 theorem based on the alphabet of the trace you already have.
 
@@ -146,7 +146,7 @@ the result of `Protocol.compile` when relating a network to its source.
 
 ### What the source observes
 
-[Surface.Async.Step](SurfaceAsync.lean) is defined independently
+[Surface.Async.Step](Semantics/Async.lean) is defined independently
 of the lowering algorithm and target transitions. Resolution has already
 scoped recursion variables and attached shared suffixes to fall-through
 branches. The source retains its binary choice tree. Each event records
@@ -166,32 +166,32 @@ A ping from C to D in just one branch cannot decide a choice at A.
 
 ### Proof structure
 
-1. [Translation and residuals](SurfaceAsyncTranslation.lean).
+1. [Translation and residuals](Semantics/Translation.lean).
    `Related.seed` admits either successful translation certificate.
    `Related.view` exposes the next finite layer. Structural translation can
    keep paired binders, so their bodies are unfolded only when inspecting a
    step. Graph translation uses `Corresponds.view` and its finite frontier.
    The two sides can expose different numbers of binders. Initialisation
    commutes with renaming, substitution and unfolding for arbitrary role types.
-2. [Menus](SurfaceAsyncMenu.lean). `Offer` relates the binary
+2. [Menus](Semantics/Menu.lean). `Offer` relates the binary
    choice to the concatenated menu. A chosen transfer retains its position
    and its current continuation in `View.sent`. Joining on the right shifts
    the position by the left menu's width. Passing an unresolved choice steps
    all continuations. Passing a pending choice steps only the selected one.
-3. [Bisimulation](SurfaceAsyncCorrespondence.lean).
+3. [Bisimulation](Semantics/Correspondence.lean).
    `Related.forward` and `Related.backward` match a single event in either
    direction and preserve the relation. The backward proof uses mutual
    induction over `Step`, `StepAll` and `StepAt`. Lifting to finite runs gives
    `Translation.async_traces_iff` and `lowerProtocol_surface_async_trace_iff`.
    This result requires successful lowering alone.
-4. [Numbering](IndexedAsync.lean). `RoleTable.NumbersAsync`
+4. [Numbering](Semantics/IndexedAsync.lean). `RoleTable.NumbersAsync`
    relates both ready and pending transfers. Event injectivity identifies the
    events reconstructed from the two arms of a common step.
    `IndexedProtocol.From.index_async_trace` constructs indices for every
    actual named trace. `async_traces_iff` uses the indexed global in the
    existing certificate.
-5. [Network](PipelineAsync.lean). Compose the indexed result
-   with [CompiledProtocol.traces_iff](PipelineProofs.lean).
+5. [Network](Pipeline/Async.lean). Compose the indexed result
+   with [CompiledProtocol.traces_iff](Pipeline/Proofs.lean).
    The network conclusion is finite trace equality. The stronger stepwise
    residual relation above is between Scribble and its lowered global type.
 
@@ -229,7 +229,7 @@ rg --files -0 examples -g '*.lean' | xargs -0 -n 1 -P 4 lake env lean
 The following audit should report only standard Lean axioms.
 
 ```lean
-import Mpst.Scribble.PipelineAsync
+import Mpst.Scribble.Pipeline.Async
 open Mpst.Scribble
 #print axioms Surface.Async.Related.forward
 #print axioms Surface.Async.Related.backward

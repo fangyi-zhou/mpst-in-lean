@@ -1,6 +1,6 @@
 /- (*# CrashStop #*) -/
 import Mpst.CrashStop.Async
-import Mpst.Process.Characteristic
+import Mpst.Process.Sync.Tests
 
 namespace Example.CrashStop.NBAC
 open Mpst Mpst.CrashStop.Async Mpst.CrashStop.Async.Protocol

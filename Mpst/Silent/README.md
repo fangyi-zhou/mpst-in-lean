@@ -177,7 +177,7 @@ retain blue, while B cannot send it.
    in its continuation and rebuild the prefix with [G-Cnt].
 
 6. [Classical comparison](Classical.lean) proves `Associated.classical_iff`.
-   The [classical rule](../Scoped/Reduction.lean) allows commuting across
+   The [classical rule](../Scoped/Syntax/Reduction.lean) allows commuting across
    every alternative. Such a step would require a bystander output even
    in the first alternative, which forces a singleton. Thus both global
    relations agree on associated states, including reachable residuals.

@@ -1,4 +1,4 @@
-import Mpst.Scribble.PipelineProofs
+import Mpst.Scribble.Pipeline.Proofs
 
 namespace ScribbleChoices
 

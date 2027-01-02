@@ -1,6 +1,6 @@
 import Mpst.Refinement
-import Mpst.Scoped.Projection
-import Mpst.Scoped.FullProjection
+import Mpst.Scoped.Projection.Plain
+import Mpst.Scoped.Projection.Full
 
 namespace Mpst.Refinement.Recursive.Erasure
 open Scoped

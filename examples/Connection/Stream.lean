@@ -1,5 +1,5 @@
-import Mpst.Connection.PromptCheck
-import Mpst.Connection.Complete
+import Mpst.Connection.Analysis.PromptCheck
+import Mpst.Connection.Correspondence.Complete
 
 namespace Mpst.Connection.Examples.Stream
 open Check Choreography

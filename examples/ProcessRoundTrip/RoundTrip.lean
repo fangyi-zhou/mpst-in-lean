@@ -1,4 +1,4 @@
-import Mpst.Process.Conformance
+import Mpst.Process.Core.Conformance
 
 namespace Mpst.Examples.ProcessRoundTrip
 

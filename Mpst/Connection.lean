@@ -1,6 +1,6 @@
-import Mpst.Connection.Complete
-import Mpst.Connection.Failures
-import Mpst.Connection.Independence
-import Mpst.Connection.Lasso
-import Mpst.Connection.PromptCheck
-import Mpst.Connection.Stable
+import Mpst.Connection.Correspondence.Complete
+import Mpst.Connection.Examples.Failures
+import Mpst.Connection.Correspondence.Independence
+import Mpst.Connection.Analysis.Lasso
+import Mpst.Connection.Analysis.PromptCheck
+import Mpst.Connection.Analysis.Stable

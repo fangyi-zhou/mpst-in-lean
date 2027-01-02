@@ -1,6 +1,6 @@
-import Mpst.Scoped.AsyncChannelOrder
-import Mpst.Scoped.AsyncPruningSupport
-import Mpst.Scoped.AsyncRegularDecomposition
+import Mpst.Scoped.Async.Subtyping.ChannelOrder
+import Mpst.Scoped.Async.Pruning.Support
+import Mpst.Scoped.Async.Subtyping.RegularDecomposition
 
 namespace Mpst.Examples.AsyncPreciseness.NonregularOutput
 

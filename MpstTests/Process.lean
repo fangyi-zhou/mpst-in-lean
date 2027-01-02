@@ -1,4 +1,4 @@
-import Mpst.Process.SyncSafety
+import Mpst.Process.Sync.Safety
 
 namespace Mpst.Process.Sync.SafetyExample
 

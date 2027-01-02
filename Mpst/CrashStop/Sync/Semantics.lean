@@ -1,4 +1,4 @@
-import Mpst.Process.Synchronous
+import Mpst.Process.Sync.Semantics
 
 namespace Mpst.CrashStop.Sync
 

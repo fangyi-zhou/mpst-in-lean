@@ -32,12 +32,12 @@ the two. No combination follows automatically from the individual theories.
 
 ## Reuse proof structure first
 
-1. Start from [Run](Mpst/Trace.lean) and the existing synchronous
-   [Invariant and TypedWith](Mpst/Process/SyncSafety.lean). Parameterise
+1. Start from [Run](Mpst/Core/Trace.lean) and the existing synchronous
+   [Invariant and TypedWith](Mpst/Process/Sync/Safety.lean). Parameterise
    reachability and invariant closure by a step relation. Leave the state
    obligation, such as output compatibility or crash handling, to the client.
    Recover the existing synchronous results as an instance before migrating callers.
-2. Extract finite-run simulation from [process preservation](Mpst/Process/Network.lean).
+2. Extract finite-run simulation from [process preservation](Mpst/Process/Core/Network.lean).
    For related process and type states, match each process step by its erased
    type step and relate the residuals. Lift this to finite paths and pull back
    type invariants. State progress reflection separately. A stuttering
@@ -47,13 +47,13 @@ the two. No combination follows automatically from the individual theories.
    theorem. Keep strong bisimulation, weak correspondence, matching reducibility
    and finite trace equality distinct. For liveness, state fairness and prove
    how the simulation transports it, including the treatment of divergence.
-4. Reuse [scoped terms](Mpst/Scoped.lean) where a single guard governs a
+4. Reuse [scoped terms](Mpst/Scoped/Syntax/Term.lean) where a single guard governs a
    nonempty menu and recursion is the only binder. Share renaming and
    substitution laws where possible. A guard shared by all alternatives
    cannot directly represent branch-specific peers and directions.
-5. Share sequence operations and [FIFO payload mapping](Mpst/Theory/FifoSimulation.lean).
+5. Share sequence operations and [FIFO payload mapping](Mpst/Theory/Fifo/Simulation.lean).
    Keep availability, capacity, queue ownership and legal transitions local.
-   The classical [event subject](Mpst/Scoped/Async.lean) is one role. A
+   The classical [event subject](Mpst/Scoped/Async/Semantics.lean) is one role. A
    connection handshake involves two. Parameterise independence by a supplied
    relation and prove the required commutation lemma for each calculus.
 
@@ -95,7 +95,7 @@ recursive types. The refined theory adds knowledge contexts and predicates.
 
 The [refined theory](Mpst/Refinement/README.md) checks predicate scope and
 proves two-way symbolic correspondence, preservation and type safety for
-parameterised recursive protocols. The [erasure theorem](Mpst/Refinement/BasicErasure.lean)
+parameterised recursive protocols. The [erasure theorem](Mpst/Refinement/Erasure/Commutation.lean)
 uses a Chapter 2 projector with contextual participation and full merge.
 
 ## Choice is a family of problems
@@ -184,13 +184,13 @@ Start with the first three when reviewing the architecture. See the
    Record the LTS well-behaviour assumptions needed for each implication.
 2. **Synchronous liveness in Rocq (ITP 2026).** Compare Keskin, Yoshida and
    van Glabbeek's association via coinductive plain projection and subtyping
-   with our [synchronous safety proofs](Mpst/Process/SyncSafety.lean). For
+   with our [synchronous safety proofs](Mpst/Process/Sync/Safety.lean). For
    `μt. A → B: Foo. C → D: Bar. t`, ask which fairness condition rules out
    an infinite execution serving only A and B. Prove the transfer from
    type executions to process executions separately from deadlock-freedom.
 3. **Mixed-choice preciseness (ESOP 2027).** For the synchronous mixed
    calculus above, compare Masters and Yoshida's scheduler processes and
-   three-party locks with our [characteristic processes](Mpst/Process/SyncCharacteristic.lean).
+   three-party locks with our [characteristic processes](Mpst/Process/Sync/Characteristic.lean).
    Which distinguishing contexts require interleaving, creation or delegation?
    Fix the observation of failure before comparing completeness claims.
 4. **Denotational reasoning (ESOP 2026).** Use McDermott and Yoshida's
@@ -236,15 +236,15 @@ endpoints? The second direction needs a separate construction and proof.
 2. The all-reliable comparison covers process and type steps. Liveness and
    pure recovery under fairness remain open.
 3. [ECOOP23 configurations and finite streams](Mpst/CrashStop/README.md#asynchronous-fragment) are implemented. [Subtype simulation and process preservation](Mpst/CrashStop/README.md#multiparty-protocols-and-processes) are available. The [printed pending rule](Mpst/CrashStop/PENDING.md) has a counterexample.
-   The committed repair supports [general correspondence](Mpst/CrashStop/Async/Correspondence.lean)
-   and [multiparty projection guarantees](Mpst/CrashStop/Async/Guarantees.lean).
+   The committed repair supports [general correspondence](Mpst/CrashStop/Async/Correspondence/Forward.lean)
+   and [multiparty projection guarantees](Mpst/CrashStop/Async/Safety/Guarantees.lean).
 4. [Explicit connections](Mpst/Connection/README.md) have scoped projection,
    bounded and unbounded reduction, and a [classical CFSM comparison](Mpst/Comparison/Connection.lean).
    Both directions of [step correspondence](Mpst/Connection/README.md#correspondence-from-projection)
    hold for every successful projection at every capacity. A recursive
    [counterexample](Mpst/Connection/README.md#why-the-capacity-matters) refutes
    unrestricted lifting under the draft binder policy. The default compiler
-   preserves outer jumps and rejects that witness. [Prompt inputs](Mpst/Connection/Prompt.lean)
+   preserves outer jumps and rejects that witness. [Prompt inputs](Mpst/Connection/Analysis/Prompt.lean)
    suffice for lifting even with unbounded backlogs.
    Develop refinements independently.
 5. For choice, start with sender-driven and synchronous mixed examples.

@@ -1,4 +1,4 @@
-import Mpst.Scoped.AsyncAssociation
+import Mpst.Scoped.Async.Association.Definition
 
 namespace Mpst.Examples.AsyncAssociation
 

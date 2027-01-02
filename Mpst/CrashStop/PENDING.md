@@ -1,6 +1,6 @@
 # A pending send and ECOOP 2023 Figure 7
 
-The [Lean witness](Async/Pending.lean) concerns the all-branches premise in
+The [Lean witness](Async/Core/Pending.lean) concerns the all-branches premise in
 GR-Ctx-ii of the [published paper](https://mrg.cs.ox.ac.uk/publications/designing-asynchronous-multiparty-protocols-with-crash-stop-failures/main.pdf#page=12).
 The [extended version](https://arxiv.org/pdf/2305.06238#page=12) also prints
 that premise. This is an obstruction to the configuration-to-global direction
@@ -56,7 +56,7 @@ authors' intent or establish that every later formulation shares the issue.
 
 ## Candidate change
 
-[Selected.lean](Async/Selected.lean) keeps all-branch checking at ready choices.
+[Selected.lean](Async/Core/Selected.lean) keeps all-branch checking at ready choices.
 At a pending choice it follows only the selected continuation after removing the
 data head, or after observing the empty queue for detection. `Exact.selected`
 shows that this admits every previously exact association. `Pending.matched`
@@ -65,7 +65,7 @@ and local steps. This establishes the repair for this example only.
 
 ## Independent actors expose another obligation
 
-The [four-role example](Async/Independent.lean) starts with a pending A to B
+The [four-role example](Async/Core/Independent.lean) starts with a pending A to B
 transmission. Both the Ping and recovery branches contain the same C to D
 output. All four endpoint projections and the queues match. C can send while B
 waits. With only the selected branch updated, the new projections of C in the
@@ -105,10 +105,10 @@ For an ordinary action α the proposed context rule is
   still active in its committed view and remove it throughout the session.
   A sender mentioned only by a message in flight cannot crash after ending.
 
-[Committed.lean](Async/Committed.lean) proves agreement on all initial terms
-and the non-receiver equation for any selected index. [CommittedStep.lean](Async/CommittedStep.lean)
+[Committed.lean](Async/Core/Committed.lean) proves agreement on all initial terms
+and the non-receiver equation for any selected index. [CommittedStep.lean](Async/Core/CommittedStep.lean)
 proves lifting through a pending prefix, the receiver ordering barrier and
-the failure rule in both directions. [CommittedExamples.lean](Async/CommittedExamples.lean)
+the failure rule in both directions. [CommittedExamples.lean](Async/Examples/Committed.lean)
 checks the two counterexamples under this single definition, a recursive
 two-message run, detection after draining Ping, and an independent message
 that survives the other receiver's failure.
@@ -116,7 +116,7 @@ that survives the other receiver's failure.
 ### Correspondence results and limits
 
 `Associated f g s` relates a configuration to an exact projection by structural
-subtyping with identical queues. [Correspondence.lean](Async/Correspondence.lean)
+subtyping with identical queues. [Correspondence.lean](Async/Correspondence/Forward.lean)
 proves `operational_correspondence` for this committed semantics.
 
 - Every configuration step, including a crash, has a global step with
@@ -132,28 +132,28 @@ proves `operational_correspondence` for this committed semantics.
 
 The source checks require guarded recursion, distinct labels, coverage
 of unreliable senders and successful executable projection for every role.
-[Shape](Async/Shape.lean) and [syntax validity](Async/SyntaxPreservation.lean)
+[Shape](Async/Removal/Shape.lean) and [syntax validity](Async/Removal/SyntaxPreservation.lean)
 track the runtime assumptions. They follow from the source checks and are
-preserved by global transitions. [Semantic projection](Async/SemanticProjection.lean)
-covers both plain and full merge. [Actor exposure](Async/ActorExposure.lean)
+preserved by global transitions. [Semantic projection](Async/Projection/SemanticProjection.lean)
+covers both plain and full merge. [Actor exposure](Async/Association/ActorExposure.lean)
 derives finite search through hidden choices and recursion, while
-[crash retention](Async/CrashRetention.lean) proves that removing a role
+[crash retention](Async/Removal/CrashRetention.lean) proves that removing a role
 preserves every survivor's implementation.
 
 The following specialised results give more detail about particular cases.
 
-- [SenderMatch](Async/SenderMatch.lean) proves that every implementation
+- [SenderMatch](Async/Association/SenderMatch.lean) proves that every implementation
   send on the ready channel has a matching global step and associated
   successor, including loss. `PlainAway` requires plain recursive projection
   for live roles other than the receiver. With a live sender, `sender_progress`
   finds a common send. Output narrowing can remove a particular label.
-- [ReceiverProjection](Async/ReceiverProjection.lean) proves
+- [ReceiverProjection](Async/Association/ReceiverProjection.lean) proves
   `receiver_correspondence` for a pending prefix. Only its receiver needs
   plain projection. A selected recovery label requires a failed sender.
-  [ReceiverMatch](Async/ReceiverMatch.lean) gives the matching transitions,
+  [ReceiverMatch](Async/Association/ReceiverMatch.lean) gives the matching transitions,
   associated successors and uniqueness on both sides for ordinary actions
   by this receiver. Buffered data takes priority even after sender failure.
-- [HeadProgress](Async/HeadProgress.lean) proves `common_step` for every
+- [HeadProgress](Async/Safety/HeadProgress.lean) proves `common_step` for every
   associated implementation of a `ProductiveHead`. It covers the preceding
   cases under finitely many leading binders. Each binder needs an `Opens`
   proof that the old live projections implement the unfolded ones and that
@@ -162,7 +162,7 @@ The following specialised results give more detail about particular cases.
 
 ### A loop hidden by failure
 
-[SilentLoop](Async/SilentLoop.lean) starts with the checked protocol
+[SilentLoop](Async/Correspondence/SilentLoop.lean) starts with the checked protocol
 
 ```text
 C → A : Hello . μt. A → B { Ping.t, crash.t }
@@ -182,19 +182,19 @@ holds for every source term. The source guardedness check is unchanged.
 `after_crash` proves exact association and `detect_loop` checks the observable
 self-loop in both systems.
 
-[CorrespondenceExamples](Async/CorrespondenceExamples.lean) checks the
+[CorrespondenceExamples](Async/Examples/Correspondence.lean) checks the
 head premises before and after the crash, applies the sender proof to
 Hello and loss, and derives association through delivery followed by detection.
 
 ### Forward correspondence under pending messages
 
-[PendingForward](Async/PendingForward.lean) defines `Forward R f e g` for
+[PendingForward](Async/Correspondence/PendingForward.lean) defines `Forward R f e g` for
 a fixed action and all associated implementations. The proof of
 `pending_forward` distinguishes the blocked receiver from every other actor.
 
 1. For the receiver, use uniqueness of the matched input.
 2. For another actor, commute the input ahead of the action using
-   [InputDiamond](Async/InputDiamond.lean). Appending to the same FIFO
+   [InputDiamond](Async/Correspondence/InputDiamond.lean). Appending to the same FIFO
    preserves its old head. Detection excludes an append by the dead sender.
 3. Apply forward simulation in the selected continuation. Lift that global
    step through the pending message, restore the queue head, and use the
@@ -205,12 +205,12 @@ and `Retains` for the blocked receiver. The latter allows the old projection
 to be a structural subtype of the new one. Equality would rule out useful
 unfoldings. `Forward.unfold` uses the same `Opens` conditions as common progress.
 
-[Pipeline](Async/Pipeline.lean) derives this receiver condition for sends
+[Pipeline](Async/Journal/Pipeline.lean) derives this receiver condition for sends
 through any finite sequence of pending prefixes to the same receiver.
 Senders can differ. The selected path must end at the ready channel and
 satisfy the projection and marking checks in `Pipeline`.
 
-[ContextExamples](Async/ContextExamples.lean) also proves forward simulation
+[ContextExamples](Async/Examples/Context.lean) also proves forward simulation
 for the four-role independent send. For the recursive Ping protocol,
 `backlog_forward` handles every finite queue length. `backlog_reachable`
 constructs matching runs with exactly n sends and a still-folded receiver.
@@ -220,34 +220,34 @@ implementation with that backlog.
 ### Independent steps before a choice
 
 At a ready choice, neither principal has entered a continuation yet.
-[ActorForward](Async/ActorForward.lean) isolates the acting endpoint and
+[ActorForward](Async/Correspondence/ActorForward.lean) isolates the acting endpoint and
 queue alignment. `ActorForward.forward` recovers full association when the
 old projections of the other live roles still implement the new ones.
 
-[MatchContext](Async/MatchContext.lean) matches the same action in every
+[MatchContext](Async/Association/MatchContext.lean) matches the same action in every
 branch of an open choice, including recovery. Uniqueness of the acting
 endpoint's continuation gives a common residual for the merge.
-[QueueContext](Async/QueueContext.lean) handles independent actions under
+[QueueContext](Async/Association/QueueContext.lean) handles independent actions under
 a pending prefix, including a send that appends to the same FIFO.
-[ReadyExamples](Async/ReadyExamples.lean) proves that
+[ReadyExamples](Async/Examples/Ready.lean) proves that
 C can send to D and D can receive while A's choice with B is still open.
 
 ### Failure and finite runs
 
-[RemovalQueues](Async/RemovalQueues.lean) proves that successful role
+[RemovalQueues](Async/Removal/RemovalQueues.lean) proves that successful role
 removal preserves queue alignment for any runtime term with payload-free
 recovery labels. Incoming queues close, while messages already sent by the
 failed participant remain available to live receivers. `tagged_initial`
 derives the payload condition from the source coverage check.
 
-[CrashForward](Async/CrashForward.lean) uses this result to match local
+[CrashForward](Async/Correspondence/CrashForward.lean) uses this result to match local
 crashes. `CrashReady` requires activity, successful removal and structural
 compatibility of the survivors' projections when an unreliable live role's
 projected endpoint has not finished. `ForwardAt.step` combines this with
 ordinary forward simulation. `forward_run` matches every finite local run
 if these obligations hold in every reachable global state.
 
-[SilentCorrespondence](Async/SilentCorrespondence.lean) discharges the
+[SilentCorrespondence](Async/Correspondence/Silent.lean) discharges the
 failure obligations at the recursive Ping loop above. After A fails,
 `match_local` and `match_global` match individual steps in both directions
 for every associated implementation. Only B's detection is possible.

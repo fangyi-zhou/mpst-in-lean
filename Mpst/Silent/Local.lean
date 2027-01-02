@@ -1,5 +1,5 @@
-import Mpst.Scoped.Reduction
-import Mpst.Scoped.Expose
+import Mpst.Scoped.Syntax.Reduction
+import Mpst.Scoped.Syntax.Expose
 
 namespace Mpst.Silent
 open Scoped

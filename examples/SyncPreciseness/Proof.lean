@@ -1,4 +1,4 @@
-import Mpst.Process.SyncFailure
+import Mpst.Process.Sync.Failure
 
 namespace Mpst.Examples.SyncPreciseness
 

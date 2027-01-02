@@ -1,6 +1,6 @@
 # Explicit connections
 
-Import `Mpst.Connection.Complete` for projection and the correspondence
+Import `Mpst.Connection.Correspondence.Complete` for projection and the correspondence
 theorem. Import `Mpst.Connection` for the full development, including
 safety, progress and the counterexamples. `Mpst.Comparison.Connection`
 provides the classical comparison.
@@ -44,7 +44,7 @@ The source is Hu and Yoshida, [Explicit Connection Actions in Multiparty
 Session Types](https://www.doc.ic.ac.uk/~rhu/scribble/fase17-long-draft.pdf#page=7),
 FASE 2017, extended draft.
 
-* [Projection](Projection.lean) puts each Figure 2 interaction on an
+* [Projection](Core/Projection.lean) puts each Figure 2 interaction on an
   alternative of a scoped term. Every link has distinct endpoints. The
   label type is a parameter and the payload sort type is empty. Recursion
   uses scoped de Bruijn variables. The role-enabling check traverses each
@@ -59,10 +59,10 @@ FASE 2017, extended draft.
   around an observable body. [Travel.lean](../../examples/Connection/Travel.lean)
   shows why inactivity uses the accept menu exposed by unfolding.
 * Closing a binder removes a self-loop with no action but preserves jumps
-  to enclosing binders. [BinderPolicy.projected_step](Binding.lean) proves
+  to enclosing binders. [BinderPolicy.projected_step](Core/Binding.lean) proves
   that, under any closing substitution, unfolding the projected binder
   preserves exactly the same local actions and successors. The [general correspondence
-  proof](Complete.lean) uses this local law. [Outer](../../examples/Connection/Outer.lean)
+  proof](Correspondence/Complete.lean) uses this local law. [Outer](../../examples/Connection/Outer.lean)
   exercises a return through a nested binder.
 * `compile_iff` characterises successful compilation by the source checks
   and each role's computed projection. `project_valid` proves guardedness
@@ -72,8 +72,8 @@ FASE 2017, extended draft.
 
 ## Observations and queues
 
-[Session steps](Semantics.lean) implement Figure 3 over role-indexed
-transition systems. [LocalStep](Projection.lean) instantiates those systems
+[Session steps](Core/Semantics.lean) implement Figure 3 over role-indexed
+transition systems. [LocalStep](Core/Projection.lean) instantiates those systems
 with recursive types. Unfolding is silent. A handshake is one visible event
 with two subjects. Each data transfer has separate send and receive events.
 A global disconnect projects to two unilateral local actions.
@@ -86,7 +86,7 @@ queues. A send checks both directions, including the reverse link it reads
 without changing. A receive checks only its matching FIFO head. Disconnect
 requires an empty incoming FIFO.
 
-[Independent.commute](Independence.lean) swaps adjacent steps with disjoint
+[Independent.commute](Correspondence/Independence.lean) swaps adjacent steps with disjoint
 subjects and disjoint accessed directions while preserving the final state.
 This is a sufficient independence criterion. The [CFSM comparison](../Comparison/Connection.lean)
 uses an explicitly connected starting state. `data_iff`, `embed_run` and
@@ -95,7 +95,7 @@ capacity. The ordinary connection initial state has every link disconnected.
 
 ## Safety, progress and capacity
 
-[Safety](Safety.lean) covers §3.2's reception, connection, disconnect,
+[Safety](Correspondence/Safety.lean) covers §3.2's reception, connection, disconnect,
 unconnected, synchronisation, orphan and unfinished-role errors. Inactivity
 means termination or being at the original accept-only menu from one peer.
 `Safe.final` proves that a safe final state has only inactive roles and
@@ -110,7 +110,7 @@ fairness assumption. The reconnect example additionally proves reachability
 of the common initial state from each of its seven phases.
 
 `some k` bounds each queue separately. Zero disables sending. `none` as a
-capacity means unbounded. [NoOverflow.lift](Capacity.lean) applies to any
+capacity means unbounded. [NoOverflow.lift](Analysis/Capacity.lean) applies to any
 endpoint system. At every bounded reachable state each offered send with
 both directions connected must have space. Under that hypothesis every
 unbounded run replays with the same events and states at the chosen bound.
@@ -124,22 +124,22 @@ capacity-one check alone needs justification.
 
 ### Allowing unbounded queues
 
-[Prompt.lift](Prompt.lean) transfers safety and progress from capacity one
+[Prompt.lift](Analysis/Prompt.lean) transfers safety and progress from capacity one
 when every queued head in every capacity-one reachable state has a
-[ready receiver](Eager.lean). The receiver must be active, accept that
+[ready receiver](Correspondence/Eager.lean). The receiver must be active, accept that
 head with a unique successor and offer only inputs from that sender.
 This is a constraint on the available actions, not a scheduling assumption.
 
-[The proof](Cover.lean) commutes forced receives past competing steps.
+[The proof](Correspondence/Cover.lean) commutes forced receives past competing steps.
 It relates an unbounded state to a capacity-one reachable state by consuming
 excess messages while retaining the last message on each nonempty FIFO.
-[Table.unbounded](PromptCheck.lean) checks the premises with a finite table.
+[Table.unbounded](Analysis/PromptCheck.lean) checks the premises with a finite table.
 [Stream](../../examples/Connection/Stream.lean) needs three states even though
 every finite backlog is reachable and `NoOverflow` fails.
 
 ## Global and endpoint correspondence
 
-[Global.lean](Global.lean) defines an independent global semantics for this
+[Core/Global.lean](Core/Global.lean) defines an independent global semantics for this
 repository. The FASE draft gives session reduction in Figure 3. The following
 shared-path account is an additional design choice.
 
@@ -153,7 +153,7 @@ shared-path account is an additional design choice.
   This permits independent actions to run ahead and sends to remain in flight.
   The global check never calls projection. Both semantics use `QueueRule`.
 
-[Correspondence.lean](Correspondence.lean) relates a global history to
+[Correspondence/Simulation.lean](Correspondence/Simulation.lean) relates a global history to
 endpoint states reached by exactly that history with identical queues.
 `Forward` and `Backward` require a matching **single event** preserving the
 relation. The initial pair is related. For a successful compilation,
@@ -164,7 +164,7 @@ the following test on every history executable by the queues alone.
 > execute its own observed port sequence.
 
 The proof uses determinism of projected controls to recover the very same
-endpoint state at a prefix. [Linear.lean](Linear.lean) proves successful
+endpoint state at a prefix. [Core/Linear.lean](Core/Linear.lean) proves successful
 compilation and both directions for **every finite sequence** of handshakes,
 messages and disconnects at any capacity, including unbounded queues.
 This result allows concurrent schedules. It makes no safety assumption and
@@ -172,12 +172,12 @@ does not guarantee that a sequence can finish.
 
 ## Correspondence from projection
 
-[Complete.lean](Complete.lean) proves both step simulations for **every
+[Correspondence/Complete.lean](Correspondence/Complete.lean) proves both step simulations for **every
 successfully projected global type** under the default binder rule, at every
 capacity. No additional certificate, search fuel or safety hypothesis is needed.
 
 ```lean
-import Mpst.Connection.Complete
+import Mpst.Connection.Correspondence.Complete
 open Mpst.Connection Mpst.Connection.Choreography
 
 example {n : Nat} {L : Type} [DecidableEq L] {g : Global n L 0}
@@ -193,15 +193,15 @@ the same sources as `compile`. Code using the former binary checker
 can replace `certifiedCompile g fuel` with `verifiedCompile g` and use
 `projected_correspondence` directly on the compilation equation.
 
-* **Global to local.** [Residual](Residual.lean) keeps the open global and
+* **Global to local.** [Residual](Correspondence/Residual.lean) keeps the open global and
   local terms with their closing substitutions. Each global arm projects to a
   local step for its participants. A skipped role may retain extra inputs
   or return to a remembered binder. This avoids projecting unfolded sources.
-* **Local to global.** [Role enabling](Role.lean) and [menu projection](Menu.lean)
-  force an output at a decision to select an actual global arm. [Output](Output.lean)
+* **Local to global.** [Role enabling](Core/Role.lean) and [menu projection](Core/Menu.lean)
+  force an output at a decision to select an actual global arm. [Output](Analysis/Output.lean)
   also proves that a receiving role can only listen to the expected peer.
   FIFO histories distinguish handshakes from data even with the same label.
-  When [observations remain](Demand.lean), [causality](Causal.lean)
+  When [observations remain](Correspondence/Demand.lean), [causality](Analysis/Causal.lean)
   guarantees that some role has an output or disconnect as its next action.
   Follow a finite path to that participant until a pending action is consumed,
   then induct on the number left.
@@ -213,12 +213,12 @@ alone does not ensure safe communication.
 
 ## Finite prefixes and periodic behaviour
 
-[Lasso.lean](Lasso.lean) proves successful compilation and both directions
+[Analysis/Lasso.lean](Analysis/Lasso.lean) proves successful compilation and both directions
 for every protocol of the form `P · μX. W · X`, where P and W are finite
 interaction sequences and W is nonempty. Both may contain connections,
 messages and disconnects. A participant absent from W ends after its view of P.
 
-[Periodic.lean](Periodic.lean) explains why disjoint groups can run ahead.
+[Analysis/Periodic.lean](Analysis/Periodic.lean) explains why disjoint groups can run ahead.
 For example, after connection setup, take W to be A→B followed by C→D.
 One pair may execute many rounds while the other is idle. Each finite local
 history fits into some number of copies of its own view of W. The maximum
@@ -246,7 +246,7 @@ menu rule cannot join it with the payment input. Lean proves that projection
 of the unfolded source fails for the supplier even though both simulations
 hold for the original source.
 
-The [residual proof](Residual.lean) keeps the original projected control
+The [residual proof](Correspondence/Residual.lean) keeps the original projected control
 and its closing substitution as it follows each global path. It never has
 to merge that unfolded choice again.
 
@@ -257,7 +257,7 @@ retains the earlier reading for comparison. The negative results below
 use that draft policy. The default compiler rejects the witness because
 B and D cannot silently discard a guarded jump to the outer choice.
 
-[Splice.lean](Splice.lean) gives a five-role protocol. After nine handshakes,
+[Examples/Splice.lean](Examples/Splice.lean) gives a five-role protocol. After nine handshakes,
 H chooses between two programs. Here is the control flow, omitting the
 program bodies. A pair of labels means the first goes to A and C and the
 second to B and D, in role order A, B, C, D.
@@ -279,7 +279,7 @@ or preserving outer jumps would change this example.
 
 Follow 11, then 14 and 15, then 10. Globally the jump returns to X and
 selects writers. A, C and H follow that path. B and D are still at Z, where
-10 means readers. [Failures.lean](Failures.lean) checks two mismatches.
+10 means readers. [Examples/Failures.lean](Examples/Failures.lean) checks two mismatches.
 
 | Direction | Common prefix and unmatched event |
 | --- | --- |
@@ -287,17 +287,17 @@ selects writers. A, C and H follow that path. B and D are still at Z, where
 | Endpoints to global | Immediately after the final broadcast, B can send 6 to C. No shared route permits that event there. |
 
 Both fail at every positive capacity and without a bound. Even at capacity
-one the projected system is safe and satisfies progress. [Search.lean](Search.lean)
+one the projected system is safe and satisfies progress. [Analysis/Search.lean](Analysis/Search.lean)
 checks route witnesses and exclusions with opposite defaults at the search
 limit. Exhaustion alone establishes neither answer.
 
 ## Why the capacity matters
 
-[Obstruction.lean](Obstruction.lean) checks a transition table of 1,968
-states at capacity one. [Table.verified](Certificate.lean) proves the initial
+[Analysis/Obstruction.lean](Analysis/Obstruction.lean) checks a transition table of 1,968
+states at capacity one. [Table.verified](Analysis/Certificate.lean) proves the initial
 state is covered, all legal successors are covered, and the safety and
 progress checks suffice. The table generator need not be trusted.
-[Stable.lean](Stable.lean) also proves that from every reachable state one
+[Analysis/Stable.lean](Analysis/Stable.lean) also proves that from every reachable state one
 execution can empty all queues together, allowing disconnected directions.
 
 After the same final broadcast, deliver 6 from A to D and B to C. Send 1
@@ -316,7 +316,7 @@ sender is silent. These results make no claim about the Scribble implementation.
 
 Lean checks the general proofs, the projection results and the finite
 counterexample traces using only standard axioms. The 1,968-state table
-checks in [Obstruction](Obstruction.lean) and [Stable](Stable.lean) use
+checks in [Obstruction](Analysis/Obstruction.lean) and [Stable](Analysis/Stable.lean) use
 `native_decide` and therefore also trust Lean's native compiler.
 Run `lake build`, then inspect the dependencies in Lean.
 

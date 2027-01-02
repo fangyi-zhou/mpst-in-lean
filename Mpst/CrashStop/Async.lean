@@ -1,14 +1,14 @@
-import Mpst.CrashStop.Async.Properties
-import Mpst.CrashStop.Async.Pipeline
-import Mpst.CrashStop.Async.SilentCorrespondence
-import Mpst.CrashStop.Async.Guarantees
+import Mpst.CrashStop.Async.Safety.Properties
+import Mpst.CrashStop.Async.Journal.Pipeline
+import Mpst.CrashStop.Async.Correspondence.Silent
+import Mpst.CrashStop.Async.Safety.Guarantees
 
-import Mpst.CrashStop.Async.ContextExamples
-import Mpst.CrashStop.Async.ReadyExamples
-import Mpst.CrashStop.Async.JournalMerge
-import Mpst.CrashStop.Async.ProcessSession
-import Mpst.CrashStop.Async.JournalBridge
-import Mpst.CrashStop.Async.Detection
-import Mpst.CrashStop.Async.Participants
-import Mpst.CrashStop.Async.Annotations
-import Mpst.CrashStop.Async.Replay
+import Mpst.CrashStop.Async.Examples.Context
+import Mpst.CrashStop.Async.Examples.Ready
+import Mpst.CrashStop.Async.Journal.Merge
+import Mpst.CrashStop.Async.Process.Session
+import Mpst.CrashStop.Async.Journal.Bridge
+import Mpst.CrashStop.Async.Liveness.Detection
+import Mpst.CrashStop.Async.Core.Participants
+import Mpst.CrashStop.Async.Core.Annotations
+import Mpst.CrashStop.Async.Liveness.Replay

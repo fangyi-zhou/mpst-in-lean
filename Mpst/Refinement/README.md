@@ -6,7 +6,7 @@ relative to the thesis checkout at `f22bd83`, under `rmpst/`.
 
 ## What Lean proves
 
-[Recursive operational correspondence](RuntimeCorrespondence.lean) holds
+[Recursive operational correspondence](Runtime/Correspondence.lean) holds
 in both directions for closed, formed, projectable sources. The theorem
 `Recursive.Source.correspondence` matches symbolic payload identities and
 predicates as well as channels and labels.
@@ -17,12 +17,12 @@ The names below are in `Mpst.Refinement.Recursive`.
 
 | Statement | Lean result | Scope |
 | --- | --- | --- |
-| Preservation of well-formedness | [`Source.preservation`](RuntimeProjection.lean) | Formation and structural projectability after every finite global run, including pending prefixes. |
-| Global reduction progress | [`Sound.progress`](RuntimeKnowledge.lean) | Every nonterminal, formed runtime state has a step. |
-| Matching a global step | [`Associated.forward`](RuntimeCorrespondence.lean) | The same symbolic action preserves the revised association. |
-| Converse conjecture | [`Associated.reverse`](RuntimeCorrespondence.lean) | The reverse step holds for that same revised relation. |
-| Erasure commutes with projection | [`Basic.commutes`](BasicErasure.lean) | Syntactic equality for the repaired Chapter 2 projector. |
-| Configuration progress and type safety | [`Source.typeSafety` and `Source.globalTypeSafety`](RuntimeSafety.lean) | From exact projections, all roles terminate or a rendezvous is enabled after each finite run. |
+| Preservation of well-formedness | [`Source.preservation`](Runtime/Projection.lean) | Formation and structural projectability after every finite global run, including pending prefixes. |
+| Global reduction progress | [`Sound.progress`](Runtime/Knowledge.lean) | Every nonterminal, formed runtime state has a step. |
+| Matching a global step | [`Associated.forward`](Runtime/Correspondence.lean) | The same symbolic action preserves the revised association. |
+| Converse conjecture | [`Associated.reverse`](Runtime/Correspondence.lean) | The reverse step holds for that same revised relation. |
+| Erasure commutes with projection | [`Basic.commutes`](Erasure/Commutation.lean) | Syntactic equality for the repaired Chapter 2 projector. |
+| Configuration progress and type safety | [`Source.typeSafety` and `Source.globalTypeSafety`](Runtime/Safety.lean) | From exact projections, all roles terminate or a rendezvous is enabled after each finite run. |
 
 Three changes matter when comparing these statements to the thesis.
 [Contextual participation](#contextual-participation-for-nested-loops)
@@ -33,35 +33,35 @@ tests participation before merging branches of an absent role.
 
 ### Finite protocols with named payloads
 
-[Operational correspondence](Correspondence.lean) holds in **both directions**
+[Operational correspondence](Finite/Correspondence.lean) holds in **both directions**
 for finite protocols from empty contexts. Every role must have a structural
 silent projection. Each alternative carries one symbolic payload, and a name
 may occur as a binder at most once on any path. Different alternatives can
 reuse a name. The bisimulation matches the channel, label, binder identity
 and predicate. It permits delayed knowledge at inactive roles.
 
-1. [Contexts](Context.lean) implement ordered partial expansion and the
+1. [Contexts](Typing/Context.lean) implement ordered partial expansion and the
    three multiplicities. `project_expand` and `promote_expand` assume the
    global expansion succeeds. Projection can hide conflicts.
-2. [Expressions](Expression.lean) are intrinsically sorted. The predicate
+2. [Expressions](Typing/Expression.lean) are intrinsically sorted. The predicate
    binder is `none` and ambient variables are `some x`. `Typed.iff_exact`
    characterises typing by selfification and semantic entailment.
    `Typed.independent` proves independence from hidden values.
-3. [Semantics](Semantics.lean) adds context updates to the
+3. [Semantics](Finite/Semantics.lean) adds context updates to the
    [silent calculus](../Silent/README.md). Global commutation reserves
    pending bindings. Local silent selection adds an irrelevant binding.
    Neither executes a payload expression.
-4. [Global bindings](Bindings.lean) and [endpoint bindings](Endpoint.lean)
+4. [Global bindings](Finite/Bindings.lean) and [endpoint bindings](Finite/Endpoint.lean)
    prove that every control step lifts. A future global name is fresh or
    reserved with its original type and knowledge set. Each endpoint binds
    fresh names along every path. These invariants hold initially and survive
    their respective transitions. This replaces the thesis convergence
    invariant. No claim of equivalence to Definition 3.47 is made.
-5. [Knowledge](Knowledge.lean) proves that existing entries persist or
+5. [Knowledge](Finite/Knowledge.lean) proves that existing entries persist or
    upgrade on the corresponding communication. It also proves symbolic
-   progress. [Predicate scope](Scope.lean) is preserved because expansion
+   progress. [Predicate scope](Finite/Scope.lean) is preserved because expansion
    retains previously declared sorts even when a prefix is overtaken.
-   [Well-formedness](Preservation.lean) combines these checks with
+   [Well-formedness](Finite/Preservation.lean) combines these checks with
    projectability. `WellFormed.step` preserves all four obligations and
    `WellFormed.correspondence` supplies a projected network and bisimulation.
 
@@ -77,7 +77,7 @@ progress would require a separate argument.
 - [Hidden](../../examples/Refinement/Hidden.lean) uses a known y equal to
   hidden x and proves that reading x directly is impossible.
 - [Hello](../../examples/Refinement/Hello.lean) uses the executable
-  [linear projector](Linear.lean) on the four-message example below.
+  [linear projector](Finite/Linear.lean) on the four-message example below.
 
 ```text
 A → B  Hello(x : Int | x < 0)
@@ -94,7 +94,7 @@ and starting from Hola alone fails the predicate scope check.
 
 ## Parameterised projection and unfolding
 
-[Loop.lean](Loop.lean) checks one closed parameterised binder with a
+[Finite/Loop.lean](Finite/Loop.lean) checks one closed parameterised binder with a
 linear sequence of messages and a tail call. Each knower must participate
 and type the initialiser and update. Identities are pairs of iteration
 number and template variable. The new initialiser refers to the previous
@@ -126,15 +126,15 @@ outer binders. Then project the body with the computed support. A call
 projects to end outside that support, to a call with an update for a
 knower, and to a call without an update for other participants.
 
-- [Recursive.lean](Recursive.lean) uses separate de Bruijn scopes for
+- [Recursive/Syntax.lean](Recursive/Syntax.lean) uses separate de Bruijn scopes for
   payloads and parameters on one hand and recursion variables on the other.
   `occurs_fixed` proves the computed support is a fixed point.
   `occurs_inst` and `occurs_unfold` prove participation is stable.
-- [ProjectRecursive.lean](ProjectRecursive.lean) proves that projection
+- [Recursive/Projection.lean](Recursive/Projection.lean) proves that projection
   commutes with renaming and matching substitutions. Unfolding leaves the
   old parameter in scope for the update and weakens captured data under
   intervening binders.
-- [Compatibility.lean](Compatibility.lean) checks distinct labels and
+- [Recursive/Compatibility.lean](Recursive/Compatibility.lean) checks distinct labels and
   pairwise compatibility at ∑. Definition 3.18 allows disjoint inputs
   from the same peer and peels ∑ on either side. It has no rule to look
   through a loop. `Projects.no_mixed` rules out partial participation.
@@ -145,7 +145,7 @@ knower, and to a call without an update for other participants.
   A's decision through B's disjoint labels. Omitting one notification
   makes C's projection undefined.
 
-[Formation.lean](Formation.lean) packages a closed tree and a formation
+[Recursive/Formation.lean](Recursive/Formation.lean) packages a closed tree and a formation
 derivation as `Source`. Each loop starts with a communication and uses
 its own variable. This enforces contractiveness together with the thesis
 restrictions on adjacent and unused binders. Each knower must participate.
@@ -155,8 +155,8 @@ under subsequent binders. Raw trees are shared with local projections,
 where irrelevant arguments may be absent. `Source.Projectable` is separate
 from formation, so a well-typed update alone cannot justify a silent choice.
 
-[Weakening.lean](Weakening.lean) transports formation and semantic
-entailment when data and recursion indices change. [Substitution.lean](Substitution.lean)
+[Recursive/Weakening.lean](Recursive/Weakening.lean) transports formation and semantic
+entailment when data and recursion indices change. [Recursive/Substitution.lean](Recursive/Substitution.lean)
 proves `Forms.unfolded` for an open loop. The old parameter enters the
 world at index zero. Each restart uses the update at the call site and
 weakens its declaration through any intervening binders. The proof also
@@ -164,19 +164,19 @@ preserves the use of each nested loop's own recursion variable.
 
 ### Recursive correspondence after erasure
 
-[Control.lean](Control.lean) erases predicates to payload base sorts and
+[Recursive/Control.lean](Recursive/Control.lean) erases predicates to payload base sorts and
 drops recursion arguments and variable identities. It keeps μ, calls and
 ∑. Erasure commutes with renaming, substitution and unfolding on both
 global and local trees. Structural compatibility implies disjoint visible
 inputs from the same peer after erasure.
 
-[Frontier.lean](Frontier.lean) proves that a participating role reaches a
+[Recursive/Frontier.lean](Recursive/Frontier.lean) proves that a participating role reaches a
 visible offer after finitely many silent prefixes and binders. A singleton
 sum follows the participation witness. At a larger sum, compatibility
 supplies a finite route in every other branch. The bound applies to one
 offer and imposes no limit on iterations. Absence is preserved as well.
 
-[Bridge.lean](Bridge.lean) proves `Projects.silent` for every structurally
+[Recursive/Bridge.lean](Recursive/Bridge.lean) proves `Projects.silent` for every structurally
 projected tree closed in recursion variables. The proof uses induction
 through silent sums and coinduction after visible actions. Consequently
 `Source.control_correspondence` gives a bisimulation between the erased
@@ -187,32 +187,32 @@ This result keeps silent sums. Chapter 2 erasure below must merge them.
 
 ### Recursive symbolic runtime
 
-[Runtime.lean](Runtime.lean) names each newly entered parameter or payload
+[Runtime/Semantics.lean](Runtime/Semantics.lean) names each newly entered parameter or payload
 by its level. Indices shift under binders while levels stay fixed. A
 singleton prefix overtaken by a disjoint step stays in a pending frame.
 Its payload has a reserved level. Resuming the frame promotes the same
 entry. Only the cursor uses the promoted world for typing.
 
-- [RuntimePreservation.lean](RuntimePreservation.lean) proves `Step.change`.
+- [Runtime/Preservation.lean](Runtime/Preservation.lean) proves `Step.change`.
   Each move preserves formation and previous actual entries, and makes the
   exact payload current. Global names stay consecutive.
-- [RuntimeControl.lean](RuntimeControl.lean) projects moves to silent control
+- [Runtime/Control.lean](Runtime/Control.lean) projects moves to silent control
   and lifts each enabled global control move back to a symbolic step.
-- [RuntimeRelation.lean](RuntimeRelation.lean) allows inputs retained from
+- [Runtime/Relation.lean](Runtime/Relation.lean) allows inputs retained from
   other alternatives. Every required offer determines its full payload
   and successor. This uses disjointness through ∑.
-- [RuntimeCorrespondence.lean](RuntimeCorrespondence.lean) combines the
+- [Runtime/Correspondence.lean](Runtime/Correspondence.lean) combines the
   symbolic relation with the erased association. In reverse, the erased
   theorem finds an enabled action. Uniqueness at its sender recovers
   the precise predicate and identity. Local contexts grow in level order.
   Both directions extend to arbitrary finite runs.
-- [RuntimeKnowledge.lean](RuntimeKnowledge.lean) proves `Associated.context`.
+- [Runtime/Knowledge.lean](Runtime/Knowledge.lean) proves `Associated.context`.
   Each endpoint context is a prefix of the world projected onto its role,
   including the exact predicates and modes. A role waiting for a pending
   prefix has no entry for that message yet. An unrelated role can record
   it at mode zero. `Associated.progress` gives a joint step whenever
   global control has not terminated.
-- [RuntimeSafety.lean](RuntimeSafety.lean) proves configuration progress
+- [Runtime/Safety.lean](Runtime/Safety.lean) proves configuration progress
   and type safety for exact projections. `Source.typeSafety` covers every
   finite configuration run, including the empty run. `Source.globalTypeSafety`
   supplies an associated configuration with progress after the same trace
@@ -234,7 +234,7 @@ or establish that a payload predicate has an inhabitant.
 
 ### Structural projectability after reduction
 
-[RuntimeProjection.lean](RuntimeProjection.lean) proves preservation
+[Runtime/Projection.lean](Runtime/Projection.lean) proves preservation
 independently of operational correspondence. `State.WellFormed` combines
 `Sound` with the existence of a structural projection for every role.
 `State.WellFormed.step` and `State.WellFormed.run` preserve both obligations.
@@ -291,7 +291,7 @@ whose disjoint notifications merge only under full projection.
 
 ### Repair and theorem
 
-[BasicProjection.lean](BasicProjection.lean) computes participation directly
+[Erasure/Projection.lean](Erasure/Projection.lean) computes participation directly
 on the erased global syntax. For μt.G it tests G with t marked absent and
 the enclosing recursion variables retaining their contextual support.
 If the role is absent, projection immediately returns end. Otherwise it
@@ -299,14 +299,14 @@ keeps μ and projects G with t marked present. A bystander with no future
 participation also projects to end. A live bystander's alternatives are
 marked for merging. The algorithm has no access to the refinement context.
 
-[BasicMerge.lean](BasicMerge.lean) implements Chapter 2 syntactic full merge
+[Erasure/Merge.lean](Erasure/Merge.lean) implements Chapter 2 syntactic full merge
 on distinct-label menus. Shared labels require identical base sorts and
 recursively mergeable continuations. Input menus take the union, and
 output menus require equal domains. The proof shows that compatible
 silent alternatives erase to disjoint inputs from the same peer, even
 through nested ∑. A singleton simply returns its continuation.
 
-[BasicErasure.lean](BasicErasure.lean) proves `Basic.commutes` for every
+[Erasure/Commutation.lean](Erasure/Commutation.lean) proves `Basic.commutes` for every
 defined structural projection, including open types with a shared
 participation environment. For closed types use `Fin.elim0`. Given
 `Projects r env known g x`, Lean constructs a common successful result.
@@ -324,7 +324,7 @@ also checks a retained loop whose two notifications merge into one input.
 
 ## Convergence and association
 
-[Convergence.lean](Convergence.lean) formalises the local judgement in
+[Runtime/Convergence.lean](Runtime/Convergence.lean) formalises the local judgement in
 `rmpst/relating.tex` (Definition 3.47) for fresh-level endpoints. Both
 sides follow a common trace of unique visible actions. The left may then
 take any silent path and the right only unique silent steps, reaching
@@ -340,7 +340,7 @@ visible action. Context prefix agreement alone does not close that gap.
 
 ### Counterexample to transitivity
 
-[Convergence.lean in the examples](../../examples/Refinement/Convergence.lean)
+[Runtime/Convergence.lean in the examples](../../examples/Refinement/Convergence.lean)
 checks `not_transitive` for ordered, structurally valid endpoints. Write
 ?i for a singleton input from B with label i. All payloads are integers
 with predicate true. Each ∑ retains an irrelevant payload binding.

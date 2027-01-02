@@ -1,5 +1,5 @@
-import Mpst.Scoped.AsyncAssociationSendBounds
-import Mpst.Scoped.AsyncAssociationSendLifting
+import Mpst.Scoped.Async.Association.Send.Bounds
+import Mpst.Scoped.Async.Association.Send.Lifting
 
 namespace Mpst.Examples.AsyncAssociation
 

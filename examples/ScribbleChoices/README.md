@@ -6,8 +6,8 @@ has already scoped variables, rejected unsupported constructs and attached a
 shared suffix to the branches that fall through. Singleton choices denote their
 sole branch. Longer lists are grouped to the right.
 
-[Source transitions](../../Mpst/Scribble/Surface.lean) ·
-[Executable translation](../../Mpst/Scribble/Lower.lean) ·
+[Source transitions](../../Mpst/Scribble/Semantics/Surface.lean) ·
+[Executable translation](../../Mpst/Scribble/Lowering/Lower.lean) ·
 [Checked examples](SurfaceChoices.lean)
 
 ## When can a choice be resolved?
@@ -102,7 +102,7 @@ all six edges in both machines for both projection modes.
 For each successful `lowerProtocol`, `lowerProtocol_translates` gives a
 `Translation` witness. Its `forward` and `backward` theorems match each
 synchronous step and relate the resulting states. The direct case uses
-`Surface.Translates`. The [graph case](../../Mpst/Scribble/Graph.lean) uses
+`Surface.Translates`. The [graph case](../../Mpst/Scribble/Lowering/Graph.lean) uses
 `Models.sound` to close the back edges. A finite `Frontier` permits a recursive
 hypothesis only after a transfer. Consequently a cycle of structural steps
 alone cannot certify a communication.
@@ -113,7 +113,7 @@ available actions after `m` when x and y are distinct actions by the chooser.
 The compiler rejects the duplicate label.
 
 [Output compatibility](OutputCompatibility.lean) applies
-[`typeSafe_of_projectFull`](../../Mpst/Process/SyncProjection.lean) to
+[`typeSafe_of_projectFull`](../../Mpst/Process/Sync/Projection.lean) to
 indexed roles. After any synchronous run, a receiver ready on the channel
 accepts every output offered there. The concrete example parses `Test2` from
 [ChoiceRec.scr](ChoiceRec.scr) and calls `Protocol.compile`. It uses
@@ -123,7 +123,7 @@ use the resulting certificates. The first comparison is synchronous.
 The FIFO theorem starts at the indexed global type.
 
 [Async.lean](Async.lean) checks the separate send and receive rules directly
-and applies the [end-to-end theorem](../../Mpst/Scribble/PipelineAsync.lean)
+and applies the [end-to-end theorem](../../Mpst/Scribble/Pipeline/Async.lean)
 to the named declarations. In `Test2`, two sends of `m` can cross the
 recursive back edge before the first receive. Both projection modes admit
 that prefix and its completion with `fin`. The tests repeat the exchange

@@ -1,4 +1,4 @@
-import Mpst.Scribble.Output
+import Mpst.Scribble.Pipeline.Output
 
 namespace Mpst.Cli
 open Mpst.Scribble

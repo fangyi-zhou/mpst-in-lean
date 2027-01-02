@@ -58,7 +58,7 @@ a finite position on the expected path and can overtake the intervening
 sends to other peers. After every match both residual action sets still
 contain all three sends, as `[ref-B]` requires.
 [Journal article, Definitions 3.2, 3.3, and 3.13](https://doi.org/10.1145/3568422) ·
-[Lean channel-order lemmas](../../Mpst/Scoped/AsyncChannelOrder.lean)
+[Lean channel-order lemmas](../../Mpst/Scoped/Async/Subtyping/ChannelOrder.lean)
 
 The required `q` and `r` projections determine a unique path of `S`.
 At round `i`, counting from zero, it must choose `w(i)` on `q`
@@ -183,9 +183,9 @@ validated contexts associated with balanced global types.
 [2023 TOCL article, §4.2](https://backend.orbit.dtu.dk/ws/portalfiles/portal/345994362/3565026.pdf#page=25) ·
 [2026 manuscript, queue subtyping](https://arxiv.org/html/2505.17676v4#S2.SS4) ·
 [2026 manuscript, liveness transfer](https://arxiv.org/html/2505.17676v4#S5.SS3) ·
-[Lean queue liveness transfer](../../Mpst/Scoped/AsyncAssociationQueueLiveness.lean) ·
-[Lean variance-aware endpoint replacement](../../Mpst/Scoped/AsyncAssociationPartialVariance.lean) ·
-[Lean associated-context properties](../../Mpst/Scoped/AsyncAssociationObservedLiveness.lean)
+[Lean queue liveness transfer](../../Mpst/Scoped/Async/Association/Liveness/Queues.lean) ·
+[Lean variance-aware endpoint replacement](../../Mpst/Scoped/Async/Association/Variance/Partial.lean) ·
+[Lean associated-context properties](../../Mpst/Scoped/Async/Association/Liveness/Observed.lean)
 
 The repository checks two separate failures of the printed Theorem 11.
 Definition 21 permits extra context roles that can step independently
@@ -199,7 +199,7 @@ association, including subtyping of the sender's residual endpoint
 after an anticipated send.
 [Extra context roles](../AsyncAssociation/ExtraContextRole.md) ·
 [Branch-dependent payloads](../AsyncAssociation/PayloadBranching.md) ·
-[Lean completeness theorem](../../Mpst/Scoped/AsyncAssociationCompleteness.lean)
+[Lean completeness theorem](../../Mpst/Scoped/Async/Association/Completeness.lean)
 
 ## Checking the Lean development
 

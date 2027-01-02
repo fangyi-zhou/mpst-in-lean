@@ -28,5 +28,5 @@ the context with an empty queue and a terminated endpoint. Under that
 condition, every context step acts on a role of the current global type. This
 addresses the domain condition. The printed completeness statement also
 fails with exactly the protocol's roles when branch payloads differ.
-[Lean association definitions](../../Mpst/Scoped/AsyncAssociation.lean) ·
+[Lean association definitions](../../Mpst/Scoped/Async/Association/Definition.lean) ·
 [Payload subsorting counterexample](PayloadBranching.md)

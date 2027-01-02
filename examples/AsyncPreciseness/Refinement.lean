@@ -1,7 +1,7 @@
-import Mpst.Scoped.AsyncChannelOrder
-import Mpst.Scoped.AsyncRefutationPrefix
-import Mpst.Scoped.AsyncRegularDecomposition
-import Mpst.Process.AsyncRecursiveRefutation
+import Mpst.Scoped.Async.Subtyping.ChannelOrder
+import Mpst.Scoped.Async.Subtyping.RefutationPrefix
+import Mpst.Scoped.Async.Subtyping.RegularDecomposition
+import Mpst.Process.Async.Preciseness.RecursiveRefutation
 
 namespace Mpst.Examples.AsyncPreciseness
 

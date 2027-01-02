@@ -1,4 +1,4 @@
-import Mpst.Scoped.CompiledTraces
+import Mpst.Scoped.Fifo.CompiledTraces
 
 namespace FullMerge.HiddenCycle
 

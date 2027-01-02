@@ -1,5 +1,5 @@
 import MpstTests.Support
-import Mpst.Scoped.RegularMerge
+import Mpst.Scoped.Merge.RegularMerge
 
 open Mpst.Scribble
 

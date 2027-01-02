@@ -1,4 +1,4 @@
-import Mpst.Process.BoundedOutputPruning
+import Mpst.Process.Async.Pruning.BoundedOutputPruning
 
 namespace Mpst.Examples.AsyncPreciseness
 

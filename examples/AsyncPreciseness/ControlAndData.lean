@@ -1,5 +1,5 @@
-import Mpst.Process.AsyncCharacteristic
-import Mpst.Scoped.AsyncRegularDecomposition
+import Mpst.Process.Async.Preciseness.Characteristic
+import Mpst.Scoped.Async.Subtyping.RegularDecomposition
 
 namespace Mpst.Examples.AsyncPreciseness.ControlAndData
 

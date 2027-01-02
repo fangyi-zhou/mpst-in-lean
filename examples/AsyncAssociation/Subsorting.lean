@@ -1,5 +1,5 @@
-import Mpst.Scoped.AsyncAssociationLocalSubtyping
-import Mpst.Scoped.AsyncAssociationContext
+import Mpst.Scoped.Async.Association.Variance.LocalSubtyping
+import Mpst.Scoped.Async.Association.Context.Syntax
 
 namespace Mpst.Examples.AsyncAssociation
 
