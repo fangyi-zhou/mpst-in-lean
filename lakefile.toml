@@ -10,6 +10,10 @@ globs = ["Mpst", "Mpst.CrashStop.Sync", "Mpst.CrashStop.Async", "Mpst.Connection
 name = "mpst"
 root = "Main"
 
+[[lean_lib]]
+name = "MpstTests"
+globs = ["MpstTests.+"]
+
 [[lean_exe]]
 name = "mpst-tests"
 root = "Tests"
