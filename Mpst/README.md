@@ -16,6 +16,40 @@ classical proof modules. The extensions have separate imports and assumptions.
 | [Crash-stop](CrashStop/README.md) | `Mpst.CrashStop.Sync` and `Mpst.CrashStop.Async`. See the [pending-send counterexample and repair](CrashStop/PENDING.md). |
 | [Explicit connections](Connection/README.md) | `Mpst.Connection` for projection, FIFO execution and [two-way step correspondence](Connection/Correspondence/Complete.lean). `Mpst.Comparison.Connection` for the [classical comparison](Comparison/Connection.lean). |
 
+## How to find a proof
+
+The files directly under `Mpst/` collect imports. Definitions and proofs
+live in the corresponding subject directories. Lean declaration names
+are independent of file paths. For example, `Mpst.Cfsm.compileLocal`
+lives in [Theory/Cfsm/Compiler.lean](Theory/Cfsm/Compiler.lean).
+
+| Import | Reading order |
+| --- | --- |
+| `Mpst.Scoped` | [Terms](Scoped/Syntax/Term.lean) → [recursive projection algorithm](Scoped/Projection/Recursive/Algorithm.lean) → [synchronous steps](Scoped/Projection/Recursive/Sync.lean) or [asynchronous projection](Scoped/Projection/Recursive/Async.lean). |
+| `Mpst.Theory` | [Machines](Theory/Cfsm/Async.lean) → [compiler](Theory/Cfsm/Compiler.lean) → [bisimulation](Theory/Cfsm/Correctness.lean) → [compiled traces](Scoped/Fifo/CompiledTraces.lean). |
+| `Mpst.Process` | [Syntax](Process/Core/Syntax.lean) → [typing](Process/Core/Typing.lean) → [synchronous safety](Process/Sync/Safety.lean) or [asynchronous safety](Process/Async/Safety.lean). |
+| `Mpst.Scribble` | [Parser](Scribble/Syntax/Parser.lean) → [soundness](Scribble/Syntax/Soundness.lean) → [lowering](Scribble/Lowering/Lower.lean) → [pipeline proofs](Scribble/Pipeline/Proofs.lean). |
+| `Mpst.Refinement` | Follow the [Chapter 3 proof guide](Refinement/README.md#reading-the-recursive-proofs) from typed syntax to safety. |
+
+For asynchronous association, start with the [definition](Scoped/Async/Association/Definition.lean)
+and [initial association](Scoped/Async/Association/Initial.lean). The two
+directions have their own files for [soundness](Scoped/Async/Association/Soundness.lean)
+and [completeness](Scoped/Async/Association/Completeness.lean).
+The supporting proofs for [sends](Scoped/Async/Association/Send/Step.lean)
+and [receives](Scoped/Async/Association/Receive/Step.lean) are grouped
+by action. The queue arguments proceed from [participation](Scoped/Async/Association/Queues/Participation.lean)
+through [depth](Scoped/Async/Association/Queues/Depth.lean) to
+[balancedness](Scoped/Async/Association/Queues/Balanced.lean).
+
+### Updating direct imports
+
+The public imports above collect each subject. For a narrower dependency,
+use the file path without the extension and replace slashes with dots.
+For example, change `import Mpst.Scoped.AsyncAssociationSend` to
+`import Mpst.Scoped.Async.Association.Send.Step`. The theorem names stay
+the same. The [bibliography](../BIBLIOGRAPHY.md) links papers to the
+individual proof files.
+
 ## Verified results
 
 | Layer | Lean result |

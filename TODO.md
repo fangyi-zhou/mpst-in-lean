@@ -985,6 +985,8 @@
 
 626. Separate shared payloads and silent projection from the finite theory.
 
+625. Document module entry points and verify the reorganised import graph and examples.
+
 ## To do
 
-625. Document module entry points and verify the reorganised import graph and examples.
+None.

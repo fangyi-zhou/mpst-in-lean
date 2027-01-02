@@ -31,6 +31,30 @@ uses offer inclusion and context prefixes. The converse for the original
 thesis relation remains open. [Erasure](#chapter-2-erasure-and-the-repaired-projection)
 tests participation before merging branches of an absent role.
 
+### Reading the recursive proofs
+
+For the Chapter 3 results you can skip the finite development. Both
+calculi use [contexts](Typing/Context.lean), [expressions](Typing/Expression.lean)
+and [symbolic payloads](Typing/Payload.lean).
+
+1. Start with [scoped syntax](Recursive/Syntax.lean), [projection](Recursive/Projection.lean)
+   and [compatibility](Recursive/Compatibility.lean). [Formation](Recursive/Formation.lean)
+   defines the source hypotheses.
+2. Read the [runtime rules](Runtime/Semantics.lean). For preservation,
+   follow [projection of pending prefixes](Runtime/Projection.lean) to
+   [well-formedness preservation](Runtime/Preservation.lean).
+3. For correspondence, read `Related`, `Associated` and `Step.effect` in
+   [Association](Runtime/Association.lean), then `Associated.forward` and
+   `Associated.reverse` in [Correspondence](Runtime/Correspondence.lean).
+   [Safety](Runtime/Safety.lean) collects progress, termination and type safety.
+4. [Convergence](Runtime/Convergence.lean) compares the thesis relation
+   with the runtime invariant. [Erasure](Erasure/Commutation.lean) proves
+   the separate result about Chapter 2 projection. Neither proof is a
+   prerequisite for runtime correspondence.
+
+The [overtaking example](../../examples/Refinement/Overtake.lean) follows
+one recursive protocol through these runtime results.
+
 ### Finite protocols with named payloads
 
 [Operational correspondence](Finite/Correspondence.lean) holds in **both directions**

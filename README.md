@@ -5,6 +5,9 @@ types, projecting recursive endpoints, and compiling them to communicating
 finite-state machines (CFSMs). The repository also formalizes a typed endpoint
 process calculus and its asynchronous FIFO semantics.
 
+To read the proofs, start with the [module guide](Mpst/README.md#how-to-find-a-proof)
+or the [Chapter 3 refinement proofs](Mpst/Refinement/README.md#reading-the-recursive-proofs).
+
 ## Quick start
 
 Use the Lean toolchain pinned in [lean-toolchain](lean-toolchain). From the
