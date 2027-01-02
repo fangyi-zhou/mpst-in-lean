@@ -979,7 +979,9 @@
 
 622. Group proof modules by subject, update imports and relocate source references.
 
+623. Split oversized proofs along their internal development boundaries.
+
 ## To do
 
-623. Split oversized proofs along their internal development boundaries.
-624. Document module entry points and verify the reorganised import graph and examples.
+624. Consolidate refinement association, preservation and progress proofs.
+625. Document module entry points and verify the reorganised import graph and examples.

@@ -2,7 +2,7 @@ import Mpst.Scoped.Async.Projection.HalfCompleteness
 import Mpst.Scoped.Async.Projection.FullInitial
 import Mpst.Scoped.Async.Association.Context.Embedding
 import Mpst.Scoped.Projection.Plain
-import Mpst.Theory.Cfsm.Compile
+import Mpst.Theory.Cfsm.Correctness
 
 namespace Mpst.Scoped.Async
 

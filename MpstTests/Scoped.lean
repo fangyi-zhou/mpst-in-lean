@@ -1,6 +1,6 @@
 import Mpst.Scoped.Fifo.CompiledTraces
 import Mpst.Scoped.Projection.Plain
-import Mpst.Theory.Cfsm.Compile
+import Mpst.Theory.Cfsm.Correctness
 
 example :
     Mpst.Scoped.Term.rename Fin.succ (.mu (.var 1) : Mpst.Scoped.Term Unit Unit Unit 1) =

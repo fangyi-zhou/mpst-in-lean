@@ -15,7 +15,7 @@ Run all shell commands from the repository root.
    shorthands from νScr, numeric labels such as `1()`, and names starting
    with digits. Decimal names lose leading zeros, so `01` and `1` denote
    the same label. Syntax errors include line and column.
-   [Parser](Syntax/Parser.lean)
+   [Parser](Syntax/Parser.lean) · [Soundness](Syntax/Soundness.lean)
 2. **Lower.** [`Document.expandCalls`](Lowering/Lower.lean) expands
    calls within the document. `resolveProtocol` then scopes names and attaches
    shared continuations.
@@ -38,7 +38,7 @@ Run all shell commands from the repository root.
 4. **Compile.** `Mpst.Cfsm.compileLocal` emits a state for each visible choice
    or termination and one edge per alternative. A recursive binder is anchored
    at the next visible state, and its variable compiles to a back edge.
-   [CFSM compiler](../Theory/Cfsm/Compile.lean)
+   [CFSM compiler](../Theory/Cfsm/Compiler.lean) · [Correctness](../Theory/Cfsm/Correctness.lean)
 
 The desugaring fragment supports single-receiver transfers and choices whose
 branches expose distinct labels from the chooser to the same receiver.

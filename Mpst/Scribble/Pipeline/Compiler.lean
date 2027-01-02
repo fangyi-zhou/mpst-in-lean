@@ -3,7 +3,7 @@ import Mpst.Scribble.Lowering.Indexed
 import Mpst.Scoped.Syntax.BinderLookup
 import Mpst.Scoped.Projection.Plain
 import Mpst.Scoped.Projection.Full
-import Mpst.Theory.Cfsm.Compile
+import Mpst.Theory.Cfsm.Compiler
 
 namespace Mpst.Scribble
 

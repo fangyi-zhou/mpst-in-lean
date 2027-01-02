@@ -48,7 +48,7 @@ for runnable protocols.
   [Scribble projection and compilation API](Mpst/Scribble/Pipeline/Compiler.lean) ·
   [Role numbering](Mpst/Scribble/Lowering/Indexed.lean) ·
   [Indexed network correspondence](Mpst/Scribble/Pipeline/Proofs.lean) ·
-  [Local type and compiled CFSM bisimulation](Mpst/Theory/Cfsm/Compile.lean)
+  [Local type and compiled CFSM bisimulation](Mpst/Theory/Cfsm/Correctness.lean)
 
 ## Projection and mechanisation
 
@@ -113,7 +113,7 @@ for runnable protocols.
   merges their continuations. The greatest-lower-bound specification and the
   finite-graph construction are direct references for Lean's half-merge solver.
   [Half subtyping](Mpst/Scoped/Subtyping/HalfSubtyping.lean) ·
-  [Half-merge solver and greatest-lower-bound proof](Mpst/Scoped/Merge/RegularMerge.lean)
+  [Half-merge solver](Mpst/Scoped/Merge/Solver.lean) and [greatest-lower-bound proof](Mpst/Scoped/Merge/RegularMerge.lean)
 - Pierre-Malo Deniélou, Nobuko Yoshida, Andi Bejleri, and Raymond Hu. **Parameterised
   Multiparty Session Types.** *Logical Methods in Computer Science* 8(4), article 6,
   2012. Definition 3.1 is a reference for the conservative inductive full merge used as
@@ -241,7 +241,7 @@ for runnable protocols.
   [Lean buffered replay of prefixes of FIFO executions](Mpst/Scoped/Async/Execution/Replay.lean) ·
   [Lean cofinality of compatible prefixes and maximal replacement paths in fair runs](Mpst/Scoped/Async/Execution/FairPrefix.lean) ·
   [Lean characteristic FIFO rounds](Mpst/Scoped/Characteristic/FairRound.lean) ·
-  [Lean characteristic replay and per-channel receive prefixes of linear testers](Mpst/Scoped/Characteristic/Replay/FifoTrace.lean) ·
+  [Characteristic rounds](Mpst/Scoped/Characteristic/Replay/FifoRounds.lean) and [per-channel receive prefixes of linear testers](Mpst/Scoped/Characteristic/Replay/FifoTrace.lean) ·
   [Lean reflection of peer steps to tester branches](Mpst/Scoped/Characteristic/Boundary.lean) ·
   [Lean fair relay normalization and common continuation after peer contact](Mpst/Scoped/Characteristic/Replay/Relay.lean) ·
   [Lean characteristic round extraction from a live replacement execution](Mpst/Scoped/Characteristic/Replay/ContactReplay.lean) ·
@@ -253,7 +253,7 @@ for runnable protocols.
   [Lean common branch sequence, exact peer FIFO traces, and terminal drainage for a recursion-free branching tester](Mpst/Scoped/Characteristic/Replay/Finite.lean) ·
   [Lean SISO refinement from finite drained traces and infinite FIFO executions with eventual delivery](Mpst/Scoped/Characteristic/Replay/ContactMatching.lean) ·
   [Lean SISO refinement for live recursive characteristic tests with finite or infinite paths](Mpst/Scoped/Characteristic/Replay/TestRefinement.lean) ·
-  [Lean distinguishing contexts for termination, FIFO head mismatches, and pending-output deadlock](Mpst/Process/Async/Preciseness/Failure.lean) ·
+  [Termination and signature mismatches](Mpst/Process/Async/Preciseness/Mismatch.lean), [replay](Mpst/Process/Async/Preciseness/Replay.lean) and [pending-output deadlock](Mpst/Process/Async/Preciseness/Failure.lean) ·
   [Lean peer replay to starvation or an orphan after replacement termination](Mpst/Process/Async/Preciseness/TerminatedReplay.lean) ·
   [Lean channel-action absence in characteristic peers](Mpst/Scoped/Characteristic/Absence.lean) ·
   [Lean liveness of characteristic sessions](Mpst/Scoped/Characteristic/Liveness.lean) ·
@@ -332,7 +332,7 @@ for runnable protocols.
   [Lean FIFO projection along journal runs](Mpst/Scoped/Async/Association/Queues/Projection.lean) ·
   [Lean en-route counts](Mpst/Scoped/Async/Association/Queues/Counting.lean) ·
   [Lean en-route message depth and its transition bound](Mpst/Scoped/Async/Association/Queues/MessageDepth.lean) ·
-  [Lean participant depths, transition bounds, and balancedness](Mpst/Scoped/Async/Association/Queues/Balanced.lean) ·
+  [Participant depth and transition bounds](Mpst/Scoped/Async/Association/Queues/Depth.lean) and [balancedness](Mpst/Scoped/Async/Association/Queues/Balanced.lean) ·
   [Lean coinductive full merge](Mpst/Scoped/Merge/CoinductiveMerge.lean) ·
   [Lean correspondence with executable graph merge](Mpst/Scoped/Merge/CoinductiveGraphMerge.lean) ·
   [Lean journal endpoint and queue projection, including sender FIFO transport](Mpst/Scoped/Async/Association/Projection/Definition.lean) ·
