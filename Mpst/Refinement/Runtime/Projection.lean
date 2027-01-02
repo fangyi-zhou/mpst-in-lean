@@ -1,4 +1,4 @@
-import Mpst.Refinement.Runtime.Preservation
+import Mpst.Refinement.Runtime.Semantics
 import Mpst.Refinement.Finite.Preservation
 
 namespace Mpst.Refinement.Recursive
@@ -42,8 +42,6 @@ theorem Step.cursorProjects (st : Step e s t) (h : s.cursorProjects r) :
   | resume => exact h
   | cross _ _ ih => exact ih h
   | loop _ ih => exact ih (opened h)
-
-
 
 /-- A pending payload is already bound at the cursor. Keep its original
     level and refinement in a prefix instead of introducing another binder. -/
@@ -138,32 +136,9 @@ theorem State.Projects.silent (h : s.Projects r x) :
       rw [eq]
       exact .absent no .end
 
-
 def State.Projectable (s : State n L) := ∀ r, ∃ x, s.Projects r x
 
 theorem State.Projectable.step (h : s.Projectable) (st : Step e s t) : t.Projectable :=
   fun r => cursorProjects_iff.mp (st.cursorProjects (cursorProjects_iff.mpr (h r)))
-
-/-- Both obligations of Chapter 3 on the symbolic runtime. -/
-structure State.WellFormed (s : State n L) : Prop where
-  sound : Sound s
-  projects : s.Projectable
-
-theorem State.WellFormed.initial {g : Source n L} (h : g.Projectable) :
-    (start g).WellFormed :=
-  ⟨.initial g, fun r => cursorProjects_iff.mp (h r)⟩
-
-theorem State.WellFormed.step (h : s.WellFormed) (st : Step e s t) : t.WellFormed :=
-  ⟨(st.change h.sound).sound, h.projects.step st⟩
-
-theorem State.WellFormed.run {trace} (h : s.WellFormed) (path : Run Step trace s t) :
-    t.WellFormed := by
-  induction path with
-  | empty => exact h
-  | cons st _ ih => exact ih (h.step st)
-
-theorem Source.preservation {g : Source n L} (h : g.Projectable) {trace}
-    (path : Run Step trace (start g) t) : t.WellFormed :=
-  (State.WellFormed.initial h).run path
 
 end Mpst.Refinement.Recursive

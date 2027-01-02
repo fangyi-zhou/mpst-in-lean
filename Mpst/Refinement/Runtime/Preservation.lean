@@ -1,3 +1,4 @@
+import Mpst.Refinement.Runtime.Projection
 import Mpst.Refinement.Runtime.Control
 
 namespace Mpst.Refinement.Recursive
@@ -86,7 +87,6 @@ structure Change (e : Event n L) (s t : State n L) : Prop where
   fresh : ∀ a, Current s a → a.name ≠ e.data.name
   keep : ∀ a, Current s a → Current t a
 
-
 private theorem Change.crossed (h : Change e s t) (mem : Current s f.binding) :
     Change e (.hold f s) (.hold f t) := by
   refine ⟨.hold h.sound (h.keep _ mem), current_hold.mpr ⟨h.new, Ne.symm (h.fresh _ mem)⟩,
@@ -137,5 +137,29 @@ theorem Sound.run {trace} (h : Sound s) (path : Run Step trace s t) : Sound t :=
   induction path with
   | empty => exact h
   | cons st _ ih => exact ih (st.change h).sound
+
+/-! ## Preservation of formation and projectability -/
+
+/-- Both obligations of Chapter 3 on the symbolic runtime. -/
+structure State.WellFormed (s : State n L) : Prop where
+  sound : Sound s
+  projects : s.Projectable
+
+theorem State.WellFormed.initial {g : Source n L} (h : g.Projectable) :
+    (start g).WellFormed :=
+  ⟨.initial g, fun r => cursorProjects_iff.mp (h r)⟩
+
+theorem State.WellFormed.step (h : s.WellFormed) (st : Step e s t) : t.WellFormed :=
+  ⟨(st.change h.sound).sound, h.projects.step st⟩
+
+theorem State.WellFormed.run {trace} (h : s.WellFormed) (path : Run Step trace s t) :
+    t.WellFormed := by
+  induction path with
+  | empty => exact h
+  | cons st _ ih => exact ih (h.step st)
+
+theorem Source.preservation {g : Source n L} (h : g.Projectable) {trace}
+    (path : Run Step trace (start g) t) : t.WellFormed :=
+  (State.WellFormed.initial h).run path
 
 end Mpst.Refinement.Recursive

@@ -11,7 +11,7 @@ classical proof modules. The extensions have separate imports and assumptions.
 | [Scoped types](Scoped/Syntax/Term.lean) | Intrinsically scoped syntax, [plain projection](Scoped/Projection/Plain.lean) and [full merge](Scoped/Projection/Full.lean). |
 | [Processes](Process/Core/Syntax.lean) | Endpoint syntax, typing and [network reduction](Process/Core/Network.lean). |
 | [Automata](Theory/Cfsm/Compiler.lean) | Local compilation and [multiparty compatibility](Theory/Cfsm/Compatibility.lean). |
-| [Refinements](Refinement/README.md) | `Mpst.Refinement` for recursive symbolic [correspondence](Refinement/Runtime/Correspondence.lean), [preservation](Refinement/Runtime/Projection.lean) and [type safety](Refinement/Runtime/Safety.lean). |
+| [Refinements](Refinement/README.md) | `Mpst.Refinement` for recursive symbolic [correspondence](Refinement/Runtime/Correspondence.lean), [preservation](Refinement/Runtime/Preservation.lean) and [type safety](Refinement/Runtime/Safety.lean). |
 | [Silent projection](Silent/README.md) | `Mpst.Silent` for synchronous [bidirectional correspondence](Silent/Correspondence.lean) with silent bystander choices. |
 | [Crash-stop](CrashStop/README.md) | `Mpst.CrashStop.Sync` and `Mpst.CrashStop.Async`. See the [pending-send counterexample and repair](CrashStop/PENDING.md). |
 | [Explicit connections](Connection/README.md) | `Mpst.Connection` for projection, FIFO execution and [two-way step correspondence](Connection/Correspondence/Complete.lean). `Mpst.Comparison.Connection` for the [classical comparison](Comparison/Connection.lean). |

@@ -1,9 +1,33 @@
-import Mpst.Refinement.Runtime.Knowledge
+import Mpst.Refinement.Runtime.Correspondence
 
 namespace Mpst.Refinement.Recursive
 
 variable {n k m : Nat} {L : Type} {r : Fin n} {s t : State n L}
   {x y : Endpoint n L} {u v : Network n L} {e : Event n L}
+
+/-- The head is either terminal or able to communicate. Formation
+    guarantees a leading message after one unfolding. -/
+theorem Sound.progress (h : Sound s) (live : ¬ Scoped.Term.Exposes s.control .end) :
+    ∃ e t, Step e s t := by
+  cases h with
+  | hold => exact ⟨_, _, .resume⟩
+  | @cursor k Γ g ok _ _ =>
+    cases g with
+    | stop => exact (live .end).elim
+    | call i => exact Fin.elim0 i
+    | choice => exact ⟨_, _, .select 0⟩
+    | loop p ty a body =>
+      cases ok with
+      | loop guard _ _ _ _ _ =>
+        cases body with
+        | choice => exact ⟨_, _, .loop (.select 0)⟩
+        | _ => exact False.elim guard
+
+theorem Associated.progress (h : Associated s u)
+    (live : ¬ Scoped.Term.Exposes s.control .end) :
+    ∃ e t v, Step e s t ∧ Sync e u v ∧ Associated t v := by
+  obtain ⟨e, t, st⟩ := h.sound.progress live
+  exact ⟨e, t, _, st, h.forward st |>.choose_spec⟩
 
 /-- Each endpoint retains a structural projection witness of its own.
     Different roles can have advanced through different global prefixes. -/
@@ -44,7 +68,6 @@ theorem Move.origin {d p l a} (st : Move d p l a x y) (h : Origin r x) : Origin 
   | skip i _ ih => exact ih (branchOrigin h i _)
   | loop _ ih => exact ih (loopOrigin h)
 
-
 theorem Sync.origin (st : Sync e u v) (h : ∀ r, Origin r (u r)) (r : Fin n) :
     Origin r (v r) := by
   by_cases a : r = e.channel.sender
@@ -84,8 +107,6 @@ theorem Associated.terminal (h : Associated s u) (src : ∀ r, Origin r (u r))
     exact no step
   | send hd _ _ | recv hd _ _ | skip hd _ _ _ =>
     cases hd with | branch ex => cases done.unique ex
-
-
 
 /-- A configuration has finished at every role or can synchronise. -/
 def ConfigurationProgress (u : Network n L) : Prop :=

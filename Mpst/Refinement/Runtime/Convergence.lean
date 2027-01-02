@@ -1,4 +1,4 @@
-import Mpst.Refinement.Runtime.Knowledge
+import Mpst.Refinement.Runtime.Association
 
 namespace Mpst.Refinement.Recursive
 
@@ -98,7 +98,6 @@ theorem Converges.simulation (h : Converges x y) (ok : y.Valid)
     rw [← right.move.deterministic ok v]
     exact ⟨_, left.move, rest⟩
 
-
 theorem Tau.valid (h : Tau x y) (ok : x.Valid) : y.Valid := by
   cases h with
   | sum i => cases ok with | choice _ _ all => exact all i
@@ -128,7 +127,6 @@ theorem silent_includes (left : Steps Tau x u) (right : Steps UniqueTau y u)
   induction right with
   | refl => exact move
   | cons h _ ih => exact h.1.pre (ih move)
-
 
 /-- A finite frontier gives a symbolic move with all intervening
     context extensions, including the ones for irrelevant parameters. -/
@@ -203,7 +201,6 @@ theorem Converges.post_silent (h : Converges x y) (ok : y.Valid) (path : Steps T
   | refl => exact h
   | cons step _ ih => exact ih (h.post_tau ok step) (step.valid ok)
 
-
 /-- A participating bystander stays still while the global choice
     commits. Its new projection includes the chosen irrelevant payload
     in the projected world. -/
@@ -264,21 +261,5 @@ theorem Converges.prefix_iff (h : Converges x y) :
   · exact pre
   · rw [pre.eq_of_length (Nat.le_antisymm pre.length_le le)]
     exact List.prefix_refl _
-
-/-- At a cursor the symbolic part of association checks inclusion
-    against the exact endpoint in the projected context. -/
-theorem Related.at_cursor {Γ : World n (Fin k)} {g : Global n L k 0}
-    {r : Fin n} {t : Local n L k 0} (proj : Projects r Fin.elim0 Fin.elim0 g t) :
-    Related r (.cursor Γ g) x ↔
-      x.context <+: project r (State.cursor Γ g).world ∧
-      Includes x (.atType (project r (State.cursor Γ g).world) t) := by
-  constructor
-  · intro h
-    cases h with
-    | cursor pr inc pre eq =>
-      rw [← eq, ← proj.1, pr.1]
-      exact ⟨pre, inc⟩
-  · rintro ⟨pre, inc⟩
-    exact .cursor proj inc pre rfl
 
 end Mpst.Refinement.Recursive

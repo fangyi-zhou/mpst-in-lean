@@ -17,8 +17,8 @@ The names below are in `Mpst.Refinement.Recursive`.
 
 | Statement | Lean result | Scope |
 | --- | --- | --- |
-| Preservation of well-formedness | [`Source.preservation`](Runtime/Projection.lean) | Formation and structural projectability after every finite global run, including pending prefixes. |
-| Global reduction progress | [`Sound.progress`](Runtime/Knowledge.lean) | Every nonterminal, formed runtime state has a step. |
+| Preservation of well-formedness | [`Source.preservation`](Runtime/Preservation.lean) | Formation and structural projectability after every finite global run, including pending prefixes. |
+| Global reduction progress | [`Sound.progress`](Runtime/Safety.lean) | Every nonterminal, formed runtime state has a step. |
 | Matching a global step | [`Associated.forward`](Runtime/Correspondence.lean) | The same symbolic action preserves the revised association. |
 | Converse conjecture | [`Associated.reverse`](Runtime/Correspondence.lean) | The reverse step holds for that same revised relation. |
 | Erasure commutes with projection | [`Basic.commutes`](Erasure/Commutation.lean) | Syntactic equality for the repaired Chapter 2 projector. |
@@ -198,22 +198,21 @@ entry. Only the cursor uses the promoted world for typing.
   exact payload current. Global names stay consecutive.
 - [Runtime/Control.lean](Runtime/Control.lean) projects moves to silent control
   and lifts each enabled global control move back to a symbolic step.
-- [Runtime/Relation.lean](Runtime/Relation.lean) allows inputs retained from
+- [Runtime/Association.lean](Runtime/Association.lean) allows inputs retained from
   other alternatives. Every required offer determines its full payload
   and successor. This uses disjointness through ∑.
+  `Associated.context` shows that each endpoint context is a prefix of
+  the world projected onto its role, including the exact predicates and
+  modes. A role waiting for a pending prefix has no entry for that message
+  yet. An unrelated role can record it at mode zero.
 - [Runtime/Correspondence.lean](Runtime/Correspondence.lean) combines the
   symbolic relation with the erased association. In reverse, the erased
   theorem finds an enabled action. Uniqueness at its sender recovers
   the precise predicate and identity. Local contexts grow in level order.
   Both directions extend to arbitrary finite runs.
-- [Runtime/Knowledge.lean](Runtime/Knowledge.lean) proves `Associated.context`.
-  Each endpoint context is a prefix of the world projected onto its role,
-  including the exact predicates and modes. A role waiting for a pending
-  prefix has no entry for that message yet. An unrelated role can record
-  it at mode zero. `Associated.progress` gives a joint step whenever
-  global control has not terminated.
 - [Runtime/Safety.lean](Runtime/Safety.lean) proves configuration progress
-  and type safety for exact projections. `Source.typeSafety` covers every
+  and type safety for exact projections. `Associated.progress` gives a joint
+  step whenever global control is live. `Source.typeSafety` covers every
   finite configuration run, including the empty run. `Source.globalTypeSafety`
   supplies an associated configuration with progress after the same trace
   for every finite global run.
@@ -234,7 +233,8 @@ or establish that a payload predicate has an inhabitant.
 
 ### Structural projectability after reduction
 
-[Runtime/Projection.lean](Runtime/Projection.lean) proves preservation
+[Runtime/Projection.lean](Runtime/Projection.lean) defines projection through
+pending messages. [Runtime/Preservation.lean](Runtime/Preservation.lean) proves preservation
 independently of operational correspondence. `State.WellFormed` combines
 `Sound` with the existence of a structural projection for every role.
 `State.WellFormed.step` and `State.WellFormed.run` preserve both obligations.

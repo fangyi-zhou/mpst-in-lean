@@ -981,7 +981,8 @@
 
 623. Split oversized proofs along their internal development boundaries.
 
+624. Consolidate refinement association, preservation and progress proofs.
+
 ## To do
 
-624. Consolidate refinement association, preservation and progress proofs.
 625. Document module entry points and verify the reorganised import graph and examples.

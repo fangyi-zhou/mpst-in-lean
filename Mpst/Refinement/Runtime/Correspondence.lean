@@ -1,59 +1,10 @@
-import Mpst.Refinement.Runtime.Relation
+import Mpst.Refinement.Runtime.Association
 
 namespace Mpst.Refinement.Recursive
 open Scoped
 
-variable {n k : Nat} {L : Type} {s t : State n L} {e f : Event n L}
-  {d : Direction} {p : Fin n} {l : L} {a : Payload Nat} {x y : Endpoint n L}
+variable {n : Nat} {L : Type} {s t : State n L} {e : Event n L}
   {u v : Network n L}
-
-def Ordered : Endpoint n L → Prop
-  | .atType (k := k) ctx _ => ctx.map Entry.name = List.range k
-
-private theorem orderedAdvance {ctx : Ctx Nat} {mode ty} {next : Local n L (k+1) 0}
-    (h : ctx.map Entry.name = List.range k) : Ordered (advance ctx mode ty next) := by
-  simp [advance, Ordered, h, List.range_succ, stamp, Payload.entry]
-
-theorem Move.ordered (st : Move d p l a x y) (h : Ordered x) : Ordered y := by
-  induction st with
-  | act => exact orderedAdvance h
-  | skip _ _ ih | loop _ ih => exact ih (orderedAdvance h)
-
-theorem Move.records (st : Move d p l a x y) :
-    ∃ extra, y.context = x.context ++ extra ++ [a.entry .omega] := by
-  induction st with
-  | act => exact ⟨[], by simp [advance, Endpoint.context]⟩
-  | skip _ _ ih | loop _ ih =>
-    obtain ⟨extra, eq⟩ := ih
-    simp only [advance, Endpoint.context] at eq ⊢
-    rw [eq, List.append_assoc _ [_] extra]
-    exact ⟨_, rfl⟩
-
-theorem Result.sender (h : Result e.channel.sender e t x) :
-    ∃ y, Offer x .send e.channel.receiver e y ∧ Related e.channel.sender t y := by
-  cases h with
-  | idle away _ => exact (away.1 rfl).elim
-  | @acted d p y side offer next =>
-    generalize eq : e.channel.sender = r at side next
-    cases side with
-    | send => exact ⟨_, offer, next⟩
-    | recv => exact (e.channel.distinct eq).elim
-
-theorem Result.receiver (h : Result e.channel.receiver e t x) :
-    ∃ y, Offer x .receive e.channel.sender e y ∧ Related e.channel.receiver t y := by
-  cases h with
-  | idle away _ => exact (away.2 rfl).elim
-  | @acted d p y side offer next =>
-    generalize eq : e.channel.receiver = r at side next
-    cases side with
-    | recv => exact ⟨_, offer, next⟩
-    | send => exact (e.channel.distinct eq.symm).elim
-
-structure Associated (s : State n L) (u : Network n L) : Prop where
-  sound : Sound s
-  ordered : ∀ r, Ordered (u r)
-  control : Silent.Associated s.control (fun r => (u r).control)
-  symbolic : ∀ r, Related r s (u r)
 
 theorem Associated.after (h : Associated s u) (st : Step e s t) (sync : Sync e u v) :
     Associated t v := by
@@ -103,7 +54,6 @@ theorem Associated.reverse (h : Associated s u) (sync : Sync e u v) :
   obtain ⟨_, t, st, eq, _⟩ := liftStep move
   obtain rfl := sameEvent h st sync eq
   exact ⟨t, st, h.after st sync⟩
-
 
 def Bisimulation (B : State n L → Network n L → Prop) : Prop :=
   ∀ ⦃s u⦄, B s u →
